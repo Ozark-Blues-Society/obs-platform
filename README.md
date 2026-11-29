@@ -810,21 +810,20 @@ filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `st
 The app's own emails (backlog E-1) are [React Email](https://react.email) templates in `emails/`.
 Sign-in emails belong to Supabase Auth (see [Sign-in](#sign-in-supabase-auth)).
 
-| Template                    | Sent when                                  | Sent by                                         |
-| --------------------------- | ------------------------------------------ | ----------------------------------------------- |
-| `welcome.tsx`               | Someone joins                              | Stripe webhook (M-5)                            |
-| `receipt.tsx`               | A dues payment, online or by check or cash | Stripe webhook (M-5), recording a payment (A-1) |
-| `renewal-reminder.tsx`      | 30 days before a membership ends           | Daily email job (E-2)                           |
-| `renewal-last-reminder.tsx` | 7 days before it ends                      | Daily email job (E-2)                           |
-| `membership-lapsed.tsx`     | Once, 14 days after it ended               | Daily email job (E-2)                           |
-| `listing-approved.tsx`      | A moderator approves a listing             | Moderation (K-2)                                |
-| `listing-rejected.tsx`      | A moderator rejects one, with a reason     | Moderation (K-2)                                |
-| `listing-expiring.tsx`      | 5 days before a listing expires            | Listing expiry (K-4)                            |
-| `listing-message.tsx`       | Someone writes to a listing's poster       | The listing page's contact form (K-3)           |
-| `monthly-newsletter.tsx`    | Once a month, by the newsletter writer     | MailerLite (the Monthly digest screen, E-4)     |
+| Template                    | Sent when                              | Sent by                                     |
+| --------------------------- | -------------------------------------- | ------------------------------------------- |
+| `welcome.tsx`               | Someone joins                          | Zeffy webhook (M-5)                         |
+| `renewal-reminder.tsx`      | 30 days before a membership ends       | Daily email job (E-2)                       |
+| `renewal-last-reminder.tsx` | 7 days before it ends                  | Daily email job (E-2)                       |
+| `membership-lapsed.tsx`     | Once, 14 days after it ended           | Daily email job (E-2)                       |
+| `listing-approved.tsx`      | A moderator approves a listing         | Moderation (K-2)                            |
+| `listing-rejected.tsx`      | A moderator rejects one, with a reason | Moderation (K-2)                            |
+| `listing-expiring.tsx`      | 5 days before a listing expires        | Listing expiry (K-4)                        |
+| `listing-message.tsx`       | Someone writes to a listing's poster   | The listing page's contact form (K-3)       |
+| `monthly-newsletter.tsx`    | Once a month, by the newsletter writer | MailerLite (the Monthly digest screen, E-4) |
 
-Stripe also emails its own receipt for online payments (decision 0002), and its own notices to
-members on yearly auto-renew, who get no renewal reminders. Each of the site's own emails is about
+Zeffy emails the receipt for every payment (decision 0007), so the site sends none. Members on
+yearly auto-renew get no renewal reminders. Each of the site's own emails is about
 the recipient's own membership, payment or listing and promotes nothing, so none has an unsubscribe
 link. The lapsed
 note says that the membership has ended and how to renew, with no offers (Q-20261126-104811-8667
@@ -876,7 +875,7 @@ lands in Mailpit (see "Sending" below).
   becomes a paragraph.
 - **Footer.** It says why the email was sent. Replies to a no-reply address go nowhere, so it
   links to the contact page (`/contact`, backlog P-7) instead.
-- **Tests.** `emails/welcome.test.ts`, `emails/receipt.test.ts`, `emails/renewal.test.ts` (both
+- **Tests.** `emails/welcome.test.ts`, `emails/renewal.test.ts` (both
   reminders and the lapsed note), `emails/listing.test.ts` and `emails/monthly-newsletter.test.ts`
   render each template. `emails/templates.test.ts` checks every template it finds (one title, the
   language, absolute links, token colors only, a plain-text version with no gaps), so it covers a
@@ -944,7 +943,7 @@ Central Time. How the job behaves:
 
 - **Nothing goes out twice.** A second run the same day, or two runs at once, find every email
   claimed. Netlify's **Run now** button is safe.
-- **A renewal during a run stands.** A member renewed while the refresh is running (by the Stripe
+- **A renewal during a run stands.** A member renewed while the refresh is running (by the Zeffy
   webhook, once it's built) keeps the status of their new expiry date, and a listing renewed while
   the job takes listings down stays live: the update checks `expires_at` again on the renewed row.
 - **Failures are retried.** An email that fails loses its claim, so the next run sends it. Each email
@@ -1029,7 +1028,7 @@ a member, it also puts them in the two lists people choose for themselves, `News
 [Newsletter signup and email switches](#newsletter-signup-and-email-switches)).
 
 - **When.** Every night, as step 3 of the daily jobs, right after the statuses are updated. And
-  after a change: server code that changes a membership, an address or a name (the Stripe webhook,
+  after a change: server code that changes a membership, an address or a name (the Zeffy webhook,
   recording a payment, the importer, the profile form, as they're built) calls
   `syncMembersToMailerLite([profileId])` (`lib/mailerlite/on-change.ts`) inside `after()`, once the
   change is saved.
