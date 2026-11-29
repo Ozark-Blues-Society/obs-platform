@@ -28,7 +28,10 @@ const mailerLite = vi.hoisted(() => ({
   store: { kind: "MailerLite store" },
   getMailerLiteClient: vi.fn(),
 }));
-vi.mock("@/lib/mailerlite/client", () => ({ getMailerLiteClient: mailerLite.getMailerLiteClient }));
+vi.mock("@/lib/mailerlite/client", () => ({
+  getMailerLiteClient: mailerLite.getMailerLiteClient,
+  MAILERLITE_ENV: ["MAILERLITE_API_KEY", "MAILERLITE_API_URL_STAND_IN"],
+}));
 vi.mock("@/lib/mailerlite/store", () => ({
   createMailerLiteStore: vi.fn(() => mailerLite.store),
 }));

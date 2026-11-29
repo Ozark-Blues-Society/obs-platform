@@ -78,4 +78,24 @@ describe("welcome email", () => {
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
     expect(html).toContain("&lt;b&gt;Bold&lt;/b&gt; &amp; more");
   });
+
+  it("opens My Account, where the member signs in, when there's no sign-in link", async () => {
+    const { html, text } = await renderWelcome();
+
+    expect(html).toContain('href="http://localhost:3000/account"');
+    expect(text).toContain("Go to My Account");
+    expect(text).toContain("we'll email you a sign-in link");
+  });
+
+  it("signs the member in with the Zeffy webhook's one-time link, and says how long it works", async () => {
+    const signInUrl =
+      "https://example.org/auth/confirm?token_hash=sample-hash&type=email&next=%2Faccount";
+    const { html, text } = await renderWelcome({ signInUrl });
+
+    expect(html).toContain(`href="${signInUrl.replaceAll("&", "&amp;")}"`);
+    expect(html).not.toContain('href="http://localhost:3000/account"');
+    expect(text).toContain("Sign in to My Account");
+    expect(text).toContain("The button signs you in once, within an hour of this email.");
+    expect(text).toContain("we'll email you a new link");
+  });
 });

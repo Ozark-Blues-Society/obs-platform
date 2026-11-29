@@ -16,6 +16,11 @@ import { firstNameOf } from "./_lib/template";
 export interface WelcomeEmailProps {
   /** The site's address, such as https://example.org. */
   siteUrl: string;
+  /**
+   * A one-time link that signs the member in and opens My Account (the Zeffy webhook makes one,
+   * M-5). Without it, the button opens My Account, where they sign in.
+   */
+  signInUrl?: string;
   /** profiles.first_name. Null when the member didn't give one. */
   firstName: string | null;
   level: MembershipLevel;
@@ -64,11 +69,24 @@ export default function WelcomeEmail(props: WelcomeEmailProps) {
           <BulletList items={benefits} />
         </>
       )}
-      <PrimaryButton href={siteLink(siteUrl, "/account")}>Go to My Account</PrimaryButton>
-      <Note>
-        My Account shows your membership, your renewal date and your member perk code. To sign in,
-        enter the address this email was sent to, and we&apos;ll email you a sign-in link.
-      </Note>
+      {props.signInUrl ? (
+        <>
+          <PrimaryButton href={props.signInUrl}>Sign in to My Account</PrimaryButton>
+          <Note>
+            My Account shows your membership, your renewal date and your member perk code. The
+            button signs you in once, within an hour of this email. After that, sign in on the site
+            with the address this email was sent to, and we&apos;ll email you a new link.
+          </Note>
+        </>
+      ) : (
+        <>
+          <PrimaryButton href={siteLink(siteUrl, "/account")}>Go to My Account</PrimaryButton>
+          <Note>
+            My Account shows your membership, your renewal date and your member perk code. To sign
+            in, enter the address this email was sent to, and we&apos;ll email you a sign-in link.
+          </Note>
+        </>
+      )}
       <SignOff>See you at the next show,</SignOff>
     </EmailLayout>
   );

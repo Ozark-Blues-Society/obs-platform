@@ -1,0 +1,646 @@
+// @vitest-environment node
+// The processing rules with a stand-in for the database that behaves like
+// supabase/migrations/20261129223846_zeffy_payments.sql's functions (supabase/tests/payments_test.sql
+// tests those). e2e/zeffy-webhook.spec.ts runs the whole thing against the local stack.
+import { describe, expect, it, vi } from "vitest";
+import type { MembershipLevel } from "@/sanity/schemas/options";
+import {
+  disputedMembershipPayment,
+  donationPayment,
+  recurringMembershipPayment,
+  refundedMembershipPayment,
+  ticketPayment,
+} from "./fixtures";
+import { paymentReference, zeffyEvent } from "./webhook-fixtures";
+import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
+import { parseMembershipPayment, type MembershipPayment } from "./membership";
+import {
+  EVENT_LEASE_SECONDS,
+  MAX_EVENT_ATTEMPTS,
+  processZeffyEvent,
+  processZeffyEvents,
+  recordMembershipPayment,
+  UnprocessableEventError,
+  type ApplyPayment,
+  type EventDeps,
+  type FlagPayment,
+  type PaymentStore,
+  type StoredEvent,
+  type WelcomeEmail,
+  type ZeffyEventStore,
+} from "./payments";
+
+const read = (payment: unknown): MembershipPayment => {
+  const parsed = parseMembershipPayment(payment);
+  if (!parsed.ok) throw new Error(parsed.problem);
+  return parsed.payment;
+};
+
+const jesse = read(recurringMembershipPayment);
+const JESSE_ID = "00000000-0000-4000-8100-000000000001";
+
+type Member = { id: string; email: string; expiresAt: string | null; joinedAt: string | null };
+type Recorded = {
+  id: string;
+  applied: boolean;
+  reason: FlagPayment["reason"] | "deleted" | null;
+  profileId: string | null;
+  level: MembershipLevel | null;
+  welcomeDue: boolean;
+};
+
+/** A database stand-in with the functions' rules: once per payment, compare-and-set, one flag. */
+class FakeStore implements PaymentStore {
+  levels = new Map(ZEFFY_LEVEL_MAPPING.map((m) => [`${m.campaignId}/${m.rateId}`, m.level]));
+  members: Member[] = [];
+  payments = new Map<string, Recorded>();
+  applied: ApplyPayment[] = [];
+  flagged: FlagPayment[] = [];
+  created: string[] = [];
+  welcomes: string[] = [];
+  calls: string[] = [];
+  /** Before the next n applies, another payment moves the member's expiry on a year. */
+  interferences = 0;
+  interfered = 0;
+  /** createMember finds the account made by someone else in the meantime. */
+  raceOnCreate = false;
+
+  async levelFor(campaignId: string, rateId: string) {
+    this.calls.push("levelFor");
+    return this.levels.get(`${campaignId}/${rateId}`) ?? null;
+  }
+  async membersWithEmail(email: string) {
+    this.calls.push("membersWithEmail");
+    return this.members
+      .filter((member) => member.email.toLowerCase() === email.toLowerCase())
+      .map(({ id, expiresAt }) => ({ id, expiresAt }));
+  }
+  async createMember(email: string) {
+    this.calls.push("createMember");
+    const id = `00000000-0000-4000-8100-0000000009${String(this.members.length).padStart(2, "0")}`;
+    this.members.push({ id, email: email.toLowerCase(), expiresAt: null, joinedAt: null });
+    if (this.raceOnCreate) return null;
+    this.created.push(email);
+    return id;
+  }
+  async apply(payment: ApplyPayment) {
+    this.calls.push("apply");
+    this.applied.push(payment);
+    const member = this.members.find((each) => each.id === payment.profileId)!;
+    const recorded = this.payments.get(payment.zeffyPaymentId);
+    if (recorded?.applied) {
+      return {
+        outcome: "already_applied" as const,
+        paymentId: recorded.id,
+        expiresAt: member.expiresAt,
+        welcomeDue: recorded.welcomeDue,
+      };
+    }
+    if (this.interferences > 0) {
+      this.interferences -= 1;
+      this.interfered += 1;
+      member.expiresAt = `2031-01-0${this.interfered}T12:00:00.123456+00:00`;
+      member.joinedAt ??= "2030-01-01T12:00:00+00:00";
+    }
+    if (member.expiresAt !== payment.expiresAtWas) {
+      return {
+        outcome: "stale" as const,
+        paymentId: null,
+        expiresAt: member.expiresAt,
+        welcomeDue: false,
+      };
+    }
+    const first = member.joinedAt === null;
+    member.expiresAt = payment.periodEnd.toISOString();
+    member.joinedAt ??= payment.paidAt.toISOString();
+    const id = recorded?.id ?? `payment-row-${this.payments.size + 1}`;
+    this.payments.set(payment.zeffyPaymentId, {
+      id,
+      applied: true,
+      reason: recorded?.reason ?? null,
+      profileId: member.id,
+      level: payment.level,
+      welcomeDue: first,
+    });
+    return {
+      outcome: "applied" as const,
+      paymentId: id,
+      expiresAt: member.expiresAt,
+      welcomeDue: first,
+    };
+  }
+  async flag(payment: FlagPayment) {
+    this.calls.push("flag");
+    this.flagged.push(payment);
+    const recorded = this.payments.get(payment.zeffyPaymentId);
+    if (!recorded) {
+      this.payments.set(payment.zeffyPaymentId, {
+        id: `payment-row-${this.payments.size + 1}`,
+        applied: false,
+        reason: payment.reason,
+        profileId: payment.profileId,
+        level: payment.level,
+        welcomeDue: false,
+      });
+      return "flagged" as const;
+    }
+    if (
+      recorded.applied &&
+      (payment.reason === "unmapped_rate" || payment.reason === "unmatched")
+    ) {
+      return "already_applied" as const;
+    }
+    if (recorded.reason === payment.reason) return "already_flagged" as const;
+    recorded.reason = payment.reason;
+    return "flagged" as const;
+  }
+  async flagDeleted(zeffyPaymentId: string) {
+    this.calls.push("flagDeleted");
+    const recorded = this.payments.get(zeffyPaymentId);
+    if (!recorded) return false;
+    recorded.reason = "deleted";
+    return true;
+  }
+  async welcomeSent(paymentId: string) {
+    this.calls.push("welcomeSent");
+    this.welcomes.push(paymentId);
+    for (const recorded of this.payments.values()) {
+      if (recorded.id === paymentId) recorded.welcomeDue = false;
+    }
+  }
+}
+
+function setup() {
+  const store = new FakeStore();
+  const sent: WelcomeEmail[] = [];
+  const sendWelcome = vi.fn(async (email: WelcomeEmail) => {
+    sent.push(email);
+  });
+  return { store, sent, sendWelcome, deps: { store, sendWelcome, clock: () => 1_795_990_851_000 } };
+}
+
+describe("recordMembershipPayment", () => {
+  it("makes an account for a new member, applies the payment and sends the welcome email", async () => {
+    const { store, sent, deps } = setup();
+    const changed: string[] = [];
+
+    const result = await recordMembershipPayment(jesse, deps, {
+      onChange: (id) => changed.push(id),
+    });
+
+    expect(store.created).toEqual(["jesse.carter@example.com"]);
+    const member = store.members[0];
+    expect(result).toEqual({
+      outcome: "applied",
+      profileId: member.id,
+      expiresAt: "2027-11-20T17:30:00.000Z",
+      created: true,
+      welcomeSent: true,
+    });
+    expect(store.applied).toEqual([
+      {
+        zeffyPaymentId: recurringMembershipPayment.id,
+        profileId: member.id,
+        expiresAtWas: null,
+        // The subscription's period end, a year on.
+        periodEnd: new Date(recurringMembershipPayment.recurring!.current_period_end! * 1000),
+        level: "individual",
+        autoRenew: true,
+        amountCents: 3000,
+        currency: "usd",
+        paidAt: new Date(recurringMembershipPayment.created * 1000),
+        firstName: "Jesse",
+        lastName: "Carter",
+        details: jesse,
+        reviewedBy: null,
+      },
+    ]);
+    expect(sent).toEqual([
+      {
+        zeffyPaymentId: recurringMembershipPayment.id,
+        email: "jesse.carter@example.com",
+        firstName: "Jesse",
+        level: "individual",
+        expiresAt: "2027-11-20T17:30:00.000Z",
+        autoRenew: true,
+      },
+    ]);
+    expect(store.welcomes).toEqual(["payment-row-1"]);
+    expect(changed).toEqual([member.id]);
+  });
+
+  it("finds the member by email whatever its case, and keeps their anniversary on an early renewal", async () => {
+    const { store, sent, deps } = setup();
+    store.members.push({
+      id: JESSE_ID,
+      email: "Jesse.Carter@Example.com",
+      expiresAt: "2026-12-14T16:00:00+00:00",
+      joinedAt: "2025-12-14T16:00:00+00:00",
+    });
+    const renewal = { ...jesse, recurring: null };
+
+    const result = await recordMembershipPayment(renewal, deps);
+
+    expect(store.calls).not.toContain("createMember");
+    expect(store.applied[0]).toMatchObject({
+      profileId: JESSE_ID,
+      expiresAtWas: "2026-12-14T16:00:00+00:00",
+      periodEnd: new Date("2027-12-14T16:00:00Z"),
+      autoRenew: false,
+    });
+    expect(result).toMatchObject({ outcome: "applied", created: false, welcomeSent: false });
+    expect(sent).toEqual([]);
+  });
+
+  it("applies a payment once, however often it comes", async () => {
+    const { store, sent, deps } = setup();
+    await recordMembershipPayment(jesse, deps);
+    const again = await recordMembershipPayment(jesse, deps);
+
+    expect(again).toMatchObject({ outcome: "already_applied", welcomeSent: false, created: false });
+    expect(store.created).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("works the expiry out again when another payment moved it in the meantime", async () => {
+    const { store, deps } = setup();
+    store.members.push({
+      id: JESSE_ID,
+      email: "jesse.carter@example.com",
+      expiresAt: null,
+      joinedAt: null,
+    });
+    store.interferences = 1;
+
+    const result = await recordMembershipPayment({ ...jesse, recurring: null }, deps);
+
+    expect(store.applied.map((each) => each.expiresAtWas)).toEqual([
+      null,
+      "2031-01-01T12:00:00.123456+00:00",
+    ]);
+    expect(store.applied[1].periodEnd).toEqual(new Date("2032-01-01T12:00:00.123Z"));
+    expect(result).toMatchObject({ outcome: "applied", welcomeSent: false });
+  });
+
+  it("gives up, so the event is tried again later, when the expiry keeps changing", async () => {
+    const { store, deps } = setup();
+    store.members.push({
+      id: JESSE_ID,
+      email: "jesse.carter@example.com",
+      expiresAt: null,
+      joinedAt: null,
+    });
+    store.interferences = Number.POSITIVE_INFINITY;
+    await expect(recordMembershipPayment(jesse, deps)).rejects.toThrow(
+      `The member's expiry kept changing while payment ${jesse.id} was applied`,
+    );
+    expect(store.applied).toHaveLength(4);
+  });
+
+  it("uses the account someone else made in the meantime", async () => {
+    const { store, deps } = setup();
+    store.raceOnCreate = true;
+    const result = await recordMembershipPayment(jesse, deps);
+    expect(result).toMatchObject({ outcome: "applied", created: false, welcomeSent: true });
+  });
+
+  it("sends a rate missing from the mapping to the review list, changing nothing", async () => {
+    const { store, sent, deps } = setup();
+    store.levels.clear();
+    store.members.push({
+      id: JESSE_ID,
+      email: "jesse.carter@example.com",
+      expiresAt: null,
+      joinedAt: null,
+    });
+
+    const result = await recordMembershipPayment(jesse, deps);
+
+    expect(result).toEqual({ outcome: "flagged", reason: "unmapped_rate", profileId: JESSE_ID });
+    expect(store.flagged[0]).toMatchObject({
+      reason: "unmapped_rate",
+      profileId: JESSE_ID,
+      level: null,
+    });
+    expect(store.calls).not.toContain("apply");
+    expect(sent).toEqual([]);
+  });
+
+  it("makes no account for a payment it can't apply", async () => {
+    const { store, deps } = setup();
+    store.levels.clear();
+    const result = await recordMembershipPayment(jesse, deps);
+    expect(result).toEqual({ outcome: "flagged", reason: "unmapped_rate", profileId: null });
+    expect(store.calls).not.toContain("createMember");
+    for (const payment of [refundedMembershipPayment, disputedMembershipPayment]) {
+      await recordMembershipPayment(read(payment), deps);
+    }
+    expect(store.calls).not.toContain("createMember");
+  });
+
+  it("flags a full refund and a lost dispute, with the level and member it knows", async () => {
+    const { store, deps } = setup();
+    const marcus = "00000000-0000-4000-8100-000000000002";
+    store.members.push({
+      id: marcus,
+      email: "marcus.lane@example.com",
+      expiresAt: null,
+      joinedAt: null,
+    });
+
+    expect(await recordMembershipPayment(read(refundedMembershipPayment), deps)).toEqual({
+      outcome: "flagged",
+      reason: "refunded",
+      profileId: marcus,
+    });
+    expect(await recordMembershipPayment(read(disputedMembershipPayment), deps)).toEqual({
+      outcome: "flagged",
+      reason: "dispute_lost",
+      profileId: null,
+    });
+    expect(store.flagged.map(({ reason, level }) => ({ reason, level }))).toEqual([
+      { reason: "refunded", level: "band" },
+      { reason: "dispute_lost", level: "business" },
+    ]);
+    expect(store.calls).not.toContain("apply");
+  });
+
+  it("flags a refund on a payment it applied before, leaving the membership to a person", async () => {
+    const { store, deps } = setup();
+    await recordMembershipPayment(jesse, deps);
+    const refunded = { ...jesse, refund_status: "full" };
+
+    expect(await recordMembershipPayment(refunded, deps)).toMatchObject({
+      outcome: "flagged",
+      reason: "refunded",
+    });
+    expect(store.payments.get(jesse.id)).toMatchObject({ applied: true, reason: "refunded" });
+    expect(await recordMembershipPayment(refunded, deps)).toMatchObject({
+      outcome: "already_flagged",
+    });
+  });
+
+  it("flags a payment as unmatched when two members share the email", async () => {
+    const { store, deps } = setup();
+    store.members.push(
+      { id: "a", email: "jesse.carter@example.com", expiresAt: null, joinedAt: null },
+      { id: "b", email: "JESSE.CARTER@example.com", expiresAt: null, joinedAt: null },
+    );
+    expect(await recordMembershipPayment(jesse, deps)).toEqual({
+      outcome: "flagged",
+      reason: "unmatched",
+      profileId: null,
+    });
+    expect(store.flagged[0].level).toBe("individual");
+  });
+
+  it("leaves a payment applied before alone when its mapping is gone", async () => {
+    const { store, deps } = setup();
+    await recordMembershipPayment(jesse, deps);
+    store.levels.clear();
+    expect(await recordMembershipPayment(jesse, deps)).toEqual({
+      outcome: "ignored",
+      why: "applied before",
+    });
+  });
+
+  it("ignores tickets, donations and payments that haven't gone through, touching nothing", async () => {
+    const { store, deps } = setup();
+    for (const payment of [
+      read(ticketPayment),
+      read(donationPayment),
+      { ...jesse, status: "pending" },
+    ]) {
+      expect(await recordMembershipPayment(payment, deps)).toMatchObject({ outcome: "ignored" });
+    }
+    expect(store.calls).toEqual([]);
+  });
+
+  it("keeps a payment applied when the welcome email fails, and sends it on the next try", async () => {
+    const { store, deps } = setup();
+    deps.sendWelcome.mockRejectedValueOnce(new Error("Resend refused the email (HTTP 429)"));
+
+    await expect(recordMembershipPayment(jesse, deps)).rejects.toThrow("HTTP 429");
+    expect(store.payments.get(jesse.id)).toMatchObject({ applied: true, welcomeDue: true });
+    expect(store.welcomes).toEqual([]);
+
+    const retry = await recordMembershipPayment(jesse, deps);
+    expect(retry).toMatchObject({ outcome: "already_applied", welcomeSent: true });
+    expect(store.welcomes).toEqual(["payment-row-1"]);
+    expect(deps.sendWelcome).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes on the administrator who processes a flagged payment again", async () => {
+    const { store, deps } = setup();
+    await recordMembershipPayment(jesse, deps, { reviewedBy: "admin-id" });
+    expect(store.applied[0].reviewedBy).toBe("admin-id");
+  });
+});
+
+describe("processZeffyEvent", () => {
+  const event = (type: string, data: unknown, n = 1): StoredEvent => ({
+    id: zeffyEvent(type, data, n).id,
+    type,
+    payload: zeffyEvent(type, data, n),
+    attempts: 1,
+  });
+  function eventDeps(zeffy: EventDeps["zeffy"] = null) {
+    const base = setup();
+    const events: ZeffyEventStore = { save: vi.fn(), claim: vi.fn(), finish: vi.fn() };
+    return { ...base, deps: { ...base.deps, events, zeffy } };
+  }
+
+  it("applies the payment that payment.completed and payment.created carry, once", async () => {
+    const { deps, sent } = eventDeps();
+    expect(
+      await processZeffyEvent(event("payment.completed", recurringMembershipPayment), deps),
+    ).toMatchObject({
+      outcome: "applied",
+    });
+    expect(
+      await processZeffyEvent(event("payment.created", recurringMembershipPayment, 2), deps),
+    ).toMatchObject({ outcome: "already_applied" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("fetches the payment that payment.updated names, and acts on it as it is now", async () => {
+    const getPaymentRecord = vi.fn(async () => ({
+      ...recurringMembershipPayment,
+      refund_status: "full",
+    }));
+    const { deps, store } = eventDeps({ getPaymentRecord });
+    const result = await processZeffyEvent(
+      event("payment.updated", paymentReference(recurringMembershipPayment.id)),
+      deps,
+    );
+    expect(getPaymentRecord).toHaveBeenCalledWith(recurringMembershipPayment.id);
+    expect(result).toMatchObject({ outcome: "flagged", reason: "refunded" });
+    expect(store.calls).not.toContain("apply");
+  });
+
+  it("flags a payment Zeffy no longer has as deleted, if the site recorded it", async () => {
+    const getPaymentRecord = vi.fn(async () => null);
+    const { deps } = eventDeps({ getPaymentRecord });
+    await recordMembershipPayment(jesse, deps);
+    expect(
+      await processZeffyEvent(event("payment.deleted", paymentReference(jesse.id)), deps),
+    ).toEqual({ outcome: "deleted", recorded: true });
+    expect(
+      await processZeffyEvent(event("payment.deleted", paymentReference("never-seen"), 2), deps),
+    ).toEqual({ outcome: "deleted", recorded: false });
+  });
+
+  it("keeps an id-only event for later while ZEFFY_API_KEY isn't set", async () => {
+    const { deps } = eventDeps(null);
+    const error = await processZeffyEvent(
+      event("payment.updated", paymentReference(jesse.id)),
+      deps,
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(UnprocessableEventError);
+    expect((error as Error).message).toContain("ZEFFY_API_KEY isn't set");
+  });
+
+  it("gives up on an event whose payment can't be read, naming the fields, not the values", async () => {
+    const { deps } = eventDeps();
+    const { amount, ...noAmount } = recurringMembershipPayment;
+    void amount;
+    const error = await processZeffyEvent(event("payment.completed", noAmount), deps).catch(
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(UnprocessableEventError);
+    expect((error as Error).message).toContain("amount");
+    expect((error as Error).message).not.toContain("@");
+    await expect(processZeffyEvent(event("payment.updated", {}), deps)).rejects.toBeInstanceOf(
+      UnprocessableEventError,
+    );
+  });
+
+  it("ignores contact events and kinds it doesn't know", async () => {
+    const { deps, store } = eventDeps();
+    for (const type of ["contact.created", "contact.updated", "something.new"]) {
+      expect(await processZeffyEvent(event(type, { id: "x" }), deps)).toEqual({
+        outcome: "ignored",
+        why: `a ${type} event`,
+      });
+    }
+    expect(store.calls).toEqual([]);
+  });
+});
+
+describe("processZeffyEvents", () => {
+  function run(
+    stored: StoredEvent[],
+    { clock = () => 0, deadline }: { clock?: () => number; deadline?: number } = {},
+  ) {
+    const base = setup();
+    const finished: { id: string; result: { error?: string; retry?: boolean } }[] = [];
+    const events: ZeffyEventStore = {
+      save: vi.fn(),
+      claim: vi.fn(async () => stored),
+      finish: vi.fn(async (id, result) => {
+        finished.push({ id, result });
+      }),
+    };
+    const deps: EventDeps = { ...base.deps, events, zeffy: null, clock };
+    return {
+      ...base,
+      events,
+      finished,
+      summary: processZeffyEvents(deps, { limit: 10, deadline }),
+    };
+  }
+  const stored = (type: string, data: unknown, n: number): StoredEvent => ({
+    id: `event-${n}`,
+    type,
+    payload: { id: `event-${n}`, type, data },
+    attempts: 1,
+  });
+
+  it("takes the waiting events, processes them in order and records each result", async () => {
+    const { summary, events, finished, store } = run([
+      stored("payment.completed", recurringMembershipPayment, 1),
+      stored("payment.completed", { ...recurringMembershipPayment, amount: "x" }, 2),
+      stored("payment.updated", paymentReference(jesse.id), 3),
+      stored("contact.created", { id: "c" }, 4),
+    ]);
+    const result = await summary;
+
+    expect(events.claim).toHaveBeenCalledWith(10, EVENT_LEASE_SECONDS, MAX_EVENT_ATTEMPTS);
+    expect(finished).toEqual([
+      { id: "event-1", result: {} },
+      { id: "event-2", result: { error: expect.stringContaining("amount"), retry: false } },
+      { id: "event-3", result: { error: expect.stringContaining("ZEFFY_API_KEY"), retry: true } },
+      { id: "event-4", result: {} },
+    ]);
+    expect(result).toEqual({
+      processed: 2,
+      failed: 2,
+      changedProfiles: [store.members[0].id],
+      errors: [
+        expect.stringMatching(/^Zeffy event event-2 \(payment\.completed\): .*amount/),
+        expect.stringMatching(/^Zeffy event event-3 \(payment\.updated\): .*ZEFFY_API_KEY/),
+      ],
+    });
+    expect(JSON.stringify(result)).not.toContain("@");
+  });
+
+  it("starts no event after the deadline: the rest wait for their lease to run out", async () => {
+    let now = 0;
+    const { summary, finished } = run(
+      [
+        stored("payment.completed", recurringMembershipPayment, 1),
+        stored("contact.created", { id: "c" }, 2),
+      ],
+      {
+        clock: () => {
+          now += 600;
+          return now;
+        },
+        deadline: 1_000,
+      },
+    );
+    expect((await summary).processed).toBe(1);
+    expect(finished.map((each) => each.id)).toEqual(["event-1"]);
+  });
+
+  it("never throws: a failing store ends up in the errors", async () => {
+    const base = setup();
+    const events: ZeffyEventStore = {
+      save: vi.fn(),
+      claim: vi.fn(async () => {
+        throw new Error("claim_zeffy_events: 57014 canceling statement");
+      }),
+      finish: vi.fn(),
+    };
+    expect(await processZeffyEvents({ ...base.deps, events, zeffy: null }, { limit: 5 })).toEqual({
+      processed: 0,
+      failed: 0,
+      changedProfiles: [],
+      errors: [
+        "Taking the stored Zeffy events failed: claim_zeffy_events: 57014 canceling statement",
+      ],
+    });
+
+    const failingFinish: ZeffyEventStore = {
+      save: vi.fn(),
+      claim: vi.fn(async () => [stored("payment.updated", paymentReference(jesse.id), 1)]),
+      finish: vi.fn(async () => {
+        throw new Error("lost the connection");
+      }),
+    };
+    const summary = await processZeffyEvents(
+      { ...base.deps, events: failingFinish, zeffy: null },
+      { limit: 5 },
+    );
+    expect(summary.errors).toEqual([
+      expect.stringContaining("event-1"),
+      "Recording the failure of Zeffy event event-1 failed: lost the connection",
+    ]);
+  });
+});
+
+// The membership campaign's id is what the fixtures pay into.
+it("uses the synthetic membership form", () => {
+  expect(jesse.campaign_id).toBe(MEMBERSHIP_CAMPAIGN_ID);
+});

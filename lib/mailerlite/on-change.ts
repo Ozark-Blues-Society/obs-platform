@@ -1,7 +1,7 @@
 import "server-only";
 import { serverEnv } from "@/lib/env/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getMailerLiteClient } from "./client";
+import { getMailerLiteClient, MAILERLITE_ENV } from "./client";
 import { createMailerLiteStore } from "./store";
 import { syncMailerLite, type MailerLiteSyncSummary } from "./sync";
 
@@ -22,7 +22,9 @@ const ON_CHANGE_BUDGET_MS = 10_000;
 export async function syncMembersToMailerLite(
   profileIds: readonly string[],
 ): Promise<MailerLiteSyncSummary | "off"> {
-  const client = getMailerLiteClient(serverEnv("MAILERLITE_API_KEY"));
+  // MAILERLITE_ENV includes the end-to-end tests' stand-in address, so their syncs never reach
+  // MailerLite itself.
+  const client = getMailerLiteClient(serverEnv(...MAILERLITE_ENV));
   if (!client) return "off";
   let summary: MailerLiteSyncSummary;
   try {

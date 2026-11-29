@@ -299,10 +299,27 @@ describe("requests", () => {
     expect(sent.every((request) => request.body === undefined)).toBe(true);
   });
 
+  it("gets a payment unchecked, for M-5's lenient reading, or null when there's none", async () => {
+    const outsideTheSnapshot = { ...refundedMembershipPayment, refund_status: "requested" };
+    const { client, sent } = clientAnswering([
+      answer(200, outsideTheSnapshot),
+      answer(404, zeffyErrors.resourceNotFound),
+    ]);
+    expect(await client.getPaymentRecord(refundedMembershipPayment.id)).toStrictEqual(
+      outsideTheSnapshot,
+    );
+    expect(await client.getPaymentRecord(disputedMembershipPayment.id)).toBeNull();
+    expect(sent.map((request) => request.url.pathname)).toEqual([
+      `/api/v1/payments/${refundedMembershipPayment.id}`,
+      `/api/v1/payments/${disputedMembershipPayment.id}`,
+    ]);
+  });
+
   it("refuses an id that would change the path, without sending anything", async () => {
     const { client, sent } = clientAnswering([]);
     for (const id of ["..", "../contacts", "a/b", "", "a?b", "jesse.carter@example.com"]) {
       await expect(client.getPayment(id), id).rejects.toThrow(TypeError);
+      await expect(client.getPaymentRecord(id), id).rejects.toThrow(TypeError);
       await expect(client.getCampaign(id), id).rejects.toThrow(TypeError);
     }
     expect(sent).toEqual([]);

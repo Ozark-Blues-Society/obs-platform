@@ -1,0 +1,408 @@
+// Turning Zeffy membership payments into membership periods (backlog M-5, decision 0007;
+// docs/spec/architecture.md, "Zeffy → Supabase"). Supabase stays the source of truth for who is a
+// member and until when. Payments come from the webhook's stored events (processZeffyEvents) and,
+// later, from the nightly reconciliation; both go through recordMembershipPayment(), and so does an
+// administrator's "process again" on the review list.
+//
+// For a payment that can change a membership (lib/zeffy/membership.ts decides from the payment):
+//   1. the level comes from the level mapping; a rate that isn't mapped goes to the review list;
+//   2. the member is the profile with the buyer's email, whatever its case. With none, an account
+//      is made for that address (the member signs in with it, by email link); with two or more, the
+//      payment goes to the review list;
+//   3. the new expiry is worked out from the member's current one, and apply_zeffy_payment records
+//      the payment and changes the profile together, only once per payment. If the member's expiry
+//      changed in between (another payment), it starts again from step 2.
+// A payment that starts someone's first membership sends the welcome email, with a sign-in link.
+// Nothing here removes access: refunds and lost disputes go to the review list for a person.
+//
+// Errors name payments and profiles by id, never by email.
+import type { MembershipLevel } from "@/sanity/schemas/options";
+import {
+  currentPeriodEnd,
+  decidePayment,
+  membershipPeriodEnd,
+  paidAt,
+  parseMembershipPayment,
+  autoRenews,
+  type MembershipPayment,
+} from "./membership";
+
+/** Why a payment is on the admin review list (payments.review_reason). */
+export type ReviewReason = "unmapped_rate" | "unmatched" | "refunded" | "dispute_lost" | "deleted";
+
+/** A member found by email (members_with_email). */
+export interface MemberRecord {
+  id: string;
+  /** profiles.expires_at exactly as the database sent it: it goes back for the compare-and-set. */
+  expiresAt: string | null;
+}
+
+/** What apply_zeffy_payment records and changes. */
+export interface ApplyPayment {
+  zeffyPaymentId: string;
+  profileId: string;
+  /** The member's expires_at that periodEnd was worked out from. */
+  expiresAtWas: string | null;
+  periodEnd: Date;
+  level: MembershipLevel;
+  autoRenew: boolean;
+  amountCents: number;
+  currency: string;
+  paidAt: Date;
+  firstName: string | null;
+  lastName: string | null;
+  details: MembershipPayment;
+  /** The administrator processing a flagged payment again, or null. */
+  reviewedBy: string | null;
+}
+
+export interface ApplyResult {
+  outcome: "applied" | "already_applied" | "stale";
+  /** payments.id. */
+  paymentId: string | null;
+  /** The member's expires_at afterwards, as the database sent it. */
+  expiresAt: string | null;
+  welcomeDue: boolean;
+}
+
+/** What flag_zeffy_payment records. */
+export interface FlagPayment {
+  zeffyPaymentId: string;
+  reason: Exclude<ReviewReason, "deleted">;
+  profileId: string | null;
+  level: MembershipLevel | null;
+  amountCents: number;
+  currency: string;
+  paidAt: Date;
+  details: MembershipPayment;
+}
+
+/** The payments' side of the database. lib/zeffy/payment-store.ts keeps it in Supabase. */
+export interface PaymentStore {
+  /** The level the mapping gives this campaign and rate, or null when it isn't mapped. */
+  levelFor(campaignId: string, rateId: string): Promise<MembershipLevel | null>;
+  /** The members whose profile has this email, whatever its case. */
+  membersWithEmail(email: string): Promise<MemberRecord[]>;
+  /** Makes the account and profile of a new member; null when the email already has one. */
+  createMember(email: string): Promise<string | null>;
+  apply(payment: ApplyPayment): Promise<ApplyResult>;
+  flag(payment: FlagPayment): Promise<"flagged" | "already_flagged" | "already_applied">;
+  /** Flags a recorded payment as deleted in Zeffy; false when the site never recorded it. */
+  flagDeleted(zeffyPaymentId: string): Promise<boolean>;
+  /** Records that the payment's welcome email went out. */
+  welcomeSent(paymentId: string, at: Date): Promise<void>;
+}
+
+/** What the welcome email needs (emails/welcome.tsx). */
+export interface WelcomeEmail {
+  /** Zeffy's id for the payment: the email's idempotency key. */
+  zeffyPaymentId: string;
+  email: string;
+  firstName: string | null;
+  level: MembershipLevel;
+  /** profiles.expires_at. */
+  expiresAt: string;
+  autoRenew: boolean;
+}
+
+/** Sends the welcome email; throws if it wasn't sent. lib/zeffy/welcome.ts makes one. */
+export type SendWelcome = (email: WelcomeEmail) => Promise<void>;
+
+export interface PaymentDeps {
+  store: PaymentStore;
+  sendWelcome: SendWelcome;
+  /** The current time in milliseconds. Defaults to Date.now. */
+  clock?: () => number;
+}
+
+export interface RecordOptions {
+  /** The administrator processing a flagged payment again (Part 3's review list). */
+  reviewedBy?: string | null;
+  /** Called with each member whose profile the payment changed, for the MailerLite sync. */
+  onChange?: (profileId: string) => void;
+}
+
+export type PaymentResult =
+  | { outcome: "ignored"; why: string }
+  | { outcome: "flagged" | "already_flagged"; reason: ReviewReason; profileId: string | null }
+  | {
+      outcome: "applied" | "already_applied";
+      profileId: string;
+      expiresAt: string | null;
+      /** A new account was made for the buyer. */
+      created: boolean;
+      welcomeSent: boolean;
+    };
+
+/** How many times a payment is worked out again when the member's expiry keeps changing. */
+const MAX_TRIES = 4;
+
+const nameOrNull = (name: string | null) => {
+  const trimmed = name?.trim() ?? "";
+  return trimmed === "" ? null : trimmed;
+};
+
+/**
+ * Applies a Zeffy payment to the member it's for, or puts it on the admin review list, or ignores
+ * it (not a membership payment, or not paid). Safe to call any number of times for one payment.
+ * Throws when the database or the welcome email fails, so the caller tries again later; a payment
+ * applied before the failure stays applied, and only its welcome email is still due.
+ */
+export async function recordMembershipPayment(
+  payment: MembershipPayment,
+  deps: PaymentDeps,
+  options: RecordOptions = {},
+): Promise<PaymentResult> {
+  const { store, clock = Date.now } = deps;
+  const decision = decidePayment(payment);
+  if (decision.action === "ignore") return { outcome: "ignored", why: decision.why };
+
+  const recorded = {
+    zeffyPaymentId: payment.id,
+    amountCents: payment.amount,
+    currency: payment.currency.toLowerCase(),
+    paidAt: paidAt(payment),
+    details: payment,
+  };
+  const flag = async (
+    reason: FlagPayment["reason"],
+    profileId: string | null,
+    level: MembershipLevel | null,
+  ): Promise<PaymentResult> => {
+    const outcome = await store.flag({ ...recorded, reason, profileId, level });
+    // A payment applied before isn't flagged unmapped or unmatched later: it stays as it is.
+    if (outcome === "already_applied") return { outcome: "ignored", why: "applied before" };
+    return { outcome, reason, profileId };
+  };
+  /** The one member with this email, for the review list, or null. */
+  const onlyMember = async (email: string | null | undefined) => {
+    const address = email?.trim();
+    if (!address) return null;
+    const members = await store.membersWithEmail(address);
+    return members.length === 1 ? members[0].id : null;
+  };
+
+  if (decision.action === "flag") {
+    const item = payment.items.find((each) => each.type === "ticket" && each.rate_id);
+    const level =
+      item?.rate_id && decision.reason !== "unmatched"
+        ? await store.levelFor(payment.campaign_id, item.rate_id)
+        : null;
+    return flag(decision.reason, await onlyMember(payment.buyer.email), level);
+  }
+
+  const level = await store.levelFor(decision.campaignId, decision.rateId);
+  if (level === null) return flag("unmapped_rate", await onlyMember(decision.email), null);
+
+  let created = false;
+  for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
+    let members = await store.membersWithEmail(decision.email);
+    if (members.length === 0) {
+      // null: someone else made the account in the meantime (the reconciliation, say).
+      if ((await store.createMember(decision.email)) !== null) created = true;
+      members = await store.membersWithEmail(decision.email);
+    }
+    if (members.length !== 1) return flag("unmatched", null, level);
+
+    const member = members[0];
+    const result = await store.apply({
+      ...recorded,
+      profileId: member.id,
+      expiresAtWas: member.expiresAt,
+      periodEnd: membershipPeriodEnd({
+        expiresAt: member.expiresAt === null ? null : new Date(member.expiresAt),
+        paidAt: recorded.paidAt,
+        currentPeriodEnd: currentPeriodEnd(payment),
+      }),
+      level,
+      autoRenew: autoRenews(payment),
+      firstName: nameOrNull(payment.buyer.first_name),
+      lastName: nameOrNull(payment.buyer.last_name),
+      reviewedBy: options.reviewedBy ?? null,
+    });
+    if (result.outcome === "stale") continue;
+
+    options.onChange?.(member.id);
+    let welcomeSent = false;
+    if (result.welcomeDue && result.paymentId !== null && result.expiresAt !== null) {
+      await deps.sendWelcome({
+        zeffyPaymentId: payment.id,
+        email: decision.email,
+        firstName: nameOrNull(payment.buyer.first_name),
+        level,
+        expiresAt: result.expiresAt,
+        autoRenew: autoRenews(payment),
+      });
+      await store.welcomeSent(result.paymentId, new Date(clock()));
+      welcomeSent = true;
+    }
+    return {
+      outcome: result.outcome,
+      profileId: member.id,
+      expiresAt: result.expiresAt,
+      created,
+      welcomeSent,
+    };
+  }
+  throw new Error(`The member's expiry kept changing while payment ${payment.id} was applied`);
+}
+
+// --- Webhook events -------------------------------------------------------------------------------
+
+/** A webhook event as the store keeps it (zeffy_events). */
+export interface StoredEvent {
+  id: string;
+  type: string;
+  /** The event as Zeffy sent it: { id, type, version, dispatchedAt, data }. */
+  payload: unknown;
+  /** How many runs have taken it, this one included. */
+  attempts: number;
+}
+
+/** The webhook's store (zeffy_events). lib/zeffy/payment-store.ts keeps it in Supabase. */
+export interface ZeffyEventStore {
+  /** Stores an event by its id; false when it was stored before (a retry). */
+  save(event: { id: string; type: string; payload: unknown }): Promise<boolean>;
+  /** Takes up to `limit` events that haven't been processed, for `leaseSeconds`. */
+  claim(limit: number, leaseSeconds: number, maxAttempts: number): Promise<StoredEvent[]>;
+  /**
+   * Records how processing went: done (no error, or an error not worth retrying), or failed and to
+   * be tried again (`retry`).
+   */
+  finish(id: string, result: { error?: string; retry?: boolean }): Promise<void>;
+}
+
+/** Reads a payment from Zeffy, unchecked: the client's getPaymentRecord (lib/zeffy/client.ts). */
+export interface PaymentSource {
+  getPaymentRecord(id: string): Promise<unknown>;
+}
+
+export interface EventDeps extends PaymentDeps {
+  events: ZeffyEventStore;
+  /** For the events that carry only a payment's id; null while ZEFFY_API_KEY isn't set. */
+  zeffy: PaymentSource | null;
+}
+
+/** An event that will never process: retrying it would fail the same way. */
+export class UnprocessableEventError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnprocessableEventError";
+  }
+}
+
+/** A run takes an event for this long; one that stops halfway lets it go to the next run after. */
+export const EVENT_LEASE_SECONDS = 120;
+/** Zeffy retries a delivery up to 12 times; a stored event gets as many tries. */
+export const MAX_EVENT_ATTEMPTS = 12;
+
+/** Payment events with the full payment, and those with its id only (re-fetched). */
+const FULL_PAYMENT_EVENTS = new Set(["payment.completed", "payment.created"]);
+const PAYMENT_REFERENCE_EVENTS = new Set(["payment.updated", "payment.deleted"]);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function readPayment(value: unknown, eventId: string): MembershipPayment {
+  const parsed = parseMembershipPayment(value);
+  if (!parsed.ok) {
+    throw new UnprocessableEventError(
+      `Zeffy event ${eventId} has a payment that can't be read (${parsed.problem})`,
+    );
+  }
+  return parsed.payment;
+}
+
+/** Processes one stored webhook event. Throws when it should be tried again later. */
+export async function processZeffyEvent(
+  event: StoredEvent,
+  deps: EventDeps,
+  options: RecordOptions = {},
+): Promise<PaymentResult | { outcome: "deleted"; recorded: boolean }> {
+  const data = isRecord(event.payload) ? event.payload.data : undefined;
+
+  if (FULL_PAYMENT_EVENTS.has(event.type)) {
+    return recordMembershipPayment(readPayment(data, event.id), deps, options);
+  }
+
+  if (PAYMENT_REFERENCE_EVENTS.has(event.type)) {
+    const id = isRecord(data) && typeof data.id === "string" && data.id !== "" ? data.id : null;
+    if (id === null) {
+      throw new UnprocessableEventError(`Zeffy event ${event.id} names no payment`);
+    }
+    if (deps.zeffy === null) {
+      // Kept for a later run: the event waits until the key is set (or its tries run out).
+      throw new Error(
+        `Zeffy event ${event.id} needs payment ${id} from Zeffy, and ZEFFY_API_KEY isn't set`,
+      );
+    }
+    const record = await deps.zeffy.getPaymentRecord(id);
+    if (record === null) {
+      // Zeffy deletes only payments recorded by hand or imported. If the site recorded it, it goes
+      // to the review list; access isn't removed automatically.
+      return { outcome: "deleted", recorded: await deps.store.flagDeleted(id) };
+    }
+    return recordMembershipPayment(readPayment(record, event.id), deps, options);
+  }
+
+  // contact.* and anything Zeffy adds later: nothing for memberships.
+  return { outcome: "ignored", why: `a ${event.type} event` };
+}
+
+export interface EventRunSummary {
+  processed: number;
+  failed: number;
+  /** The members whose profile changed, for the MailerLite sync. */
+  changedProfiles: string[];
+  /** What went wrong, for the logs: event, payment and profile ids, never addresses. */
+  errors: string[];
+}
+
+const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Processes the stored webhook events that haven't been processed, oldest first: up to `limit` of
+ * them, starting none after `deadline` (milliseconds since 1970). Never throws.
+ */
+export async function processZeffyEvents(
+  deps: EventDeps,
+  { limit, deadline = Number.POSITIVE_INFINITY }: { limit: number; deadline?: number },
+): Promise<EventRunSummary> {
+  const { clock = Date.now } = deps;
+  const summary: EventRunSummary = { processed: 0, failed: 0, changedProfiles: [], errors: [] };
+  const changed = new Set<string>();
+
+  let events: StoredEvent[];
+  try {
+    events = await deps.events.claim(limit, EVENT_LEASE_SECONDS, MAX_EVENT_ATTEMPTS);
+  } catch (error) {
+    summary.errors.push(`Taking the stored Zeffy events failed: ${describeError(error)}`);
+    return summary;
+  }
+
+  for (const event of events) {
+    // The rest keep their lease until it runs out, then the next run takes them.
+    if (clock() > deadline) break;
+    try {
+      await processZeffyEvent(event, deps, { onChange: (id) => changed.add(id) });
+      await deps.events.finish(event.id, {});
+      summary.processed += 1;
+    } catch (error) {
+      summary.failed += 1;
+      const message = describeError(error);
+      summary.errors.push(`Zeffy event ${event.id} (${event.type}): ${message}`);
+      try {
+        await deps.events.finish(event.id, {
+          error: message,
+          retry: !(error instanceof UnprocessableEventError),
+        });
+      } catch (finishError) {
+        summary.errors.push(
+          `Recording the failure of Zeffy event ${event.id} failed: ${describeError(finishError)}`,
+        );
+      }
+    }
+  }
+  summary.changedProfiles = [...changed];
+  return summary;
+}

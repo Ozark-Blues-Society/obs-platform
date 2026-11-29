@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { defineConfig, devices } from "@playwright/test";
 import { FAKE_API_KEY } from "./lib/mailerlite/fake-api";
+import { ZEFFY_TEST_WEBHOOK_SECRET } from "./lib/zeffy/webhook-fixtures";
 
 const PORT = Number(process.env.E2E_PORT ?? 3000);
 const baseURL = `http://localhost:${PORT}`;
@@ -62,6 +63,11 @@ const EMAIL_ENV = {
   ...(SECRET_KEY ? { SUPABASE_SECRET_KEY: SECRET_KEY } : {}),
 };
 
+// The Zeffy webhook (backlog M-5) takes events signed with a made-up secret, the one the tests sign
+// their fixtures with: Zeffy has no test mode, and its real secret never goes on the factory server
+// or in CI (decision 0007). A server-only value, read at request time, so CI's build doesn't need it.
+const ZEFFY_ENV = { ZEFFY_WEBHOOK_SECRET: ZEFFY_TEST_WEBHOOK_SECRET };
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -104,7 +110,13 @@ export default defineConfig({
       timeout: 120_000,
       // SITE_URL: the site's own address, which links in the monthly newsletter and the emails
       // start with. CI has no .env.local to set it.
-      env: { ...SANITY_STAND_IN_ENV, ...MAILERLITE_ENV, ...EMAIL_ENV, SITE_URL: baseURL },
+      env: {
+        ...SANITY_STAND_IN_ENV,
+        ...MAILERLITE_ENV,
+        ...EMAIL_ENV,
+        ...ZEFFY_ENV,
+        SITE_URL: baseURL,
+      },
     },
   ],
 });

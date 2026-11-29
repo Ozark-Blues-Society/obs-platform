@@ -17,7 +17,7 @@
 // - Any other failure is a ZeffyError carrying Zeffy's status, type, code and param. Writes fail
 //   with 403 organization_not_verified until the Society finishes Zeffy's Stripe verification.
 import "server-only";
-import type { z } from "zod";
+import { z } from "zod";
 import { serverEnv } from "@/lib/env/server";
 import {
   campaignSchema,
@@ -199,6 +199,12 @@ export interface ZeffyClient {
   listPayments(filters?: PaymentFilters, options?: ListOptions): Promise<ZeffyPayment[]>;
   /** The payment, or null when Zeffy has none with this id (deleted, for one). */
   getPayment(id: string): Promise<ZeffyPayment | null>;
+  /**
+   * The payment as Zeffy sent it, unchecked, or null when Zeffy has none with this id. For callers
+   * that read only some fields, leniently (M-5's membership rules, lib/zeffy/membership.ts), so a
+   * value outside the snapshot elsewhere in the payment doesn't stop them.
+   */
+  getPaymentRecord(id: string): Promise<unknown>;
   /**
    * Records a payment made outside Zeffy, such as a check or cash for a membership (A-1): on the
    * membership form, one ticket of the level's rate. Zeffy finds or creates the contact by email.
@@ -395,6 +401,10 @@ export function createZeffyClient(options: ZeffyClientOptions): ZeffyClient {
 
     async getPayment(id) {
       return getOne("get a payment", idPath("payments", id), paymentSchema);
+    },
+
+    async getPaymentRecord(id) {
+      return getOne("get a payment", idPath("payments", id), z.unknown());
     },
 
     async createOfflinePayment(payment) {
