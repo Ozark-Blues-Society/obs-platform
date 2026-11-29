@@ -145,13 +145,30 @@ describe("UpcomingEventsBlock and SponsorStripBlock", () => {
     const { container, rerender } = render(
       <SponsorStripBlock
         heading="With our sponsors"
-        sponsors={[{ name: "Hilltop Guitar Works" }]}
+        sponsors={[{ id: "sp-1", name: "Hilltop Guitar Works" }]}
       />,
     );
     expect(screen.getByRole("listitem")).toHaveTextContent("Hilltop Guitar Works");
 
     rerender(<SponsorStripBlock heading="With our sponsors" sponsors={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("lists two sponsors who share a name", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <SponsorStripBlock
+        heading="With our sponsors"
+        sponsors={[
+          { id: "sp-1", name: "Hilltop Guitar Works" },
+          { id: "sp-2", name: "Hilltop Guitar Works" },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    // React warns about two children with the same key.
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
 

@@ -460,9 +460,13 @@ the command, not the token.
     page's query. Sponsor logos: `listCurrentSponsors` (`sanity/content/sponsors.ts`; sponsors
     are public) gives the editor's picks or every current sponsor, never one past its last day
     (`endsAt`, a Central Time date), cached per day like the menus, and
-    `components/blocks/current-sponsors.tsx` draws them. Upcoming events wait for P-2's events
-    loader, the venue directory for M-9's and the volunteer form for P-5. Until then they show
-    nothing.
+    `components/blocks/current-sponsors.tsx` draws them with the Sponsors page's `sponsorLogo()`.
+    Upcoming events: `components/blocks/upcoming-events.tsx` asks the events calendar's
+    `loadUpcomingEvents` (`lib/events/load.ts`, P-2) for the next ones, each event once at its
+    next date like the calendar's Coming up, and draws them with `eventCardProps`, so a viewer who
+    may not see a members-only event gets "Location visible to members" instead of its venue. The
+    venue directory is M-9's (see below). The volunteer form waits for P-5 and shows nothing
+    until then.
   - `[slug]` matches every address without a page of its own, so ESLint's
     `@next/next/no-html-link-for-pages` now flags any `<a href="/…">` written as a literal. Use
     `next/link`, or pass the address as an expression where a plain `<a>` is deliberate, as

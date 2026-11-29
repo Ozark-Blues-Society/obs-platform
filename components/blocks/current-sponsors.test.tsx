@@ -41,8 +41,9 @@ describe("CurrentSponsors", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Presented with our sponsors" }),
     ).toBeInTheDocument();
+    // As on the Sponsors page: a wide logo shrinks to fit a phone and keeps its shape.
     const logo = screen.getByRole("img", { name: "Riverbend Brewing Co. logo" });
-    expect(logo).toHaveClass("h-10");
+    expect(logo).toHaveClass("h-10", "w-auto", "max-w-full", "object-contain");
     expect(screen.getByRole("link", { name: "Riverbend Brewing Co. logo" })).toHaveAttribute(
       "href",
       "https://riverbend.example.com/",
