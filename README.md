@@ -1221,6 +1221,53 @@ payments become memberships (M-5).
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).
 
+### Joining and renewing
+
+`/join` (`app/(site)/join/page.tsx`, backlog M-4) is the Membership Benefits & Join page. Members
+join and renew the same way (decision 0002): My Account's Join and Renew buttons and the renewal
+emails come here.
+
+- **Levels and prices.** `lib/members/levels.ts` has each level's yearly price and who it's for
+  (board decisions §1). Prices aren't in Sanity. The Society charges them on its Zeffy form, so a
+  price changes there first, then in that file. The Zeffy fixtures take their prices from it.
+- **Benefits.** They come from Site settings' benefits table (`siteSettings.membershipBenefits`),
+  read by `sanity/content/join-page.ts`. Each card after the first says "Everything in Individual,
+  plus" (or Band, or Business) when it has all of that level's benefits, and lists only the new ones
+  (`lib/join/benefits.ts`). Until Site settings exists, or without a Sanity project, the board's
+  table shows.
+- **Linked, not embedded.** Zeffy can't preselect a level from a link or an embed: its only
+  documented link parameter is UTM tracking, which ticketing forms ignore. So every Join button is
+  a link to the same form, and each card names the option to choose there ("On Zeffy's form, choose
+  Band"). The link reads "Join as Band (opens Zeffy)" to screen readers. Zeffy documents no event
+  for a finished payment inside its embed, and its thank-you redirect loads inside the frame. A
+  same-tab link plus the form's own redirect gives the payer Zeffy's whole page and brings them
+  back to the site.
+- **Where the form's address is set.** In the Studio, in **Site settings → Membership → Zeffy
+  membership form** (`membershipFormUrl`). That way it changes without a code change.
+  `lib/join/zeffy-form.ts` accepts only a Zeffy form's address (the Studio checks it with the same
+  rule) and rebuilds the link from its parts. Until it's set, the page shows a marked placeholder
+  instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy
+  account before launch (decision 0020, Q-20261129-222701-863), never an agent. It has one yearly
+  rate per level, named like the levels, and its "custom thank-you page" set to
+  `<site>/join/thanks`. Its address then goes into the development dataset's Site settings.
+- **Sign in first.** The payment webhook (M-5) matches a payment to a member by the email given on
+  Zeffy's form. So the page asks visitors to sign in first and pay with the same email. A signed-in
+  member sees the address to pay with and where their membership stands (`findMyMembership()` in
+  `lib/account/my-account.ts`).
+- **The thank-you page.** `/join/thanks`, which Zeffy's redirect opens. For a signed-in member it
+  asks `GET /api/membership/status` every 3 seconds for about a minute
+  (`components/join/membership-check.tsx`, rules in `lib/join/thanks.ts`). That route answers the
+  caller's own level and end date, read from the session under row level security; visitors get a
+  401, and nothing is cached. The page shows the membership once the webhook has recorded the
+  payment, meaning it's active and its level or end date has changed. It compares with the
+  membership as the Join page found it, kept in the tab's `sessionStorage` for 3 hours, so a payment
+  recorded before Zeffy brought the member back shows at once. After the minute, and for visitors at
+  once, it says "We'll email you as soon as it's confirmed." Every change is announced in one
+  `role="status"` region.
+- **Tests.** `e2e/join.spec.ts` keeps Zeffy offline: every request leaving the machine is refused,
+  and the form's made-up address gets a stand-in page. It records payments the way M-5 will, by
+  writing the profile with the service role. The timeout runs on Playwright's fake clock.
+
 ## Scripts
 
 | Command                  | What it does                                                       |

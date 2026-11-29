@@ -566,6 +566,23 @@ describe("Studio validation", () => {
     ]);
   });
 
+  it("accepts only a Zeffy form's address for the membership form", async () => {
+    const settings = (membershipFormUrl: string) => ({
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      membershipFormUrl,
+    });
+    expect(await errors(settings("https://www.zeffy.com/en-US/ticketing/become-a-member"))).toEqual(
+      [],
+    );
+    expect(await errors(settings("https://example.com/join"))).toEqual([
+      expect.stringMatching(/^membershipFormUrl: Paste the form's address from its Share button/),
+    ]);
+    expect(await errors(settings("http://www.zeffy.com/en-US/ticketing/become-a-member"))).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^membershipFormUrl: /)]),
+    );
+  });
+
   it("starts Site settings with the board's benefits table", async () => {
     expect(BOARD_BENEFITS).toHaveLength(11);
     expect(BOARD_BENEFITS.find((row) => row._key === "sponsor-discount")).toMatchObject({

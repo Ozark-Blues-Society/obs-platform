@@ -5,6 +5,7 @@ const MEMBER_ID = "00000000-0000-4000-8100-000000000036";
 
 // A stand-in for Supabase: the session (getClaims) and the caller's profile row.
 const db = vi.hoisted(() => ({
+  configured: true,
   signedIn: true,
   profile: null as object | null,
   error: null as { code: string; message: string } | null,
@@ -15,6 +16,11 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   },
+}));
+
+vi.mock("@/lib/supabase/config", () => ({
+  readSupabaseConfig: () =>
+    db.configured ? { url: "http://127.0.0.1:54321", publishableKey: "sb_publishable_x" } : null,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -43,10 +49,10 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { getMyAccount } = await import("./my-account");
+const { findMyMembership, getMyAccount } = await import("./my-account");
 
 beforeEach(() => {
-  Object.assign(db, { signedIn: true, profile: null, error: null, calls: [] });
+  Object.assign(db, { configured: true, signedIn: true, profile: null, error: null, calls: [] });
 });
 
 describe("getMyAccount", () => {
@@ -125,6 +131,55 @@ describe("getMyAccount", () => {
   it("throws when the profile can't be read", async () => {
     db.error = { code: "08006", message: "connection failure" };
     await expect(getMyAccount()).rejects.toThrow(
+      "Reading the member's profile failed: 08006 connection failure",
+    );
+  });
+});
+
+describe("findMyMembership", () => {
+  it("reads the signed-in member's own address and membership, and nothing else", async () => {
+    db.profile = {
+      email: "curtis.bell@example.com",
+      level: "band",
+      expires_at: "2027-05-06T17:00:00+00:00",
+      auto_renew: true,
+    };
+    expect(await findMyMembership()).toEqual({
+      memberId: MEMBER_ID,
+      email: "curtis.bell@example.com",
+      level: "band",
+      expiresAt: "2027-05-06T17:00:00+00:00",
+      autoRenew: true,
+    });
+    expect(db.calls).toEqual([
+      ["from", "profiles"],
+      ["select", "email, level, expires_at, auto_renew"],
+      ["eq", "id", MEMBER_ID],
+    ]);
+  });
+
+  it("has no membership before the first payment, or without a profile row", async () => {
+    expect(await findMyMembership()).toEqual({
+      memberId: MEMBER_ID,
+      email: "curtis.bell@example.com",
+      level: null,
+      expiresAt: null,
+      autoRenew: false,
+    });
+  });
+
+  it("is null for a visitor, and without Supabase, and sends nobody to sign in", async () => {
+    db.signedIn = false;
+    expect(await findMyMembership()).toBeNull();
+    db.configured = false;
+    db.signedIn = true;
+    expect(await findMyMembership()).toBeNull();
+    expect(db.calls).toEqual([]);
+  });
+
+  it("throws when the profile can't be read", async () => {
+    db.error = { code: "08006", message: "connection failure" };
+    await expect(findMyMembership()).rejects.toThrow(
       "Reading the member's profile failed: 08006 connection failure",
     );
   });
