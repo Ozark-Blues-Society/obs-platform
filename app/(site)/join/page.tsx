@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { LevelCards } from "@/components/join/level-cards";
 import { SignedInNote, SignInFirst } from "@/components/join/sign-in-first";
@@ -50,6 +51,7 @@ async function YourMembership() {
   try {
     membership = await findMyMembership();
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Reading the member's profile for the Join page failed:", error);
     membership = null;
   }

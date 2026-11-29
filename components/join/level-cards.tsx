@@ -83,9 +83,10 @@ function LevelCard({
 }) {
   return (
     <Card as="li" className="flex flex-col p-5.5">
-      <h3 className="text-eyebrow text-accent-dark uppercase">{title}</h3>
+      {/* The concept's eyebrow: the level's name in small sans-serif capitals. */}
+      <h3 className="font-sans text-eyebrow text-accent-dark uppercase">{title}</h3>
       <p className="mt-2 font-serif text-[2.375rem] leading-none">
-        {formatDues(price)}
+        <span>{formatDues(price)}</span>
         <span aria-hidden="true" className="font-sans text-small text-muted">
           /year
         </span>
@@ -110,8 +111,7 @@ function LevelCard({
       {form && (
         <div className="mt-auto pt-5">
           <a href={form.url} className={buttonClasses({ variant: "dark", size: "sm" })}>
-            Join as {title}
-            <span className="sr-only"> (opens Zeffy)</span>
+            Join as {title} <span className="sr-only">(opens Zeffy)</span>
           </a>
           <p className="mt-2 text-small text-muted">On Zeffy&rsquo;s form, choose {title}.</p>
         </div>

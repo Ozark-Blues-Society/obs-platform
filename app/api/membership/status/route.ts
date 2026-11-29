@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import type { MembershipStatus } from "@/lib/join/thanks";
 import { getViewer } from "@/lib/members/viewer";
@@ -16,6 +17,7 @@ export async function GET(): Promise<Response> {
   try {
     viewer = await getViewer();
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Reading the member's membership status failed:", error);
     return Response.json(
       { error: "Your membership can't be checked right now." },

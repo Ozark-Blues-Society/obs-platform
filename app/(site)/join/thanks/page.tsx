@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { EmailFallback, MembershipCheck } from "@/components/join/membership-check";
 import { PageHeader } from "@/components/layout/page-header";
@@ -39,6 +40,7 @@ async function PaymentStatus() {
   try {
     viewer = await getViewer();
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Reading the member's profile for the thank-you page failed:", error);
     return (
       <div className="mt-6">

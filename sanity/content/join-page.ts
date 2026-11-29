@@ -11,6 +11,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
 import { defineQuery, stegaClean } from "next-sanity";
 import { zeffyForm, type ZeffyForm } from "@/lib/join/zeffy-form";
 import type { BenefitRow } from "@/lib/join/benefits";
@@ -97,5 +98,8 @@ export async function getJoinPageSettings({
  * it inside a <Suspense> boundary.
  */
 export async function loadJoinPageSettings(): Promise<JoinPageSettings> {
+  // At request time, from the cache: a page prerendered at build time would keep whatever the
+  // build could read (nothing, in CI) until the entry expired.
+  await connection();
   return getJoinPageSettings(await getDynamicFetchOptions());
 }
