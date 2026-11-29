@@ -54,6 +54,20 @@ describe("syncMembersToMailerLite", () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
+  it("talks to the end-to-end tests' stand-in when they set one, never to MailerLite", async () => {
+    vi.stubEnv("MAILERLITE_API_KEY", "test-api-key");
+    vi.stubEnv("MAILERLITE_API_URL_STAND_IN", "http://127.0.0.1:3999");
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
+    vi.stubGlobal("fetch", fetch);
+
+    await syncMembersToMailerLite(["profile-ada"]);
+    const [options] = sync.syncMailerLite.mock.calls[0];
+    await options.client.listGroups();
+
+    expect(new URL(String(fetch.mock.calls[0][0])).origin).toBe("http://127.0.0.1:3999");
+    vi.unstubAllGlobals();
+  });
+
   it("logs what failed, and never throws", async () => {
     vi.stubEnv("MAILERLITE_API_KEY", "test-api-key");
     const failed = {
