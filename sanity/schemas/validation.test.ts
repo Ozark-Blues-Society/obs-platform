@@ -16,6 +16,7 @@ import {
   videoProvider,
   videoUrlRule,
   visibilityLevelsRule,
+  zeffyFormRule,
 } from "./validation";
 
 /** The parts of Sanity's validation context the rules read. */
@@ -238,6 +239,24 @@ describe("table rules", () => {
     const directory = context({ parent: { source: "directory" } }).ctx;
     expect(tableColumnsRule(undefined, directory)).toBe(true);
     expect(tableRowsRule(undefined, directory)).toBe(true);
+  });
+});
+
+describe("zeffyFormRule", () => {
+  it("accepts an empty field and a Zeffy form's address", () => {
+    expect(zeffyFormRule(undefined)).toBe(true);
+    expect(zeffyFormRule("https://www.zeffy.com/en-US/ticketing/become-a-member")).toBe(true);
+    expect(zeffyFormRule("https://www.zeffy.com/embed/ticketing/become-a-member")).toBe(true);
+  });
+
+  it("asks for the form's Share address for anything else", () => {
+    for (const link of [
+      "https://www.zeffy.com/login",
+      "https://example.com/en-US/ticketing/become-a-member",
+      "http://www.zeffy.com/en-US/ticketing/become-a-member",
+    ]) {
+      expect(zeffyFormRule(link), link).toMatch(/^Paste the form's address from its Share button/);
+    }
   });
 });
 

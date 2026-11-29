@@ -1,6 +1,7 @@
 // Custom validation rules for the Content Studio. Each returns true when the value is fine, or a
 // message for the editor that says what to change. Unit tests: validation.test.ts.
 import { getPublishedId, type SlugValue, type ValidationContext } from "sanity";
+import { zeffyForm } from "@/lib/join/zeffy-form";
 import { isFileId } from "@/lib/members/files";
 import { videoEmbed, type VideoProvider } from "@/lib/pages/video";
 import { dateInSocietyTimeZone } from "@/lib/society-time";
@@ -149,6 +150,12 @@ export function videoProvider(link: string): VideoProvider | null {
 export function videoUrlRule(link: string | undefined): RuleResult {
   if (!link || videoProvider(link)) return true;
   return "Paste the link to a YouTube or Vimeo video, or a Bandcamp player link that starts with https://bandcamp.com/EmbeddedPlayer/.";
+}
+
+/** The Society's membership form on Zeffy (Site settings), as the Join page can link to it. */
+export function zeffyFormRule(link: string | undefined): RuleResult {
+  if (!link || zeffyForm(link)) return true;
+  return "Paste the form's address from its Share button in Zeffy. It looks like https://www.zeffy.com/en-US/ticketing/your-form-name.";
 }
 
 /** A featured sponsor needs the spotlight text it shows. */

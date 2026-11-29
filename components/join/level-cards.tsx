@@ -1,0 +1,121 @@
+import { buttonClasses } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Tag } from "@/components/ui/tag";
+import type { LevelBenefits } from "@/lib/join/benefits";
+import type { ZeffyForm } from "@/lib/join/zeffy-form";
+import { cx } from "@/lib/cx";
+import { formatDues, LEVEL_DUES } from "@/lib/members/levels";
+import { levelTitle } from "@/lib/members/membership";
+import type { MembershipLevel } from "@/sanity/schemas/options";
+
+/**
+ * The membership levels on the Join page (backlog M-4): each level's yearly price, who it's for,
+ * its benefits, and a Join button to the Society's membership form on Zeffy (decision 0007).
+ *
+ * The Join buttons are links. Zeffy can't preselect a level from a link or an embed, so each card
+ * names the option to choose on the form. Without a form address in Site settings the cards have
+ * no buttons, and a marked placeholder says joining online opens soon.
+ */
+export function LevelCards({
+  benefits,
+  form,
+  unavailable,
+}: {
+  benefits: Record<MembershipLevel, LevelBenefits>;
+  /** The membership form: none until an editor adds its address in Site settings. */
+  form?: ZeffyForm;
+  /** Site settings couldn't be loaded, so the benefits and the form are missing for now. */
+  unavailable?: boolean;
+}) {
+  return (
+    <>
+      {unavailable ? (
+        <p
+          role="alert"
+          className="mt-5 max-w-prose rounded-lg border border-danger bg-danger-soft p-4"
+        >
+          The benefits and the Join buttons can&rsquo;t be shown right now. Please try again in a
+          few minutes.
+        </p>
+      ) : form ? (
+        <p className="mt-2 max-w-prose">
+          Press Join on the level you want. It opens the Society&rsquo;s membership form on Zeffy,
+          the service that takes our payments. Choose the same level on the form, and pay. On the
+          form you can choose whether your membership renews by itself each year.
+        </p>
+      ) : (
+        <div className="mt-5 max-w-prose rounded-card border-2 border-dashed border-line-strong p-5">
+          <Tag tone="accent">Placeholder</Tag>
+          <p className="mt-2">
+            Online joining opens soon. The Join buttons appear here once the Society&rsquo;s
+            membership form is ready.
+          </p>
+        </div>
+      )}
+      <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {LEVEL_DUES.map((dues) => (
+          <LevelCard
+            key={dues.level}
+            title={dues.title}
+            price={dues.pricePerYear}
+            forWhom={dues.forWhom}
+            benefits={benefits[dues.level]}
+            form={form}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function LevelCard({
+  title,
+  price,
+  forWhom,
+  benefits,
+  form,
+}: {
+  title: string;
+  price: number;
+  forWhom: string;
+  benefits: LevelBenefits;
+  form?: ZeffyForm;
+}) {
+  return (
+    <Card as="li" className="flex flex-col p-5.5">
+      <h3 className="text-eyebrow text-accent-dark uppercase">{title}</h3>
+      <p className="mt-2 font-serif text-[2.375rem] leading-none">
+        {formatDues(price)}
+        <span aria-hidden="true" className="font-sans text-small text-muted">
+          /year
+        </span>
+        <span className="sr-only"> a year</span>
+      </p>
+      <p className="mt-2 text-sm text-muted">{forWhom}</p>
+      {benefits.includes && (
+        <p className="mt-4 text-sm font-semibold">
+          Everything in {levelTitle(benefits.includes)}
+          {benefits.benefits.length > 0 ? ", plus:" : ""}
+        </p>
+      )}
+      {benefits.benefits.length > 0 && (
+        <ul
+          className={cx(benefits.includes ? "mt-1.5" : "mt-4", "list-disc space-y-1 pl-5 text-sm")}
+        >
+          {benefits.benefits.map((benefit) => (
+            <li key={benefit.key}>{benefit.text}</li>
+          ))}
+        </ul>
+      )}
+      {form && (
+        <div className="mt-auto pt-5">
+          <a href={form.url} className={buttonClasses({ variant: "dark", size: "sm" })}>
+            Join as {title}
+            <span className="sr-only"> (opens Zeffy)</span>
+          </a>
+          <p className="mt-2 text-small text-muted">On Zeffy&rsquo;s form, choose {title}.</p>
+        </div>
+      )}
+    </Card>
+  );
+}
