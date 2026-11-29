@@ -1194,14 +1194,6 @@ payments become memberships (M-5).
 - **The keys.** `ZEFFY_API_KEY` (in Zeffy, **Settings → Integrations**; organization owners only)
   and `ZEFFY_WEBHOOK_SECRET` (the same dialog's webhook signing secret, `whsec_...`) are set by a
   human on Netlify staging and production only ([`docs/HUMAN_GATES.md`](docs/HUMAN_GATES.md)).
-- **The level mapping.** A payment names the rate it bought, not a membership level.
-  `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
-  campaign and rate to a level: administrators read and change it (M-5 adds the screen, and sends a
-  payment whose rate isn't mapped to its review list), the service role reads it, and nobody else
-  sees a row (`supabase/tests/zeffy_level_mappings_test.sql`). The local seed fills it from
-  `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
-  mapping to a stack seeded before it existed:
-  `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
 - **Ticket sales in the Studio** (Z-1). An event's **Zeffy ticket sale** field
   (`sanity/schemas/objects/zeffy-campaign.ts`) holds the Zeffy campaign's id and web address. Its
   input (`sanity/components/zeffy-campaign-input.tsx`) lists the Society's ticketing campaigns from
@@ -1213,6 +1205,14 @@ payments become memberships (M-5).
   title, web address and dates, never the key. Without `ZEFFY_API_KEY` it answers 503
   `not-connected`, and the input says Zeffy isn't connected and lets editors paste the web address.
   The e2e app server runs with `ZEFFY_API_KEY` empty (`playwright.config.ts`).
+- **The level mapping.** A payment names the rate it bought, not a membership level.
+  `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
+  campaign and rate to a level: administrators read and change it (M-5 adds the screen, and sends a
+  payment whose rate isn't mapped to its review list), the service role reads it, and nobody else
+  sees a row (`supabase/tests/zeffy_level_mappings_test.sql`). The local seed fills it from
+  `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
+  mapping to a stack seeded before it existed:
+  `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).
