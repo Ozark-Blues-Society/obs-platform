@@ -22,10 +22,12 @@ const db = vi.hoisted(() => ({
 const refresh = vi.hoisted(() => vi.fn());
 const afterTasks = vi.hoisted(() => [] as (() => unknown)[]);
 const sync = vi.hoisted(() => vi.fn(async () => "off" as const));
+const zeffy = vi.hoisted(() => vi.fn(async () => "off" as const));
 
 vi.mock("next/cache", () => ({ refresh }));
 vi.mock("next/server", () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
 vi.mock("@/lib/mailerlite/on-change", () => ({ syncMembersToMailerLite: sync }));
+vi.mock("@/lib/zeffy/contacts", () => ({ upsertZeffyContact: zeffy }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
@@ -86,12 +88,22 @@ function form(values: Record<string, string>) {
 
 const JORDAN = { firstName: "Jordan", lastName: "Ellis", phone: "(479) 555-0102" };
 
+/** Runs what saveProfile left for after the answer, as Next.js does. */
+async function runAfterTasks() {
+  for (const task of afterTasks) await task();
+}
+
 let consoleError: MockInstance;
 
 beforeEach(() => {
   Object.assign(db, {
     signedIn: true,
-    profile: { first_name: "Jordan", last_name: "Ellis" },
+    profile: {
+      email: "jordan.ellis@example.com",
+      first_name: "Jordan",
+      last_name: "Ellis",
+      phone: "(479) 555-0102",
+    },
     readError: null,
     updated: [{ id: MEMBER_ID }],
     updateError: null,
@@ -100,6 +112,7 @@ beforeEach(() => {
   });
   refresh.mockClear();
   sync.mockClear();
+  zeffy.mockClear();
   afterTasks.length = 0;
   consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -128,7 +141,11 @@ describe("saveProfile", () => {
       values: { firstName: "Jordan", lastName: "Ellis-Hart", phone: "479 555 0102" },
     });
     expect(db.queries).toEqual([
-      { op: "select", columns: "first_name, last_name", filters: { id: MEMBER_ID } },
+      {
+        op: "select",
+        columns: "email, first_name, last_name, phone",
+        filters: { id: MEMBER_ID },
+      },
       {
         op: "update",
         values: { first_name: "Jordan", last_name: "Ellis-Hart", phone: "479 555 0102" },
@@ -156,15 +173,59 @@ describe("saveProfile", () => {
   it("syncs MailerLite after a new name, once the answer has gone", async () => {
     await saveProfile(IDLE, form({ ...JORDAN, lastName: "Ellis-Hart" }));
     expect(sync).not.toHaveBeenCalled();
-    expect(afterTasks).toHaveLength(1);
-    await afterTasks[0]();
-    expect(sync).toHaveBeenCalledWith([MEMBER_ID]);
+    await runAfterTasks();
+    expect(sync).toHaveBeenCalledExactlyOnceWith([MEMBER_ID]);
   });
 
   it("leaves MailerLite alone when only the phone changed", async () => {
     const state = await saveProfile(IDLE, form({ ...JORDAN, phone: "479-555-0199" }));
     expect(state.status).toBe("saved");
+    await runAfterTasks();
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a new first name", { firstName: "Jo" }],
+    ["a new last name", { lastName: "Ellis-Hart" }],
+    ["an emptied last name", { lastName: "" }],
+    ["a new phone", { phone: "479-555-0199" }],
+    ["an emptied phone", { phone: "" }],
+  ])("updates the member's Zeffy contact after %s, once the answer has gone", async (_, change) => {
+    const typed = { ...JORDAN, ...change };
+
+    expect(await saveProfile(IDLE, form(typed))).toMatchObject({ status: "saved" });
+    expect(zeffy).not.toHaveBeenCalled();
+    await runAfterTasks();
+
+    // Keyed by the profile's address; with what was there before, so an emptied field is cleared.
+    expect(zeffy).toHaveBeenCalledExactlyOnceWith(
+      {
+        profileId: MEMBER_ID,
+        email: "jordan.ellis@example.com",
+        firstName: typed.firstName,
+        lastName: typed.lastName || null,
+        phone: typed.phone || null,
+      },
+      { firstName: "Jordan", lastName: "Ellis", phone: "(479) 555-0102" },
+    );
+  });
+
+  it("leaves MailerLite and Zeffy alone when nothing changed, however it was typed", async () => {
+    await saveProfile(IDLE, form(JORDAN));
+    await saveProfile(
+      IDLE,
+      form({ firstName: " Jordan", lastName: "Ellis ", phone: " (479)  555-0102 " }),
+    );
+    expect(db.queries.filter((query) => query.op === "update")).toHaveLength(2);
     expect(afterTasks).toEqual([]);
+  });
+
+  it("leaves Zeffy alone for a profile with no address to find the contact by", async () => {
+    db.profile = { ...db.profile, email: null };
+    await saveProfile(IDLE, form({ ...JORDAN, lastName: "Ellis-Hart" }));
+    await runAfterTasks();
+    expect(sync).toHaveBeenCalledOnce();
+    expect(zeffy).not.toHaveBeenCalled();
   });
 
   it("keeps what was typed and says what's wrong, without saving", async () => {
