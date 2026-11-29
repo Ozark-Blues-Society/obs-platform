@@ -51,16 +51,19 @@ docs/                 specs, decisions, volunteer guide, vendor API snapshots (d
 ```
 profiles      id (auth.users), first_name, last_name, email, phone, level, status (active|expiring|lapsed),
               expires_at, auto_renew, joined_at, notes
-payments      id, profile_id, kind (zeffy|check|cash|import), amount, paid_at, level, period_end,
-              zeffy_payment_id, in_zeffy (check/cash: false until Zeffy accepts it), review_reason,
-              recorded_by
+payments      id, profile_id, kind (zeffy|check|cash|import), amount_cents, currency, paid_at, level,
+              period_end (the expiry it gave: null until applied), zeffy_payment_id (unique),
+              in_zeffy (check/cash: false until Zeffy accepts it), zeffy_details,
+              review_reason (unmapped_rate|unmatched|refunded|dispute_lost|deleted), flagged_at,
+              reviewed_at, reviewed_by, review_outcome, welcome_due, welcome_sent_at, recorded_by
 user_roles    profile_id, role (admin|membership_manager|moderator|editor)
 listings      id, profile_id, category, title, body, price, photo_path, contact_pref,
               status (pending|live|rejected|expired), reject_reason, created_at, approved_at, expires_at
 listing_messages id, listing_id, sender_email_hash, sender_ip_hash, sent_at -- message limits (K-3)
 gated_content id, slug, title, body, levels[]                 -- if decision 0001 picks option B
-zeffy_events  id (Zeffy's event id), type, payload, received_at, processed_at   -- webhook idempotency
-zeffy_rates   campaign_id, rate_id, level                     -- level mapping, administrators edit it
+zeffy_events  id (Zeffy's event id), type, payload, received_at, processed_at, attempts, last_error,
+              lease_until                                     -- webhook idempotency
+zeffy_level_mappings campaign_id, rate_id, level              -- level mapping, administrators edit it
 ```
 
 RLS: a member reads/updates only their own profile (never their own level/status/expires_at). Live
