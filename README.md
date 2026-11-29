@@ -1202,6 +1202,17 @@ payments become memberships (M-5).
   `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
   mapping to a stack seeded before it existed:
   `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
+- **Ticket sales in the Studio** (Z-1). An event's **Zeffy ticket sale** field
+  (`sanity/schemas/objects/zeffy-campaign.ts`) holds the Zeffy campaign's id and web address. Its
+  input (`sanity/components/zeffy-campaign-input.tsx`) lists the Society's ticketing campaigns from
+  `GET /api/zeffy/campaigns` (`app/api/zeffy/campaigns/route.ts`), ten a page. The route answers
+  only editors and administrators, by their website sign-in, which the embedded Studio's requests
+  carry. It leaves out the membership form, archived campaigns and ones without a public page, and
+  keeps Zeffy's list for a minute per server instance (`lib/zeffy/ticket-sales.ts`), asking Zeffy
+  nothing after a 429 until its `Retry-After` has passed. Its answer holds each campaign's id,
+  title, web address and dates, never the key. Without `ZEFFY_API_KEY` it answers 503
+  `not-connected`, and the input says Zeffy isn't connected and lets editors paste the web address.
+  The e2e app server runs with `ZEFFY_API_KEY` empty (`playwright.config.ts`).
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).

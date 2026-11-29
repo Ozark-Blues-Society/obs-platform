@@ -12,6 +12,7 @@ import { link } from "./objects/link";
 import { memberFile } from "./objects/member-file";
 import { richText } from "./objects/rich-text";
 import { visibility } from "./objects/visibility";
+import { zeffyCampaign } from "./objects/zeffy-campaign";
 import { pageBlocks } from "./page-blocks";
 
 // The content model (docs/spec/architecture.md, "Content (Sanity)"). Every field needs a
@@ -35,6 +36,7 @@ export const schemaTypes: SchemaTypeDefinition[] = [
   visibility,
   link,
   memberFile,
+  zeffyCampaign,
   richText,
   ...pageBlocks,
 ];

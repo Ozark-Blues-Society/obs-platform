@@ -19,6 +19,7 @@
 import "server-only";
 import type { z } from "zod";
 import { serverEnv } from "@/lib/env/server";
+import { ZEFFY_ID } from "./ids";
 import {
   campaignSchema,
   contactSchema,
@@ -48,9 +49,6 @@ const DEFAULT_MAX_RETRIES = 3;
 const RETRY_AFTER_WITHOUT_HEADER_S = 60;
 /** A longer wait than this isn't worth holding a request open for: give up and say how long. */
 const LONGEST_WAIT_S = 120;
-
-/** Path segments are ids: Zeffy's are UUIDs. Anything else could change the path. */
-const ZEFFY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 type ErrorBody = NonNullable<ZeffyErrorEnvelope["error"]>;
 

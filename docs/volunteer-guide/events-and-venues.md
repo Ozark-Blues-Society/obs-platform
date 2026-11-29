@@ -24,6 +24,44 @@ Open **Events** and select **+** (Create).
 - **Who can see this event?**: see [Who can see it](content-studio.md#who-can-see-it). Visitors
   who can't see a members-only event still see its title and date, but not the place or details.
 - **Photo** and **Description**: optional, but they make the event page much better.
+- **Zeffy ticket sale**: optional, for an event with tickets sold on Zeffy. See
+  [Selling tickets on Zeffy](#selling-tickets-on-zeffy).
+
+## Selling tickets on Zeffy
+
+When an event's tickets are sold on Zeffy, link the event to its ticket sale there. The event page
+showing **Buy tickets** and the ticket prices is still to come; linking the ticket sale now gets the
+event ready for it.
+
+1. Set up the ticket sale on Zeffy first, in the Society's Zeffy account.
+2. Open the event in the Content Studio. Under **Zeffy ticket sale**, a list shows the Society's
+   ticket sales on Zeffy with their dates, the newest first. **Next** and **Previous** go through
+   the list ten at a time.
+3. Select **Link** next to the event's ticket sale. The Studio fills in the ticket sale's web
+   address and its Zeffy campaign code, which the ticket prices will come from.
+4. Publish.
+
+To link another ticket sale instead, select **Link** next to it. To take the link away, select
+**Remove the ticket sale**.
+
+The list leaves out the membership form (Zeffy keeps it as a ticket sale too), archived ticket
+sales, and ones that don't have a public page on Zeffy yet. A ticket sale you've just set up on
+Zeffy can take a minute to show up: select **Refresh**.
+
+**The list needs your website sign-in.** The Studio gets it from the website, which shows it only
+to editors and administrators. If the Studio asks you to sign in, select **Sign in to the website**
+(it opens a new tab), sign in with your editor account, come back to the event and select **Try
+again**.
+
+**When there's no list**, the Studio says why: you aren't signed in to the website, your website
+account doesn't have the Editor role, or Zeffy isn't connected (before the Society's Zeffy account
+is connected to the website, or when Zeffy isn't answering). You can still link the event: open the
+ticket sale's page on Zeffy, copy its address (it starts with `https://www.zeffy.com/`) and paste
+it into **Ticket sale's web address**. A pasted address has no campaign code, so once the list is
+back, pick the ticket sale from it to add the code. The Studio warns you if an address isn't on
+zeffy.com, in case you copied another page by mistake.
+
+Like the rest of a members-only event, its ticket sale only goes to people who can see the event.
 
 ## The calendar
 
