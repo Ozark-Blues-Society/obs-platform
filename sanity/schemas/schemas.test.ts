@@ -11,6 +11,7 @@ import {
   EVENT_TIME_ZONE,
 } from "@/scripts/fixtures/events.mts";
 import { LEVELS as FIXTURE_LEVELS } from "@/scripts/fixtures/members.mts";
+import { ticketingCampaign } from "@/lib/zeffy/fixtures";
 import { createTestWorkspace, stubClient, type Fetch } from "@/sanity/test-workspace";
 import { documentTypes, schemaTypes } from ".";
 import { BOARD_BENEFITS } from "./board-benefits";
@@ -40,6 +41,19 @@ beforeAll(async () => {
 
 /** The validation errors the Studio would show for a draft, as "path: message". */
 async function errors(document: Record<string, unknown>, fetch: Fetch = defaultFetch) {
+  return messages(document, "error", fetch);
+}
+
+/** The warnings the Studio would show for a draft: they don't stop it being published. */
+async function warnings(document: Record<string, unknown>) {
+  return messages(document, "warning", defaultFetch);
+}
+
+async function messages(
+  document: Record<string, unknown>,
+  level: "error" | "warning",
+  fetch: Fetch,
+) {
   const markers = await validateDocument({
     document: {
       _id: "drafts.test-doc",
@@ -54,7 +68,7 @@ async function errors(document: Record<string, unknown>, fetch: Fetch = defaultF
     validateReferenceTypes: false,
   });
   return markers
-    .filter((marker) => marker.level === "error")
+    .filter((marker) => marker.level === level)
     .map(
       (marker) =>
         `${marker.path.map((s) => (typeof s === "object" && "_key" in s ? s._key : String(s))).join(".")}: ${marker.message}`,
@@ -417,6 +431,59 @@ describe("Studio validation", () => {
       "memberFiles.f1.title: Required",
       "memberFiles.f2.fileId: Required",
     ]);
+  });
+
+  it("checks an event's Zeffy ticket sale: an https web address, and a campaign code from Zeffy", async () => {
+    const withSale = (sale: object) => ({
+      ...VALID.event,
+      zeffyCampaign: { _type: "zeffyCampaign", ...sale },
+    });
+    const code = ticketingCampaign.id;
+    const zeffyUrl = "https://www.zeffy.com/en-US/ticketing/winter-blues-weekend";
+
+    // Picked from the list (both), pasted (the address only), or cleared (neither).
+    for (const sale of [{ campaignId: code, url: zeffyUrl }, { url: zeffyUrl }, {}]) {
+      expect(await errors(withSale(sale)), JSON.stringify(sale)).toEqual([]);
+      expect(await warnings(withSale(sale)), JSON.stringify(sale)).toEqual([]);
+    }
+
+    const notHttps =
+      "Paste the ticket sale's whole web address from Zeffy. It starts with https://.";
+    expect(await errors(withSale({ url: "http://www.zeffy.com/en-US/ticketing/x" }))).toEqual([
+      `zeffyCampaign.url: ${notHttps}`,
+    ]);
+    expect(await errors(withSale({ url: "www.zeffy.com/en-US/ticketing/x" }))).toEqual([
+      // Sanity's own check of every web address field, then this field's, which says what to do.
+      "zeffyCampaign.url: Not a valid URL",
+      `zeffyCampaign.url: ${notHttps}`,
+    ]);
+    expect(await errors(withSale({ campaignId: code }))).toEqual([
+      "zeffyCampaign.url: Remove the ticket sale and pick it from the list again, or paste its web address.",
+    ]);
+    expect(await errors(withSale({ campaignId: "not a code!", url: zeffyUrl }))).toEqual([
+      "zeffyCampaign.campaignId: This isn't a Zeffy campaign code. Remove the ticket sale and pick it from the list again.",
+    ]);
+
+    // An address elsewhere may be a mistake (the event's Facebook page, say), but doesn't stop
+    // publishing.
+    const elsewhere = withSale({ url: ticketingCampaign.url });
+    expect(await errors(elsewhere)).toEqual([]);
+    expect(await warnings(elsewhere)).toEqual([
+      "zeffyCampaign.url: This isn't a Zeffy address. Check that you copied the ticket sale's own page on Zeffy: its address starts with https://www.zeffy.com/.",
+    ]);
+  });
+
+  it("keeps a picked ticket sale's web address with its code: only a pasted one can be edited", () => {
+    type Field = { name: string; type: { readOnly?: unknown } };
+    const fields = (schema.get("zeffyCampaign") as { fields: Field[] }).fields;
+    const readOnly = (name: string, parent: object) => {
+      const rule = fields.find((field) => field.name === name)?.type.readOnly;
+      return typeof rule === "function" ? rule({ parent }) : rule;
+    };
+    expect(fields.map((field) => field.name)).toEqual(["url", "campaignId"]);
+    expect(readOnly("url", { campaignId: ticketingCampaign.id })).toBe(true);
+    expect(readOnly("url", {})).toBe(false);
+    expect(readOnly("campaignId", {})).toBe(true);
   });
 
   it("needs alt text on every uploaded image, including photos inside text", async () => {

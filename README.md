@@ -1198,6 +1198,17 @@ payments become memberships (M-5).
 - **The keys.** `ZEFFY_API_KEY` (in Zeffy, **Settings → Integrations**; organization owners only)
   and `ZEFFY_WEBHOOK_SECRET` (the same dialog's webhook signing secret, `whsec_...`) are set by a
   human on Netlify staging and production only ([`docs/HUMAN_GATES.md`](docs/HUMAN_GATES.md)).
+- **Ticket sales in the Studio** (Z-1). An event's **Zeffy ticket sale** field
+  (`sanity/schemas/objects/zeffy-campaign.ts`) holds the Zeffy campaign's id and web address. Its
+  input (`sanity/components/zeffy-campaign-input.tsx`) lists the Society's ticketing campaigns from
+  `GET /api/zeffy/campaigns` (`app/api/zeffy/campaigns/route.ts`), ten a page. The route answers
+  only editors and administrators, by their website sign-in, which the embedded Studio's requests
+  carry. It leaves out the membership form, archived campaigns and ones without a public page, and
+  keeps Zeffy's list for a minute per server instance (`lib/zeffy/ticket-sales.ts`), asking Zeffy
+  nothing after a 429 until its `Retry-After` has passed. Its answer holds each campaign's id,
+  title, web address and dates, never the key. Without `ZEFFY_API_KEY` it answers 503
+  `not-connected`, and the input says Zeffy isn't connected and lets editors paste the web address.
+  The e2e app server runs with `ZEFFY_API_KEY` empty (`playwright.config.ts`).
 - **The level mapping.** A payment names the rate it bought, not a membership level.
   `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
   campaign and rate to a level: administrators read and change it (M-5 adds the screen, and sends a

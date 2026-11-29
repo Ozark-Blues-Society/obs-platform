@@ -52,6 +52,11 @@ function localSecretKey(): string | undefined {
   return process.env.SUPABASE_SECRET_KEY;
 }
 
+// Zeffy has no test mode, and its key never goes on the factory server or in CI (decision 0007):
+// the app server runs without one, whatever .env.local says, so nothing it does reaches Zeffy and
+// the Studio's list of Zeffy ticket sales says Zeffy isn't connected.
+const ZEFFY_ENV = { ZEFFY_API_KEY: "" };
+
 // The app's own emails (lib/email/send.ts) go to the local stack's Mailpit, never through Resend,
 // whatever .env.local says: an empty RESEND_API_KEY here wins over it.
 const SECRET_KEY = localSecretKey();
@@ -104,7 +109,13 @@ export default defineConfig({
       timeout: 120_000,
       // SITE_URL: the site's own address, which links in the monthly newsletter and the emails
       // start with. CI has no .env.local to set it.
-      env: { ...SANITY_STAND_IN_ENV, ...MAILERLITE_ENV, ...EMAIL_ENV, SITE_URL: baseURL },
+      env: {
+        ...SANITY_STAND_IN_ENV,
+        ...MAILERLITE_ENV,
+        ...EMAIL_ENV,
+        ...ZEFFY_ENV,
+        SITE_URL: baseURL,
+      },
     },
   ],
 });

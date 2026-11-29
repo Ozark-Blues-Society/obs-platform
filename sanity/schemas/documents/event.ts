@@ -107,6 +107,13 @@ export const event = defineType({
       type: "string",
       description: "Optional, for example $10. Signed-in members see it highlighted.",
     }),
+    defineField({
+      name: "zeffyCampaign",
+      title: "Zeffy ticket sale",
+      type: "zeffyCampaign",
+      description:
+        "Optional. If tickets are sold on Zeffy, link the event to its ticket sale there, so the event page can offer Buy tickets. Set up the ticket sale on Zeffy first.",
+    }),
     visibilityField("event"),
     imageField({
       name: "image",
