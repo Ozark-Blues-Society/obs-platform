@@ -197,6 +197,12 @@ export interface ListOptions {
 export interface ZeffyClient {
   /** Every payment that matches, newest first, as Zeffy lists them. */
   listPayments(filters?: PaymentFilters, options?: ListOptions): Promise<ZeffyPayment[]>;
+  /**
+   * The same payments, each as Zeffy sent it, unchecked (only the pages are checked): for callers
+   * that read each payment leniently (M-5's reconciliation), so one payment with a value outside
+   * the snapshot doesn't hold up the others.
+   */
+  listPaymentRecords(filters?: PaymentFilters, options?: ListOptions): Promise<unknown[]>;
   /** The payment, or null when Zeffy has none with this id (deleted, for one). */
   getPayment(id: string): Promise<ZeffyPayment | null>;
   /**
@@ -228,8 +234,9 @@ export interface ZeffyClientOptions {
   /** How many 429s one request may wait out before it fails. Default 3. */
   maxRetries?: number;
   /**
-   * A time (Date.now() milliseconds) to finish by: a 429 whose wait would end later fails at once.
-   * Set it when something has a time limit, such as a scheduled function or a waiting visitor.
+   * A time (Date.now() milliseconds) to finish by: a 429 whose wait would end later fails at once,
+   * and no request waits for an answer past it. Set it when something has a time limit, such as a
+   * scheduled function or a waiting visitor.
    */
   deadline?: number;
 }
@@ -259,6 +266,18 @@ function createdQuery(range: CreatedRange = {}) {
     "created[lt]": seconds(range.lt, Math.ceil),
     "created[lte]": seconds(range.lte, Math.floor),
   };
+}
+
+/** GET /payments's query for these filters. */
+function paymentsQuery(filters: PaymentFilters) {
+  return {
+    contact: filters.contact,
+    campaign: filters.campaign,
+    type: filters.type,
+    status: filters.status,
+    currency: filters.currency,
+    ...createdQuery(filters.created),
+  } satisfies ZeffyListPaymentsQuery;
 }
 
 function idPath(collection: string, id: string): string {
@@ -304,7 +323,11 @@ export function createZeffyClient(options: ZeffyClientOptions): ZeffyClient {
           "user-agent": "obs-platform",
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(
+          deadline === undefined
+            ? REQUEST_TIMEOUT_MS
+            : Math.max(0, Math.min(REQUEST_TIMEOUT_MS, deadline - Date.now())),
+        ),
       });
       const text = await response.text();
       let data: unknown;
@@ -388,15 +411,11 @@ export function createZeffyClient(options: ZeffyClientOptions): ZeffyClient {
 
   return {
     listPayments(filters = {}, { maxPages } = {}) {
-      const query = {
-        contact: filters.contact,
-        campaign: filters.campaign,
-        type: filters.type,
-        status: filters.status,
-        currency: filters.currency,
-        ...createdQuery(filters.created),
-      } satisfies ZeffyListPaymentsQuery;
-      return list("list payments", "payments", query, paymentSchema, maxPages);
+      return list("list payments", "payments", paymentsQuery(filters), paymentSchema, maxPages);
+    },
+
+    listPaymentRecords(filters = {}, { maxPages } = {}) {
+      return list("list payments", "payments", paymentsQuery(filters), z.unknown(), maxPages);
     },
 
     async getPayment(id) {

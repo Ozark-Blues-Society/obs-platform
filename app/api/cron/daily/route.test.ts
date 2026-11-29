@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DailyJobsSummary } from "@/lib/jobs/daily";
 
 // Stand-ins for the jobs and what they're given. lib/jobs/daily.test.ts tests the jobs themselves.
-const jobs = vi.hoisted(() => ({ runDailyJobs: vi.fn() }));
+const jobs = vi.hoisted(() => ({ runDailyJobs: vi.fn(), ZEFFY_SHARE_MS: 5_000 }));
 vi.mock("@/lib/jobs/daily", () => jobs);
 
 const store = vi.hoisted(() => ({
@@ -32,6 +32,11 @@ vi.mock("@/lib/mailerlite/client", () => ({
   getMailerLiteClient: mailerLite.getMailerLiteClient,
   MAILERLITE_ENV: ["MAILERLITE_API_KEY", "MAILERLITE_API_URL_STAND_IN"],
 }));
+const zeffy = vi.hoisted(() => ({
+  job: vi.fn(),
+  zeffyReconciliationJob: vi.fn(),
+}));
+vi.mock("@/lib/zeffy/run-events", () => ({ zeffyReconciliationJob: zeffy.zeffyReconciliationJob }));
 vi.mock("@/lib/mailerlite/store", () => ({
   createMailerLiteStore: vi.fn(() => mailerLite.store),
 }));
@@ -54,6 +59,7 @@ const SUMMARY: DailyJobsSummary = {
   },
   listings: { expired: 2, reminders: { sent: 1, failed: 0, claimedElsewhere: 0, deferred: 0 } },
   mailerLite: "off",
+  zeffy: "off",
   errors: [],
 };
 
@@ -107,6 +113,22 @@ describe("POST /api/cron/daily", () => {
     // No MAILERLITE_API_KEY: the MailerLite group sync is off.
     expect(options.mailerLite).toBeUndefined();
     expect(createMailerLiteStore).not.toHaveBeenCalled();
+    // No ZEFFY_API_KEY: the Zeffy reconciliation is off.
+    expect(options.zeffy).toBeUndefined();
+  });
+
+  it("reconciles the Zeffy payments once ZEFFY_API_KEY is set, its requests stopping at its share", async () => {
+    zeffy.zeffyReconciliationJob.mockReturnValueOnce(zeffy.job);
+    const before = Date.now();
+
+    const response = await POST(cronRequest(`Bearer ${SECRET}`));
+
+    expect(response.status).toBe(200);
+    const [options] = jobs.runDailyJobs.mock.calls[0];
+    expect(options.zeffy).toBe(zeffy.job);
+    const [deadline] = zeffy.zeffyReconciliationJob.mock.calls[0];
+    expect(deadline).toBeGreaterThanOrEqual(before + 5_000);
+    expect(deadline).toBeLessThanOrEqual(Date.now() + 5_000);
   });
 
   it("syncs the MailerLite groups too once MAILERLITE_API_KEY is set", async () => {

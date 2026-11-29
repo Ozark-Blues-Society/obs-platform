@@ -1,0 +1,110 @@
+// @vitest-environment node
+// The requests the reconciliation's store makes to Supabase's Data API, with a stand-in for fetch.
+// supabase/tests/zeffy_reconciliations_test.sql tests the table.
+import { createClient } from "@supabase/supabase-js";
+import { describe, expect, it, vi } from "vitest";
+import { createReconciliationStore } from "./reconciliation-store";
+
+function storeAnswering(...answers: [number, unknown][]) {
+  const queue = [...answers];
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+    const [status, body] = queue.shift() ?? [500, { message: "no answer queued" }];
+    return status === 204 ? new Response(null, { status }) : Response.json(body, { status });
+  });
+  const client = createClient("http://127.0.0.1:54321", "test-service-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch },
+  });
+  const requests = () =>
+    fetch.mock.calls.map(([url, init]) => ({
+      url: new URL(String(url)),
+      method: init?.method,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    }));
+  return { store: createReconciliationStore(client), requests };
+}
+
+describe("createReconciliationStore", () => {
+  it("finds when the last finished run started", async () => {
+    const { store, requests } = storeAnswering(
+      [200, { started_at: "2026-11-28T13:00:00+00:00" }],
+      [200, null],
+    );
+    expect(await store.lastFinishedRun()).toEqual(new Date("2026-11-28T13:00:00Z"));
+    expect(await store.lastFinishedRun()).toBeNull();
+    const [sent] = requests();
+    expect(sent.url.pathname).toBe("/rest/v1/zeffy_reconciliations");
+    expect(sent.url.searchParams.get("finished_at")).toBe("not.is.null");
+    expect(sent.url.searchParams.get("order")).toBe("started_at.desc");
+    expect(sent.url.searchParams.get("limit")).toBe("1");
+  });
+
+  it("records a run's start and its end", async () => {
+    const { store, requests } = storeAnswering([201, { id: 41 }], [204, null]);
+    expect(
+      await store.startRun(new Date("2026-11-29T13:00:00Z"), new Date("2026-11-26T13:00:00Z")),
+    ).toBe(41);
+    await store.finishRun(41, 7);
+    const [start, finish] = requests();
+    expect(start).toMatchObject({
+      method: "POST",
+      body: { started_at: "2026-11-29T13:00:00.000Z", created_from: "2026-11-26T13:00:00.000Z" },
+    });
+    expect(finish.method).toBe("PATCH");
+    expect(finish.url.searchParams.get("id")).toBe("eq.41");
+    expect(finish.body).toEqual({ finished_at: expect.any(String), payments_seen: 7 });
+  });
+
+  it("lists the check and cash payments not in Zeffy yet, oldest first", async () => {
+    const { store, requests } = storeAnswering([
+      200,
+      [
+        {
+          id: "pay-1",
+          kind: "cash",
+          profile_id: "profile-1",
+          level: "band",
+          amount_cents: 5000,
+          paid_at: "2026-11-20T18:00:00+00:00",
+        },
+      ],
+    ]);
+    expect(await store.notInZeffy()).toEqual([
+      {
+        id: "pay-1",
+        kind: "cash",
+        profileId: "profile-1",
+        level: "band",
+        amountCents: 5000,
+        paidAt: "2026-11-20T18:00:00+00:00",
+      },
+    ]);
+    const [sent] = requests();
+    expect(sent.url.pathname).toBe("/rest/v1/payments");
+    expect(sent.url.searchParams.get("kind")).toBe("in.(check,cash)");
+    expect(sent.url.searchParams.get("in_zeffy")).toBe("eq.false");
+    expect(sent.url.searchParams.get("order")).toBe("paid_at.asc");
+  });
+
+  it("deletes processed events and runs older than it's told", async () => {
+    const { store, requests } = storeAnswering([204, null], [204, null]);
+    await store.prune({
+      events: new Date("2026-10-30T13:00:00Z"),
+      runs: new Date("2026-08-31T13:00:00Z"),
+    });
+    const [events, runs] = requests();
+    expect(events.method).toBe("DELETE");
+    expect(events.url.pathname).toBe("/rest/v1/zeffy_events");
+    // Only processed events: a waiting one has no processed_at, so lt never matches it.
+    expect(events.url.searchParams.get("processed_at")).toBe("lt.2026-10-30T13:00:00.000Z");
+    expect(runs.url.pathname).toBe("/rest/v1/zeffy_reconciliations");
+    expect(runs.url.searchParams.get("started_at")).toBe("lt.2026-08-31T13:00:00.000Z");
+  });
+
+  it("says which request failed, with Supabase's code", async () => {
+    const { store } = storeAnswering([500, { code: "42501", message: "permission denied" }]);
+    await expect(store.notInZeffy()).rejects.toThrow(
+      "Finding the payments not in Zeffy yet: 42501 permission denied",
+    );
+  });
+});

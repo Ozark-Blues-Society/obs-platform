@@ -315,6 +315,26 @@ describe("requests", () => {
     ]);
   });
 
+  it("lists payments unchecked, page after page, for M-5's lenient reading", async () => {
+    const odd = { ...refundedMembershipPayment, refund_status: "requested" };
+    const { client, sent } = clientAnswering([
+      answer(200, zeffyList([recurringMembershipPayment], recurringMembershipPayment.id)),
+      answer(200, zeffyList([odd])),
+    ]);
+    const records = await client.listPaymentRecords({
+      created: { gte: new Date("2026-11-26T13:00:00Z") },
+    });
+    expect(records).toStrictEqual([recurringMembershipPayment, odd]);
+    expect(sent.map((request) => request.url.searchParams.get("created[gte]"))).toEqual([
+      "1795698000",
+      "1795698000",
+    ]);
+    expect(sent[1].url.searchParams.get("starting_after")).toBe(recurringMembershipPayment.id);
+    // listPayments refuses the same page.
+    const { client: strict } = clientAnswering([answer(200, zeffyList([odd]))]);
+    expect(await failure(strict.listPayments())).toBeInstanceOf(ZeffyResponseError);
+  });
+
   it("refuses an id that would change the path, without sending anything", async () => {
     const { client, sent } = clientAnswering([]);
     for (const id of ["..", "../contacts", "a/b", "", "a?b", "jesse.carter@example.com"]) {
@@ -511,6 +531,22 @@ describe("429 and Retry-After", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await payments).toEqual([]);
     expect(sent).toHaveLength(2);
+  });
+
+  it("waits for no answer past the deadline: each request's time limit ends there", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { client } = clientAnswering([answer(200, zeffyList([])), answer(200, zeffyList([]))], {
+      deadline: Date.now() + 2_500,
+    });
+    await client.listPayments();
+    const first = timeout.mock.calls[0][0];
+    expect(first).toBeGreaterThan(2_000);
+    expect(first).toBeLessThanOrEqual(2_500);
+
+    const { client: unhurried } = clientAnswering([answer(200, zeffyList([]))]);
+    await unhurried.listPayments();
+    expect(timeout.mock.calls.at(-1)?.[0]).toBe(10_000);
+    timeout.mockRestore();
   });
 
   it("won't wait more than two minutes", async () => {

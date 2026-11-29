@@ -1,13 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getEmailSender } from "@/lib/email/send";
 import { serverEnv } from "@/lib/env/server";
-import { runDailyJobs, type DailyJobsSummary } from "@/lib/jobs/daily";
+import { runDailyJobs, ZEFFY_SHARE_MS, type DailyJobsSummary } from "@/lib/jobs/daily";
 import { createListingStore } from "@/lib/jobs/listing-store";
 import { createMembershipStore } from "@/lib/jobs/membership-store";
 import { getMailerLiteClient, MAILERLITE_ENV } from "@/lib/mailerlite/client";
 import { createMailerLiteStore } from "@/lib/mailerlite/store";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { zeffyReconciliationJob } from "@/lib/zeffy/run-events";
 
 // Runs the daily jobs (lib/jobs/daily.ts). Netlify's scheduled function,
 // netlify/functions/daily-jobs.mts, calls this once a day with the shared secret CRON_SECRET in the
@@ -58,6 +59,8 @@ export async function POST(request: Request): Promise<Response> {
       mailerLite: mailerLiteClient
         ? { client: mailerLiteClient, store: createMailerLiteStore(supabase) }
         : undefined,
+      // The Zeffy reconciliation is off until ZEFFY_API_KEY is set (backlog M-5).
+      zeffy: zeffyReconciliationJob(startedAt + ZEFFY_SHARE_MS),
     });
   } catch (error) {
     // A missing or invalid setting (an EnvError): the service role key, the email settings or
