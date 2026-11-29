@@ -67,7 +67,7 @@ until it is, and neither does a button whose page, post or event isn't published
 | Text                           | Formatted text, written in the Studio or pasted from Word or Google Docs. It can hold photos and videos too.               |
 | Photo                          | One photo with an optional caption.                                                                                        |
 | Video or Bandcamp player       | A YouTube or Vimeo video, or a Bandcamp player (see below).                                                                |
-| Upcoming events (fills itself) | The next events from the calendar. Choose how many.                                                                        |
+| Upcoming events (fills itself) | The next events from the calendar, soonest first. A repeating event shows once, at its next date. Choose how many.         |
 | Sponsor logos (fills itself)   | Current sponsors' logos. Leave **Which sponsors** empty for all of them, or pick some, such as an event's own sponsors.    |
 | Table                          | A table you type, or the venue directory (see [Events and venues](events-and-venues.md#the-venue-directory)).              |
 | Button                         | A button that links to a page, post or event in the Studio, or to a web address.                                           |

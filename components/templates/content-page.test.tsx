@@ -42,6 +42,16 @@ vi.mock("@/components/blocks/venue-directory", () => ({
   ),
 }));
 
+// And the upcoming events block, which asks the events calendar's loader
+// (components/blocks/upcoming-events.tsx, tested there).
+vi.mock("@/components/blocks/upcoming-events", () => ({
+  UpcomingEvents: ({ heading, count }: { heading: string; count: number }) => (
+    <p>
+      Upcoming events: {heading} (the next {count})
+    </p>
+  ),
+}));
+
 const ASSET = "image-Tb9Ew8CXIwaY6R1kjMvI0uRR-2000x1125-jpg";
 const photo = (alt: string) => ({ _type: "image", asset: { _ref: ASSET }, alt });
 const paragraph = (key: string, text: string, markDefs: unknown[] = [], marks: string[] = []) => ({
@@ -358,22 +368,35 @@ describe("ContentPage", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("shows nothing yet for the blocks whose loaders other backlog items build", () => {
-    const { container } = render(
+  it("fills the upcoming events block with its own loader, as many events as the editor chose", () => {
+    render(
       <ContentPage
         page={page({
           content: {
             blocks: [
-              { _type: "upcomingEventsBlock", _key: "e", heading: "Upcoming shows", count: 3 },
-              { _type: "formBlock", _key: "f", form: "volunteer", heading: "Sign up" },
+              { _type: "upcomingEventsBlock", _key: "e", heading: "Upcoming shows", count: 4 },
+              // Without a number (the Studio requires one): 3, the Studio's starting value.
+              { _type: "upcomingEventsBlock", _key: "n", heading: "Coming up" },
             ],
           },
         })}
       />,
     );
-    for (const heading of ["Upcoming shows", "Sign up"]) {
-      expect(screen.queryByText(heading)).not.toBeInTheDocument();
-    }
+    expect(screen.getByText("Upcoming events: Upcoming shows (the next 4)")).toBeInTheDocument();
+    expect(screen.getByText("Upcoming events: Coming up (the next 3)")).toBeInTheDocument();
+  });
+
+  it("shows nothing yet for the volunteer form, which P-5 builds", () => {
+    const { container } = render(
+      <ContentPage
+        page={page({
+          content: {
+            blocks: [{ _type: "formBlock", _key: "f", form: "volunteer", heading: "Sign up" }],
+          },
+        })}
+      />,
+    );
+    expect(screen.queryByText("Sign up")).not.toBeInTheDocument();
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 
