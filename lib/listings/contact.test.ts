@@ -179,6 +179,29 @@ describe("sendContactMessage", () => {
     expect(hashes).not.toContain(sha256("198.51.100.1"));
   });
 
+  it("counts an IPv6 sender by their /64, since they can take any address in it", async () => {
+    const addresses = [
+      "2001:db8:1:2::7",
+      "2001:DB8:1:2:A:B:C:D",
+      "2001:db8:1:3::7",
+      "::ffff:203.0.113.7",
+      "203.0.113.7",
+    ];
+    for (const address of addresses) {
+      db.headers = { "x-nf-client-connection-ip": address };
+      await send();
+    }
+
+    const hashes = recorded().map((call) => (call[3] as { p_ip_hash: string }).p_ip_hash);
+    expect(hashes).toEqual([
+      sha256("2001:db8:1:2::/64"),
+      sha256("2001:db8:1:2::/64"),
+      sha256("2001:db8:1:3::/64"),
+      sha256("203.0.113.7"),
+      sha256("203.0.113.7"),
+    ]);
+  });
+
   it("pretends to send what fills in the hidden field, and sends nothing", async () => {
     const result = await send(form({ website: "https://spam.example" }));
 

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { serverEnv } from "@/lib/env/server";
 import { getMailerLiteClient, MAILERLITE_ENV } from "@/lib/mailerlite/client";
 import { subscribeToNewsletter } from "@/lib/mailerlite/topics";
-import { clientAddress } from "@/lib/site/client-address";
+import { clientNetwork } from "@/lib/site/client-address";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   checkEmail,
@@ -101,13 +101,14 @@ export async function signUpForNewsletter(
     const client = getMailerLiteClient(serverEnv(...MAILERLITE_ENV));
     if (!client) return unavailable;
 
-    // Without an address from the host (locally, say), there's no network limit: a made-up one per
-    // signup, rather than one shared by everyone.
-    const address = clientAddress(await headers()) ?? `none:${randomUUID()}`;
+    // The limit counts by the visitor's network (an IPv6 address by its /64). Without an address
+    // from the host (locally, say), there's no network limit: a made-up one per signup, rather than
+    // one shared by everyone.
+    const network = clientNetwork(await headers()) ?? `none:${randomUUID()}`;
     const admin = createAdminClient();
     const { data: recorded, error: recordError } = await admin.rpc("record_newsletter_signup", {
       p_email_hash: sha256(email),
-      p_ip_hash: sha256(address),
+      p_ip_hash: sha256(network),
       p_email_limit: SIGNUPS_PER_ADDRESS,
       p_ip_limit: SIGNUPS_PER_NETWORK,
       p_daily_limit: SIGNUPS_PER_DAY,

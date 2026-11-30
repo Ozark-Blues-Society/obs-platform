@@ -1065,7 +1065,9 @@ filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `st
     time and only for a live listing. A message whose email fails is deleted again. The network
     address comes from Netlify's `x-nf-client-connection-ip` (or `x-real-ip`), never from
     `x-forwarded-for`, whose first entry the visitor writes; without one (locally) there's no
-    network limit;
+    network limit. An IPv6 address counts by its first 64 bits, since one connection normally has
+    the whole /64 and can take any address in it; an IPv4 address written as IPv6 counts as the
+    IPv4 address (`clientNetwork()` in `lib/site/client-address.ts`);
   - the email says the sender's address is unchecked, and shows links in the message as plain text
     (an invisible U+2060 inside each address, `unlinkText()` in `emails/_lib/format.ts`).
 - **"Post a listing"** opens the form for anyone signed in (the form tells a member whose
@@ -1440,8 +1442,9 @@ finds both groups by name and makes one that's missing when it has someone to pu
     and SHA-256 hashes of the two addresses: neither address itself; about a day of rows; service
     role only) and `record_newsletter_signup()`, which counts and records one signup at a time. A
     signup MailerLite fails to take is deleted again, so the person can try again. The network
-    address is Netlify's `x-nf-client-connection-ip`, as for the classifieds
-    (`lib/site/client-address.ts`); without one (locally) there's no network limit;
+    address is Netlify's `x-nf-client-connection-ip`, counted as for the classifieds (an IPv6
+    address by its /64; `lib/site/client-address.ts`); without one (locally) there's no network
+    limit;
   - the function log says which check stopped a signup, with the limit, never the address. The
     site's limit logs a warning: signups past it are lost for the rest of the day.
 - **Members are on both lists to start with.** The first time the member group sync adds a member
