@@ -88,6 +88,9 @@ async function deleteMade() {
     await db.auth.admin.deleteUser(id);
   }
   await db.from("payments").delete().eq("zeffy_details->buyer->>email", BUYER.email);
+  // Recording the check syncs the member to the MailerLite stand-in. That record outlives its
+  // profile (it isn't a foreign key), so delete it by address, as the e2e tests do.
+  await db.from("mailerlite_subscribers").delete().in("email", [MEMBER.email, BUYER.email]);
   const { data: files } = await db
     .from("member_files")
     .select("id, object_path")

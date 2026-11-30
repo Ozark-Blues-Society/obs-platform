@@ -56,7 +56,7 @@ Posts come newest first. Unpublished changes (drafts) never go in.
 
 Below the button, the page shows the newsletter as subscribers will see it:
 
-![The newsletter's preview: the Society's header, "September 2026 at the Ozark Blues Society", and each post with its category, date, summary and a link to read it, the members-only one with a link to sign in instead](images/digest-newsletter.png)
+![The newsletter's preview: the header with the Society's logo and name, "September 2026 at the Ozark Blues Society", and each post with its category, date, summary and a link to read it, the members-only one with a link to sign in instead](images/digest-newsletter.png)
 
 The page also suggests a subject, such as "November 2026 at the Ozark Blues Society".
 
