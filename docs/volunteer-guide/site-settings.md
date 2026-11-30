@@ -11,7 +11,7 @@ tabs:
 - **Membership benefits**: the benefits table on the Membership Benefits & Join page. Each row is
   one benefit, with a tick for every membership level that gets it. It starts out as the table the
   board approved. Prices aren't set here: they come from the payment system. Members also see the
-  benefits of their own level on My Account.
+  benefits of their own level on My Account, and a new member's welcome email lists them too.
 - **Member perks**: the codes members use for their perks, such as the merchandise discount. See
   [Member perk codes](#member-perk-codes) below.
 - **Menus**: menu links to things that aren't pages in the Studio, such as another website. Give

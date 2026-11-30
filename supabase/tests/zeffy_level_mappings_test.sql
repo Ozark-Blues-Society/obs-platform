@@ -9,7 +9,7 @@
 -- column also gets the SELECT policy as a filter, which would hide an UPDATE or DELETE policy that
 -- lets too many people in.
 begin;
-select plan(38);
+select plan(41);
 
 insert into auth.users (id, email)
 values
@@ -102,6 +102,26 @@ select throws_ok(
   $$,
   '23514', null,
   'ids are at most 64 characters'
+);
+
+select col_not_null('public', 'zeffy_level_mappings', 'level', 'a mapping always names a level');
+
+select throws_ok(
+  $$
+    insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
+    values ('test-membership-form', '', 'band')
+  $$,
+  '23514', null,
+  'a rate id can''t be empty'
+);
+
+select throws_ok(
+  $$
+    insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
+    values (repeat('c', 65), 'test-rate-long-campaign', 'band')
+  $$,
+  '23514', null,
+  'campaign ids are at most 64 characters too'
 );
 
 select lives_ok(

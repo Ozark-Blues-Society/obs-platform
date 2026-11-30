@@ -1,0 +1,106 @@
+# Reviewing membership payments
+
+Members pay for their memberships in Zeffy. The website hears about each payment from Zeffy, and
+checks again every night, then records the membership by itself: the member's level and the date
+it ends. A new member gets an account and a welcome email with a sign-in link.
+
+A few payments need a person instead. They wait on the **Payment review** screen, for
+administrators and membership managers. Open it from the admin menu, or by adding
+`/admin/payments` to the website's address, for example
+`https://<the Society's website>/admin/payments`, and sign in if the website asks. Anyone else who
+opens it is told that only administrators and membership managers can review payments. An
+administrator gives the Membership Manager role on the [Roles](roles.md) screen.
+
+## The list
+
+**Waiting for review** lists the payments nobody has dealt with yet, oldest first. Each one shows
+why it's there, when it was flagged, who paid and how much, the date it was paid, the buyer's email
+address, the membership rate it bought, the member it's recorded for (if any), and Zeffy's id for
+the payment. A sentence under the heading says what happened and whether it changed a membership.
+
+To look at the payment in Zeffy, use **The receipt in Zeffy** link when there is one, or sign in to
+Zeffy and find the payment under Payments by the buyer's name or email. Refunds are made in Zeffy,
+not on the website.
+
+## Why a payment is on the list
+
+- **Rate not in the level mapping**: the payment bought a rate the website doesn't know, so it
+  can't tell which membership level it is. No membership changed. See
+  [Adding a new rate](#adding-a-new-rate).
+- **No single member to match**: the website couldn't tell whose membership the payment is for. No
+  membership changed. The sentence on the card says why:
+  - more than one member account has the buyer's email address: someone has two accounts. Once
+    that's sorted out, select **Process again**;
+  - the payment has no buyer email, or it's for more than one membership (someone bought two in one
+    go): the website can't record these by itself.
+- **Refunded in full**: the payment was refunded in Zeffy.
+- **Dispute lost**: the buyer disputed the payment with their bank, and the Society lost.
+- **Deleted in Zeffy**: someone deleted the payment in Zeffy (only payments recorded by hand or
+  imported can be deleted there).
+
+The website never ends a membership by itself, even after a refund or a lost dispute: the card says
+whether the payment changed a membership, and a person decides what happens next. The website
+doesn't have a screen for changing a membership yet, so if one should end early, ask the website's
+technical contact.
+
+## Closing a flag
+
+When you've dealt with a payment, close its flag. It leaves the list, and the website records who
+closed it, when, and how:
+
+- **Mark resolved**: you did something about it, for example refunded the buyer in Zeffy or sorted
+  out the membership with the member.
+- **Dismiss**: nothing needed doing, for example a refund of a payment made twice by mistake, where
+  the member keeps their membership.
+
+A payment whose flag you closed doesn't come back for the same reason. If something else happens to
+it later (a payment applied before is then refunded, say), it comes back with the new reason.
+
+## Adding a new rate
+
+The level mapping says which membership level each rate of the Zeffy membership form buys. The
+Society's form has a rate for each level, named after it (Individual, Band, Business, Sponsor). If
+the Society adds a rate to the form, or replaces one to change a price, the first payment for it
+comes to the list as **Rate not in the level mapping**.
+
+Administrators:
+
+1. On the payment's card, under **Level for the "…" rate**, choose the level this rate buys. When
+   the rate is named after a level, that level is already chosen.
+2. Select **Add the rate and apply the payment**.
+
+The rate goes into the level mapping, and the website applies the payment straight away, as it
+would have done by itself: it records the membership, makes the account if the buyer doesn't have
+one, and sends the welcome email to a new member. The screen says what it did, and the payment
+leaves the list. Later payments for the rate are applied by themselves.
+
+Membership managers can't change the level mapping. Ask an administrator to add the rate, then
+select **Process again** on the payment.
+
+## The level mapping
+
+Administrators see the whole level mapping below the list: each rate, by its id in Zeffy, with the
+level it buys.
+
+- **To change a rate's level**, choose the new level beside it and select **Save level**. The change
+  applies to the next payments for that rate. Memberships already recorded keep their level.
+- **To remove a rate**, select **Remove**. Its next payments come to the list instead of being
+  applied.
+- **To add a rate before its first payment**, fill in **Add a rate** with the campaign id and rate
+  id from Zeffy and the level, then select **Add rate**. Usually it's easier to wait for the first
+  payment and add the rate from its card, which fills in the ids for you.
+
+## If something doesn't go through
+
+- **"That payment was flagged again while you were looking at it"**: something new happened to the
+  payment after your screen showed it, so nothing was done. Read its card again, then decide.
+- **"Someone else has already closed that flag"**: another administrator or membership manager got
+  there first. Nothing more to do.
+- **"It still can't be applied"**: the reason it's on the list hasn't changed yet, for example its
+  rate still isn't in the level mapping.
+- **"That rate is already in the level mapping, as …"**: someone added the rate at another level in
+  the meantime. If that level is wrong, change it in the level mapping, then select **Process
+  again**.
+- **"The payment is applied, but the welcome email didn't go out"**: the membership is recorded.
+  The new member can still sign in from the website's sign-in page with the email address they paid
+  with.

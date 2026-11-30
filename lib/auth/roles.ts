@@ -15,9 +15,10 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 /** What each role is for, as the roles screen and the volunteer guide (roles.md) describe it. */
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  admin: "Gives and removes roles, this one included.",
+  admin:
+    "Gives and removes roles, this one included, and keeps the level mapping for membership payments.",
   membership_manager:
-    "Looks after member records: the member list, exports, and check or cash payments.",
+    "Looks after member records: the member list, exports, check or cash payments, and the payment review list.",
   moderator: "Reviews classified listings before they go live.",
   editor:
     "Edits the website's content, manages members-only files and makes the monthly email digest. Their Content Studio sign-in is set up separately, in Sanity.",

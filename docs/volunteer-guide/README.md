@@ -21,6 +21,7 @@ recorded training sessions walk through it.
 | [Membership statuses and automatic emails](membership-emails.md): what each status means, and the renewal emails members get | Membership manager, administrators | Draft |
 | [Member groups in MailerLite](mailerlite-groups.md): the groups the website keeps up to date, the two lists people choose, and which group each campaign goes to | Newsletter writer, membership manager, administrators | Draft |
 | [Moderating classified listings](classifieds-moderation.md): approving and rejecting members' listings, and the emails posters get | Moderators, administrators | Draft |
+| [Reviewing membership payments](payment-review.md): the Zeffy payments the website can't apply by itself, refunds and lost disputes, and the level mapping | Membership manager, administrators | Draft |
 
 The pages are drafts: the Studio forms and admin screens they describe are built, and screenshots
 come once the Society's accounts are set up. Still to come: the member list and recording payments.
