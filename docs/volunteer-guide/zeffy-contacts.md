@@ -14,6 +14,10 @@ website, so Zeffy's records and its email tool have the same names and phone num
 - **When a membership payment makes a new member's account**, the website sends Zeffy the name
   they paid with, under the email address they paid with. Zeffy has usually filed it already, at
   checkout. A payment the website finds later, in its nightly check, doesn't send it again.
+- **When a member changes the email address they sign in with** in My Account (once they've used
+  the confirmation links sent to both addresses), the website moves their Zeffy contact to the new
+  address, with their name and phone, so it keeps their payment history. If Zeffy has no contact
+  under the old address, the website files the member's details under the new one instead.
 
 ## What it leaves alone
 
@@ -21,7 +25,8 @@ website, so Zeffy's records and its email tool have the same names and phone num
   Zeffy.
 - **What a member hasn't given the website.** If a member has no phone on the website, Zeffy keeps
   the one it has, from a ticket purchase for example.
-- **Email addresses.** Zeffy finds contacts by them and the website never changes one.
+- **Email addresses**, except when a member changes their own in My Account (above). Zeffy finds
+  contacts by their address, so the website never changes one any other way.
 - **Everything else.** It never deletes a contact, and a contact's payments and donation history
   stay as Zeffy has them.
 
@@ -33,6 +38,15 @@ website, so Zeffy's records and its email tool have the same names and phone num
 - **If Zeffy can't be reached**, the member's details are still saved on the website. Zeffy gets
   them with the member's next change of name or phone, except a removal: if a phone or last name the
   member removed is still in Zeffy, remove it there.
+- **If a contact didn't move** with a member's new address, the website's log says so (it names the
+  member's profile, never an address). That happens when Zeffy can't be reached, or when the new
+  address already has a contact of its own: Zeffy then keeps both. In Zeffy, change the old
+  contact's email address to the new one, or merge the two contacts, so the member's payments stay
+  together.
+- **A sign-in address changed in the Supabase dashboard** (by a technical volunteer, for a member
+  who can't get email at their old address) doesn't move the Zeffy contact. Change the contact's
+  email address in Zeffy too. Otherwise the member's next change of name or phone files their
+  details under a second contact, with the new address, while the old one keeps their payments.
 - **When it starts.** The website sends nothing until a technical volunteer connects it to the
   Society's Zeffy account (see "Zeffy (payments)" in the README), and Zeffy accepts the changes only
   once the Society has finished Zeffy's account verification.

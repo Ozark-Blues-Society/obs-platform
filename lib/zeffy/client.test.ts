@@ -34,6 +34,7 @@ import {
 import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
 import {
   createPaymentRequestSchema,
+  updateContactRequestSchema,
   upsertContactRequestSchema,
   ZEFFY_SPEC_SNAPSHOT,
   type ZeffyCreatePaymentRequest,
@@ -341,6 +342,9 @@ describe("requests", () => {
       await expect(client.getPayment(id), id).rejects.toThrow(TypeError);
       await expect(client.getPaymentRecord(id), id).rejects.toThrow(TypeError);
       await expect(client.getCampaign(id), id).rejects.toThrow(TypeError);
+      await expect(client.updateContact(id, { email: "new@example.com" }), id).rejects.toThrow(
+        TypeError,
+      );
     }
     expect(sent).toEqual([]);
   });
@@ -442,6 +446,43 @@ describe("requests", () => {
       expect(specOperation(request)).toBe("GET /api/v1/contacts");
       expect(request.body).toBeUndefined();
     }
+  });
+
+  it("updates a contact's fields, its email among them, or answers null when there's none", async () => {
+    const moved = { ...memberContact, email: "jesse.new@example.com" };
+    const { client, sent } = clientAnswering([
+      answer(200, moved),
+      answer(404, zeffyErrors.resourceNotFound),
+    ]);
+    const changes = { email: moved.email, first_name: "Jesse", phone_number: null };
+
+    expect(await client.updateContact(memberContact.id, changes)).toStrictEqual(moved);
+    expect(await client.updateContact(donorContact.id, { email: moved.email })).toBeNull();
+
+    expect(sent.map((request) => request.url.pathname)).toEqual([
+      `/api/v1/contacts/${memberContact.id}`,
+      `/api/v1/contacts/${donorContact.id}`,
+    ]);
+    expect(sent.map((request) => request.body)).toEqual([changes, { email: moved.email }]);
+    for (const request of sent) {
+      expect(specOperation(request)).toBe("PATCH /api/v1/contacts/{id}");
+      expect(updateContactRequestSchema.strict().safeParse(request.body).success).toBe(true);
+    }
+  });
+
+  it("doesn't send an update again after a 409: another contact has that email", async () => {
+    const { client, sent } = clientAnswering([
+      answer(409, zeffyErrors.emailAlreadyUsed),
+      answer(200, memberContact),
+    ]);
+
+    const error = await failure(
+      client.updateContact(memberContact.id, { email: "taken@example.com" }),
+    );
+
+    expect(isZeffyError(error, "email_already_used")).toBe(true);
+    expect(error).toMatchObject({ status: 409, param: "email" });
+    expect(sent).toHaveLength(1);
   });
 
   it("lists campaigns, and gets one with its questions and rates, or null", async () => {

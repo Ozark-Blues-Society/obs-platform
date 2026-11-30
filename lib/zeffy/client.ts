@@ -1,6 +1,6 @@
 // Zeffy's Public API v1 (decision 0007), for the parts of the site that read or write Zeffy data:
-// membership payments (M-5), check and cash payments written to Zeffy (A-1), contacts (Z-4) and
-// ticketing campaigns (Z-1 to Z-3, Z-5). It is built against the spec snapshot
+// membership payments (M-5), check and cash payments written to Zeffy (A-1), contacts (Z-4, and
+// moving one to a member's new address, op-0vy.31) and ticketing campaigns (Z-1 to Z-3, Z-5). It is built against the spec snapshot
 // (ZEFFY_SPEC_SNAPSHOT in lib/zeffy/schemas.ts), and every answer is checked against those schemas.
 //
 // Zeffy has no test mode, so nothing in the factory or CI calls the real API: the tests answer the
@@ -33,6 +33,7 @@ import {
   type ZeffyListContactsQuery,
   type ZeffyListPaymentsQuery,
   type ZeffyPayment,
+  type ZeffyUpdateContactRequest,
   type ZeffyUpsertContactRequest,
 } from "./schemas";
 
@@ -67,7 +68,8 @@ export type ZeffyErrorCode =
   | "internal_error"
   // Writes, until the Society finishes Zeffy's Stripe verification
   | "organization_not_verified"
-  // PUT /contacts: another write reached the same email first (upsertContact tries once more)
+  // PUT /contacts: another write reached the same email first (upsertContact tries once more).
+  // PATCH /contacts/{id}: email_already_used means another contact already has the new email.
   | "contact_already_exists"
   | "contact_not_found"
   | "email_already_used"
@@ -229,6 +231,12 @@ export interface ZeffyClient {
    * (usually one, or none).
    */
   listContacts(filters?: ContactFilters, options?: ListOptions): Promise<ZeffyContact[]>;
+  /**
+   * Changes these fields of the contact with this id, and only these (null clears one), or null
+   * when Zeffy has no contact with this id. The only way to change a contact's email: a 409
+   * email_already_used means another contact has the new one.
+   */
+  updateContact(id: string, changes: ZeffyUpdateContactRequest): Promise<ZeffyContact | null>;
   /** Every campaign that matches. Lists leave out each campaign's questions and rates. */
   listCampaigns(filters?: CampaignFilters, options?: ListOptions): Promise<ZeffyCampaign[]>;
   /** The campaign with its questions and rates, or null when Zeffy has none with this id. */
@@ -466,6 +474,18 @@ export function createZeffyClient(options: ZeffyClientOptions): ZeffyClient {
     listContacts(filters = {}, { maxPages } = {}) {
       const query = { email: filters.email } satisfies ZeffyListContactsQuery;
       return list("list contacts", "contacts", query, contactSchema, maxPages);
+    },
+
+    async updateContact(id, changes) {
+      const what = "update a contact";
+      let data: unknown;
+      try {
+        ({ data } = await request(what, "PATCH", idPath("contacts", id), { body: changes }));
+      } catch (error) {
+        if (error instanceof ZeffyError && error.status === 404) return null;
+        throw error;
+      }
+      return check(contactSchema, data, what);
     },
 
     listCampaigns(filters = {}, { maxPages } = {}) {
