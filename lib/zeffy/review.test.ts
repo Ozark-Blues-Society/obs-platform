@@ -100,6 +100,7 @@ describe("flaggedPayment", () => {
       detail: "Its rate (“Band”) isn't in the level mapping, so no membership changed.",
       receiptUrl: unmapped.receipt_url,
       canProcessAgain: true,
+      appliesToMember: false,
     });
   });
 
@@ -129,15 +130,17 @@ describe("flaggedPayment", () => {
   });
 
   it("offers to process an unmatched payment again only when an account mix-up may be why", () => {
-    // One membership and a buyer email: two accounts share the address, or Supabase Auth refused
-    // to make an account for it. The card names both, for a person to tell from the address.
+    // One membership and a buyer email: two accounts share the address (or more than one member
+    // signed in with it before), or Supabase Auth refused to make an account for it. The card names
+    // each, for a person to tell from the address.
     const either =
-      "The buyer's email address doesn't match exactly one member account: more than one account has it, or it's an address the website can't make an account with (one with an accent, quotes or a dot at the end). No membership changed.";
+      "The buyer's email address doesn't match exactly one member account: more than one account has it (or used to sign in with it), or it's an address the website can't make an account with (one with an accent, quotes or a dot at the end). No membership changed.";
     const shared = flaggedPayment(
       row({ review_reason: "unmatched", zeffy_details: details(recurringMembershipPayment) }),
     );
     expect(shared?.detail).toBe(either);
     expect(shared?.canProcessAgain).toBe(true);
+    expect(shared?.appliesToMember).toBe(false);
     const refusedAddress = details({
       ...recurringMembershipPayment,
       buyer: { ...recurringMembershipPayment.buyer, email: "josé.carter@example.com" },
@@ -168,6 +171,44 @@ describe("flaggedPayment", () => {
       buyer: { email: null },
       canProcessAgain: false,
     });
+  });
+
+  it("offers to apply a payment under a member's former address to that member", () => {
+    // recordMembershipPayment names a member on an unmatched payment that would apply only when the
+    // buyer paid with an address that member signed in with before.
+    const member = { first_name: "Jesse", last_name: "Carter", email: "jesse.new@example.com" };
+    expect(
+      flaggedPayment(
+        row({
+          review_reason: "unmatched",
+          zeffy_details: details(recurringMembershipPayment),
+          member,
+        }),
+      ),
+    ).toMatchObject({
+      reason: "unmatched",
+      buyer: { email: "jesse.carter@example.com" },
+      member: { name: "Jesse Carter", email: "jesse.new@example.com" },
+      detail:
+        "The buyer paid with an email address the member below used to sign in with, before they changed it, so the website made no account for it. No membership changed. If the payment is theirs (a renewal that Zeffy still sends under their old address, say), apply it to their membership.",
+      canProcessAgain: true,
+      appliesToMember: true,
+    });
+    // A member on any other flag is just who the payment is recorded for.
+    for (const flagged of [
+      row({ member }),
+      row({ review_reason: "refunded", member }),
+      row({
+        review_reason: "unmatched",
+        zeffy_details: details({
+          ...recurringMembershipPayment,
+          items: [recurringMembershipPayment.items[0], recurringMembershipPayment.items[0]],
+        }),
+        member,
+      }),
+    ]) {
+      expect(flaggedPayment(flagged)?.appliesToMember).toBe(false);
+    }
   });
 
   it("links a receipt only at an https address", () => {

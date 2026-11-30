@@ -16,6 +16,7 @@ const UNMAPPED: FlaggedPayment = {
   detail: "Its rate (“Band”) isn't in the level mapping, so no membership changed.",
   receiptUrl: "https://example.com/zeffy/receipts/1",
   canProcessAgain: true,
+  appliesToMember: false,
 };
 
 const REFUNDED: FlaggedPayment = {
@@ -110,6 +111,42 @@ describe("FlaggedPayments", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["Process again", "Mark resolved", "Dismiss"]);
+  });
+
+  it("offers to apply a payment under a member's former address to that member", async () => {
+    const former: FlaggedPayment = {
+      ...UNMAPPED,
+      reason: "unmatched",
+      member: { name: "Jesse Carter", email: "jesse.new@example.com" },
+      detail:
+        "The buyer paid with an email address the member below used to sign in with, before they changed it, so the website made no account for it.",
+      appliesToMember: true,
+    };
+    const action = answering({ status: "done", message: "Applied Jesse Carter's payment." });
+    render(<FlaggedPayments payments={[former]} mappings={[]} action={action} />);
+
+    const card = cardOf("Jesse Carter — $30.00");
+    expect(card).toHaveTextContent("No single member to match");
+    expect(card).toHaveTextContent("MemberJesse Carter (jesse.new@example.com)");
+    expect(within(card).queryByLabelText(/Level for/)).toBeNull();
+    expect(
+      within(card)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Apply to this member", "Mark resolved", "Dismiss"]);
+    const apply = within(card).getByRole("button", { name: "Apply to this member" });
+    expect(apply).toHaveAccessibleDescription("Jesse Carter — $30.00");
+
+    fireEvent.click(apply);
+
+    expect(await screen.findByText("Applied Jesse Carter's payment.")).toBeVisible();
+    const [, sent] = action.mock.calls[0] as unknown as [ReviewState, FormData];
+    // The same request as Process again: the server reads the flag's member itself.
+    expect(Object.fromEntries(sent)).toEqual({
+      paymentId: former.id,
+      flaggedAt: former.flaggedAt,
+      intent: "process",
+    });
   });
 
   it("sends the pressed button with the payment and the flag it showed", async () => {

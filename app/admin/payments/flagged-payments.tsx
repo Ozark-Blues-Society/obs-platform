@@ -223,7 +223,8 @@ function PaymentCard({
               pending={pending}
               aria-describedby={titleId}
             >
-              Process again
+              {/* The buyer paid with the member's former address: the button credits that member. */}
+              {payment.appliesToMember ? "Apply to this member" : "Process again"}
             </Button>
           )}
           <Button
