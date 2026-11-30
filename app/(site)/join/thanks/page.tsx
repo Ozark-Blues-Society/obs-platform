@@ -57,6 +57,7 @@ async function PaymentStatus() {
   }
   return (
     <MembershipCheck
+      key={viewer.userId}
       memberId={viewer.userId}
       atLoad={{ level: viewer.level, expiresAt: viewer.expiresAt }}
     />

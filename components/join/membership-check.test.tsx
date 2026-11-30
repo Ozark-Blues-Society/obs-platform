@@ -164,4 +164,55 @@ describe("MembershipCheck", () => {
     await wait(POLL_TIMEOUT_MS);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+
+  // A refresh of the page (Sanity Live refreshes it when editors publish, and every 30 seconds
+  // after a "goaway") renders it again, with the membership as the server reads it then.
+
+  it("keeps a confirmation when the page is refreshed", async () => {
+    const paid = {
+      level: "band",
+      expiresAt: new Date(Date.now() + ONE_YEAR).toISOString(),
+    } as const;
+    const fetch = answer(paid);
+    const { rerender } = render(<MembershipCheck memberId={MEMBER_ID} atLoad={NEVER_PAID} />);
+    await wait(POLL_INTERVAL_MS);
+    expect(screen.getByRole("status")).toHaveTextContent("Your Band membership runs until");
+
+    rerender(<MembershipCheck memberId={MEMBER_ID} atLoad={{ ...paid }} />);
+    await wait(POLL_TIMEOUT_MS * 2);
+    expect(screen.getByRole("status")).toHaveTextContent("Your Band membership runs until");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("still gives up after a minute when the page is refreshed while it checks", async () => {
+    const fetch = answer(NEVER_PAID);
+    const { rerender } = render(<MembershipCheck memberId={MEMBER_ID} atLoad={NEVER_PAID} />);
+    await wait(POLL_TIMEOUT_MS / 2);
+    rerender(<MembershipCheck memberId={MEMBER_ID} atLoad={{ ...NEVER_PAID }} />);
+    await wait(POLL_TIMEOUT_MS / 2);
+    expect(
+      screen.getByRole("heading", { name: "We’ll email you as soon as it’s confirmed." }),
+    ).toBeVisible();
+
+    const checks = fetch.mock.calls.length;
+    rerender(<MembershipCheck memberId={MEMBER_ID} atLoad={{ ...NEVER_PAID }} />);
+    await wait(POLL_TIMEOUT_MS);
+    expect(fetch).toHaveBeenCalledTimes(checks);
+  });
+
+  it("confirms a payment that a refresh shows before the next check", async () => {
+    const paid = {
+      level: "individual",
+      expiresAt: new Date(Date.now() + ONE_YEAR).toISOString(),
+    } as const;
+    const fetch = answer(NEVER_PAID, paid);
+    const { rerender } = render(<MembershipCheck memberId={MEMBER_ID} atLoad={NEVER_PAID} />);
+    await wait(POLL_INTERVAL_MS);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    // The webhook records the payment, and a refresh renders the page with it.
+    rerender(<MembershipCheck memberId={MEMBER_ID} atLoad={paid} />);
+    await wait(POLL_INTERVAL_MS);
+    expect(screen.getByRole("status")).toHaveTextContent("Your Individual membership runs until");
+  });
 });
