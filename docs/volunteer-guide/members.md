@@ -40,6 +40,8 @@ minute, even before the website's morning update (see
 2. To list only some members, choose a **Status**, a **Level**, or both.
 3. Select **Show members**.
 
+![The Members screen: the Totals table of members by level and status, the Find members form with Search, Status and Level, and the start of the list, with each member's name, email address, level, status, end date and the year they joined](images/members-list.png)
+
 The list shows each member's name, email address, level, status, the day the membership ends and
 the year they joined, by last name. **Show everyone** clears the search and the choices. On a
 phone, the list scrolls sideways: swipe it to see the other columns.
@@ -71,6 +73,8 @@ imported from the old system), the amount, the level, the day that payment made 
 until, whether Zeffy has it, and who recorded a check or cash payment. **Back to the member list**
 at the top goes back to the list.
 
+![A member's page: their email address, phone, level, status, end date and the year they joined, the form to record a check or cash payment, and their payments below](images/member-page.png)
+
 ### A member's email address
 
 Members change the address they sign in with themselves: **Change your sign-in email address** in
@@ -99,7 +103,10 @@ When a member pays by check or in cash:
 The website records the payment and extends the membership at once: by a year from the day it
 ends, or, if it has ended already, by a year from the day they paid. The message under the button
 says until when. Then the website adds the payment to Zeffy, the Society's record of every payment,
-and Zeffy emails the member its confirmation. The website sends no email of its own.
+and Zeffy emails the member its confirmation. The website sends no email of its own. The payment
+comes first in the member's payments:
+
+![The member's payments after recording a check: the check for Band, recorded by Jordan Ellis, marked Not in Zeffy yet because the website isn't connected to Zeffy yet, above last year's payment made on Zeffy](images/member-payments.png)
 
 Good to know:
 
@@ -117,8 +124,11 @@ Good to know:
 Sometimes the website can't add a payment to Zeffy straight away. The payment still counts: the
 membership is extended either way. The payment shows **Not in Zeffy yet** on the member's page,
 and at the top of the member list under **Not in Zeffy yet**, with the reason. The website tries
-again every night, and Zeffy sends the member its confirmation once it has the payment. The
-reasons:
+again every night, and Zeffy sends the member its confirmation once it has the payment.
+
+![The Not in Zeffy yet list at the top of the member list: one check payment, with the member, how and when it was paid, the level, and why Zeffy doesn't have it yet](images/members-not-in-zeffy.png)
+
+The reasons:
 
 - **The website isn't connected to Zeffy yet**: the connection is set up at launch.
 - **Zeffy takes payments from the website only once the Society finishes Zeffy's verification**:

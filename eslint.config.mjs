@@ -34,6 +34,7 @@ const ENV_READERS = [
   "lib/env/**",
   "next.config.ts",
   "playwright.config.ts",
+  "playwright.guide.config.ts",
   "scripts/**",
   "netlify/**",
   "e2e/**",

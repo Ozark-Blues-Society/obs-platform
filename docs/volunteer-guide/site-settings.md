@@ -1,8 +1,11 @@
 # Site settings
 
 **Site settings** is a single document for things that appear across the whole website. It's at
-the bottom of the Studio's list. There is only ever one, so it can't be duplicated or deleted. Its
-tabs:
+the bottom of the Studio's list. There is only ever one, so it can't be duplicated or deleted.
+
+![Site settings in the Content Studio, on its Membership tab: the tabs All fields, Footer, Social links, Membership, Member perks and Menus, and the membership benefits table, one row per benefit with the levels that get it](images/studio-site-settings.png)
+
+Its tabs:
 
 - **Footer**: a sentence about the Society, the mailing address, and the public email address and
   phone number shown at the bottom of every page.

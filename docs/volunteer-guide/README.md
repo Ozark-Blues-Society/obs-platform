@@ -1,30 +1,54 @@
 # Volunteer guide
 
 How-to pages for the Society's volunteers who keep the website up to date: editors, the membership
-manager, moderators and administrators. Plain steps, no technical background needed.
+manager and the treasurer, moderators and administrators. Plain steps, no technical background
+needed. The two recorded training sessions walk through it.
 
-This guide grows with the website. It's finished during Launch 2 (decision 0002), and the two
-recorded training sessions walk through it.
+The screenshots show the website with made-up members and content, never real people. The
+Society's own website looks the same, with its own content in it.
 
-| Page                                                                                                  | For     | Status |
-| ----------------------------------------------------------------------------------------------------- | ------- | ------ |
-| [Content Studio](content-studio.md): signing in, drafts, who can see what, photos, previews and links | Editors | Draft  |
-| [Pages](pages.md): templates, page blocks and menus                                                   | Editors | Draft  |
-| [Events and venues](events-and-venues.md): events, repeats, Zeffy ticket sales, venues, gigs members send and the venue directory | Editors | Draft  |
-| [Blog posts](blog-posts.md): writing, scheduling and the email digest                                 | Editors | Draft  |
-| [Monthly email digest](monthly-digest.md): the month's blog posts as a newsletter for MailerLite      | Editors | Draft  |
-| [Sponsors](sponsors.md): sponsors, the featured sponsor and sponsor tiers                             | Editors | Draft  |
-| [People](people.md): authors and the board list                                                       | Editors | Draft  |
-| [Site settings](site-settings.md): footer, social links, membership benefits, the Zeffy membership form and menu links | Editors | Draft  |
-| [Roles](roles.md): giving and removing volunteers' roles on the website | Administrators | Draft |
-| [Members-only files](members-only-files.md): uploading files only members can download, and adding them to pages | Editors | Draft |
-| [The member list](members.md): finding members by name, status or level, the totals, downloading the list as a spreadsheet file, and recording check or cash payments | Membership manager, administrators | Draft |
-| [Membership statuses and automatic emails](membership-emails.md): what each status means, and the renewal emails members get | Membership manager, administrators | Draft |
-| [How members join and renew](joining.md): the Membership page, paying on Zeffy with the same email, where the form's address is set, and how members update their card or stop auto-renew | Membership manager, administrators, editors | Draft |
-| [Member groups in MailerLite](mailerlite-groups.md): the groups the website keeps up to date, the two lists people choose, and which group each campaign goes to | Newsletter writer, membership manager, administrators | Draft |
-| [Moderating classified listings](classifieds-moderation.md): approving and rejecting members' listings, and the emails posters get | Moderators, administrators | Draft |
-| [Reviewing membership payments](payment-review.md): the Zeffy payments the website can't apply by itself, refunds and lost disputes, and the level mapping | Membership manager, administrators | Draft |
-| [Member contacts in Zeffy](zeffy-contacts.md): what the website keeps up to date in Zeffy's contacts, and what it leaves alone | Membership manager, administrators | Draft |
+## For editors
 
-The pages are drafts: the Studio forms and admin screens they describe are built, and screenshots
-come once the Society's accounts are set up. Still to come: recording check and cash payments.
+Editors change what the website shows, in the Content Studio. They need a Content Studio sign-in
+and, for the members-only files and the monthly digest, the **Editor** role on the website (see
+[Roles](roles.md)).
+
+| Page                                        | What it covers                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------- |
+| [Content Studio](content-studio.md)         | Signing in, drafts, who can see what, photos, previews and preview links        |
+| [Pages](pages.md)                           | Templates, page blocks and menus                                                |
+| [Events and venues](events-and-venues.md)   | Events, repeats, Zeffy ticket sales, venues, members' gigs, the venue directory |
+| [Blog posts](blog-posts.md)                 | Writing, scheduling and the email digest                                        |
+| [Monthly email digest](monthly-digest.md)   | The month's blog posts as a newsletter for MailerLite                           |
+| [Sponsors](sponsors.md)                     | Sponsors, the featured sponsor and sponsor tiers                                |
+| [People](people.md)                         | Authors and the board list                                                      |
+| [Site settings](site-settings.md)           | Footer, social links, membership benefits, the Zeffy form, perk codes, menus    |
+| [Members-only files](members-only-files.md) | Files only members can download, and adding them to pages                       |
+
+## For administrators, the membership manager and moderators
+
+The website's admin screens. An administrator gives each volunteer the role their screens need, on
+the Roles screen.
+
+| Page                                                             | What it covers                                                                  | For                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------- |
+| [Roles](roles.md)                                                | Giving and removing volunteers' roles on the website                            | Administrators                        |
+| [The member list](members.md)                                    | Finding members, the totals, downloading the list, payments, checks and cash    | Membership manager, administrators    |
+| [Membership statuses and automatic emails](membership-emails.md) | What each status means, and the renewal emails members get                      | Membership manager, administrators    |
+| [How members join and renew](joining.md)                         | The Membership page, paying on Zeffy, a member's card and auto-renew            | Membership manager, administrators    |
+| [Member groups in MailerLite](mailerlite-groups.md)              | The groups the website keeps up to date, and which group gets each campaign     | Newsletter writer, membership manager |
+| [Member contacts in Zeffy](zeffy-contacts.md)                    | What the website keeps up to date in Zeffy's contacts, and what it leaves alone | Membership manager, administrators    |
+| [Moderating classified listings](classifieds-moderation.md)      | Approving and rejecting members' listings, and the emails posters get           | Moderators, administrators            |
+
+## For the treasurer
+
+| Page                                               | What it covers                                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [The treasurer's guide](treasurer.md)              | Where each payment ends up, check and cash payments, refunds, prices, membership numbers |
+| [Reviewing membership payments](payment-review.md) | The payments the website can't apply by itself, refunds and disputes, the level mapping  |
+
+## Keeping the guide up to date
+
+When a screen or a Studio form changes, its page here changes with it, in the same change to the
+website. A technical volunteer retakes the screenshots with one command (see "Tests" in the
+repository's README).

@@ -22,6 +22,8 @@ The screen confirms it and shows the file's **code**, a long line of letters, nu
 Select **Copy code** next to it. Every file in the list under **Files** has its code and a
 **Copy code** button too.
 
+![The Members-only files screen just after an upload: the upload form, a green box saying the file was added with its code and a Copy code button, and the file in the list below with its own Copy code and Remove buttons](images/files.png)
+
 ## Adding it to a page, post or event
 
 1. Open the page, post or event in the Content Studio.

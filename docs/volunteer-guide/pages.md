@@ -28,9 +28,10 @@ and select **+** (Create) to add one.
     button, the details as text, another button and the sponsor logos.
 - **Who can see this page?**: see [Who can see it](content-studio.md#who-can-see-it).
 - **Show in menu**: where a link to the page appears. **Main menu** puts it in the top menu.
-  **Under Events**, **Under About** and **Under Member Resources** put it inside that part of the
-  top menu. **Footer** puts it with the links at the bottom of every page. Leave it on **Don't add
-  to a menu** for pages you link to from somewhere else, such as a button.
+  **Main menu, under Events**, **Main menu, under About** and **Main menu, under Member Resources**
+  put it inside that part of the top menu. **Footer** puts it with the links at the bottom of every
+  page. Leave it on **Don't add to a menu** for pages you link to from somewhere else, such as a
+  button.
 - **Position in menu** (shown once the page is in a menu): pages in the same menu are listed from
   the lowest number up. Pages without a number come after them, in alphabetical order of title.
   Use 1, 2, 3 and so on; leaving gaps (10, 20, 30) makes it easier to fit a page in between later.
@@ -53,6 +54,8 @@ settings](site-settings.md). In each menu they come after the pages.
 A page is a list of blocks, top to bottom. Select **Add item** to add one, drag the handle to move
 it, and use its menu to remove it. Each block keeps the Society's design, so you fill in words and
 photos and the layout looks after itself.
+
+![The Page blocks list of a page: a Text block, a Pull quote, a Table and an Upcoming events block, each with a handle to drag it and a menu, and Add item below](images/studio-page-blocks.png)
 
 The first block decides how the page opens. A **Hero photo and headline** block there takes the
 place of the blue band, and its headline becomes the page's main heading. With any other block

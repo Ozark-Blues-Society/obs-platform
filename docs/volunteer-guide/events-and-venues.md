@@ -7,11 +7,13 @@ Business and Sponsor members can send their gigs too: see [Gigs members send](#g
 
 Open **Events** and select **+** (Create).
 
+![An event's form in the Content Studio, next to the list of events: its title, web address and date and start time, with the Publish button at the bottom](images/studio-event.png)
+
 - **Title**: the event's name as the calendar shows it.
 - **Web address**: press **Generate**. The event page lives at `/events/<web address>`.
 - **Date and start time**: always in Central Time, whatever time zone your computer is in.
-- **Repeats**: choose **Every week** or **Every month** for a regular event such as a jam, then
-  set its **Last date**. Weekly events repeat on the same weekday. Monthly events keep the first
+- **Repeats**: choose **Every week, on the same weekday** or **Every month, on the same weekday**
+  for a regular event such as a jam, then set its **Last date**. Weekly events repeat on the same weekday. Monthly events keep the first
   date's weekday and its place in the month: if the first date is the first Friday, it repeats on
   every first Friday. A first date on the 29th, 30th or 31st repeats on the last such weekday of
   each month (the last Friday, say), since most months have no fifth one. The calendar shows every

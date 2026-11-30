@@ -26,8 +26,8 @@ status may say "Expiring" until the next morning.
 | 7 days before it ends  | "Last reminder: your membership ends on …"                  | Members not on yearly auto-renew    |
 | 14 days after it ended | "Your Ozark Blues Society membership has ended" (sent once) | Every member whose membership ended |
 
-Members on yearly auto-renew don't get the two reminders: Stripe, which takes the payments, emails
-them before it renews their membership.
+Members on yearly auto-renew don't get the two reminders: their membership renews by itself on
+Zeffy, the service that takes the Society's payments.
 
 Each email has a button to renew on the website. When a member renews, their membership gets a new
 end date, and the reminders come again before that one.
@@ -37,7 +37,7 @@ end date, and the reminders come again before that one.
 - **"I renewed, but I got a reminder."** The reminder may have gone out the same morning, before
   they paid. Once their payment is recorded, the new end date stops any more reminders.
 - **"I never got a reminder."** Check the date their membership ends, whether they're on yearly
-  auto-renew (they get Stripe's emails instead), and their spam folder. Emails come from the
+  auto-renew (they don't get reminders), and their spam folder. Emails come from the
   Society's no-reply address; replies to it aren't read.
 
 The emails come from the website's email service. A technical volunteer can see each one in the
