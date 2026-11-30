@@ -1,7 +1,7 @@
 -- Two signups sent at the same moment can't both slip under a daily limit: the race the lock in
 -- record_newsletter_signup() (supabase/migrations/20261130110000_newsletter_signups.sql) is there
 -- for (bead op-3ad.2). newsletter_signups_test.sql shows the lock is taken; this shows it is taken
--- before the counts, and that it is one lock for every signup, so a signup being recorded counts
+-- before every count, and that it is one lock for every signup, so a signup being recorded counts
 -- against the next one whatever its addresses.
 --
 -- pgTAP runs in one session, and the race needs two, so this test runs it through dblink between
@@ -12,6 +12,9 @@
 --     for a lock, and commits;
 --   - the second starts while the first is still open, so if it counted before taking the lock, or
 --     took a lock of its own addresses, it would find no signup yet and be recorded too.
+-- Then the same race from one email address on two networks, under the address's limit of one a
+-- day. The address is counted first, so a lock taken after that count, or after the network's,
+-- would let both through, and MailerLite would email the address twice.
 -- Each waits for the other's lock, not for a set time, so the race happens the same way on every
 -- run.
 --
@@ -20,7 +23,7 @@
 -- signups, and other test runs on the same stack don't see it. It's dropped at the end; one left
 -- by an aborted run is dropped by the next run.
 begin;
-select plan(3);
+select plan(6);
 
 create extension if not exists dblink with schema extensions;
 
@@ -81,8 +84,28 @@ begin
     $function$
   $sql$);
 
+  -- The second signup of the second race, from the first's email address on another network.
+  perform extensions.dblink_exec('race_setup', $sql$
+    create function public.same_address_signup() returns text
+    language plpgsql
+    as $function$
+    begin
+      perform public.record_newsletter_signup(repeat('c', 64), repeat('4', 64), 1, 20, 20);
+      return 'recorded';
+    exception
+      when others then return sqlstate;
+    end
+    $function$
+  $sql$);
+
   perform extensions.dblink_connect('race_first', pg_temp.connection(pg_temp.race_database()));
   perform extensions.dblink_connect('race_second', pg_temp.connection(pg_temp.race_database()));
+  perform extensions.dblink_connect(
+    'same_address_first', pg_temp.connection(pg_temp.race_database())
+  );
+  perform extensions.dblink_connect(
+    'same_address_second', pg_temp.connection(pg_temp.race_database())
+  );
 end
 $$;
 
@@ -147,6 +170,80 @@ select is(
   ),
   1,
   'one signup is recorded under a limit of one, not two'
+);
+
+-- The same race from one email address on two networks, under the address's limit of one a day.
+
+do $$
+declare
+  first_pid constant integer := (
+    select pid
+    from extensions.dblink('same_address_first', 'select pg_backend_pid()') as t (pid integer)
+  );
+  second_pid constant integer := (
+    select pid
+    from extensions.dblink('same_address_second', 'select pg_backend_pid()') as t (pid integer)
+  );
+begin
+  perform extensions.dblink_send_query('same_address_first', format($sql$
+    do $first$
+    begin
+      perform public.record_newsletter_signup(repeat('c', 64), repeat('3', 64), 1, 20, 20);
+      for attempt in 1..1000 loop
+        exit when exists (select from pg_locks where pid = %1$s and not granted);
+        perform pg_sleep(0.01);
+      end loop;
+      if not exists (select from pg_locks where pid = %1$s and not granted) then
+        raise exception 'the second signup never waited for the first';
+      end if;
+    end
+    $first$
+  $sql$, second_pid));
+
+  for attempt in 1..1000 loop
+    exit when exists (
+      select from pg_locks where pid = first_pid and locktype = 'advisory' and granted
+    );
+    perform pg_sleep(0.01);
+  end loop;
+  perform extensions.dblink_send_query(
+    'same_address_second', 'select public.same_address_signup()'
+  );
+end
+$$;
+
+select is(
+  (
+    select status
+    from extensions.dblink_get_result('same_address_first', false) as t (status text)
+  ),
+  'DO',
+  'from one email address: the first signup is recorded and commits while the second waits for '
+    || 'its lock'
+);
+
+select is(
+  (
+    select outcome
+    from extensions.dblink_get_result('same_address_second', false) as t (outcome text)
+  ),
+  'OB301',
+  'the second, from the same email address on another network and sent before the first '
+    || 'committed, counts it once it has the lock: past the address''s limit, it''s refused'
+);
+
+select is(
+  (
+    select signups
+    from extensions.dblink(
+      'race_setup',
+      $sql$ select count(*)::integer from public.newsletter_signups
+        where email_hash = repeat('c', 64) $sql$
+    ) as t (signups integer)
+  ),
+  1,
+  'one signup is recorded for the email address under its limit of one, so MailerLite emails it '
+    || 'once'
 );
 
 do $$

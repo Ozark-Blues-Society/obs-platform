@@ -6,7 +6,7 @@
 -- address, and so on. The limits below are 1 signup a day per email address, 2 per network address
 -- and 4 for the site, unless a test says otherwise.
 begin;
-select plan(23);
+select plan(26);
 
 -- The counts below start from no signups. A database that people tried the box on holds some for
 -- a day; the rollback at the end brings them back.
@@ -75,10 +75,22 @@ set local role service_role;
 
 -- The limits: 1 signup a day per email address, 2 per network address, 4 for the site.
 
-select isnt(
-  public.record_newsletter_signup(repeat('a', 64), repeat('1', 64), 1, 2, 4),
-  null,
-  'a first signup is recorded, and its id comes back'
+-- The id that comes back is the new row's: the site deletes the row by it when MailerLite doesn't
+-- take the signup (lib/newsletter/signup.ts).
+create function pg_temp.first_signup_comes_back_as_its_row() returns boolean
+language plpgsql
+as $$
+declare
+  recorded constant bigint :=
+    public.record_newsletter_signup(repeat('a', 64), repeat('1', 64), 1, 2, 4);
+begin
+  return recorded = (select id from public.newsletter_signups where email_hash = repeat('a', 64));
+end
+$$;
+
+select ok(
+  pg_temp.first_signup_comes_back_as_its_row(),
+  'a first signup is recorded, and the id that comes back is its row''s'
 );
 
 select results_eq(
@@ -159,6 +171,31 @@ select is(
   (select count(*)::integer from public.newsletter_signups),
   5,
   'the last day''s rows stay'
+);
+
+-- A signup from earlier in the day counts as much as one from a minute ago: the limits look back
+-- a whole day, not an hour. 23 hours ago, one more email address signed up from one more network.
+
+insert into public.newsletter_signups (email_hash, ip_hash, signed_up_at)
+values (repeat('8', 64), repeat('8', 64), now() - interval '23 hours');
+
+select throws_ok(
+  $$ select public.record_newsletter_signup(repeat('8', 64), repeat('9', 64), 1, 100, 100) $$,
+  'OB301', null,
+  'an email address that signed up 23 hours ago is still past its limit'
+);
+
+select throws_ok(
+  $$ select public.record_newsletter_signup(repeat('9', 64), repeat('8', 64), 100, 1, 100) $$,
+  'OB302', null,
+  'a network address that signed up 23 hours ago is still past its limit'
+);
+
+select throws_ok(
+  $$ select public.record_newsletter_signup(repeat('9', 64), repeat('9', 64), 100, 100, 6) $$,
+  'OB303', null,
+  'the signup 23 hours ago counts against the site''s limit too: with the last minute''s 5, the '
+    || 'site is past a limit of 6'
 );
 
 -- One signup at a time: recording holds a lock until the transaction ends.
