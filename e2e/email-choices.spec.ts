@@ -22,7 +22,7 @@ function adminClient(): SupabaseClient {
   });
 }
 
-/** Deletes the members whose address starts with `prefix`. */
+/** Deletes the members whose address starts with `prefix`, and what the MailerLite sync recorded. */
 async function deleteMembers(admin: SupabaseClient, prefix: string) {
   const { data, error } = await admin.from("profiles").select("id").like("email", `${prefix}%`);
   expect(error).toBeNull();
@@ -30,6 +30,12 @@ async function deleteMembers(admin: SupabaseClient, prefix: string) {
     const { error: deleteError } = await admin.auth.admin.deleteUser(id);
     expect(deleteError).toBeNull();
   }
+  // A record outlives its profile (it isn't a foreign key), so delete those by address.
+  const { error: recordsError } = await admin
+    .from("mailerlite_subscribers")
+    .delete()
+    .like("email", `${prefix}%`);
+  expect(recordsError).toBeNull();
 }
 
 /** Runs `body` with a new Individual member, and deletes them afterwards. */
@@ -52,7 +58,11 @@ async function withMember(
     expect(error).toBeNull();
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "individual", expires_at: new Date(Date.now() + YEAR).toISOString() })
+      .update({
+        level: "individual",
+        status: "active",
+        expires_at: new Date(Date.now() + YEAR).toISOString(),
+      })
       .eq("id", data.user!.id);
     expect(updateError).toBeNull();
     await body(email);
@@ -133,6 +143,56 @@ test("a member MailerLite doesn't have yet chooses both, and gets no confirmatio
       groups: ["Event announcements", "Newsletter"],
       confirmationEmails: 0,
     });
+  });
+});
+
+test("the first sync puts a member on both lists, active, with no confirmation email", async ({
+  page,
+  request,
+}, testInfo) => {
+  await withMember(testInfo, "first-sync", async (email) => {
+    await signIn(page, email);
+    expect(await standInSubscriber(request, email)).toBeNull();
+    await expect(newsletter(page)).not.toBeChecked();
+    await expect(events(page)).not.toBeChecked();
+
+    // A new name: once the page has its answer, the member is synced to MailerLite
+    // (lib/account/profile-actions.ts), for the first time.
+    const details = page.getByRole("region", { name: "Your details" });
+    await details.getByLabel("First name").fill("Samantha");
+    await details.getByRole("button", { name: "Save details" }).click();
+    await expect(details.getByRole("status")).toHaveText("Your details are saved.");
+
+    // Decision 0019: active at once, though the stand-in's account uses double opt-in, as the
+    // Society's will for the blog's sign-ups.
+    await expect
+      .poll(() => standInSubscriber(request, email))
+      .toEqual({
+        status: "active",
+        groups: [
+          "Event announcements",
+          "Newsletter",
+          "Website: Active members",
+          "Website: Individual members",
+        ],
+        confirmationEmails: 0,
+      });
+    // The run has recorded the member and let go of them.
+    const admin = adminClient();
+    await expect
+      .poll(async () => {
+        const { data, error } = await admin
+          .from("mailerlite_subscribers")
+          .select("first_name, lease_until")
+          .eq("email", email);
+        return error ? error.message : data;
+      })
+      .toEqual([{ first_name: "Samantha", lease_until: null }]);
+
+    await page.reload();
+    await expect(newsletter(page)).toBeChecked();
+    await expect(events(page)).toBeChecked();
+    await expect(emailCard(page)).not.toContainText(EMAIL_CHOICES_MESSAGES.paused);
   });
 });
 

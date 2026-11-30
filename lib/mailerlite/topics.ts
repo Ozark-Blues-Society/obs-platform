@@ -15,10 +15,10 @@
 // Off until MAILERLITE_API_KEY is set (lib/mailerlite/client.ts).
 
 import {
+  BLOCKED_STATUSES,
   MailerLiteError,
   type MailerLiteClient,
   type MailerLiteSubscriber,
-  type SubscriberStatus,
 } from "./client";
 
 /** The lists' groups in MailerLite, by name. */
@@ -33,9 +33,6 @@ export const TOPICS = Object.keys(TOPIC_GROUPS) as Topic[];
 
 /** Whether someone gets each list. */
 export type EmailChoices = Record<Topic, boolean>;
-
-/** The statuses MailerLite sends no campaign to until the subscriber asks to come back. */
-const BLOCKED: readonly SubscriberStatus[] = ["unsubscribed", "bounced", "junk"];
 
 /**
  * The lists' group ids. A group that doesn't exist yet is left out, unless `create` names its list:
@@ -171,7 +168,7 @@ export async function saveEmailChoices(
   let subscriberId = subscriber?.id ?? null;
   let groupIds = subscriber?.groupIds ?? [];
   if (chosen.length > 0) {
-    const blocked = subscriber !== null && BLOCKED.includes(subscriber.status);
+    const blocked = subscriber !== null && BLOCKED_STATUSES.includes(subscriber.status);
     ({ id: subscriberId } = await client.upsertSubscriber({
       // Their address in MailerLite, which can differ from the one they sign in with.
       email: subscriber?.email ?? member.email,
