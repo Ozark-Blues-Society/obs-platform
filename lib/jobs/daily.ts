@@ -1,5 +1,8 @@
 // The daily jobs (backlog E-2, decision 0006). Netlify runs them once a day through
 // app/api/cron/daily/route.ts. Each run:
+//   0. reconciles the Zeffy membership payments (backlog M-5, lib/zeffy/reconcile.ts), when
+//      ZEFFY_API_KEY is set: a payment whose webhook never arrived is applied now, before the
+//      statuses, emails and MailerLite groups below are worked out;
 //   1. brings every membership's status in line with its expiry date (lapsed at expiry, with no
 //      grace period; expiring in the last 30 days);
 //   2. sends the membership emails due: the renewal reminders 30 and 7 days before a membership
@@ -28,6 +31,7 @@ import {
   type MailerLiteSyncCounts,
 } from "@/lib/mailerlite/sync";
 import type { MembershipLevel } from "@/sanity/schemas/options";
+import type { ReconciliationCounts, ReconciliationSummary } from "@/lib/zeffy/reconcile";
 import { sendClaimedEmails, type EmailClaims } from "./claimed-emails";
 import { runListingJobs, type ListingJobsSummary, type ListingStore } from "./listings";
 
@@ -86,7 +90,18 @@ export interface DailyJobsOptions {
   clock?: () => number;
   /** For the MailerLite group sync. Left out while it's off (no MAILERLITE_API_KEY). */
   mailerLite?: { client: MailerLiteClient; store: MailerLiteStore };
+  /**
+   * The Zeffy payment reconciliation, run first with its own share of the time
+   * (ZEFFY_SHARE_MS). Left out while it's off (no ZEFFY_API_KEY).
+   */
+  zeffy?: (run: { now: Date; deadline: number }) => Promise<ReconciliationSummary>;
 }
+
+/**
+ * How long the Zeffy reconciliation may take of a run, at most: Zeffy's answers can be slow, and
+ * the emails after it must still go out within the run's time. Its requests stop waiting then too.
+ */
+export const ZEFFY_SHARE_MS = 5_000;
 
 export interface DailyJobsSummary {
   ranAt: string;
@@ -105,6 +120,8 @@ export interface DailyJobsSummary {
   listings: ListingJobsSummary;
   /** What the MailerLite group sync did, or "off" without MAILERLITE_API_KEY. */
   mailerLite: MailerLiteSyncCounts | "off";
+  /** What the Zeffy reconciliation did, or "off" without ZEFFY_API_KEY. */
+  zeffy: ReconciliationCounts | "off";
   /** What went wrong, for the logs. Profile and listing ids, never addresses. */
   errors: string[];
 }
@@ -138,8 +155,29 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
       reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 },
     },
     mailerLite: "off",
+    zeffy: "off",
     errors: [],
   };
+
+  if (options.zeffy) {
+    const clock = options.clock ?? Date.now;
+    const deadline = Math.min(
+      options.deadline ?? Number.POSITIVE_INFINITY,
+      clock() + ZEFFY_SHARE_MS,
+    );
+    try {
+      // Every member it changes is synced by the MailerLite step below, so changedProfiles can go.
+      const { errors, changedProfiles, ...counts } = await options.zeffy({
+        now: options.now,
+        deadline,
+      });
+      void changedProfiles;
+      summary.zeffy = counts;
+      summary.errors.push(...errors);
+    } catch (error) {
+      summary.errors.push(`Reconciling the Zeffy payments failed: ${describeError(error)}`);
+    }
+  }
 
   try {
     const moved = await options.store.refreshStatuses(options.now);

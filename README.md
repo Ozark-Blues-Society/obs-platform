@@ -933,7 +933,9 @@ Once a day, at 13:00 UTC (7 AM in the Ozarks in winter, 8 AM in summer), Netlify
 function `netlify/functions/daily-jobs.mts`, on the production deploy only. It calls
 `POST /api/cron/daily` (`app/api/cron/daily/route.ts`) with the secret `CRON_SECRET`, and the route
 runs `runDailyJobs()` (`lib/jobs/daily.ts`). Why Netlify, and the options it was chosen over:
-[decision 0006](docs/decisions/0006-daily-jobs-netlify-scheduled-function.md). Each run:
+[decision 0006](docs/decisions/0006-daily-jobs-netlify-scheduled-function.md). Each run first
+reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M-5,
+[Zeffy (payments)](#zeffy-payments)), then:
 
 1. **Updates the statuses.** `refresh_membership_statuses(now)` sets each `profiles.status` from
    `expires_at`: `lapsed` from the moment it passes (there's no grace period, board decisions §4),
@@ -1314,6 +1316,22 @@ payments become memberships (M-5).
   `lib/zeffy/payments.test.ts`, `lib/zeffy/payment-store.test.ts`, `lib/zeffy/welcome.test.ts` and
   `e2e/zeffy-webhook.spec.ts`, which posts signed fixtures to the running app. The end-to-end server
   gets the made-up secret they're signed with from `lib/zeffy/webhook-fixtures.ts`.
+- **The nightly reconciliation** (M-5, `lib/zeffy/reconcile.ts`): the daily job's first step, off
+  until `ZEFFY_API_KEY` is set (its summary then says `"zeffy": "off"`). It processes the webhook's
+  events still waiting, then lists the payments created since the last run that went through all
+  its payments, less two days (three days back the first time), and puts each through the same
+  rules as the webhook, so a payment whose webhook never arrived is applied the next morning and
+  one applied before changes nothing. A payment the rules can't read is logged and skipped; a run
+  that stops early (its share of the run's time, 5 of 15 seconds, after which Zeffy's requests stop
+  waiting too, or an error) isn't recorded as finished, so the next one asks from the same point.
+  The runs are kept in `zeffy_reconciliations`
+  (`supabase/migrations/20261129232000_zeffy_reconciliations.sql`, service role only). It counts
+  the check and cash payments still "not in Zeffy yet" and retries them once A-1 provides its
+  writer. It also deletes webhook events processed more than 30 days ago (they hold the buyers'
+  details; Zeffy retries for only 3 days) and runs older than 90 days. Tests:
+  `lib/zeffy/reconcile.test.ts`, `lib/zeffy/reconciliation-store.test.ts`,
+  `supabase/tests/zeffy_reconciliations_test.sql`, and `e2e/zeffy-reconciliation.spec.ts`, which
+  runs it against the local database with a stand-in for Zeffy's list.
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).
