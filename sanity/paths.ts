@@ -7,3 +7,16 @@ export const eventPath = (slug: string) => `/events/${slug}`;
 
 export const BLOG_PATH = "/blog";
 export const EVENTS_PATH = "/events";
+
+/**
+ * The Content Studio's "Member submissions" list (sanity/structure.ts): the gigs members sent that
+ * wait for an editor (backlog N-2). The Structure tool names it this in its addresses.
+ */
+export const MEMBER_SUBMISSIONS_LIST = "memberSubmissions";
+
+/**
+ * A member's gig, open in the Studio's Member submissions list, from the Studio's own address
+ * (`/studio`): where the email to editors links. `eventId` is the event's ID without "drafts.".
+ */
+export const memberSubmissionPath = (studioPath: string, eventId: string) =>
+  `${studioPath}/structure/${MEMBER_SUBMISSIONS_LIST};${eventId}`;

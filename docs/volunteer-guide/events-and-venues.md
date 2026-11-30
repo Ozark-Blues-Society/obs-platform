@@ -201,8 +201,31 @@ check it, and publish it first: the Studio publishes the event only once its ven
 If the venue is in the Studio already under another name, pick that one in the event's **Venue**
 field instead, and delete the new venue's draft.
 
-Still to come: a list of the gigs waiting for review, an email to editors when one arrives, and a
-way to turn a gig down that tells the member.
+### Reviewing a member's gig
+
+When a member sends a gig, everyone with the **Editor** role on the website (see
+[Roles](roles.md)) gets an email: the gig's title, date and time, its venue, who sent it, and a
+**Review it in the Studio** button that opens the gig in the Studio (you'll need your Studio
+sign-in). Every editor gets it, so agree among yourselves who looks at which.
+
+In the Studio, **Member submissions**, just under **Events**, lists the gigs still waiting for an
+editor, the soonest first. A gig leaves the list once one of you publishes it or declines it.
+
+- **Publish** it when it's ready. Its **Submission status** becomes **Published**. If its venue is
+  new, publish the venue first (see above): until then the **Venue** field says **Referenced
+  document must be published**, and **Publish** stays off.
+- **Decline** it if it doesn't belong on the calendar: open the menu next to **Publish** (the
+  **...** button), select **Decline**, then **Decline the gig**. Its **Submission status** becomes
+  **Declined**. It stays in **Events** as a draft and never goes on the website. If it brought a
+  new venue you don't want, delete that venue's draft too.
+
+Publish or decline a member's gig rather than deleting it, so the member can see what happened.
+Use **Publish** itself, not a schedule or a release: only **Publish** marks the gig published, which
+is why **Schedule** isn't offered on a gig still waiting. If a member's gig was published another
+way, it stays in **Member submissions** saying **Waiting for an editor**: change anything in it,
+then select **Publish**.
+
+Still to come: each member's list of the gigs they sent, and where each one stands, in My Account.
 
 ## The venue directory
 
