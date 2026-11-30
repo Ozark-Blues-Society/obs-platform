@@ -113,7 +113,8 @@ describe("RecordPaymentForm", () => {
     fireEvent.click(screen.getByLabelText("Cash"));
     fireEvent.click(recordButton());
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Recorded: a cash payment.");
+    expect(await screen.findByText("Recorded: a cash payment.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Recorded: a cash payment.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Cash")).not.toBeChecked();
     expect(screen.getByLabelText("Level it pays for")).toHaveValue("band");
