@@ -1,0 +1,612 @@
+// @vitest-environment node
+// Check and cash payments from the members screen (backlog A-1): recording them, and writing them
+// to Zeffy through the real client, against a stand-in for Zeffy that answers with M-3's fixtures.
+// Zeffy has no test mode, so nothing here connects anywhere: the client gets the stand-in as its
+// fetch, and the database is a store in memory.
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { createZeffyClient } from "./client";
+import { membershipCampaign, offlineMembershipPayment, zeffyErrors, zeffyList } from "./fixtures";
+import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
+import { parseMembershipPayment } from "./membership";
+import {
+  GENERATE_TAX_RECEIPT,
+  duesCents,
+  offlinePaidAt,
+  recordOfflinePayment,
+  writeOfflinePaymentToZeffy,
+  type OfflineMember,
+  type OfflinePaymentStore,
+  type RecordPayment,
+  type RecordResult,
+  type StoredOfflinePayment,
+} from "./offline-payments";
+import { createPaymentRequestSchema, ZEFFY_SPEC_SNAPSHOT } from "./schemas";
+
+const spec = JSON.parse(
+  readFileSync(new URL(`../../${ZEFFY_SPEC_SNAPSHOT}`, import.meta.url), "utf8"),
+) as { servers: { url: string }[] };
+const API = `${spec.servers[0].url}/api/v1`;
+
+const rateOf = (level: string) => {
+  const mapping = ZEFFY_LEVEL_MAPPING.find((each) => each.level === level);
+  if (!mapping) throw new Error(`No rate for ${level}`);
+  return { campaignId: mapping.campaignId, rateId: mapping.rateId };
+};
+
+/** The member offlineMembershipPayment is for: a Sponsor who paid by cheque. */
+const CURTIS: OfflineMember = {
+  id: "00000000-0000-4000-8100-000000000031",
+  email: offlineMembershipPayment.buyer.email ?? "",
+  firstName: "Curtis",
+  lastName: "Bell",
+  expiresAt: "2027-01-15T18:00:00+00:00",
+};
+
+const PAYMENT: StoredOfflinePayment = {
+  id: "00000000-0000-4000-8200-0000000000a1",
+  kind: "check",
+  profileId: CURTIS.id,
+  level: "sponsor",
+  paidAt: "2026-11-27T18:00:00+00:00",
+  createdAt: "2026-11-30T15:00:00+00:00",
+  inZeffy: false,
+  zeffyPaymentId: null,
+  zeffyError: null,
+};
+
+/** The database, in memory: one member and their check or cash payment. */
+function memoryStore({
+  payment = PAYMENT as StoredOfflinePayment | null,
+  member = CURTIS as OfflineMember | null,
+  rates = [rateOf("sponsor")],
+  recorded = [] as string[],
+  inZeffy = "recorded" as "recorded" | "already_recorded" | "conflict",
+  record = [] as RecordResult[],
+} = {}) {
+  const calls = {
+    notInZeffy: [] as string[],
+    inZeffy: [] as { zeffyPaymentId: string; details: unknown }[],
+    record: [] as RecordPayment[],
+    member: 0,
+  };
+  const store: OfflinePaymentStore = {
+    member: vi.fn(async () => {
+      calls.member += 1;
+      return member;
+    }),
+    record: vi.fn(async (sent) => {
+      calls.record.push(sent);
+      const next = record.shift();
+      if (!next) throw new Error("No answer left for record()");
+      return next;
+    }),
+    payment: vi.fn(async () => payment),
+    ratesFor: vi.fn(async () => rates),
+    isRecorded: vi.fn(async (zeffyPaymentId) => recorded.includes(zeffyPaymentId)),
+    inZeffy: vi.fn(async (_paymentId, zeffyPaymentId, details) => {
+      calls.inZeffy.push({ zeffyPaymentId, details });
+      return inZeffy;
+    }),
+    notInZeffy: vi.fn(async (_paymentId, reason) => {
+      calls.notInZeffy.push(reason);
+    }),
+  };
+  return { store, calls };
+}
+
+interface Sent {
+  method: string;
+  url: string;
+  body: unknown;
+}
+
+/** An answer from the stand-in, as JSON. */
+function answer(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/** Zeffy's client on a stand-in for Zeffy that gives these answers, in order. */
+function zeffyAnswering(...answers: (Response | Error)[]) {
+  const sent: Sent[] = [];
+  const fetch = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
+    sent.push({
+      method: init.method ?? "GET",
+      url: String(input),
+      body: init.body === undefined ? undefined : JSON.parse(String(init.body)),
+    });
+    const next = answers.shift();
+    if (!next) throw new Error("The stand-in for Zeffy has no answer left");
+    if (next instanceof Error) throw next;
+    return next;
+  });
+  return {
+    zeffy: createZeffyClient({ apiKey: "made-up-zeffy-key", fetch, maxRetries: 0 }),
+    sent,
+  };
+}
+
+const campaignAnswer = () => answer(200, membershipCampaign);
+const createdAnswer = () => answer(201, offlineMembershipPayment);
+
+describe("writeOfflinePaymentToZeffy", () => {
+  it("writes a check to the membership form at the level's rate, and stores Zeffy's id", async () => {
+    const { store, calls } = memoryStore();
+    const { zeffy, sent } = zeffyAnswering(campaignAnswer(), createdAnswer());
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "written",
+      zeffyPaymentId: offlineMembershipPayment.id,
+    });
+
+    expect(sent.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `GET ${API}/campaigns/${MEMBERSHIP_CAMPAIGN_ID}`,
+      `POST ${API}/payments`,
+    ]);
+    const body = sent[1].body;
+    expect(createPaymentRequestSchema.strict().safeParse(body).success).toBe(true);
+    const { rateId } = rateOf("sponsor");
+    const [nameQuestion, emailQuestion] = membershipCampaign.questions;
+    expect(body).toStrictEqual({
+      campaign_id: MEMBERSHIP_CAMPAIGN_ID,
+      tickets: [
+        {
+          rate_id: rateId,
+          quantity: 1,
+          attendees: [
+            {
+              answers: [
+                { question_id: nameQuestion.id, answer: "Curtis Bell" },
+                { question_id: emailQuestion.id, answer: "curtis.bell@example.com" },
+              ],
+            },
+          ],
+        },
+      ],
+      payment_method: "cheque",
+      email: "curtis.bell@example.com",
+      first_name: "Curtis",
+      last_name: "Bell",
+      payment_date: "2026-11-27T18:00:00.000Z",
+      // Zeffy emails the member its confirmation: the website sends none (decision 0007).
+      send_confirmation_email: true,
+      // Until the Society says otherwise: Q-20261130-063751-23511.
+      generate_tax_receipt: false,
+    });
+    expect(GENERATE_TAX_RECEIPT).toBe(false);
+
+    // Marked before the write, so a write whose answer never comes is looked for next time.
+    expect(calls.notInZeffy).toEqual(["unconfirmed"]);
+    const parsed = parseMembershipPayment(offlineMembershipPayment);
+    expect(parsed.ok).toBe(true);
+    expect(calls.inZeffy).toEqual([
+      { zeffyPaymentId: offlineMembershipPayment.id, details: parsed.ok ? parsed.payment : null },
+    ]);
+  });
+
+  it("writes cash as cash, and leaves out the names a member hasn't given", async () => {
+    const payment = { ...PAYMENT, kind: "cash" as const };
+    const member = { ...CURTIS, firstName: null, lastName: "  " };
+    const { store } = memoryStore({ payment, member });
+    const { zeffy, sent } = zeffyAnswering(campaignAnswer(), createdAnswer());
+
+    await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy });
+
+    const body = sent[1].body as Record<string, unknown>;
+    expect(body.payment_method).toBe("cash");
+    expect(body).not.toHaveProperty("first_name");
+    expect(body).not.toHaveProperty("last_name");
+    // The name question gets no answer: Zeffy refuses the payment if it requires one.
+    expect(body.tickets).toEqual([
+      expect.objectContaining({
+        attendees: [
+          {
+            answers: [{ question_id: membershipCampaign.questions[1].id, answer: CURTIS.email }],
+          },
+        ],
+      }),
+    ]);
+  });
+
+  it("keeps the payment waiting when Zeffy refuses it with 403 organization_not_verified", async () => {
+    const { store, calls } = memoryStore();
+    const { zeffy } = zeffyAnswering(
+      campaignAnswer(),
+      answer(403, zeffyErrors.organizationNotVerified),
+    );
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "waiting",
+      problem: "not_verified",
+      detail: null,
+    });
+    // A refusal means Zeffy has no payment, so the mark that it might is replaced.
+    expect(calls.notInZeffy).toEqual(["unconfirmed", "not_verified"]);
+    expect(calls.inZeffy).toEqual([]);
+  });
+
+  it("keeps the 'unconfirmed' mark when Zeffy can't be reached during the write", async () => {
+    const { store, calls } = memoryStore();
+    const { zeffy } = zeffyAnswering(campaignAnswer(), new TypeError("fetch failed"));
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "waiting",
+      problem: "unconfirmed",
+      detail: null,
+    });
+    expect(calls.notInZeffy).toEqual(["unconfirmed"]);
+  });
+
+  it.each<[string, Response, { problem: string; detail: string | null }, string[]]>([
+    [
+      "a server error, after which nobody can say whether Zeffy has it",
+      answer(500, zeffyErrors.internalError),
+      { problem: "unconfirmed", detail: "HTTP 500" },
+      ["unconfirmed"],
+    ],
+    [
+      "too many requests",
+      answer(429, zeffyErrors.rateLimitExceeded),
+      { problem: "busy", detail: null },
+      ["unconfirmed", "busy"],
+    ],
+    [
+      "another refusal, with Zeffy's code",
+      answer(422, zeffyErrors.missingRequiredAnswers),
+      { problem: "refused", detail: "HTTP 422 missing_required_answers" },
+      ["unconfirmed", "refused: HTTP 422 missing_required_answers"],
+    ],
+    [
+      "an answer that isn't a payment",
+      answer(201, { object: "payment" }),
+      { problem: "unconfirmed", detail: null },
+      ["unconfirmed"],
+    ],
+  ])("after %s, says why it's waiting", async (_what, refusal, expected, reasons) => {
+    const { store, calls } = memoryStore();
+    const { zeffy } = zeffyAnswering(campaignAnswer(), refusal);
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "waiting",
+      ...expected,
+    });
+    expect(calls.notInZeffy).toEqual(reasons);
+  });
+
+  it("sends nothing when Zeffy can't be reached for the membership form", async () => {
+    const { store, calls } = memoryStore();
+    const { zeffy, sent } = zeffyAnswering(new TypeError("fetch failed"));
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "waiting",
+      problem: "unreachable",
+      detail: null,
+    });
+    expect(sent).toHaveLength(1);
+    expect(calls.notInZeffy).toEqual(["unreachable"]);
+  });
+
+  it("says when Zeffy has no campaign with the mapped id", async () => {
+    const { store, calls } = memoryStore();
+    const { zeffy, sent } = zeffyAnswering(answer(404, zeffyErrors.resourceNotFound));
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toMatchObject({
+      status: "waiting",
+      problem: "no_campaign",
+    });
+    expect(sent).toHaveLength(1);
+    expect(calls.notInZeffy).toEqual(["no_campaign"]);
+  });
+
+  it.each<[string, Parameters<typeof memoryStore>[0], string]>([
+    ["no member", { member: null }, "no_member"],
+    ["no rate for the level", { rates: [] }, "no_rate"],
+    [
+      "more than one rate for the level",
+      { rates: [rateOf("sponsor"), { campaignId: MEMBERSHIP_CAMPAIGN_ID, rateId: "x" }] },
+      "several_rates",
+    ],
+  ])("with %s, asks Zeffy nothing", async (_what, setup, problem) => {
+    const { store, calls } = memoryStore(setup);
+    const { zeffy, sent } = zeffyAnswering();
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toMatchObject({
+      status: "waiting",
+      problem,
+    });
+    expect(sent).toEqual([]);
+    expect(calls.notInZeffy).toEqual([problem]);
+  });
+
+  it("while ZEFFY_API_KEY is unset, flags the payment 'not connected'", async () => {
+    const { store, calls } = memoryStore();
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy: null })).toEqual({
+      status: "waiting",
+      problem: "not_connected",
+      detail: null,
+    });
+    expect(calls.notInZeffy).toEqual(["not_connected"]);
+  });
+
+  it("never writes a payment counted as in Zeffy with two records again", async () => {
+    const payment = { ...PAYMENT, inZeffy: true, zeffyError: "conflict" };
+    const { store, calls } = memoryStore({ payment });
+    const { zeffy, sent } = zeffyAnswering();
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "conflict",
+      zeffyPaymentId: null,
+    });
+    expect(sent).toEqual([]);
+    expect(calls.notInZeffy).toEqual([]);
+  });
+
+  it("does nothing for a payment Zeffy has already", async () => {
+    const payment = { ...PAYMENT, inZeffy: true, zeffyPaymentId: offlineMembershipPayment.id };
+    const { store, calls } = memoryStore({ payment });
+    const { zeffy, sent } = zeffyAnswering();
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "written",
+      zeffyPaymentId: offlineMembershipPayment.id,
+    });
+    expect(sent).toEqual([]);
+    expect(calls.notInZeffy).toEqual([]);
+  });
+
+  it("says when the database has two records of the payment Zeffy returned", async () => {
+    const { store } = memoryStore({ inZeffy: "conflict" });
+    const { zeffy } = zeffyAnswering(campaignAnswer(), createdAnswer());
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "conflict",
+      zeffyPaymentId: offlineMembershipPayment.id,
+    });
+  });
+
+  it("throws for a payment that isn't there", async () => {
+    const { store } = memoryStore({ payment: null });
+    await expect(writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy: null })).rejects.toThrow(
+      `There's no check or cash payment ${PAYMENT.id}`,
+    );
+  });
+
+  describe("after a write Zeffy didn't confirm", () => {
+    const unconfirmed = { ...PAYMENT, zeffyError: "unconfirmed" };
+
+    it("finds the payment it made in Zeffy and links it, without writing again", async () => {
+      const { store, calls } = memoryStore({ payment: unconfirmed });
+      const { zeffy, sent } = zeffyAnswering(answer(200, zeffyList([offlineMembershipPayment])));
+
+      expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+        status: "written",
+        zeffyPaymentId: offlineMembershipPayment.id,
+      });
+
+      expect(sent).toHaveLength(1);
+      const url = new URL(sent[0].url);
+      expect(`${sent[0].method} ${url.origin}${url.pathname}`).toBe(`GET ${API}/payments`);
+      expect(url.searchParams.get("campaign")).toBe(MEMBERSHIP_CAMPAIGN_ID);
+      // From a day before it was paid (it was recorded later), in Zeffy's Unix seconds.
+      expect(url.searchParams.get("created[gte]")).toBe(
+        String(Date.parse("2026-11-26T18:00:00Z") / 1000),
+      );
+      expect(calls.inZeffy.map((call) => call.zeffyPaymentId)).toEqual([
+        offlineMembershipPayment.id,
+      ]);
+      expect(calls.notInZeffy).toEqual([]);
+    });
+
+    it.each<[string, object]>([
+      ["paid online", { type: "online" }],
+      ["imported", { type: "imported" }],
+      [
+        "for another address",
+        { buyer: { ...offlineMembershipPayment.buyer, email: "someone.else@example.com" } },
+      ],
+      [
+        "at another rate",
+        {
+          items: offlineMembershipPayment.items.map((item) => ({
+            ...item,
+            rate_id: rateOf("band").rateId,
+          })),
+        },
+      ],
+    ])("doesn't take a payment %s for it, and writes it again", async (_what, change) => {
+      const { store, calls } = memoryStore({ payment: unconfirmed });
+      const { zeffy, sent } = zeffyAnswering(
+        answer(200, zeffyList([{ ...offlineMembershipPayment, ...change }])),
+        campaignAnswer(),
+        createdAnswer(),
+      );
+
+      expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toMatchObject({
+        status: "written",
+      });
+      expect(sent.map((request) => request.method)).toEqual(["GET", "GET", "POST"]);
+      expect(calls.notInZeffy).toEqual(["unconfirmed"]);
+    });
+
+    it("doesn't take a payment the website has recorded already", async () => {
+      const { store } = memoryStore({
+        payment: unconfirmed,
+        recorded: [offlineMembershipPayment.id],
+      });
+      const { zeffy, sent } = zeffyAnswering(
+        answer(200, zeffyList([offlineMembershipPayment])),
+        campaignAnswer(),
+        createdAnswer(),
+      );
+
+      await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy });
+      expect(sent.map((request) => request.method)).toEqual(["GET", "GET", "POST"]);
+    });
+
+    it("stays unconfirmed, sending nothing, when the look-up fails", async () => {
+      const { store, calls } = memoryStore({ payment: unconfirmed });
+      const { zeffy, sent } = zeffyAnswering(new TypeError("fetch failed"));
+
+      expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+        status: "waiting",
+        problem: "unconfirmed",
+        detail: null,
+      });
+      expect(sent).toHaveLength(1);
+      expect(calls.notInZeffy).toEqual([]);
+    });
+  });
+});
+
+describe("recordOfflinePayment", () => {
+  // Monday, November 30, 2026, 9:00 Central.
+  const NOW = Date.parse("2026-11-30T15:00:00Z");
+  const INPUT = {
+    requestId: "00000000-0000-4000-8200-0000000000b1",
+    profileId: CURTIS.id,
+    kind: "check" as const,
+    level: "sponsor" as const,
+    paidOn: "2026-11-27",
+    recordedBy: "00000000-0000-4000-8100-000000000001",
+  };
+  const RECORDED: RecordResult = {
+    outcome: "recorded",
+    paymentId: PAYMENT.id,
+    expiresAt: "2028-01-15T18:00:00+00:00",
+  };
+
+  it("records the payment at the level's dues, a year on from the current expiry, then writes it to Zeffy", async () => {
+    const { store, calls } = memoryStore({ record: [RECORDED] });
+
+    const outcome = await recordOfflinePayment(INPUT, { store, zeffy: null, clock: () => NOW });
+
+    expect(calls.record).toEqual([
+      {
+        requestId: INPUT.requestId,
+        profileId: CURTIS.id,
+        kind: "check",
+        level: "sponsor",
+        amountCents: 50000,
+        // Noon Central on the day it was paid.
+        paidAt: new Date("2026-11-27T18:00:00Z"),
+        expiresAtWas: CURTIS.expiresAt,
+        periodEnd: new Date("2028-01-15T18:00:00Z"),
+        recordedBy: INPUT.recordedBy,
+      },
+    ]);
+    expect(outcome).toEqual({
+      outcome: "recorded",
+      paymentId: PAYMENT.id,
+      expiresAt: RECORDED.expiresAt,
+      zeffy: { status: "waiting", problem: "not_connected", detail: null },
+    });
+  });
+
+  it("gives a lapsed member a year from the day they paid", async () => {
+    const member = { ...CURTIS, expiresAt: "2026-06-01T17:00:00+00:00" };
+    const { store, calls } = memoryStore({ member, record: [RECORDED] });
+
+    await recordOfflinePayment(INPUT, { store, zeffy: null, clock: () => NOW });
+
+    expect(calls.record[0].periodEnd).toEqual(new Date("2027-11-27T18:00:00Z"));
+  });
+
+  it("works the period out again when the expiry changed meanwhile", async () => {
+    const { store, calls } = memoryStore({
+      record: [
+        { outcome: "stale", paymentId: null, expiresAt: "2027-02-01T18:00:00+00:00" },
+        RECORDED,
+      ],
+    });
+
+    expect(
+      await recordOfflinePayment(INPUT, { store, zeffy: null, clock: () => NOW }),
+    ).toMatchObject({ outcome: "recorded" });
+    expect(calls.member).toBe(2);
+    expect(calls.record).toHaveLength(2);
+  });
+
+  it("gives up when the expiry keeps changing", async () => {
+    const stale: RecordResult = { outcome: "stale", paymentId: null, expiresAt: null };
+    const { store } = memoryStore({ record: [stale, stale, stale, stale, RECORDED] });
+
+    await expect(
+      recordOfflinePayment(INPUT, { store, zeffy: null, clock: () => NOW }),
+    ).rejects.toThrow(`while a payment for profile ${CURTIS.id} was recorded`);
+  });
+
+  it("records a form sent twice once, and doesn't write it to Zeffy again", async () => {
+    const { store, calls } = memoryStore({
+      record: [
+        { outcome: "already_recorded", paymentId: PAYMENT.id, expiresAt: RECORDED.expiresAt },
+      ],
+    });
+
+    expect(await recordOfflinePayment(INPUT, { store, zeffy: null, clock: () => NOW })).toEqual({
+      outcome: "already_recorded",
+      paymentId: PAYMENT.id,
+      expiresAt: RECORDED.expiresAt,
+    });
+    expect(calls.notInZeffy).toEqual([]);
+  });
+
+  it("keeps the payment recorded when the database fails during the Zeffy step", async () => {
+    const { store } = memoryStore({ record: [RECORDED] });
+    store.notInZeffy = vi.fn(async () => {
+      throw new Error("Recording why payment x isn't in Zeffy: XX000 the database is down");
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      expect(await recordOfflinePayment(INPUT, { store, zeffy: null, clock: () => NOW })).toEqual({
+        outcome: "recorded",
+        paymentId: PAYMENT.id,
+        expiresAt: RECORDED.expiresAt,
+        // Nobody can say whether a write went out: the daily job looks in Zeffy first.
+        zeffy: { status: "waiting", problem: "unconfirmed", detail: null },
+      });
+      expect(consoleError).toHaveBeenCalledOnce();
+      expect(consoleError.mock.calls[0].join(" ")).toContain(`payment ${PAYMENT.id}`);
+      expect(consoleError.mock.calls[0].join(" ")).not.toContain(CURTIS.email);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("records nothing for a member who isn't there", async () => {
+    const { store, calls } = memoryStore({ member: null });
+
+    expect(await recordOfflinePayment(INPUT, { store, zeffy: null, clock: () => NOW })).toEqual({
+      outcome: "no_member",
+    });
+    expect(calls.record).toEqual([]);
+  });
+});
+
+describe("offlinePaidAt", () => {
+  it.each([
+    ["a day in winter", "2026-11-27", "2026-11-27T18:00:00.000Z"],
+    ["a day in summer (Central Daylight Time)", "2026-07-01", "2026-07-01T17:00:00.000Z"],
+    ["today, recorded after noon", "2026-11-30", "2026-11-30T18:00:00.000Z"],
+  ])("dates %s at noon Central", (_what, paidOn, expected) => {
+    expect(offlinePaidAt(paidOn, new Date("2026-11-30T20:00:00Z")).toISOString()).toBe(expected);
+  });
+
+  it("dates today's payment now when it's recorded before noon", () => {
+    const now = new Date("2026-11-30T15:00:00Z");
+    expect(offlinePaidAt("2026-11-30", now)).toEqual(now);
+  });
+});
+
+describe("duesCents", () => {
+  it("is the level's yearly dues, in cents", () => {
+    expect(duesCents("individual")).toBe(3000);
+    expect(duesCents("band")).toBe(5000);
+    expect(duesCents("business")).toBe(10000);
+    expect(duesCents("sponsor")).toBe(50000);
+  });
+});

@@ -1,0 +1,134 @@
+// Check and cash payments' data in Supabase (supabase/migrations/20261130073500_offline_payments.sql),
+// through a client with the service role (lib/supabase/admin.ts): the functions are for server
+// code only, after the members screen's role check or in the daily job.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isMembershipLevel } from "@/lib/members/access";
+import type { OfflinePaymentStore, RecordResult, StoredOfflinePayment } from "./offline-payments";
+
+function failure(what: string, error: { code?: string; message: string }): Error {
+  return new Error(`${what}: ${error.code ? `${error.code} ` : ""}${error.message}`);
+}
+
+const stringOrNull = (value: unknown) => (typeof value === "string" ? value : null);
+
+/** The longest reason payments.zeffy_error keeps. */
+const REASON_LENGTH = 200;
+
+export function createOfflinePaymentStore(supabase: SupabaseClient): OfflinePaymentStore {
+  return {
+    async member(profileId) {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, email, first_name, last_name, expires_at")
+        .eq("id", profileId)
+        .maybeSingle();
+      if (error) throw failure(`Reading profile ${profileId}`, error);
+      const row = data as Record<string, unknown> | null;
+      if (!row || typeof row.id !== "string" || typeof row.email !== "string") return null;
+      return {
+        id: row.id,
+        email: row.email,
+        firstName: stringOrNull(row.first_name),
+        lastName: stringOrNull(row.last_name),
+        expiresAt: stringOrNull(row.expires_at),
+      };
+    },
+
+    async record(payment) {
+      const { data, error } = await supabase.rpc("record_offline_payment", {
+        p_request_id: payment.requestId,
+        p_profile_id: payment.profileId,
+        p_kind: payment.kind,
+        p_level: payment.level,
+        p_amount_cents: payment.amountCents,
+        p_paid_at: payment.paidAt.toISOString(),
+        p_expires_at_was: payment.expiresAtWas,
+        p_period_end: payment.periodEnd.toISOString(),
+        p_recorded_by: payment.recordedBy,
+      });
+      if (error) throw failure(`record_offline_payment for profile ${payment.profileId}`, error);
+      const row = (data as Record<string, unknown>[] | null)?.[0];
+      const outcome = row?.outcome;
+      if (outcome !== "recorded" && outcome !== "already_recorded" && outcome !== "stale") {
+        throw new Error(`record_offline_payment answered ${String(outcome)}`);
+      }
+      return {
+        outcome,
+        paymentId: stringOrNull(row?.payment_id),
+        expiresAt: stringOrNull(row?.expires_at),
+      } satisfies RecordResult;
+    },
+
+    async payment(id) {
+      const { data, error } = await supabase
+        .from("payments")
+        .select(
+          "id, kind, profile_id, level, paid_at, created_at, in_zeffy, zeffy_payment_id, zeffy_error",
+        )
+        .eq("id", id)
+        .in("kind", ["check", "cash"])
+        .maybeSingle();
+      if (error) throw failure(`Reading payment ${id}`, error);
+      const row = data as Record<string, unknown> | null;
+      if (!row) return null;
+      return {
+        id: String(row.id),
+        kind: row.kind === "cash" ? "cash" : "check",
+        profileId: stringOrNull(row.profile_id),
+        level: isMembershipLevel(row.level) ? row.level : null,
+        paidAt: String(row.paid_at),
+        createdAt: String(row.created_at),
+        inZeffy: row.in_zeffy === true,
+        zeffyPaymentId: stringOrNull(row.zeffy_payment_id),
+        zeffyError: stringOrNull(row.zeffy_error),
+      } satisfies StoredOfflinePayment;
+    },
+
+    async ratesFor(level) {
+      const { data, error } = await supabase
+        .from("zeffy_level_mappings")
+        .select("campaign_id, rate_id")
+        .eq("level", level)
+        .order("campaign_id")
+        .order("rate_id");
+      if (error) throw failure("Reading the level mapping", error);
+      return ((data ?? []) as { campaign_id: string; rate_id: string }[]).map((row) => ({
+        campaignId: row.campaign_id,
+        rateId: row.rate_id,
+      }));
+    },
+
+    async isRecorded(zeffyPaymentId) {
+      const { data, error } = await supabase
+        .from("payments")
+        .select("id")
+        .eq("zeffy_payment_id", zeffyPaymentId)
+        .maybeSingle();
+      if (error) throw failure(`Looking for Zeffy payment ${zeffyPaymentId}`, error);
+      return data !== null;
+    },
+
+    async inZeffy(paymentId, zeffyPaymentId, details) {
+      const { data, error } = await supabase.rpc("record_offline_payment_in_zeffy", {
+        p_payment_id: paymentId,
+        p_zeffy_payment_id: zeffyPaymentId,
+        p_zeffy_details: details,
+      });
+      if (error) throw failure(`record_offline_payment_in_zeffy for payment ${paymentId}`, error);
+      if (data !== "recorded" && data !== "already_recorded" && data !== "conflict") {
+        throw new Error(`record_offline_payment_in_zeffy answered ${String(data)}`);
+      }
+      return data;
+    },
+
+    async notInZeffy(paymentId, reason) {
+      // Only while it isn't in Zeffy: the webhook may have linked it meanwhile.
+      const { error } = await supabase
+        .from("payments")
+        .update({ zeffy_error: reason.slice(0, REASON_LENGTH) })
+        .eq("id", paymentId)
+        .eq("in_zeffy", false);
+      if (error) throw failure(`Recording why payment ${paymentId} isn't in Zeffy`, error);
+    },
+  };
+}

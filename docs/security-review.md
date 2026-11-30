@@ -69,6 +69,7 @@ Every Server Function is a public endpoint, so each one checks for itself:
 | `/admin/digest` | editors, administrators | page; it reads posts as a visitor sees them |
 | `/admin/classifieds` and approve/reject | moderators, administrators | page and actions; RLS; the poster's email is read with the service role after the check |
 | `/admin/payments`, `reviewPayment`, the mapping actions | administrators, membership managers; the mapping: administrators | page and actions; RLS on `payments` and `zeffy_level_mappings` |
+| `/admin/members`, a member's page, `GET /admin/members/export` and `recordPayment` | administrators, membership managers | page, route and action check the role (`seesMemberList`); RLS on `profiles` and `payments`; the export is never cached; the action records with the service role after the check, through functions only the service role can call |
 | My Account, My listings, the profile, email and listing actions | the signed-in member | `requireUser()`; RLS; `renew_listing()` takes the session's id |
 | `POST /api/cron/daily` | Netlify's scheduled function | `Authorization: Bearer CRON_SECRET`, compared in constant time; 503 while unset |
 | `GET /api/zeffy/campaigns` | editors, administrators | checked on every request; takes only a page number, so it isn't a proxy |

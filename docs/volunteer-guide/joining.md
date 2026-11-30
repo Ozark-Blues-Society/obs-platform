@@ -52,4 +52,5 @@ page. A member on yearly auto-renew doesn't need to do anything. The page tells 
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
   **Band** for a band.
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the
-  website (coming with the member list).
+  [member list](members.md#recording-a-check-or-cash-payment), and Zeffy emails them its
+  confirmation.
