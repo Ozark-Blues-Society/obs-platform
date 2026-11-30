@@ -21,18 +21,32 @@ const DESKTOP_ONLY = "No page: runs once, in the desktop project";
 const ADDRESS_PREFIX = "mailerlite-sync.";
 const NOTHING = { synced: 0, removed: 0, claimedElsewhere: 0, deferred: 0, failed: 0, errors: [] };
 
-/** Deletes this test's members and their records, including any an earlier run left behind. */
-async function deleteTestMembers(admin: SupabaseClient) {
+/**
+ * Deletes this test's members and their records, including any an earlier run left behind. `ids`:
+ * this run's members, whose records go too once their profile is gone.
+ */
+async function deleteTestMembers(admin: SupabaseClient, ids: readonly string[] = []) {
   const { data, error } = await admin
     .from("profiles")
     .select("id")
     .like("email", `${ADDRESS_PREFIX}%@example.com`);
   expect(error).toBeNull();
+  const profileIds = new Set(ids);
   for (const { id } of data ?? []) {
+    profileIds.add(id);
     const { error: deleteError } = await admin.auth.admin.deleteUser(id);
     expect(deleteError).toBeNull();
   }
-  // A record outlives its profile (it isn't a foreign key), so delete those by address.
+  // A record outlives its profile (it isn't a foreign key). Delete these members' records by
+  // profile id: one a run took but never finished has no address. Then those of earlier runs'
+  // deleted members by address.
+  if (profileIds.size > 0) {
+    const { error: byIdError } = await admin
+      .from("mailerlite_subscribers")
+      .delete()
+      .in("profile_id", [...profileIds]);
+    expect(byIdError).toBeNull();
+  }
   const { error: recordsError } = await admin
     .from("mailerlite_subscribers")
     .delete()
@@ -46,14 +60,16 @@ test("keeps the member groups in step with the members' profiles", async ({}, te
     auth: { persistSession: false, autoRefreshToken: false },
   });
   await deleteTestMembers(admin);
+  // The members it creates, by name.
+  const ids: Record<string, string> = {};
   try {
-    await keepsGroupsInStep(admin);
+    await keepsGroupsInStep(admin, ids);
   } finally {
-    await deleteTestMembers(admin);
+    await deleteTestMembers(admin, Object.values(ids));
   }
 });
 
-async function keepsGroupsInStep(admin: SupabaseClient) {
+async function keepsGroupsInStep(admin: SupabaseClient, ids: Record<string, string>) {
   const run = randomBytes(4).toString("hex");
   const address = (name: string) => `${ADDRESS_PREFIX}${run}.${name}@example.com`;
   const members = {
@@ -62,7 +78,6 @@ async function keepsGroupsInStep(admin: SupabaseClient) {
     cy: { level: "individual", status: "lapsed", expires_at: "2030-11-01T23:00:00Z" },
     di: { level: null, status: null, expires_at: null },
   };
-  const ids: Record<string, string> = {};
   for (const [name, membership] of Object.entries(members)) {
     const { data, error } = await admin.auth.admin.createUser({
       email: address(name),

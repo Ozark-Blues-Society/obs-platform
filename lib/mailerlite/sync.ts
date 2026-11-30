@@ -236,17 +236,33 @@ export async function syncMailerLite(
   let listIds: string[] | undefined;
 
   /**
+   * Takes the subscriber out of every member group but the `wanted` ones. Only for a subscriber
+   * whose member groups nothing records, so they may be in any of them; MailerLite answers 404 for
+   * a group they aren't in, which removeFromGroup takes as done.
+   */
+  async function removeFromOtherGroups(subscriberId: string, wanted: readonly string[]) {
+    for (const groupId of memberGroupIds) {
+      if (!wanted.includes(groupId)) await call((c) => c.removeFromGroup(subscriberId, groupId));
+    }
+  }
+
+  /**
    * Adds the member to MailerLite under their address, in the groups they belong in. On their
    * `first` time, the two lists' groups too, unless their membership has lapsed.
    *
    * A new subscriber, or one who hasn't confirmed their address, becomes active at once, with no
    * email asking them to confirm (decision 0019). The account's double opt-in, which the blog's
    * signup box needs (decision 0015), only applies to a request without a status.
+   *
+   * `unknownGroups`: a subscriber MailerLite already has under this address may be in member
+   * groups nothing records, because the member's first sync was cut off after MailerLite applied
+   * part of it, or because they aren't the subscriber the record names. They then leave the member
+   * groups they don't belong in. A subscriber MailerLite didn't have is in no group but these.
    */
   async function addSubscriber(
     member: Member,
     wanted: string[],
-    first = false,
+    { first = false, unknownGroups = false } = {},
   ): Promise<SyncedMember> {
     // Looked up first, so the status goes only to someone it may.
     const found = await call((c) => c.findSubscriber(member.email));
@@ -279,6 +295,7 @@ export async function syncMailerLite(
         }),
       ));
     }
+    if (found && unknownGroups) await removeFromOtherGroups(subscriberId, wanted);
     const { email, firstName, lastName } = member;
     return { subscriberId, email, firstName, lastName, groupIds: wanted };
   }
@@ -286,11 +303,13 @@ export async function syncMailerLite(
   /**
    * Brings MailerLite in line with the profile of a member this run has taken. Returns what
    * MailerLite now has, null when the member is out of every member group, or "unchanged" when
-   * there was nothing to do.
+   * there was nothing to do. `unfinished`: an earlier first sync of theirs stopped before it could
+   * record anything.
    */
   async function bringInLine(
     member: Member | null,
     synced: SyncedMember | null,
+    unfinished: boolean,
   ): Promise<SyncedMember | null | "unchanged"> {
     const wanted = wantedGroups(member);
     if (!member || wanted.length === 0) {
@@ -298,10 +317,15 @@ export async function syncMailerLite(
         for (const groupId of syncedGroups(synced)) {
           await call((c) => c.removeFromGroup(synced.subscriberId, groupId));
         }
+      } else if (unfinished && member) {
+        // That first sync may have put them in member groups. (Once the profile is deleted, its
+        // address is gone too, so there's no one to look up.)
+        const found = await call((c) => c.findSubscriber(member.email));
+        if (found) await removeFromOtherGroups(found.id, []);
       }
       return null;
     }
-    if (!synced) return addSubscriber(member, wanted, true);
+    if (!synced) return addSubscriber(member, wanted, { first: true, unknownGroups: unfinished });
     if (!needsSync(member, synced)) return "unchanged";
 
     const { subscriberId } = synced;
@@ -328,7 +352,7 @@ export async function syncMailerLite(
         for (const groupId of current) {
           await call((c) => c.removeFromGroup(subscriberId, groupId));
         }
-        return addSubscriber(member, wanted);
+        return addSubscriber(member, wanted, { unknownGroups: true });
       }
     }
     for (const groupId of wanted.filter((id) => !current.includes(id))) {
@@ -337,7 +361,7 @@ export async function syncMailerLite(
       } catch (error) {
         if (!isRefused(error)) throw error;
         // The subscriber was deleted in MailerLite: add the member again.
-        return addSubscriber(member, wanted);
+        return addSubscriber(member, wanted, { unknownGroups: true });
       }
     }
     for (const groupId of current.filter((id) => !wanted.includes(id))) {
@@ -350,12 +374,15 @@ export async function syncMailerLite(
   /** Syncs one member, going round again while they change under it. */
   async function syncMember(profileId: string): Promise<"synced" | "removed" | "busy" | "none"> {
     let outcome: "synced" | "removed" | "none" = "none";
+    // A record with no subscriber: their first sync stopped partway, after an error or at a
+    // deadline, perhaps once MailerLite had already applied some of it.
+    let unfinished = listed.synced.get(profileId) === null;
     for (let pass = 1; pass <= MAX_PASSES; pass++) {
       const claimed = await store.claim(profileId);
       if (!claimed) return pass === 1 ? "busy" : outcome;
       let result: SyncedMember | null | "unchanged";
       try {
-        result = await bringInLine(claimed.member, claimed.synced);
+        result = await bringInLine(claimed.member, claimed.synced, unfinished);
       } catch (error) {
         await store.release(profileId).catch((releaseError: unknown) => {
           fail(`letting go of profile ${profileId} failed`, releaseError);
@@ -367,7 +394,9 @@ export async function syncMailerLite(
         return outcome;
       }
       const now = await store.finish(profileId, result);
-      // Out of the groups: "removed" if MailerLite had them in some, nothing to count otherwise.
+      // From here their record says what MailerLite has (no record: no member group).
+      unfinished = false;
+      // Out of the groups: "removed" if their record had them in some, nothing to count otherwise.
       if (result) outcome = "synced";
       else if (claimed.synced) outcome = "removed";
       // A change made while the member was being synced shows here: go round again.
