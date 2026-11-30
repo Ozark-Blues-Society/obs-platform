@@ -1,8 +1,9 @@
 /**
  * `pnpm fixtures:sanity`: writes the synthetic Sanity fixtures to the development dataset of the
  * Sanity project in the environment (.env.local, or the shell's variables). It needs a token with
- * the Editor role in SANITY_API_WRITE_TOKEN, which nothing else reads: add it for the run and take
- * it out afterwards (see the README). Exit code 0 when the fixtures were written, 1 otherwise.
+ * the Editor role in SANITY_API_WRITE_TOKEN: pass it to the one run rather than keeping it in
+ * .env.local, where it also turns on member gig submissions (see the README). Exit code 0 when the
+ * fixtures were written, 1 otherwise.
  * See ./sanity-fixtures.mts.
  */
 import { EnvError } from "../../lib/env/schema.ts";

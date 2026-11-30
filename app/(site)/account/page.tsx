@@ -14,8 +14,10 @@ import { listMyListings } from "@/lib/listings/my-listings";
 import { listingStanding, type MyListing } from "@/lib/listings/my-listings-state";
 import { membershipStanding } from "@/lib/members/membership";
 import { ACCOUNT_PATH, NEW_LISTING_PATH } from "@/lib/site/navigation";
+import { gigSubmissionsOpen } from "@/sanity/content/gig-submissions";
 import { getMemberPerks } from "@/sanity/content/member-perks";
 import { EmailChoicesCard } from "./email-choices-card";
+import { GigsCard } from "./gigs-card";
 import { ListingsCard } from "./listings-card";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
@@ -86,6 +88,9 @@ async function AccountSections() {
             <EmailChoicesCard />
           </Suspense>
         )}
+        {/* Band, Business and Sponsor members' way in to submit their gigs (N-1, decision 0003),
+            once the website can write to Sanity. */}
+        {gigSubmissionsOpen && <GigsCard membership={membership} />}
       </div>
       {/* Its own boundary: the rest of the page doesn't wait for the listings, or fail with them. */}
       <Suspense fallback={<p className="mt-8 text-muted">Loading your listings…</p>}>

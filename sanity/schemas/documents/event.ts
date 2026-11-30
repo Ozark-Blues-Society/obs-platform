@@ -10,6 +10,7 @@ import {
   EVENT_CATEGORIES,
   RECURRENCE_FREQUENCIES,
   SOCIETY_TIME_ZONE,
+  SUBMISSION_STATUSES,
   optionList,
   optionTitle,
 } from "../options";
@@ -29,6 +30,43 @@ export const event = defineType({
   title: "Event",
   type: "document",
   fields: [
+    // A gig a Band, Business or Sponsor member sent from My Account (decision 0003, backlog N-1)
+    // arrives as a draft with these two set. The website writes them, so editors can't change them
+    // here, and the site never shows them. They stay hidden on every other event.
+    defineField({
+      name: "submittedBy",
+      title: "Submitted by",
+      type: "object",
+      description:
+        "The member who sent this gig from My Account. Check its details and its venue before you publish it.",
+      readOnly: true,
+      hidden: ({ value }) => !value,
+      fields: [
+        defineField({
+          name: "profileId",
+          title: "Member account",
+          type: "string",
+          description:
+            "Their account's ID on the website, which links the gig to them so My Account can show where it stands.",
+        }),
+        defineField({
+          name: "name",
+          title: "Name",
+          type: "string",
+          description: "Their name, as their profile had it when they sent the gig.",
+        }),
+      ],
+    }),
+    defineField({
+      name: "submissionStatus",
+      title: "Submission status",
+      type: "string",
+      description:
+        "Where the member's gig stands. It says Waiting for an editor until an editor reviews it.",
+      options: { list: optionList(SUBMISSION_STATUSES), layout: "radio" },
+      readOnly: true,
+      hidden: ({ value }) => !value,
+    }),
     defineField({
       name: "title",
       title: "Title",

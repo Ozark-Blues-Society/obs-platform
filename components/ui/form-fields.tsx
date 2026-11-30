@@ -68,7 +68,17 @@ function HintAndError({
 type InputFieldProps = FieldText &
   Omit<ComponentProps<"input">, "type"> & {
     /** Any text-like type. Checkboxes use `<CheckboxField>`. */
-    type?: "text" | "email" | "password" | "tel" | "url" | "search" | "number" | "date" | "file";
+    type?:
+      | "text"
+      | "email"
+      | "password"
+      | "tel"
+      | "url"
+      | "search"
+      | "number"
+      | "date"
+      | "time"
+      | "file";
   };
 
 /** A one-line text input with its label. `className` goes on the wrapper. */

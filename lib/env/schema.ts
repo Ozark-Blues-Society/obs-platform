@@ -176,10 +176,12 @@ export const SERVER_VARS = {
       "status` prints).",
   ]),
   SANITY_API_READ_TOKEN: optional(),
+  // Member gig submissions (decision 0003, backlog N-1) write drafts into the dataset with it.
+  SANITY_API_WRITE_TOKEN: optional(),
   SANITY_API_HOST_STAND_IN: optional([
     (value) => STAND_IN_HOST.test(value),
     "must be http://127.0.0.1:<port>: only end-to-end tests set it, for their stand-in for " +
-      "Sanity, and the read token must not go anywhere else.",
+      "Sanity, and the tokens must not go anywhere else.",
   ]),
   SITE_URL: optional([
     isWebAddress,

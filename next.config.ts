@@ -10,6 +10,14 @@ const nextConfig: NextConfig = {
   // Both stay on, on Netlify too (docs/decisions/0008-cache-components.md).
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    serverActions: {
+      // A gig's photo travels with its form, up to 4 MB (lib/gigs/gig-state.ts MAX_PHOTO_BYTES),
+      // so Server Functions take requests a little bigger than that rather than the 1 MB default.
+      // Netlify refuses larger ones anyway: about 4.5 MB of image (6 MB less the Base64 it adds).
+      bodySizeLimit: "4.5mb",
+    },
+  },
   // Security headers (docs/security-review.md). They're set here because Netlify adds none of
   // them itself, and its own header rules (netlify.toml) skip server-rendered pages.
   poweredByHeader: false,

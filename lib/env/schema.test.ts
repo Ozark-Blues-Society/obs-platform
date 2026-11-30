@@ -148,6 +148,7 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv({ SITE_URL: " ", CRON_SECRET: "" })).toEqual({
       SUPABASE_SECRET_KEY: undefined,
       SANITY_API_READ_TOKEN: undefined,
+      SANITY_API_WRITE_TOKEN: undefined,
       SANITY_API_HOST_STAND_IN: undefined,
       SITE_URL: undefined,
       EMAIL_FROM: undefined,
@@ -167,6 +168,7 @@ describe("parseServerEnv", () => {
       parseServerEnv(
         {
           SANITY_API_READ_TOKEN: " skToken\n",
+          SANITY_API_WRITE_TOKEN: "skWriteToken ",
           RESEND_API_KEY: "re_test_key",
           CRON_SECRET: "local-secret",
           MAILERLITE_API_KEY: "eyJ0eXAiOiJKV1Qi",
@@ -174,6 +176,7 @@ describe("parseServerEnv", () => {
         },
         [
           "SANITY_API_READ_TOKEN",
+          "SANITY_API_WRITE_TOKEN",
           "RESEND_API_KEY",
           "CRON_SECRET",
           "MAILERLITE_API_KEY",
@@ -182,6 +185,7 @@ describe("parseServerEnv", () => {
       ),
     ).toEqual({
       SANITY_API_READ_TOKEN: "skToken",
+      SANITY_API_WRITE_TOKEN: "skWriteToken",
       RESEND_API_KEY: "re_test_key",
       CRON_SECRET: "local-secret",
       MAILERLITE_API_KEY: "eyJ0eXAiOiJKV1Qi",
