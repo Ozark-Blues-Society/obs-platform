@@ -54,6 +54,11 @@ export type FlaggedPayment = {
   receiptUrl: string | null;
   /** Whether processing it again could apply it now (after a mapping or an account was fixed). */
   canProcessAgain: boolean;
+  /**
+   * Whether processing it again applies it to `member`: the buyer paid with an address that member
+   * signed in with before, and a person checks that the payment is theirs.
+   */
+  appliesToMember: boolean;
 };
 
 /** "Pat Doe" from a first and last name, either of which may be missing; null with neither. */

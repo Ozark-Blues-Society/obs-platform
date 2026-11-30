@@ -218,6 +218,7 @@ async function realRules() {
   const store: PaymentStore = {
     levelFor: async () => "band",
     membersWithEmail: async () => [{ id: MEMBER_ID, expiresAt: null }],
+    membersWithFormerEmail: async () => [],
     createMember: async () => null,
     apply: async (payment: ApplyPayment) => {
       writes.push(["apply", payment]);
@@ -407,6 +408,43 @@ describe("reviewPayment", () => {
         message: "It still can't be applied (no single member to match), so it stays on the list.",
       });
       expect(db.calls).not.toContainEqual(["after"]);
+    });
+
+    it("applies an unmatched payment to the member its flag names: the buyer paid with their former address", async () => {
+      const record = recording({ ...APPLIED, created: false, welcomeSent: false });
+      db.record = record;
+      db.payment = openFlag({ review_reason: "unmatched", profile_id: MEMBER_ID });
+      expect(await press("process")).toEqual({
+        status: "done",
+        message: "Applied Jesse Carter's payment. The membership runs until November 15, 2027.",
+      });
+      expect(db.calls).toContainEqual([
+        "payments",
+        "select",
+        "review_reason, flagged_at, reviewed_at, zeffy_details, profile_id",
+      ]);
+      expect(record).toHaveBeenCalledWith(
+        details,
+        expect.anything(),
+        expect.objectContaining({ reviewedBy: STAFF_ID, formerAddressOf: MEMBER_ID }),
+      );
+
+      // Any other flag's member just had the buyer's address when it was flagged: the rules decide
+      // again, on Process again and on adding the rate alike.
+      for (const [intent, flag] of [
+        ["process", { review_reason: "unmapped_rate", profile_id: MEMBER_ID }],
+        ["map", { review_reason: "unmapped_rate", profile_id: MEMBER_ID }],
+        ["process", { review_reason: "unmatched", profile_id: null }],
+      ] as const) {
+        record.mockClear();
+        db.payment = openFlag(flag);
+        await press(intent, { level: "band" });
+        expect(record, `${intent} on ${JSON.stringify(flag)}`).toHaveBeenCalledWith(
+          details,
+          expect.anything(),
+          expect.objectContaining({ formerAddressOf: null }),
+        );
+      }
     });
 
     it("leaves a flag alone that changed or closed meanwhile, or that it can't process", async () => {

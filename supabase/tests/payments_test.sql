@@ -1,6 +1,7 @@
 -- Membership payments and the Zeffy webhook's event store (backlog M-5, decision 0007):
 -- supabase/migrations/20261129223846_zeffy_payments.sql, with the payment's lock from
--- 20261130013856_zeffy_payment_lock.sql (op-0vy.43). A member reads only their own payments;
+-- 20261130013856_zeffy_payment_lock.sql (op-0vy.43), and members_with_former_email from
+-- 20261130184500_members_with_former_email.sql (op-0vy.58). A member reads only their own payments;
 -- administrators and membership managers read all of them and close the open flags as themselves;
 -- the event store and the functions are for the service role only. Then what the functions do.
 --
@@ -11,7 +12,7 @@
 -- a column also gets the SELECT policy as a filter, which would hide an UPDATE policy that lets too
 -- many people in.
 begin;
-select plan(96);
+select plan(103);
 
 insert into auth.users (id, email)
 values
@@ -136,6 +137,16 @@ select is(
   ],
   array[false, false, true],
   'only the service role can call members_with_email'
+);
+
+select is(
+  array[
+    has_function_privilege('anon', 'public.members_with_former_email(text)', 'execute'),
+    has_function_privilege('authenticated', 'public.members_with_former_email(text)', 'execute'),
+    has_function_privilege('service_role', 'public.members_with_former_email(text)', 'execute')
+  ],
+  array[false, false, true],
+  'only the service role can call members_with_former_email'
 );
 
 select is(
@@ -483,6 +494,82 @@ select results_eq(
 select is_empty(
   $$ select 1 from public.members_with_email('test.payments.%@example.com') $$,
   'members_with_email takes the address literally: % and _ are no wildcards'
+);
+
+-- members_with_former_email (op-0vy.58), as the server's service role: the members who signed in
+-- with an address before and don't now, from the record the address change trigger writes. Fay
+-- changes hers; Gus changes his, then changes back.
+
+reset role;
+
+insert into auth.users (id, email)
+values
+  ('00000000-0000-4000-89b0-000000000009', 'test.payments.fay@example.com'),
+  ('00000000-0000-4000-89b0-000000000010', 'test.payments.gus@example.com'),
+  ('00000000-0000-4000-89b0-000000000011', 'test.payments.hal@example.com');
+
+update public.profiles set expires_at = '2027-05-01 12:00+00'
+where id = '00000000-0000-4000-89b0-000000000009';
+
+update auth.users set email = 'test.payments.fay.new@example.com'
+where id = '00000000-0000-4000-89b0-000000000009';
+update auth.users set email = 'test.payments.gus.new@example.com'
+where id = '00000000-0000-4000-89b0-000000000010';
+update auth.users set email = 'test.payments.gus@example.com'
+where id = '00000000-0000-4000-89b0-000000000010';
+
+set local role service_role;
+
+select results_eq(
+  $$
+    select id::text, expires_at, email
+    from public.members_with_former_email('  TEST.Payments.Fay@Example.com ')
+  $$,
+  $$
+    values (
+      '00000000-0000-4000-89b0-000000000009', '2027-05-01 12:00+00'::timestamptz,
+      'test.payments.fay.new@example.com'
+    )
+  $$,
+  'members_with_former_email finds the member who signed in with the address before, whatever '
+    || 'the case and around spaces, with their expiry and the address they sign in with now'
+);
+
+select is_empty(
+  $$ select 1 from public.members_with_former_email('test.payments.fay.new@example.com') $$,
+  'it doesn''t list a member for the address they sign in with now'
+);
+
+select is_empty(
+  $$ select 1 from public.members_with_former_email('test.payments.gus@example.com') $$,
+  'nor one who changed back to the address: they sign in with it, so members_with_email finds them'
+);
+
+select results_eq(
+  $$ select id::text from public.members_with_former_email('test.payments.gus.new@example.com') $$,
+  array['00000000-0000-4000-89b0-000000000010'],
+  'the address a member changed back from is one they signed in with before'
+);
+
+select is_empty(
+  $$ select 1 from public.members_with_former_email('test.payments.%@example.com') $$,
+  'members_with_former_email takes the address literally: % and _ are no wildcards'
+);
+
+-- Hal takes Fay's old address for a while, then changes it too.
+reset role;
+
+update auth.users set email = 'test.payments.fay@example.com'
+where id = '00000000-0000-4000-89b0-000000000011';
+update auth.users set email = 'test.payments.hal.new@example.com'
+where id = '00000000-0000-4000-89b0-000000000011';
+
+set local role service_role;
+
+select results_eq(
+  $$ select id::text from public.members_with_former_email('test.payments.fay@example.com') $$,
+  array['00000000-0000-4000-89b0-000000000009', '00000000-0000-4000-89b0-000000000011'],
+  'it lists every member who signed in with the address before, by id'
 );
 
 -- apply_zeffy_payment: Cleo's first payment

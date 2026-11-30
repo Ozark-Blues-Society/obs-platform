@@ -31,12 +31,20 @@ not on the website.
   [Adding a new rate](#adding-a-new-rate).
 - **No single member to match**: the website couldn't tell whose membership the payment is for. No
   membership changed. The sentence on the card says why:
+  - the buyer paid with an email address the member on the card used to sign in with, before they
+    changed it. Members can change the address they sign in with, but Zeffy may keep sending their
+    yearly renewal under the address they typed when they first paid. The website doesn't make an
+    account for the old address, because by now it may be someone else's (a family's shared
+    address, say). See
+    [A payment under a member's old address](#a-payment-under-a-members-old-address);
   - the buyer's email address doesn't match exactly one member account. Look at the address on the
     card. If it has an accent, quotes or a dot at the end, the website can't make an account with it
     (its sign-in system refuses such addresses), and **Process again** won't change that: ask the
     buyer for another address, then ask the website's technical contact to set up the membership.
     Otherwise more than one member account has the address: someone has two accounts. Once that's
-    sorted out, select **Process again**;
+    sorted out, select **Process again**. If you can't find a member with the address on the
+    [Members](members.md) screen, more than one member used to sign in with it: ask the website's
+    technical contact;
   - the payment has no buyer email, or it's for more than one membership (someone bought two in one
     go): the website can't record these by itself.
 - **Refunded in full**: the payment was refunded in Zeffy.
@@ -61,6 +69,23 @@ closed it, when, and how:
 
 A payment whose flag you closed doesn't come back for the same reason. If something else happens to
 it later (a payment applied before is then refunded, say), it comes back with the new reason.
+
+## A payment under a member's old address
+
+When the buyer paid with an address a member used to sign in with, the card says so, and
+**Member** shows that member with the address they sign in with now. No membership changed yet.
+
+1. Check that the payment is theirs: the buyer's name on the card, the amount and the date, or ask
+   the member. Most often it's their own renewal.
+2. If it is, select **Apply to this member**. The website records the membership for them, as it
+   would have by itself, and the payment leaves the list. The screen says until when the membership
+   runs.
+3. If it's someone else's payment (another person now uses that address), don't apply it. Ask the
+   website's technical contact to set up that person's membership, then select **Mark resolved**.
+
+Later renewals may come under the old address too, even though the website moved the member's
+Zeffy contact to their new address ([Zeffy contacts](zeffy-contacts.md)). Each one waits here for
+the same check.
 
 ## Adding a new rate
 

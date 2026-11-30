@@ -250,6 +250,94 @@ test("a member's early renewal adds a year to their expiry, with no welcome emai
   expect(await emailsTo(request, email)).toEqual([]);
 });
 
+test("a payment under the address a member changed from makes no second account: it goes to the review list for them", async ({
+  request,
+}, testInfo) => {
+  test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
+  const db = admin();
+  const oldEmail = addressFor(testInfo, "former");
+  const newEmail = addressFor(testInfo, "former-new");
+  await clearInbox(request, oldEmail);
+
+  // A new member joins with a payment under one address, then changes the address they sign in
+  // with (here with the admin API, as a technical volunteer would; the record is the same).
+  const first = membershipPayment(oldEmail);
+  expect((await deliver(request, JSON.stringify(completed(first)))).status()).toBe(200);
+  const member = await profileWithLevel(db, oldEmail);
+  await welcomeEmail(request, oldEmail);
+  const { error } = await db.auth.admin.updateUserById(member.id as string, {
+    email: newEmail,
+    email_confirm: true,
+  });
+  expect(error).toBeNull();
+  const { data: before } = await db
+    .from("profiles")
+    .select("email, expires_at")
+    .eq("id", member.id)
+    .single();
+  expect(before?.email).toBe(newEmail);
+
+  // Zeffy sends the first payment again (payment.created carries it too, and the reconciliation
+  // reads it again on the next nights), and a renewal arrives under the old address, which
+  // Zeffy's recurring payments may keep.
+  const again = { ...zeffyEvent("payment.created", first), id: randomUUID() };
+  made.events.push(again.id);
+  const renewalPayment = membershipPayment(oldEmail, { recurring: null });
+  const renewal = completed(renewalPayment);
+  for (const event of [again, renewal]) {
+    expect((await deliver(request, JSON.stringify(event))).status()).toBe(200);
+  }
+  await expect
+    .poll(
+      async () => {
+        const { data } = await db
+          .from("zeffy_events")
+          .select("id, processed_at, last_error")
+          .in("id", [again.id, renewal.id]);
+        return (data ?? []).filter((row) => row.processed_at !== null && row.last_error === null)
+          .length;
+      },
+      { message: "both events processed without an error", timeout: 15_000 },
+    )
+    .toBe(2);
+
+  // The renewal waits for a person, recorded for the member; the first payment is as it was.
+  const { data: recorded } = await db
+    .from("payments")
+    .select("zeffy_payment_id, profile_id, review_reason, level, period_end")
+    .in("zeffy_payment_id", [first.id, renewalPayment.id])
+    .order("paid_at", { ascending: true });
+  expect(recorded).toEqual([
+    {
+      zeffy_payment_id: first.id,
+      profile_id: member.id,
+      review_reason: null,
+      level: "individual",
+      period_end: expect.any(String),
+    },
+    {
+      zeffy_payment_id: renewalPayment.id,
+      profile_id: member.id,
+      review_reason: "unmatched",
+      level: "individual",
+      period_end: null,
+    },
+  ]);
+  // No account for the old address, and the member's membership hasn't changed.
+  const { data: oldAccounts } = await db.from("profiles").select("id").eq("email", oldEmail);
+  expect(oldAccounts, "no account is made for the address the member changed from").toEqual([]);
+  const { data: after } = await db
+    .from("profiles")
+    .select("email, expires_at")
+    .eq("id", member.id)
+    .single();
+  expect(after).toEqual(before);
+  const welcomes = (await emailsTo(request, oldEmail)).filter(
+    (message) => message.Subject === "Welcome to the Ozark Blues Society",
+  );
+  expect(welcomes, "only the first payment's welcome email").toHaveLength(1);
+});
+
 test("a payment for a rate missing from the level mapping goes to the review list and changes nothing", async ({
   request,
 }, testInfo) => {

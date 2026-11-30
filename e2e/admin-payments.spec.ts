@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { recurringMembershipPayment, refundedMembershipPayment } from "../lib/zeffy/fixtures";
 import { MEMBERSHIP_CAMPAIGN_ID } from "../lib/zeffy/level-mapping";
-import { parseMembershipPayment } from "../lib/zeffy/membership";
+import { oneYearAfter, parseMembershipPayment } from "../lib/zeffy/membership";
 import { emailsTo } from "./support/mailpit";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { PUBLISHABLE_KEY, secretKey, SUPABASE_URL } from "./support/supabase-auth";
@@ -261,6 +261,110 @@ test("an administrator maps an unmapped rate from its payment, which then applie
   await expect(cardOf(page, second.buyer)).toHaveCount(0);
   expect((await paymentRow(second.zeffyId)).review_outcome).toBe("reprocessed");
   await welcomed(request, second.email);
+});
+
+test("an administrator applies a payment under a member's former address to that member", async ({
+  page,
+  request,
+}, testInfo) => {
+  const db = admin();
+  const run = runOf(testInfo);
+  const buyer = `Former Member ${run}`;
+  const oldEmail = `${ADDRESS_PREFIX}former.${run}@example.com`.toLowerCase();
+  const newEmail = `${ADDRESS_PREFIX}former-new.${run}@example.com`.toLowerCase();
+  made.emails.push(oldEmail, newEmail);
+  // A member who has changed the address they sign in with.
+  const { data: account, error } = await db.auth.admin.createUser({
+    email: oldEmail,
+    email_confirm: true,
+  });
+  expect(error).toBeNull();
+  const memberId = account.user!.id;
+  const expiresAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+  expiresAt.setUTCMilliseconds(0);
+  await db
+    .from("profiles")
+    .update({
+      first_name: "Former",
+      last_name: `Member ${run}`,
+      level: "band",
+      status: "expiring",
+      expires_at: expiresAt.toISOString(),
+      joined_at: "2021-06-01T17:00:00Z",
+    })
+    .eq("id", memberId);
+  const moved = await db.auth.admin.updateUserById(memberId, {
+    email: newEmail,
+    email_confirm: true,
+  });
+  expect(moved.error).toBeNull();
+  // Their renewal arrives under the old address, and is flagged for them as the webhook does.
+  const zeffyId = randomUUID();
+  made.payments.push(zeffyId);
+  const created = Math.floor(Date.now() / 1000) - 60;
+  const parsed = parseMembershipPayment({
+    ...recurringMembershipPayment,
+    id: zeffyId,
+    created,
+    buyer: {
+      ...recurringMembershipPayment.buyer,
+      email: oldEmail,
+      first_name: "Former",
+      last_name: `Member ${run}`,
+    },
+    recurring: null,
+  });
+  if (!parsed.ok) throw new Error(`The test payment can't be read: ${parsed.problem}`);
+  const flagged = await db.rpc("flag_zeffy_payment", {
+    p_zeffy_payment_id: zeffyId,
+    p_reason: "unmatched",
+    p_profile_id: memberId,
+    p_level: "individual",
+    p_amount_cents: parsed.payment.amount,
+    p_currency: parsed.payment.currency,
+    p_paid_at: new Date(created * 1000).toISOString(),
+    p_zeffy_details: parsed.payment,
+  });
+  expect(flagged.error, `flagging the test payment: ${flagged.error?.message}`).toBeNull();
+  await signIn(page, ADMIN);
+
+  const card = cardOf(page, buyer);
+  await expect(card).toContainText("No single member to match");
+  await expect(card).toContainText(
+    "The buyer paid with an email address the member below used to sign in with, before they changed it",
+  );
+  await expect(card).toContainText(oldEmail);
+  await expect(card).toContainText(`${buyer} (${newEmail})`);
+  await expect(card.getByRole("button", { name: "Process again" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Apply to this member" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: buyer })).toContainText(
+    `Applied ${buyer}'s payment. The membership runs until`,
+  );
+  await expect(cardOf(page, buyer)).toHaveCount(0);
+  const row = await paymentRow(zeffyId);
+  expect(row).toMatchObject({
+    review_outcome: "reprocessed",
+    reviewed_by: await profileId(ADMIN),
+    profile_id: memberId,
+    level: "individual",
+  });
+  expect(row.period_end).not.toBeNull();
+  // The member's own membership has the year, and no account was made for the old address.
+  const { data: member } = await db
+    .from("profiles")
+    .select("email, level, status, expires_at")
+    .eq("id", memberId)
+    .single();
+  expect(member).toMatchObject({ email: newEmail, level: "individual", status: "active" });
+  expect(new Date(member!.expires_at).getTime()).toBe(oneYearAfter(expiresAt).getTime());
+  const { data: oldAccounts } = await db.from("profiles").select("id").eq("email", oldEmail);
+  expect(oldAccounts).toEqual([]);
+  const welcomes = [
+    ...(await emailsTo(request, oldEmail)),
+    ...(await emailsTo(request, newEmail)),
+  ].filter((message) => message.Subject === "Welcome to the Ozark Blues Society");
+  expect(welcomes, "a member renewing gets no welcome email").toEqual([]);
 });
 
 test("a membership manager resolves a refund but can't map a rate", async ({ page }, testInfo) => {
