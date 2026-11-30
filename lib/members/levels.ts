@@ -1,0 +1,38 @@
+// The membership levels with their yearly dues and who each is for, as the board set them
+// (docs/spec/board-decisions.md §1), for the Membership Benefits & Join page (backlog M-4). The
+// benefits of each level are content, in Site settings; the prices are here, not in Sanity, because
+// the Society charges them on its Zeffy membership form, one rate per level (decision 0007). A price
+// change means changing the form's rate in Zeffy first, then this file.
+//
+// Plain Node can load this file (lib/zeffy/fixtures.ts takes its prices from here), so it imports
+// only the levels, by relative path.
+import { MEMBERSHIP_LEVELS, type MembershipLevel } from "../../sanity/schemas/options.ts";
+
+export type LevelDues = {
+  level: MembershipLevel;
+  /** The level's name as the board writes it: "Band". */
+  title: string;
+  /** What a year costs, in whole US dollars. */
+  pricePerYear: number;
+  /** Who the level is for, in the board's words. */
+  forWhom: string;
+};
+
+const DUES = {
+  individual: { pricePerYear: 30, forWhom: "Fans and individual musicians" },
+  band: { pricePerYear: 50, forWhom: "Bands and working groups" },
+  business: { pricePerYear: 100, forWhom: "Venues and local businesses" },
+  sponsor: { pricePerYear: 500, forWhom: "Sponsors" },
+} satisfies Record<MembershipLevel, Omit<LevelDues, "level" | "title">>;
+
+/** Every level, cheapest first: the order of MEMBERSHIP_LEVELS. */
+export const LEVEL_DUES: readonly LevelDues[] = MEMBERSHIP_LEVELS.map(({ value, title }) => ({
+  level: value,
+  title,
+  ...DUES[value],
+}));
+
+/** "$30": a price in whole dollars, as the Join page shows it. */
+export function formatDues(pricePerYear: number): string {
+  return `$${pricePerYear.toLocaleString("en-US")}`;
+}

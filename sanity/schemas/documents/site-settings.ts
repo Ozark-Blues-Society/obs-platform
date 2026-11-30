@@ -7,7 +7,7 @@ import {
   optionTitle,
 } from "../options";
 import { BOARD_BENEFITS } from "../board-benefits";
-import { hrefRule } from "../validation";
+import { hrefRule, zeffyFormRule } from "../validation";
 
 /** One document (a singleton, see sanity.config.ts) for settings used across the whole site. */
 export const siteSettings = defineType({
@@ -17,7 +17,7 @@ export const siteSettings = defineType({
   groups: [
     { name: "footer", title: "Footer", default: true },
     { name: "social", title: "Social links" },
-    { name: "membership", title: "Membership benefits" },
+    { name: "membership", title: "Membership" },
     { name: "perks", title: "Member perks" },
     { name: "menus", title: "Menus" },
   ],
@@ -132,6 +132,15 @@ export const siteSettings = defineType({
           },
         }),
       ],
+    }),
+    defineField({
+      name: "membershipFormUrl",
+      title: "Zeffy membership form",
+      type: "url",
+      group: "membership",
+      description:
+        "The address of the Society's membership form on Zeffy, from the form's Share button, like https://www.zeffy.com/en-US/ticketing/your-form-name. The Join buttons on the Membership Benefits & Join page open it. Until it's filled in, the page shows a placeholder instead of the Join buttons.",
+      validation: (rule) => rule.uri({ scheme: ["https"] }).custom(zeffyFormRule),
     }),
     // Members-only (board-decisions §1, §5 and §6): sanity/content/member-perks.ts reads these for
     // My Account, for members with an active membership at the levels ticked, and nothing else
