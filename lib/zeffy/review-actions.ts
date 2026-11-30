@@ -9,8 +9,13 @@ import { isMembershipLevel } from "@/lib/members/access";
 import { createClient } from "@/lib/supabase/server";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 import { upsertZeffyContact } from "./contacts";
-import { parseMembershipPayment, type MembershipPayment } from "./membership";
-import { recordMembershipPayment, type NewMember, type ReviewReason } from "./payments";
+import { decidePayment, parseMembershipPayment, type MembershipPayment } from "./membership";
+import {
+  recordMembershipPayment,
+  type EventDeps,
+  type NewMember,
+  type ReviewReason,
+} from "./payments";
 import { membershipRate, reviewAccess } from "./review";
 import {
   PAYMENT_REVIEW_PATH,
@@ -46,15 +51,19 @@ import { zeffyEventDeps } from "./run-events";
 // to the flag the list showed: a payment flagged again since (refunded after it was applied, say)
 // is left for a fresh look.
 //
-// Processing a payment again puts its stored Zeffy details through the webhook's own rules
-// (lib/zeffy/payments.ts) with the service role, after the role check: it may make the buyer's
-// account and send the welcome email, and closes the flag as reprocessed, by the staff member.
+// Processing a payment again puts it through the webhook's own rules (lib/zeffy/payments.ts) with
+// the service role, after the role check: it may make the buyer's account and send the welcome
+// email, and closes the flag as reprocessed, by the staff member. Where ZEFFY_API_KEY is set, it
+// reads the payment from Zeffy first and goes by Zeffy's copy, so a refund or a deletion the site
+// never heard of (every delivery of the webhook failed, and the payment is older than the nightly
+// reconciliation reads) isn't applied; if Zeffy can't be read, nothing changes. Without the key
+// (locally, in CI and in the end-to-end tests: decision 0007) it goes by the stored details.
 
 type Done = { status: "done" | "error"; message: string };
 
 const failed = (message: string): Done => ({ status: "error", message });
 
-/** Processing doesn't call Zeffy (its details are stored), but its client gets a deadline anyway. */
+/** Processing reads the payment from Zeffy again: Zeffy's requests stop waiting after this long. */
 const PROCESS_BUDGET_MS = 20_000;
 
 /** Why a decision on the flag the list showed matched nothing. */
@@ -145,16 +154,69 @@ async function openFlag(
 }
 
 /**
- * Puts the payment through the webhook's rules again, as the staff member `reviewerId`. For a
- * payment flagged unmatched because the buyer paid with a member's former sign-in address, that
- * member is `formerAddressOf`: the staff member has checked it's theirs (RecordOptions).
+ * What processing a payment again works with: the services, and the payment as Zeffy has it now
+ * (`copy`): null when Zeffy has no such payment, undefined without ZEFFY_API_KEY.
+ */
+type ReadAgain = { deps: EventDeps; copy: MembershipPayment | null | undefined };
+
+/** Reads the payment from Zeffy again, where ZEFFY_API_KEY is set; refuses if Zeffy can't be read. */
+async function readAgain(payment: MembershipPayment): Promise<ReadAgain | { refused: Done }> {
+  const deps = zeffyEventDeps(Date.now() + PROCESS_BUDGET_MS);
+  if (deps.zeffy === null) return { deps, copy: undefined };
+  let record: unknown;
+  try {
+    record = await deps.zeffy.getPaymentRecord(payment.id);
+  } catch (cause) {
+    console.error(`Reading payment ${payment.id} from Zeffy again failed:`, cause);
+    return { refused: failed(REVIEW_MESSAGES.unavailable) };
+  }
+  if (record === null) return { deps, copy: null };
+  const parsed = parseMembershipPayment(record);
+  if (!parsed.ok) {
+    // The problem names the fields, never their values.
+    console.error(`Zeffy's copy of payment ${payment.id} can't be read: ${parsed.problem}`);
+    return { refused: failed(REVIEW_MESSAGES.unavailable) };
+  }
+  return { deps, copy: parsed.payment };
+}
+
+/**
+ * Whether all that Zeffy's copy has against the payment is its status, Stopped: once a member
+ * cancels a renewal, Zeffy marks every payment of the subscription Stopped (its help article on
+ * cancelling a recurring payment), the one that paid included, and the rules read only "succeeded"
+ * as paid. A refund or a lost dispute counts first.
+ */
+function onlyRenewalStopped(copy: MembershipPayment): boolean {
+  const decision = decidePayment(copy);
+  return (
+    decision.action === "ignore" &&
+    decision.why === "not paid" &&
+    copy.status.toLowerCase() === "stopped"
+  );
+}
+
+/**
+ * Puts the payment through the webhook's rules again, as the staff member `reviewerId`: as Zeffy has
+ * it now (`copy`), or as stored (`stored`) without the key. For a payment flagged unmatched because
+ * the buyer paid with a member's former sign-in address, that member is `formerAddressOf`: the
+ * staff member has checked it's theirs (RecordOptions).
  */
 async function processAgain(
-  payment: MembershipPayment,
+  stored: MembershipPayment,
+  { deps, copy }: ReadAgain,
   reviewerId: string,
   formerAddressOf: string | null = null,
 ): Promise<Done> {
-  const deps = zeffyEventDeps(Date.now() + PROCESS_BUDGET_MS);
+  if (copy === null) {
+    // Zeffy deletes only payments recorded by hand or imported: to the review list as deleted, as
+    // the webhook does.
+    const recorded = await deps.store.flagDeleted(stored.id);
+    return failed(recorded ? REVIEW_MESSAGES.deletedInZeffy : REVIEW_MESSAGES.gone);
+  }
+  // A payment Zeffy marked Stopped since it went through is applied as it was then, without
+  // auto-renew.
+  const renewalStopped = copy !== undefined && onlyRenewalStopped(copy);
+  const payment = copy === undefined || renewalStopped ? stored : copy;
   const changed = new Set<string>();
   const created: NewMember[] = [];
   let welcomeFailed = false;
@@ -177,6 +239,9 @@ async function processAgain(
         formerAddressOf,
         onChange: (profileId) => changed.add(profileId),
         onCreated: (member) => created.push(member),
+        // Read from Zeffy just now, so a payment applied before decides auto-renew again.
+        current: payment === copy,
+        renewalStopped,
       },
     );
     return processedMessage(payment, result);
@@ -222,6 +287,9 @@ async function mapAndProcess(
   const { payment } = flag;
   const rate = membershipRate(payment);
   if (!rate) return failed(REVIEW_MESSAGES.unavailable);
+  // Zeffy first: when it can't be read, the rate isn't added either.
+  const read = await readAgain(payment);
+  if ("refused" in read) return read.refused;
 
   const { error } = await supabase
     .from("zeffy_level_mappings")
@@ -238,7 +306,7 @@ async function mapAndProcess(
       `Adding rate ${rate.rateId} to the level mapping failed: ${error.code} ${error.message}`,
     );
   }
-  const processed = await processAgain(payment, userId);
+  const processed = await processAgain(payment, read, userId);
   return error
     ? processed
     : {
@@ -284,7 +352,10 @@ export async function reviewPayment(
       // card applies the payment to them (payments.ts makes sure the address is still theirs from
       // before). An unmapped rate's member just had the address then: the rules decide again.
       const formerAddressOf = flag.reason === "unmatched" ? flag.profileId : null;
-      return await processAgain(flag.payment, user.id, formerAddressOf);
+      const read = await readAgain(flag.payment);
+      return "refused" in read
+        ? read.refused
+        : await processAgain(flag.payment, read, user.id, formerAddressOf);
     } finally {
       // The list is out of date whatever happened, so show it afresh.
       refresh();
