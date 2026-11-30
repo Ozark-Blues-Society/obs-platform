@@ -17,7 +17,9 @@
 // write is marked "unconfirmed" before it's sent and keeps that mark unless Zeffy answers. An
 // unconfirmed payment is looked for in Zeffy before it's written again, and linked when found. The
 // webhook links it too if it gets there first (apply_zeffy_payment, in
-// supabase/migrations/20261130073500_offline_payments.sql).
+// supabase/migrations/20261130073500_offline_payments.sql). One try at a time: each takes the
+// payment's write first (payments.zeffy_write_claimed_at), so the website's write right after
+// recording and the daily job's, or two daily runs', never both send it.
 //
 // Errors and logs name payments and profiles by id, never by email.
 import { LEVEL_DUES } from "@/lib/members/levels";
@@ -91,6 +93,11 @@ export interface RecordResult {
 export interface OfflinePaymentStore {
   member(profileId: string): Promise<OfflineMember | null>;
   record(payment: RecordPayment): Promise<RecordResult>;
+  /**
+   * Takes the payment's write to Zeffy for this try, unless Zeffy has the payment or another try
+   * took it less than `leaseSeconds` before `at`. False when it isn't taken.
+   */
+  claimWrite(paymentId: string, at: Date, leaseSeconds: number): Promise<boolean>;
   payment(id: string): Promise<StoredOfflinePayment | null>;
   /** The membership rates the level mapping gives this level. */
   ratesFor(level: MembershipLevel): Promise<{ campaignId: string; rateId: string }[]>;
@@ -123,6 +130,12 @@ export type ZeffyWrite =
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Pages of Zeffy payments looked through for an unconfirmed write. */
 const SEARCH_PAGES = 3;
+/**
+ * How long a try holds a payment's write to Zeffy: far longer than a try takes (the members screen
+ * gives Zeffy 20 seconds, the daily job less), so a try that stopped halfway frees it long before
+ * the next night's.
+ */
+export const WRITE_LEASE_SECONDS = 120;
 
 /** Zeffy's HTTP status and error code, when Zeffy answered with an error. */
 function zeffyFailure(error: unknown): { status: number | null; code: string | null } | null {
@@ -265,7 +278,12 @@ export async function writeOfflinePaymentToZeffy(
   paymentId: string,
   deps: OfflinePaymentDeps,
 ): Promise<ZeffyWrite> {
-  const { store, zeffy } = deps;
+  const { store, zeffy, clock = Date.now } = deps;
+  // One try at a time. Zeffy takes no idempotency key, so the website's write right after
+  // recording and the daily job's (or two daily runs') would otherwise both send the payment, and
+  // the webhook would apply Zeffy's second payment as a new one: a second year. The payment is read
+  // after the claim, so it carries the last try's 'unconfirmed' mark.
+  const claimed = await store.claimWrite(paymentId, new Date(clock()), WRITE_LEASE_SECONDS);
   const payment = await store.payment(paymentId);
   if (!payment) throw new Error(`There's no check or cash payment ${paymentId}`);
   // In Zeffy already, or counted as in Zeffy with two records to sort out: never written again.
@@ -275,6 +293,8 @@ export async function writeOfflinePaymentToZeffy(
       zeffyPaymentId: payment.zeffyPaymentId,
     };
   }
+  // Another try is writing it: that try records what comes of it.
+  if (!claimed) return { status: "waiting", problem: "writing", detail: null };
 
   const wait = async (
     problem: ZeffyWriteProblem,

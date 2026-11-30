@@ -62,6 +62,7 @@ vi.mock("@/lib/zeffy/offline-payment-store", () => ({
       if (!next) throw new Error("record_offline_payment failed: XX000 the database is down");
       return next;
     },
+    claimWrite: async () => true,
     payment: async (id) => ({
       id,
       kind: "check",

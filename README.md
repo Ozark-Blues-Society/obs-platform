@@ -377,7 +377,8 @@ the board created no family memberships (board decisions §2).
     M-5's rules (`membershipPeriodEnd`) in one transaction, `record_offline_payment`
     (`supabase/migrations/20261130073500_offline_payments.sql`), which compares `expires_at` with
     what the period was worked out from and keeps the form's request id, so a form sent twice
-    records one payment. `auto_renew` stays as it was, and no welcome email is due;
+    records one payment. `auto_renew` stays as it was (it follows Zeffy payments only, in
+    `apply_zeffy_payment` too), and no welcome email is due;
   - then it writes the payment to Zeffy: `POST /api/v1/payments` on the membership form, one ticket
     of the level's mapped rate, `cheque` or `cash`, the member's address and name, dated the day
     it was paid (noon Central), with `send_confirmation_email: true` (Zeffy's confirmation is the
@@ -390,7 +391,9 @@ the board created no family memberships (board decisions §2).
   `payments.zeffy_error`), the member's page and the top of the list say why, and the nightly
   reconciliation writes it again. Zeffy takes no idempotency key, so each write is marked
   `unconfirmed` before it's sent, and an unconfirmed payment is looked for in Zeffy (a manual
-  payment on the form, for that address and rate, not recorded yet) before it's written again. The
+  payment on the form, for that address and rate, not recorded yet) before it's written again. One
+  try at a time: each takes the payment's write first (`payments.zeffy_write_claimed_at`, held two
+  minutes), so the website's write and the nightly retry, or two runs, never both send it. The
   webhook can see the payment first: `apply_zeffy_payment` then links a manual Zeffy payment to the
   member's waiting check or cash payment at the same level instead of adding a second year. Only
   existing members: a payment from someone without an account goes into Zeffy's dashboard, and the

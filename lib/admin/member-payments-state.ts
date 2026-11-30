@@ -69,6 +69,8 @@ export function zeffyProblemMessage(
       return "Zeffy couldn't be reached.";
     case "unconfirmed":
       return "Zeffy didn't confirm it. The website looks for it in Zeffy before it tries again.";
+    case "writing":
+      return "Another try is adding it to Zeffy right now.";
     case "conflict":
       return "Zeffy has it, but the website has two records of it. Please tell the website's technical contact.";
   }

@@ -1,7 +1,8 @@
 # The member list
 
 The **Members** screen lists everyone with an account on the website, with their membership, and
-records payments made by check or in cash. It's for administrators and membership managers. Open it from the admin menu (it's the first entry), or
+records payments made by check or in cash. It's for administrators and membership managers. Open
+it from the admin menu (it's the first entry), or
 by adding `/admin/members` to the website's address, for example
 `https://<the Society's website>/admin/members`, and sign in if the website asks. Anyone else who
 opens it is told that only administrators and membership managers can see the member list. An
@@ -104,8 +105,8 @@ reasons:
 - **The website isn't connected to Zeffy yet**: the connection is set up at launch.
 - **Zeffy takes payments from the website only once the Society finishes Zeffy's verification**:
   an administrator of the Society's Zeffy account needs to finish it.
-- **The level mapping has no Zeffy rate for the level**, or **more than one**: an administrator fixes
-  the [level mapping](payment-review.md#the-level-mapping).
+- **The level mapping has no Zeffy rate for the level**, or **more than one**: an administrator
+  fixes the [level mapping](payment-review.md#the-level-mapping).
 - **Zeffy has no membership form with the id in the level mapping**: the mapping needs the
   membership form's current id.
 - **Zeffy was busy**, or **couldn't be reached**: nothing to do; it goes through on a later night.

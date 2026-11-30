@@ -11,6 +11,7 @@ import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
 import { parseMembershipPayment } from "./membership";
 import {
   GENERATE_TAX_RECEIPT,
+  WRITE_LEASE_SECONDS,
   duesCents,
   offlinePaidAt,
   recordOfflinePayment,
@@ -63,12 +64,15 @@ function memoryStore({
   recorded = [] as string[],
   inZeffy = "recorded" as "recorded" | "already_recorded" | "conflict",
   record = [] as RecordResult[],
+  /** Whether this try takes the payment's write (another try holds it when false). */
+  claimed = true,
 } = {}) {
   const calls = {
     notInZeffy: [] as string[],
     inZeffy: [] as { zeffyPaymentId: string; details: unknown }[],
     record: [] as RecordPayment[],
     member: 0,
+    claims: [] as { paymentId: string; at: Date; leaseSeconds: number }[],
   };
   const store: OfflinePaymentStore = {
     member: vi.fn(async () => {
@@ -80,6 +84,10 @@ function memoryStore({
       const next = record.shift();
       if (!next) throw new Error("No answer left for record()");
       return next;
+    }),
+    claimWrite: vi.fn(async (paymentId, at, leaseSeconds) => {
+      calls.claims.push({ paymentId, at, leaseSeconds });
+      return claimed;
     }),
     payment: vi.fn(async () => payment),
     ratesFor: vi.fn(async () => rates),
@@ -373,6 +381,48 @@ describe("writeOfflinePaymentToZeffy", () => {
     await expect(writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy: null })).rejects.toThrow(
       `There's no check or cash payment ${PAYMENT.id}`,
     );
+  });
+
+  it("takes the payment's write for two minutes before it reads the payment", async () => {
+    const { store, calls } = memoryStore();
+    const { zeffy } = zeffyAnswering(campaignAnswer(), createdAnswer());
+    const now = Date.parse("2026-11-30T13:00:05Z");
+
+    await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy, clock: () => now });
+    expect(calls.claims).toEqual([
+      { paymentId: PAYMENT.id, at: new Date(now), leaseSeconds: WRITE_LEASE_SECONDS },
+    ]);
+    expect(WRITE_LEASE_SECONDS).toBe(120);
+    // Read after the claim, so the payment carries the last try's 'unconfirmed' mark.
+    expect(vi.mocked(store.claimWrite).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(store.payment).mock.invocationCallOrder[0],
+    );
+  });
+
+  it("leaves a payment another try is writing alone: nothing sent, nothing marked", async () => {
+    // The website's write right after recording and the daily job's: without the claim both would
+    // send it, and Zeffy's second payment would be applied as a new one.
+    const { store, calls } = memoryStore({ claimed: false });
+    const { zeffy, sent } = zeffyAnswering();
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy })).toEqual({
+      status: "waiting",
+      problem: "writing",
+      detail: null,
+    });
+    expect(sent).toEqual([]);
+    expect(calls.notInZeffy).toEqual([]);
+    expect(calls.inZeffy).toEqual([]);
+  });
+
+  it("says a payment is in Zeffy when another try holds its write and has finished", async () => {
+    const payment = { ...PAYMENT, inZeffy: true, zeffyPaymentId: offlineMembershipPayment.id };
+    const { store } = memoryStore({ payment, claimed: false });
+
+    expect(await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy: null })).toEqual({
+      status: "written",
+      zeffyPaymentId: offlineMembershipPayment.id,
+    });
   });
 
   describe("after a write Zeffy didn't confirm", () => {

@@ -9,7 +9,7 @@
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-89d0- (the other test files use 8900- to 89c0-, the fixtures 8100- to 8300-).
 begin;
-select plan(46);
+select plan(57);
 
 insert into auth.users (id, email)
 values
@@ -649,6 +649,163 @@ select results_eq(
   $$,
   $$ values (null::text, false) $$,
   'and the other still waits'
+);
+
+reset role;
+
+-- auto_renew follows Zeffy payments only. Eve and Fay renew by themselves on Zeffy, and each pays
+-- a check too. For Eve the website stores the id Zeffy gave the check, then Zeffy sends
+-- payment.created and payment.completed for it (the usual order); for Fay the webhook comes first
+-- (the link step), then payment.completed. Then Fay stops her renewal in Zeffy.
+insert into auth.users (id, email)
+values
+  ('00000000-0000-4000-89d0-000000000006', 'test.offline.eve@example.com'),
+  ('00000000-0000-4000-89d0-000000000007', 'test.offline.fay@example.com');
+
+update public.profiles
+set level = 'band', expires_at = '2027-03-14 15:00+00', joined_at = '2026-03-14 15:00+00',
+  auto_renew = true
+where id in ('00000000-0000-4000-89d0-000000000006', '00000000-0000-4000-89d0-000000000007');
+
+insert into public.payments (
+  profile_id, kind, amount_cents, paid_at, level, period_end, zeffy_payment_id, zeffy_details
+)
+values
+  ('00000000-0000-4000-89d0-000000000006', 'zeffy', 5000, '2026-03-14 15:00+00', 'band',
+    '2027-03-14 15:00+00', 'test-offline-sub-eve', '{"type": "online"}'),
+  ('00000000-0000-4000-89d0-000000000007', 'zeffy', 5000, '2026-03-14 15:00+00', 'band',
+    '2027-03-14 15:00+00', 'test-offline-sub-fay', '{"type": "online"}');
+
+set local role service_role;
+
+select results_eq(
+  $$
+    select outcome
+    from public.record_offline_payment(
+      '00000000-0000-4000-89d0-0000000000c1', '00000000-0000-4000-89d0-000000000006', 'check',
+      'band', 5000, '2026-11-28 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
+      '00000000-0000-4000-89d0-000000000005'
+    )
+  $$,
+  array['recorded'],
+  'Eve''s check is recorded'
+);
+
+select is(
+  public.record_offline_payment_in_zeffy(
+    (select id from public.payments where request_id = '00000000-0000-4000-89d0-0000000000c1'),
+    'test-offline-zeffy-eve', '{"id": "test-offline-zeffy-eve", "type": "manual"}'
+  ),
+  'recorded',
+  'the website stores the id Zeffy gave Eve''s check'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-offline-zeffy-eve', '00000000-0000-4000-89d0-000000000006', '2028-03-14 15:00+00',
+      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '{"id": "test-offline-zeffy-eve", "type": "manual"}'
+    )
+  $$,
+  array['already_applied'],
+  'Zeffy''s payment.created for it finds it applied'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-offline-zeffy-eve', '00000000-0000-4000-89d0-000000000006', '2028-03-14 15:00+00',
+      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '{"id": "test-offline-zeffy-eve", "type": "manual"}'
+    )
+  $$,
+  array['already_applied'],
+  'and so does payment.completed'
+);
+
+select results_eq(
+  $$
+    select auto_renew, expires_at
+    from public.profiles
+    where id = '00000000-0000-4000-89d0-000000000006'
+  $$,
+  $$ values (true, '2028-03-14 15:00+00'::timestamptz) $$,
+  'auto-renew stays on: the payment the website wrote to Zeffy for a check has no subscription'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.record_offline_payment(
+      '00000000-0000-4000-89d0-0000000000c2', '00000000-0000-4000-89d0-000000000007', 'check',
+      'band', 5000, '2026-11-28 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
+      '00000000-0000-4000-89d0-000000000005'
+    )
+  $$,
+  array['recorded'],
+  'Fay''s check is recorded'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-offline-zeffy-fay', '00000000-0000-4000-89d0-000000000007', '2028-03-14 15:00+00',
+      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '{"id": "test-offline-zeffy-fay", "type": "manual"}'
+    )
+  $$,
+  array['already_applied'],
+  'Zeffy''s webhook for it comes first: the link step finds Fay''s check'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-offline-zeffy-fay', '00000000-0000-4000-89d0-000000000007', '2028-03-14 15:00+00',
+      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '{"id": "test-offline-zeffy-fay", "type": "manual"}'
+    )
+  $$,
+  array['already_applied'],
+  'payment.completed for it finds it applied'
+);
+
+select results_eq(
+  $$
+    select auto_renew
+    from public.profiles
+    where id = '00000000-0000-4000-89d0-000000000007'
+  $$,
+  array[true],
+  'and auto-renew stays on in that order too'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-offline-sub-fay', '00000000-0000-4000-89d0-000000000007', '2028-03-14 15:00+00',
+      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-03-14 15:00+00', null, null,
+      '{"type": "online"}'
+    )
+  $$,
+  array['already_applied'],
+  'Fay stops her renewal: her subscription''s payment comes again, no longer renewing'
+);
+
+select results_eq(
+  $$
+    select auto_renew, expires_at
+    from public.profiles
+    where id = '00000000-0000-4000-89d0-000000000007'
+  $$,
+  $$ values (false, '2028-03-14 15:00+00'::timestamptz) $$,
+  'auto-renew turns off: the later check doesn''t keep that payment from deciding it'
 );
 
 reset role;

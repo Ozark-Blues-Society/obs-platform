@@ -117,6 +117,7 @@ describe("zeffyErrorMessage", () => {
       "unconfirmed",
       "Zeffy didn't confirm it. The website looks for it in Zeffy before it tries again.",
     ],
+    ["writing", "Another try is adding it to Zeffy right now."],
     [
       "conflict",
       "Zeffy has it, but the website has two records of it. Please tell the website's technical contact.",

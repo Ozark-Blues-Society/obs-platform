@@ -7,8 +7,9 @@
 -- with the reason in zeffy_error), and the daily job tries again (lib/zeffy/reconcile.ts).
 --
 -- What this adds:
---   - payments.zeffy_error, why a check or cash payment isn't in Zeffy yet, for the screen; and
---     payments.request_id, the form that recorded the payment, so a form sent twice records one.
+--   - payments.zeffy_error, why a check or cash payment isn't in Zeffy yet, for the screen;
+--     payments.request_id, the form that recorded the payment, so a form sent twice records one;
+--     and payments.zeffy_write_claimed_at, so one try at a time writes a payment to Zeffy.
 --   - record_offline_payment(): records the payment and changes the member's profile in one
 --     transaction, with a compare-and-set on expires_at, as apply_zeffy_payment does.
 --   - record_offline_payment_in_zeffy(): stores the id Zeffy gave the payment, after taking the
@@ -16,7 +17,8 @@
 --     (20261130013856_zeffy_payment_lock.sql).
 --   - apply_zeffy_payment, replaced with one more step: a payment recorded by hand in Zeffy, for a
 --     member with a check or cash payment at the same level that isn't in Zeffy yet, is that
---     payment. It gets the Zeffy id, and the member's year isn't added again.
+--     payment. It gets the Zeffy id, and the member's year isn't added again. And auto_renew
+--     follows the member's latest Zeffy payment only: a check or cash payment has no subscription.
 --
 -- Why the last one: Zeffy sends payment.created (and payment.completed) for the payment the website
 -- writes, and the webhook processes it at once (lib/zeffy/payments.ts). If that happens before the
@@ -33,7 +35,8 @@
 
 alter table public.payments
   add column zeffy_error text check (char_length(zeffy_error) between 1 and 200),
-  add column request_id uuid unique;
+  add column request_id uuid unique,
+  add column zeffy_write_claimed_at timestamptz;
 
 comment on column public.payments.zeffy_error is
   'Check and cash payments (A-1): why the last write to Zeffy didn''t go through, as a code (and '
@@ -41,6 +44,10 @@ comment on column public.payments.zeffy_error is
 comment on column public.payments.request_id is
   'Check and cash payments (A-1): the members screen''s form that recorded the payment, so a form '
   'sent twice records it once.';
+comment on column public.payments.zeffy_write_claimed_at is
+  'Check and cash payments (A-1): when a try last took the payment''s write to Zeffy '
+  '(lib/zeffy/offline-payments.ts). One try at a time: the website''s write and the daily job''s '
+  'would otherwise both send it, and Zeffy would have it twice.';
 
 -- Records a check or cash payment and extends the member's membership by it, in one transaction.
 -- The caller has worked out the new expiry, p_period_end, from the member's expires_at, which it
@@ -192,7 +199,9 @@ $$;
 -- apply_zeffy_payment, as in 20261130013856_zeffy_payment_lock.sql (what it does is described in
 -- 20261129223846_zeffy_payments.sql), with one more step after it looks the payment up: a payment
 -- recorded by hand in Zeffy that is a check or cash payment from the members screen not in Zeffy
--- yet. create or replace keeps its owner and privileges (server code with the service role only).
+-- yet. And auto_renew follows the member's latest Zeffy payment, as before there were check and
+-- cash payments: one of those neither sets it nor keeps a Zeffy payment from setting it. create or
+-- replace keeps its owner and privileges (server code with the service role only).
 create or replace function public.apply_zeffy_payment(
   p_zeffy_payment_id text,
   p_profile_id uuid,
@@ -225,6 +234,7 @@ declare
   v_recorded boolean;
   v_first boolean;
   v_latest boolean;
+  v_latest_zeffy boolean;
   v_payment_id uuid;
 begin
   -- The payment's lock before any row: runs on the same payment take turns, whichever member
@@ -286,6 +296,18 @@ begin
       and later.paid_at > p_paid_at
       and later.zeffy_payment_id is distinct from p_zeffy_payment_id
   );
+  -- auto_renew follows the member's latest Zeffy payment. A check or cash payment (A-1) has no
+  -- subscription: it doesn't set auto_renew, even once it carries the id of the payment the
+  -- website wrote to Zeffy for it, and it doesn't keep a Zeffy payment from setting it.
+  v_latest_zeffy := not exists (
+    select 1
+    from public.payments as later
+    where later.profile_id = p_profile_id
+      and later.kind = 'zeffy'
+      and later.period_end is not null
+      and later.paid_at > p_paid_at
+      and later.zeffy_payment_id is distinct from p_zeffy_payment_id
+  );
 
   if v_recorded and v_payment.period_end is not null then
     -- Applied before: the period stands. auto_renew still follows the latest payment, whose
@@ -293,7 +315,7 @@ begin
     update public.payments as pay
     set zeffy_details = p_zeffy_details
     where pay.id = v_payment.id;
-    if v_latest and v_payment.profile_id = p_profile_id then
+    if v_latest_zeffy and v_payment.kind = 'zeffy' and v_payment.profile_id = p_profile_id then
       update public.profiles as p set auto_renew = p_auto_renew where p.id = p_profile_id;
     end if;
     return query
@@ -349,7 +371,7 @@ begin
     expires_at = p_period_end,
     status = private.membership_status_at(p_period_end, now()),
     level = case when v_latest then p_level else p.level end,
-    auto_renew = case when v_latest then p_auto_renew else p.auto_renew end,
+    auto_renew = case when v_latest_zeffy then p_auto_renew else p.auto_renew end,
     joined_at = case
       when p.joined_at is null or p_paid_at < p.joined_at then p_paid_at
       else p.joined_at

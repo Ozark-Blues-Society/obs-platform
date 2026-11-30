@@ -26,6 +26,8 @@ export type ZeffyWriteProblem =
   | "unreachable"
   /** A write was sent and Zeffy's answer never came, or couldn't be read: Zeffy may have it. */
   | "unconfirmed"
+  /** Another try (the website's or the daily job's) is writing it to Zeffy now. Never stored. */
+  | "writing"
   /** Zeffy has the payment, and the website has two records of it. */
   | "conflict";
 
@@ -40,6 +42,7 @@ const PROBLEMS: readonly ZeffyWriteProblem[] = [
   "busy",
   "unreachable",
   "unconfirmed",
+  "writing",
   "conflict",
 ];
 

@@ -59,6 +59,23 @@ export function createOfflinePaymentStore(supabase: SupabaseClient): OfflinePaym
       } satisfies RecordResult;
     },
 
+    async claimWrite(paymentId, at, leaseSeconds) {
+      // One UPDATE takes it, as claimWelcome takes a welcome email (lib/zeffy/payment-store.ts): of
+      // two tries at once, the second waits for the first's row lock, then finds the claim fresh
+      // and takes nothing. A claim older than the lease has run out (that try stopped halfway).
+      const ranOut = new Date(at.getTime() - leaseSeconds * 1000).toISOString();
+      const { data, error } = await supabase
+        .from("payments")
+        .update({ zeffy_write_claimed_at: at.toISOString() })
+        .eq("id", paymentId)
+        .in("kind", ["check", "cash"])
+        .eq("in_zeffy", false)
+        .or(`zeffy_write_claimed_at.is.null,zeffy_write_claimed_at.lt."${ranOut}"`)
+        .select("id");
+      if (error) throw failure(`Taking the Zeffy write of payment ${paymentId}`, error);
+      return ((data as unknown[] | null) ?? []).length > 0;
+    },
+
     async payment(id) {
       const { data, error } = await supabase
         .from("payments")
