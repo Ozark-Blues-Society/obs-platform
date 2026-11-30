@@ -6,9 +6,16 @@ import {
   formatCalendarDate,
   formatSocietyLongDate,
   formatSocietyShortDate,
+  societyMonth,
 } from "../lib/society-time";
 import { EVENT_PHOTOS, EVENTS, VENUES } from "./fixtures/sanity-events.mts";
-import { MEMBERS_ONLY_MARKER } from "./fixtures/sanity-content.mts";
+import {
+  BOOKING_CONTACT_MARKER,
+  DIRECTORY,
+  JUKE_JOINT,
+  MEMBERS_ONLY_MARKER,
+  PAGES,
+} from "./fixtures/sanity-content.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 
 // The events calendar (backlog P-2): event pages and "Add to calendar", on events from the e2e
@@ -27,12 +34,24 @@ test.beforeEach(async ({ context }) => {
 const MEMBERS = {
   // an active Individual member: sees every members-only event;
   individual: "shannon.oneal@example.com",
-  // an Individual member whose membership ended 14 days ago.
+  // an Individual member whose membership ended 14 days ago;
   lapsed: "lena.park@example.com",
+  // an active Band member: gets the venues' booking contacts in the venue directory (backlog M-9).
+  band: "tasha.moore@example.com",
 };
+
+/** The venues' booking contacts, which only the venue directory may show (to Band and up). */
+const BOOKING_CONTACTS = [
+  BOOKING_CONTACT_MARKER, // in the Juke Joint's contact's name
+  DIRECTORY.contact.email,
+  DIRECTORY.contact.phone,
+  DIRECTORY.desk.name,
+  DIRECTORY.desk.email,
+];
 
 const eventUrl = (slug: string) => `/events/${slug}`;
 const calendarUrl = (slug: string) => `/events/${slug}/calendar.ics`;
+const FEED_URL = "/events/feed.ics";
 
 async function signIn(page: Page, email: string) {
   await page.goto("/sign-in?next=%2Faccount");
@@ -82,11 +101,15 @@ async function box(locator: Locator) {
 }
 
 /** A calendar file's text with its folded lines joined again (RFC 5545), so no value is split. */
-async function calendarText(request: APIRequestContext, slug: string): Promise<string> {
-  const response = await request.get(calendarUrl(slug));
+async function icsText(request: APIRequestContext, path: string): Promise<string> {
+  const response = await request.get(path);
   expect(response.status()).toBe(200);
   return (await response.text()).replace(/\r\n /g, "");
 }
+
+/** An event's calendar file (its "Add to calendar"), as icsText reads it. */
+const calendarText = (request: APIRequestContext, slug: string) =>
+  icsText(request, calendarUrl(slug));
 
 test.describe("a visitor", () => {
   test("sees an event's date, place and prices, and adds it to a calendar", async ({
@@ -269,5 +292,56 @@ test.describe("a member", () => {
     // No member price for a membership that has ended.
     await page.goto(eventUrl(EVENTS.concert.slug));
     await expect(details(page)).not.toContainText("Your member price");
+  });
+});
+
+test.describe("a Band member", () => {
+  // A venue's booking contact is on its venue directory entry, for Band, Business and Sponsor
+  // members (backlog M-9). Events read only the venue: its name and address, never the entry.
+  test("gets booking contacts in the venue directory, never with an event at one of its venues", async ({
+    page,
+  }) => {
+    await signIn(page, MEMBERS.band);
+    // The contacts do reach this member, in the directory...
+    const directory = await everythingSent(page.request, `/${PAGES.venues.slug}`);
+    for (const contact of BOOKING_CONTACTS) expect(directory).toContain(contact);
+
+    // ...and an event at the Juke Joint shows the place, ready for a calendar.
+    const { slug, title, start } = EVENTS.jukeJoint;
+    await page.goto(eventUrl(slug));
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    const facts = details(page);
+    await expect(facts).toContainText(DIRECTORY.venues.jukeJoint);
+    await expect(facts).toContainText(JUKE_JOINT.address);
+    await expect(facts.getByRole("link", { name: "Add to calendar" })).toHaveAttribute(
+      "href",
+      calendarUrl(slug),
+    );
+
+    // The event page (HTML and RSC payload), its calendar file, the feed and the calendar's month
+    // each have the venue...
+    const sent = {
+      "event page": await everythingSent(page.request, eventUrl(slug)),
+      "calendar file": await calendarText(page.request, slug),
+      feed: await icsText(page.request, FEED_URL),
+      calendar: await everythingSent(
+        page.request,
+        `/events?month=${societyMonth(new Date(start))}`,
+      ),
+    };
+    const address = JUKE_JOINT.address.replace(",", "\\,");
+    const location = `LOCATION:${DIRECTORY.venues.jukeJoint}\\, ${address}`;
+    expect(sent["event page"]).toContain(JUKE_JOINT.address);
+    expect(sent["calendar file"]).toContain(location);
+    expect(sent.feed).toContain(`SUMMARY:${title}\r\n`);
+    expect(sent.feed).toContain(location);
+    expect(sent.calendar).toContain(title);
+    expect(sent.calendar).toContain(DIRECTORY.venues.jukeJoint);
+    // ...and none of the booking contacts.
+    for (const [where, text] of Object.entries(sent)) {
+      for (const contact of BOOKING_CONTACTS) {
+        expect(text, `${contact} in the ${where}`).not.toContain(contact);
+      }
+    }
   });
 });
