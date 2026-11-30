@@ -145,6 +145,11 @@ test.describe("the Join page", () => {
     const toZeffy = await keepOffline(page);
     await page.goto("/join");
     await expect(page.getByRole("heading", { level: 1, name: "Membership" })).toBeVisible();
+    // Search results show the cheapest level's price, from the same list as the cards.
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      /: four levels from \$30 a year,/,
+    );
 
     const signInFirst = page.getByRole("region", { name: "Sign in first" });
     await expect(signInFirst).toContainText("Pay with the same email you sign in with.");
