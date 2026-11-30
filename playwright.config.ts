@@ -11,12 +11,16 @@ const isCI = !!process.env.CI;
 // Sanity itself: CI has no Sanity project, and tests must never touch a real one. The app finds the
 // stand-in through these variables, which override any in .env.local. CI's build step sets the same
 // values (.github/workflows/ci.yml), because Next.js reads NEXT_PUBLIC_SANITY_PROJECT_ID when it
-// builds. The token is a made-up one the stand-in checks, to act like a private dataset.
+// builds. The tokens are made-up ones the stand-in checks, to act like a private dataset: the
+// read token reads, and the write token, which member gig submissions write drafts with (decision
+// 0003), writes too. The write token is server-only, read at request time, so CI's build doesn't
+// need it.
 const STAND_IN_PORT = Number(process.env.SANITY_STAND_IN_PORT ?? PORT + 400);
 const SANITY_STAND_IN_ENV = {
   NEXT_PUBLIC_SANITY_PROJECT_ID: "e2estandin",
   SANITY_API_HOST_STAND_IN: `http://127.0.0.1:${STAND_IN_PORT}`,
   SANITY_API_READ_TOKEN: "e2e-stand-in-token",
+  SANITY_API_WRITE_TOKEN: "e2e-stand-in-write-token",
 };
 
 // MailerLite is a local stand-in too (e2e/support/mailerlite-stand-in.mts), never MailerLite: tests
@@ -30,9 +34,9 @@ const MAILERLITE_ENV = {
   MAILERLITE_API_URL_STAND_IN: `http://127.0.0.1:${MAILERLITE_STAND_IN_PORT}`,
 };
 
-// The event pages' ticket prices come from a local stand-in for Zeffy's API too
-// (e2e/support/zeffy-stand-in.mts), with a made-up key of their own (lib/zeffy/stand-in.ts). The
-// rest of the site still runs without Zeffy: ZEFFY_API_KEY stays empty (ZEFFY_ENV, below). A
+// The event pages' ticket prices and My tickets on My Account come from a local stand-in for Zeffy's
+// API too (e2e/support/zeffy-stand-in.mts), with a made-up key of their own (lib/zeffy/stand-in.ts).
+// The rest of the site still runs without Zeffy: ZEFFY_API_KEY stays empty (ZEFFY_ENV, below). A
 // server-only value, read at request time, so CI's build doesn't need it.
 const ZEFFY_STAND_IN_PORT = Number(process.env.ZEFFY_STAND_IN_PORT ?? PORT + 600);
 const ZEFFY_STAND_IN_ENV = {

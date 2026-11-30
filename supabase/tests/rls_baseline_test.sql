@@ -121,6 +121,7 @@ select set_eq(
     'mailerlite_subscribers', -- mailerlite_subscribers_test.sql
     'member_files', -- member_files_test.sql
     'membership_emails', -- membership_emails_test.sql
+    'newsletter_signups', -- newsletter_signups_test.sql
     'payments', -- payments_test.sql
     'profiles', -- profiles_test.sql
     'user_roles', -- user_roles_test.sql

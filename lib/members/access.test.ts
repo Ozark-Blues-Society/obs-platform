@@ -3,8 +3,11 @@ import {
   activeLevel,
   BOOKING_CONTACT_LEVELS,
   checkAccess,
+  GIG_SUBMISSION_LEVELS,
+  GIG_SUBMITTERS,
   isMembershipLevel,
   seesBookingContacts,
+  submitsGigs,
   VISITOR,
   type Viewer,
 } from "./access";
@@ -135,6 +138,39 @@ describe("seesBookingContacts", () => {
     // A lapsed Band member has no active level, so no contacts either.
     expect(seesBookingContacts(activeLevel(lapsed, NOW))).toBe(false);
     expect(seesBookingContacts(activeLevel(band, NOW))).toBe(true);
+  });
+});
+
+describe("gig submitters", () => {
+  it("are active Band, Business and Sponsor members (board-decisions §1, decision 0003)", () => {
+    expect(GIG_SUBMISSION_LEVELS).toEqual(["band", "business", "sponsor"]);
+    for (const level of ["band", "business", "sponsor"] as const) {
+      expect(submitsGigs(level)).toBe(true);
+      expect(checkAccess(GIG_SUBMITTERS, member(level, at(DAY)), NOW)).toEqual({ allowed: true });
+    }
+  });
+
+  it("aren't Individual members, or anyone without an active membership", () => {
+    expect(submitsGigs("individual")).toBe(false);
+    expect(submitsGigs(null)).toBe(false);
+    expect(checkAccess(GIG_SUBMITTERS, individual, NOW)).toEqual({
+      allowed: false,
+      reason: "level",
+    });
+    expect(checkAccess(GIG_SUBMITTERS, lapsed, NOW)).toEqual({ allowed: false, reason: "renew" });
+    expect(checkAccess(GIG_SUBMITTERS, neverPaid, NOW)).toEqual({
+      allowed: false,
+      reason: "join",
+    });
+    expect(checkAccess(GIG_SUBMITTERS, VISITOR, NOW)).toEqual({
+      allowed: false,
+      reason: "sign-in",
+    });
+    // A membership ends at expires_at, to the millisecond.
+    expect(checkAccess(GIG_SUBMITTERS, member("band", at(0)), NOW)).toEqual({
+      allowed: false,
+      reason: "renew",
+    });
   });
 });
 

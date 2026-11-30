@@ -8,7 +8,7 @@ to run them again.
 
 ## Data access: Supabase
 
-The Data API serves only the `public` and `graphql_public` schemas. `public` holds 13 tables, and
+The Data API serves only the `public` and `graphql_public` schemas. `public` holds 14 tables, and
 every one has row level security on. Policy helpers live in `private`, which the API doesn't
 serve.
 
@@ -18,6 +18,7 @@ serve.
 | `listing_messages`, `listing_reminders` | — | — | `listing_messages_test.sql`, `listing_expiry_test.sql` |
 | `mailerlite_subscribers`, `membership_emails` | — | — | `mailerlite_subscribers_test.sql`, `membership_emails_test.sql` |
 | `member_files` | — | read, add, delete | `member_files_test.sql` |
+| `newsletter_signups` | — | — | `newsletter_signups_test.sql` |
 | `payments` | — | read; three review columns | `payments_test.sql` |
 | `profiles` | — | read; name and phone | `profiles_test.sql` |
 | `user_roles` | — | read, add, delete | `user_roles_test.sql` |
@@ -35,8 +36,9 @@ serve.
   included (a missed revoke of Supabase's default grants fails). A probe table, an extra column
   grant and a new function made both fail, naming each extra privilege.
 - No function in `public` can be called by `anon` or `authenticated`: the daily jobs, the webhook,
-  the classifieds messages and listing renewal call them with the service role. The six SECURITY
-  DEFINER helpers in `private` (`has_role()` and the like) answer only about the caller.
+  the classifieds messages, the newsletter box and listing renewal call them with the service role.
+  The six SECURITY DEFINER helpers in `private` (`has_role()` and the like) answer only about the
+  caller.
 - Storage: buckets `member-files` and `listing-photos` are private. A member-file link is signed
   for 60 seconds after the route (`app/files/[id]/route.ts`) and the policies check the level; a
   listing photo is public only while its listing is, and only at the version a moderator saw.
@@ -119,8 +121,11 @@ Every Server Function is a public endpoint, so each one checks for itself:
 - Classifieds messages (K-3): a trap field, a sealed page time, daily limits per sender, per
   network address and per listing. Fine as it is.
 - The sign-in link form emails existing members only, at most once a minute per address.
-- **Filed (op-3ad.2):** the newsletter box has only a trap field, yet each address makes MailerLite
-  email someone in the Society's name. It needs K-3's measures before `MAILERLITE_API_KEY` is set.
+- **Fixed (op-3ad.2):** the newsletter box had only a trap field, yet each address makes MailerLite
+  email someone in the Society's name. It now has K-3's measures: the page's time sealed into its
+  Server Function (3 seconds before a signup goes on), and daily limits per email address (1), per
+  network address (5) and for the whole site (100), counted by hashes in `newsletter_signups`. A
+  signup they stop gets the same answer as any other.
 
 ## In the browser
 
@@ -169,7 +174,7 @@ update and before launch. GitHub's Dependabot alerts are on for the repository.
 | F3 | Sign-in link timing shows who is a member | Low | Fixed here |
 | F4 | Nothing stops a new table or grant without tests | Low | Fixed here: tests 6 and 7 |
 | F5 | Auth rate limits shared by every member | Medium | Fixed by op-3ad.1; production setting on runbook op-rla |
-| F6 | Newsletter box can be scripted | Medium once switched on | op-3ad.2, runbook op-rla |
+| F6 | Newsletter box can be scripted | Medium once switched on | Fixed by op-3ad.2 |
 | F7 | Advisories in the Sanity CLI's dependencies | Low | Exception above |
 
 Production settings for the launch runbook (op-rla): IP address forwarding (with op-3ad.1), leaked

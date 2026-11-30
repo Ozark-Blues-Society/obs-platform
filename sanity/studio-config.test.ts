@@ -39,6 +39,16 @@ describe("the Content Studio", () => {
     );
   });
 
+  it("has the Import from Zeffy tool, after the Studio's own tools", () => {
+    const tools = workspace.tools.map((tool) => [tool.name, tool.title]);
+    expect(tools.slice(0, 2)).toEqual([
+      ["structure", "Structure"],
+      ["presentation", "Presentation"],
+    ]);
+    expect(tools.at(-1)).toEqual(["zeffy-import", "Import from Zeffy"]);
+    expect(tools.filter(([name]) => name === "zeffy-import")).toHaveLength(1);
+  });
+
   it("keeps exactly one Site settings: nobody can create, duplicate, delete or unpublish it", () => {
     const creatable = workspace.document
       .resolveNewDocumentOptions({ type: "global" })

@@ -1,7 +1,8 @@
 // The Society's ticket sales on Zeffy (backlog Z-1): its ticketing campaigns, for the Content
-// Studio's picker (app/api/zeffy/campaigns/route.ts). Not the membership form, which Zeffy also
-// keeps as a ticketing campaign, and not archived or deleted campaigns, or ones without a public
-// page to link to.
+// Studio's picker (app/api/zeffy/campaigns/route.ts) and its import (Z-2,
+// app/api/zeffy/campaigns/import/route.ts). Not the membership form, which Zeffy also keeps as a
+// ticketing campaign, and not archived or deleted campaigns, or ones without a public page to link
+// to.
 //
 // Zeffy allows 100 requests a minute per organization, shared with everything else the site asks
 // it. So the list is kept for a minute and fetched once at a time, however many editors open the
@@ -12,6 +13,7 @@ import { getRoles } from "@/lib/auth/user";
 import { getZeffyClient, isZeffyError, type ZeffyClient, type ZeffyClientOptions } from "./client";
 import { isZeffyId } from "./ids";
 import type { ZeffyCampaign } from "./schemas";
+import type { ImportableTicketSale } from "./ticket-sale-import";
 import { isTicketSaleUrl, type TicketSale } from "./ticket-sale-link";
 
 /** How long the list is kept. */
@@ -33,7 +35,8 @@ export async function seesTicketSales(userId: string): Promise<boolean> {
 }
 
 export type TicketSalesResult =
-  | { status: "ok"; sales: TicketSale[] }
+  /** Each ticket sale with its description: the picker leaves that out, the import keeps it. */
+  | { status: "ok"; sales: ImportableTicketSale[] }
   /** No ZEFFY_API_KEY. */
   | { status: "not-connected" }
   /** Zeffy's rate limit: ask again in `retryAfterSeconds`. */
@@ -60,6 +63,12 @@ export function toTicketSale(campaign: ZeffyCampaign): TicketSale | null {
   };
 }
 
+/** A campaign as the import lists it, with its description, or null for one it leaves out. */
+export function toImportableTicketSale(campaign: ZeffyCampaign): ImportableTicketSale | null {
+  const sale = toTicketSale(campaign);
+  return sale && { ...sale, description: campaign.description };
+}
+
 export interface TicketSales {
   /** The ticket sales, the newest campaign first. */
   list(): Promise<TicketSalesResult>;
@@ -72,7 +81,7 @@ export function createTicketSales(options: {
   now?: () => number;
 }): TicketSales {
   const { getClient, now = Date.now } = options;
-  let kept: { until: number; sales: TicketSale[] } | null = null;
+  let kept: { until: number; sales: ImportableTicketSale[] } | null = null;
   let busyUntil = 0;
   let pending: Promise<TicketSalesResult> | null = null;
 
@@ -83,7 +92,7 @@ export function createTicketSales(options: {
       const campaigns = await client.listCampaigns();
       const sales = [...campaigns]
         .sort((a, b) => b.created - a.created)
-        .flatMap((campaign) => toTicketSale(campaign) ?? []);
+        .flatMap((campaign) => toImportableTicketSale(campaign) ?? []);
       kept = { until: now() + LIST_KEPT_MS, sales };
       return { status: "ok", sales };
     } catch (error) {

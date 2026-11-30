@@ -1,6 +1,7 @@
 # Events and venues
 
-Add an event once and it shows on the calendar, on its own event page and on the home page.
+Add an event once and it shows on the calendar, on its own event page and on the home page. Band,
+Business and Sponsor members can send their gigs too: see [Gigs members send](#gigs-members-send).
 
 ## Adding an event
 
@@ -68,6 +69,44 @@ back, pick the ticket sale from it to add the code. The Studio warns you if an a
 zeffy.com, in case you copied another page by mistake: the event page offers Buy tickets only for a
 ticket sale on Zeffy.
 
+### Importing a ticket sale as a draft event
+
+When a ticket sale is set up on Zeffy before its event is on the website, the Studio can make the
+event for you, as a draft:
+
+1. Open **Import from Zeffy** at the top of the Studio. It lists the Society's ticket sales on Zeffy
+   that no event links to yet, the newest first, with their dates (in Central Time) and what
+   importing each one makes.
+2. Tick the ticket sales to import, then select **Create draft events**.
+3. The Studio makes the drafts and lists them, each with a link that opens it. A draft has the
+   ticket sale's title, its description from Zeffy (plain paragraphs: add any bold text or links
+   again), its date and time, a web address made from the title, **Who can see this event?** set to
+   Everyone, and its **Zeffy ticket sale** filled in.
+4. Open each draft, add the **Venue** and the **Category** (the Studio marks Category in red until
+   you do), check the rest, then **Publish**. Nothing is published until you do.
+
+How Zeffy's dates become events:
+
+- One date: one event.
+- Several dates a week apart, or on the same weekday of each month (every first Friday, say), all at
+  the same time: one event that repeats, from the first date to the last, as **Repeats** says.
+- Other dates, such as a Friday and a Saturday: one draft for each date, whose web address ends with
+  its date. To list them as one event instead, keep one draft, change its date or **Repeats**, and
+  delete the others.
+- No date on Zeffy: one draft without a date, for you to fill in.
+
+A ticket sale that an event links to (picked or pasted under **Zeffy ticket sale**, in a published
+event or a draft) isn't in the list, so importing again never makes a second event. Once no event
+links to a ticket sale any more (you deleted its imported drafts, say), it's back in the list. When
+another event already has the web address an import made from the title, the import adds the date to
+it; if the Studio still marks the web address in red, change it before you publish.
+
+Like the list under **Zeffy ticket sale**, the import needs your website sign-in, as an editor or
+administrator: if it asks you to sign in, select **Sign in to the website**, then **Try again**.
+Before the Society's Zeffy account is connected to the website, it says Zeffy isn't connected, and
+you make events yourself as usual. The website only reads from Zeffy: importing changes nothing
+there.
+
 ### What the event page shows
 
 - **Buy tickets** opens the ticket sale's page on Zeffy, where people pay. A line under it says
@@ -84,6 +123,20 @@ ticket sale on Zeffy.
 - Once the event is over, the page offers neither.
 - Like the rest of a members-only event, its ticket sale only goes to people who can see the event:
   visitors see neither Buy tickets nor the prices.
+
+### Members' tickets on My Account
+
+Members who buy tickets on Zeffy find them on their **My Account** page, under **My tickets**: each
+ticket sale, the day they bought it, how many tickets of each kind, whether the payment is still
+pending or was refunded, and a link to Zeffy's receipt when Zeffy has one. There's nothing to set
+up: the list comes from Zeffy.
+
+- Only tickets bought with the email address the member signs in with show there. If a member says
+  a purchase is missing, ask which address they bought it with.
+- A purchase can take a minute to show up.
+- Membership payments and donations don't show there, only tickets.
+- While Zeffy isn't connected to the website, My Account has no **My tickets**. When Zeffy isn't
+  answering, it says the tickets can't be shown right now.
 
 ## The calendar
 
@@ -120,6 +173,34 @@ Open **Venues** to fix a typo or add a map link; every event at that venue picks
 
 Everything on a venue is public, so never put booking contacts there. They go in the venue's
 directory entry, which only members see.
+
+## Gigs members send
+
+Band, Business and Sponsor members can send their own gigs from My Account (**Submit a gig**).
+Nothing they send goes on the website by itself: each gig arrives in **Events** as a draft, for an
+editor to check and publish.
+
+A member's gig is an ordinary event draft with two extra fields at the top, which the website
+fills in and you can't change:
+
+- **Submitted by**: the member's name, as their profile had it, and their account on the website.
+- **Submission status**: **Waiting for an editor** until the gig has been reviewed.
+
+The member gave the title, the date and start time, the venue, the price, a description and, if
+they wanted, a photo with a description of it for people who can't see it. The website filled in
+the rest, so the draft is ready to publish: category **Concert**, **Does not repeat**, open to
+**Everyone**, and a web address made from the title and the date. Check it as you would an event
+of your own, change anything that needs it (another category, a members' price, a better photo
+crop), then publish it.
+
+If the member's venue wasn't on the list, they typed in its name, address and, perhaps, a map
+link, and the website made the venue as a draft too. Open it from the event's **Venue** field,
+check it, and publish it first: the Studio publishes the event only once its venue is published.
+If the venue is in the Studio already under another name, pick that one in the event's **Venue**
+field instead, and delete the new venue's draft.
+
+Still to come: a list of the gigs waiting for review, an email to editors when one arrives, and a
+way to turn a gig down that tells the member.
 
 ## The venue directory
 

@@ -51,7 +51,10 @@ export async function GET(request: Request): Promise<Response> {
   const page = Math.min(Number(pageParam), pageCount);
   const start = (page - 1) * TICKET_SALES_PAGE_SIZE;
   const answer: TicketSalesPage = {
-    sales: result.sales.slice(start, start + TICKET_SALES_PAGE_SIZE),
+    // The picker shows no description: the import's route (./import/route.ts) sends those.
+    sales: result.sales
+      .slice(start, start + TICKET_SALES_PAGE_SIZE)
+      .map(({ id, title, url, dates }) => ({ id, title, url, dates })),
     page,
     pageCount,
     total,

@@ -42,8 +42,8 @@ work with the local stack. Copy it to `.env.local`, which git ignores (as it doe
 file except `.env.example`), then fill in what you need:
 
 - `SUPABASE_SECRET_KEY`: the local stack's secret key, which `supabase status` prints as
-  `SECRET_KEY`. The daily jobs, the classifieds (posters' names, and messages to posters) and the
-  emails to posters need it. Sign-in uses it when it's set (see **Rate limits per visitor** under
+  `SECRET_KEY`. The daily jobs, the classifieds (posters' names, and messages to posters), the
+  emails to posters and the newsletter box's limits need it. Sign-in uses it when it's set (see **Rate limits per visitor** under
   [Sign-in](#sign-in-supabase-auth)) and works without it.
 - The Sanity variables, once the Society's Sanity project exists (see
   [Connecting a Sanity project](#connecting-a-sanity-project)).
@@ -78,6 +78,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | `NEXT_PUBLIC_SANITY_PROJECT_ID`        | Public      | The Sanity project (a placeholder until there is one) |
 | `NEXT_PUBLIC_SANITY_DATASET`           | Public      | The Sanity dataset: `development` unless set          |
 | `SANITY_API_READ_TOKEN`                | Secret      | Reads the private datasets (decision 0001)            |
+| `SANITY_API_WRITE_TOKEN`               | Secret      | Saves members' gigs as drafts (decision 0003)         |
 | `SANITY_API_HOST_STAND_IN`             | Server-only | End-to-end tests only: the stand-in for Sanity's API  |
 | `SITE_URL`                             | Server-only | The site's own address, for links in emails           |
 | `EMAIL_FROM`                           | Server-only | The address every email is sent from (decision 0005)  |
@@ -514,6 +515,7 @@ With a project, set these in `.env.local`:
 | `NEXT_PUBLIC_SANITY_PROJECT_ID` | The project's ID, from [sanity.io/manage](https://www.sanity.io/manage) |
 | `NEXT_PUBLIC_SANITY_DATASET`    | `development` (the default)                                             |
 | `SANITY_API_READ_TOKEN`         | A token with the Viewer role (Manage → API → Tokens). It's a secret.    |
+| `SANITY_API_WRITE_TOKEN`        | Optional: a token with the Editor role, for member gig submissions      |
 
 Then, in Manage → API → CORS origins, add `http://localhost:3000` with "Allow credentials" ticked,
 so the Studio can sign in from there. Every address that serves the site needs that entry.
@@ -530,10 +532,11 @@ only, so open the Studio on port 3000.
 `pnpm fixtures:sanity` loads the Sanity fixtures from `scripts/fixtures/events.mts` (the venues
 and their directory entries, the events), the Sponsor tier and Site settings into the
 `development` dataset of the project in `.env.local` (`scripts/fixtures/sanity-fixtures.mts`). It
-refuses any other dataset. It needs a token with the Editor role in `SANITY_API_WRITE_TOKEN`, which
-nothing else reads, so pass it to the one command instead of keeping it in `.env.local`. On the
-factory server, the development project's Editor token is `SANITY_EDITOR_TOKEN` in the secrets
-file:
+refuses any other dataset. It needs a token with the Editor role in `SANITY_API_WRITE_TOKEN`. Pass
+it to the one command instead of keeping it in `.env.local`, where it would also turn on member gig
+submissions, which write members' gigs into the dataset (see
+[Member gig submissions](#member-gig-submissions)). On the factory server, the development
+project's Editor token is `SANITY_EDITOR_TOKEN` in the secrets file:
 
 ```sh
 SANITY_API_WRITE_TOKEN=$(awk -F= '$1 == "SANITY_EDITOR_TOKEN" { print substr($0, index($0, "=") + 1) }' ~/factory/secrets/.env) pnpm fixtures:sanity
@@ -799,6 +802,9 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   saves them as the member, so row level security and the column privileges apply: members never
   change their level, status or `expires_at` (`supabase/tests/profiles_test.sql`). A new name goes
   to MailerLite after the answer is sent (see [MailerLite member groups](#mailerlite-member-groups)).
+- **Post your gigs:** for Band, Business and Sponsor members whose membership is active, a link to
+  submit a gig (see [Member gig submissions](#member-gig-submissions)). Nobody else sees it, and it
+  stays off until the website can write to Sanity.
 - **Newsletter and announcements:** the two email switches, Monthly newsletter and Event
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
@@ -809,6 +815,51 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
 - Links to set a password, to change the sign-in address (see
   [Changing the sign-in address](#changing-the-sign-in-address)) and to post a classifieds listing,
   and Sign out.
+
+## Member gig submissions
+
+Band, Business and Sponsor members send their gigs to the events calendar from My Account
+(decision 0003, backlog N-1): the form at `/account/gigs/new`
+(`app/(site)/account/gigs/new/`). A gig never goes on the site by itself. It becomes a Sanity
+draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name) and
+`submissionStatus: "pending"`, which an editor reviews and publishes in the Studio
+([`docs/volunteer-guide/events-and-venues.md`](docs/volunteer-guide/events-and-venues.md)).
+
+- **Who:** an active membership at the Band, Business or Sponsor level (`GIG_SUBMITTERS` in
+  `lib/members/access.ts`). My Account shows the link only to them, the page shows everyone else
+  why there's no form, and the Server Function, `submitGig` in `lib/gigs/gig-actions.ts`, checks
+  the session and the membership again before anything else. The member is whoever is signed in:
+  nothing in the form names them.
+- **Fields:** title, date and start time (Central Time, in the future, within two years), the
+  venue (one from the list, or Somewhere else with a name, an address and an optional https map
+  link), an optional price, the description, and an optional photo with its description (the alt
+  text, needed with a photo). `checkGig()` in `lib/gigs/gig-state.ts` checks them in the form
+  first, and again on the server. The photo must be a JPEG, PNG or WebP of up to 4 MB; the server
+  goes by its first bytes, not the type the browser names. The photo travels with the form, so
+  `next.config.ts` lets Server Functions take up to 4.5 MB (Netlify takes about 4.5 MB of image in
+  a request, 6 MB less its Base64).
+- **The drafts:** `gigDrafts()` in `lib/gigs/gig-documents.ts` builds them: category Concert, no
+  repeats, open to everyone, a web address from the title and date, the description as rich text.
+  A listed venue must still be published when the gig is sent. A new venue becomes a draft venue
+  too, and the event points at it as the Studio does for a venue created from an event: a weak
+  reference with `_strengthenOnPublish`, which Sanity makes a normal one when the event is
+  published (the Studio publishes the event only once the venue is). Venue and event go in one
+  transaction, each created, never replaced.
+- **The write token** is `SANITY_API_WRITE_TOKEN`, server-only (an Editor token: a Viewer token
+  can't write). Only `sanity/content/gig-submissions.ts` uses it, a server-only module. Without it,
+  or without a Sanity project, the form and its link stay off. The photo is uploaded under a plain
+  file name (`gig-photo.<ext>`), not the one on the member's device. Like every Sanity image, an
+  uploaded photo can be opened by anyone with its address, even before the gig is published.
+- **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing
+  Individual members, members whose membership ended and people who never paid, with nothing
+  written), `sanity/content/gig-submissions.test.ts`, the form's tests, and
+  `sanity/schemas/schemas.test.ts`, which runs the Studio's own validation on the drafts.
+  `e2e/gig-submission.spec.ts` sends gigs through the e2e stand-in for Sanity, which takes writes
+  with its made-up write token: the drafts stay unpublished, an Individual member's and a
+  non-member's copy of a Band member's request is refused, and the write token never reaches the
+  browser.
+- Still to come: the editors' list of gigs waiting and their email (N-2), and the member's list of
+  their gigs with limits (N-3).
 
 ## Classifieds listings
 
@@ -1271,13 +1322,31 @@ its list's group, which the newsletter writer's guide says
 finds both groups by name and makes one that's missing when it has someone to put in it.
 
 - **The signup box** ("Get the blog in your inbox", `components/blog/newsletter-signup.tsx`) ends
-  the blog list. Its Server Function (`lib/newsletter/signup-actions.ts`) adds the address to
-  `Newsletter` through the site's server: no MailerLite script on the page. A new address gets
-  MailerLite's double opt-in: MailerLite emails a link to confirm, and the newsletter reaches them
-  once they do. An address MailerLite has already joins the group as it is, as with MailerLite's
-  own forms. Anyone can type any address, so the box never brings back someone who unsubscribed,
-  bounced or marked a campaign as spam (MailerLite refuses that, 422). Every address gets the same
-  answer, so the box doesn't tell who's on the list. A hidden field catches form-filling bots.
+  the blog list. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
+  through the site's server: no MailerLite script on the page. A new address gets MailerLite's
+  double opt-in: MailerLite emails a link to confirm, and the newsletter reaches them once they do.
+  An address MailerLite has already joins the group as it is, as with MailerLite's own forms.
+  Anyone can type any address, so the box never brings back someone who unsubscribed, bounced or
+  marked a campaign as spam (MailerLite refuses that, 422). Every address gets the same answer, so
+  the box doesn't tell who's on the list.
+- **Limits against scripts** (security review finding F6). Each new address makes MailerLite email
+  someone in the Society's name, and MailerLite's 120 requests a minute are shared with the member
+  group sync, so the box has the classifieds' checks (decision 0009), with no third party. A
+  signup one of them stops gets the same answer as one that goes on, and goes no further:
+  - a hidden field (`website`) that people never see and scripts fill in;
+  - a signup goes on only 3 seconds or more after the page was made. The box gets its Server
+    Function from `newsletterSignupAction()`, which closes over that moment; Next.js encrypts what
+    a Server Function closes over, so nobody can send a time of their own;
+  - in a day, 1 signup per email address, 5 per network address and 100 for the whole site, so a
+    script spread over many addresses stops too.
+    `supabase/migrations/20261130110000_newsletter_signups.sql` adds `newsletter_signups` (the time
+    and SHA-256 hashes of the two addresses: neither address itself; about a day of rows; service
+    role only) and `record_newsletter_signup()`, which counts and records one signup at a time. A
+    signup MailerLite fails to take is deleted again, so the person can try again. The network
+    address is Netlify's `x-nf-client-connection-ip`, as for the classifieds
+    (`lib/site/client-address.ts`); without one (locally) there's no network limit;
+  - the function log says which check stopped a signup, with the limit, never the address. The
+    site's limit logs a warning: signups past it are lost for the rest of the day.
 - **Members are on both lists to start with.** The first time the member group sync adds a member
   to MailerLite, its upsert puts them in both groups too, unless their membership has already
   lapsed (the box says "Members get it automatically"). It adds members as active subscribers, with
@@ -1336,12 +1405,17 @@ finds both groups by name and makes one that's missing when it has someone to pu
 
 **Tests.** `lib/mailerlite/topics.test.ts` runs the box and the switches against the stand-in API
 (statuses, groups made, the subscriber id first, resubscribes only for members). The Server
-Functions and components have their own tests. In the end-to-end tests, Playwright starts a
-MailerLite stand-in (`e2e/support/mailerlite-stand-in.mts`, the same stand-in API, with double
-opt-in) and gives the app its made-up key and address (`MAILERLITE_API_URL_STAND_IN`, loopback
-only), so the box and the switches show: `e2e/newsletter-signup.spec.ts` and
-`e2e/email-choices.spec.ts` drive them, and a member's first sync after a change of name, and read
-the result from the stand-in. Nothing reaches MailerLite.
+Functions and components have their own tests (`lib/newsletter/signup.test.ts`: the box's checks).
+`supabase/tests/newsletter_signups_test.sql` tests the limits and who can reach the table, and
+`newsletter_signups_race_test.sql` that two signups at once can't both pass the site's limit. In the
+end-to-end tests, Playwright starts a MailerLite stand-in (`e2e/support/mailerlite-stand-in.mts`,
+the same stand-in API, with double opt-in) and gives the app its made-up key and address
+(`MAILERLITE_API_URL_STAND_IN`, loopback only), so the box and the switches show:
+`e2e/newsletter-signup.spec.ts` and `e2e/email-choices.spec.ts` drive them, and a member's first
+sync after a change of name, and read the result from the stand-in. Nothing reaches MailerLite. The
+signup tests wait out the 3 seconds, one signs the same address up twice, and each deletes its own
+`newsletter_signups` rows afterwards, so runs on a long-lived local stack never reach the site's
+limit.
 
 ## Zeffy (payments)
 
@@ -1352,7 +1426,8 @@ payments become memberships (M-5).
 
 - **The client** (`lib/zeffy/client.ts`, server-only) covers what the site needs from Zeffy's Public
   API v1: list and get payments, record an offline payment (check or cash, A-1), upsert a contact
-  (Z-4), and list and get campaigns (Z-1 to Z-3). `getZeffyClient()` returns null until
+  (Z-4), find contacts by address (Z-5), and list and get campaigns (Z-1 to Z-3).
+  `getZeffyClient()` returns null until
   `ZEFFY_API_KEY` is set. The client sends the key as a bearer token, follows `next_cursor` through
   a list (100 records a page, 20 pages unless told otherwise), and waits out a 429's `Retry-After`
   up to three times, never past a `deadline` the caller gives it (Zeffy allows 100 requests a
@@ -1401,6 +1476,18 @@ payments become memberships (M-5).
   title, web address and dates, never the key. Without `ZEFFY_API_KEY` it answers 503
   `not-connected`, and the input says Zeffy isn't connected and lets editors paste the web address.
   The e2e app server runs with `ZEFFY_API_KEY` empty (`playwright.config.ts`).
+- **Import from Zeffy** (Z-2). A Studio tool (`sanity/components/zeffy-import-tool.tsx`, added in
+  `sanity.config.ts`) lists the ticket sales that no event links to, by campaign id or web address,
+  drafts included, and creates draft events of the ones an editor ticks; nothing is published. The
+  ticket sales, with their descriptions, come from `GET /api/zeffy/campaigns/import`
+  (`app/api/zeffy/campaigns/import/route.ts`), gated like the picker's route and sharing its
+  one-minute list. The Studio reads and creates the events with the editor's own Sanity sign-in
+  (`useClient`, raw perspective), so Sanity checks the editor's own rights and the import needs no
+  write token on the server. Each draft's ID comes from the campaign (`drafts.zeffy-<campaign id>`,
+  plus the start's Unix time when a ticket sale makes several events), created with
+  `createIfNotExists` after a fresh check of the links, so running the import again, or two editors
+  at once, makes no duplicates. How dates map to events, and the description's conversion to rich
+  text, are in `lib/zeffy/ticket-sale-import.ts`.
 - **Buy tickets on event pages** (Z-3). An event page whose event links a ticket sale on zeffy.com
   shows **Buy tickets**, a link to it marked as opening Zeffy, and a **Tickets** row with the prices
   from the campaign's `rates[]` (`components/events/ticket-prices.tsx`), never `seats`, which is the
@@ -1415,6 +1502,24 @@ payments become memberships (M-5).
   can't see the event gets neither the link nor the prices, and Zeffy isn't asked. An event that's
   over offers neither. In the e2e tests the prices come from a stand-in for Zeffy's API
   ([Tests](#tests)).
+- **My tickets on My Account** (Z-5). My Account lists the tickets the member bought on Zeffy,
+  newest first: each ticket sale's title, the day they bought it, the tickets by rate ("2 × General
+  admission"), whether the payment is pending or was refunded, and a link to Zeffy's receipt when
+  there is one (https only). `loadMyTickets()` (`lib/zeffy/my-tickets.ts`) takes the member's
+  address from their session, never from the request, finds their Zeffy contact with
+  `GET /api/v1/contacts?email=` and lists its payments with `GET /api/v1/payments?contact=`. Zeffy's
+  email filter also matches a contact's secondary addresses, which can be someone else's, so only a
+  contact whose own address is the member's counts (whatever its case), and only the payments that
+  contact bought. A ticket purchase is a payment on a ticketing campaign other than the membership
+  form (Zeffy keeps the form as a ticketing campaign too, with `campaign_category` `membership`),
+  succeeded or pending, with at least one ticket. Payments are read leniently, so a value outside
+  the spec snapshot elsewhere in one doesn't hide it, and nothing else from a payment reaches the
+  page. Each server instance keeps a member's tickets for a minute, per member and address, and asks
+  Zeffy about a member once at a time; a member's request waits for Zeffy 5 seconds at most. The
+  card (`app/(site)/account/tickets-card.tsx`) streams in its own `<Suspense>` boundary. Without
+  `ZEFFY_API_KEY` there's no card, and when Zeffy fails it says the tickets can't be shown right
+  now. Tests: `lib/zeffy/my-tickets.test.ts`, `app/(site)/account/tickets-card.test.tsx` and
+  `e2e/my-tickets.spec.ts`, against the e2e stand-in for Zeffy's API ([Tests](#tests)).
 - **The level mapping.** A payment names the rate it bought, not a membership level.
   `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
   campaign and rate to a level: administrators read and change it on the payment review screen
@@ -1606,7 +1711,9 @@ emails come here.
   over the documents in `e2e/fixtures/sanity-content.mts`. It acts like a private dataset (no
   token, no content). Playwright starts it on `E2E_PORT` + 400 and gives the app
   `SANITY_API_HOST_STAND_IN` (loopback addresses only, see `lib/env/schema.ts`), a made-up project ID
-  and a made-up token. Next.js reads the project ID when it builds, so for `CI=1` build with the
+  and made-up tokens. It takes writes with the write token only (mutations and image uploads, as
+  member gig submissions make them), keeps them in memory, and queries see them;
+  `queryStandIn()` and `deleteFromStandIn()` in `e2e/support/sanity.ts` read and remove them. Next.js reads the project ID when it builds, so for `CI=1` build with the
   same values: `NEXT_PUBLIC_SANITY_PROJECT_ID=e2estandin SANITY_API_HOST_STAND_IN=http://127.0.0.1:3400 SANITY_API_READ_TOKEN=e2e-stand-in-token pnpm build`
   (CI does). A dev server you started yourself doesn't have them: stop it and let Playwright start
   one. Add documents there for your own tests, kept out of menus so the layout tests still see the
@@ -1621,11 +1728,15 @@ emails come here.
   `.env.local`. It also gives it the local service role key (`SUPABASE_SECRET_KEY`, or what
   `supabase status` prints), which the classifieds queue needs to email posters.
 - **Zeffy in end-to-end tests:** the app server runs with an empty `ZEFFY_API_KEY`, so the site's
-  Zeffy features stay off, except the event pages' ticket prices: they ask a stand-in for Zeffy's
-  API, `e2e/support/zeffy-stand-in.mts`, which serves the campaigns in
-  `e2e/fixtures/zeffy-campaigns.mts` and lists the requests it got. Playwright starts it on
-  `E2E_PORT` + 600 and gives the app `ZEFFY_API_URL_STAND_IN` (loopback addresses only); the app
-  sends it a made-up key (`lib/zeffy/stand-in.ts`). Nothing reaches Zeffy.
+  Zeffy features stay off, except what it reads from Zeffy to show people
+  (`lib/zeffy/read-client.ts`): the event pages' ticket prices and My tickets. They ask a stand-in
+  for Zeffy's API, `e2e/support/zeffy-stand-in.mts`, which serves the campaigns in
+  `e2e/fixtures/zeffy-campaigns.mts` and the contacts and payments each test gives it
+  (`holdZeffyContact()` in `e2e/support/zeffy.ts`; it finds a contact by its own address or a
+  secondary one, as Zeffy does, and `failZeffyContactLookups()` makes an address's look-ups fail),
+  and lists the requests it got. Playwright starts it on `E2E_PORT` + 600 and gives the app
+  `ZEFFY_API_URL_STAND_IN` (loopback addresses only); the app sends it a made-up key
+  (`lib/zeffy/stand-in.ts`). Nothing reaches Zeffy.
 
 ## Continuous integration
 

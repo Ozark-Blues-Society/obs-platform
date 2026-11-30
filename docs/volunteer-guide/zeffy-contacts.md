@@ -50,3 +50,11 @@ website, so Zeffy's records and its email tool have the same names and phone num
 - **When it starts.** The website sends nothing until a technical volunteer connects it to the
   Society's Zeffy account (see "Zeffy (payments)" in the README), and Zeffy accepts the changes only
   once the Society has finished Zeffy's account verification.
+
+## Members' tickets
+
+**My tickets** on My Account lists the tickets bought under the contact whose own email address is
+the one the member signs in with. A purchase filed under another contact doesn't show there, even
+under a contact that has the member's address as a second address, since that contact may be
+someone else's. If you merge contacts in Zeffy, keep the member's sign-in address as the contact's
+own address.

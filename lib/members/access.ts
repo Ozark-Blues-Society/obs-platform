@@ -59,6 +59,24 @@ export function seesBookingContacts(level: MembershipLevel | null): boolean {
   return BOOKING_CONTACT_LEVELS.some((allowed) => allowed === level);
 }
 
+/**
+ * The levels whose members post their gigs on the events calendar (board-decisions §1, decision
+ * 0003): Band, Business and Sponsor. Each gig goes to an editor as a draft, never straight out.
+ */
+export const GIG_SUBMISSION_LEVELS = [
+  "band",
+  "business",
+  "sponsor",
+] as const satisfies readonly MembershipLevel[];
+
+/** Who may submit a gig: an active member at one of GIG_SUBMISSION_LEVELS. */
+export const GIG_SUBMITTERS: Visibility = { audience: "levels", levels: GIG_SUBMISSION_LEVELS };
+
+/** Whether an active member at `level` (activeLevel's answer) may submit gigs. */
+export function submitsGigs(level: MembershipLevel | null): boolean {
+  return GIG_SUBMISSION_LEVELS.some((allowed) => allowed === level);
+}
+
 /** Why the viewer can't see an item, which decides what the lock says. */
 export type LockReason =
   /** A visitor: sign in, or join. */

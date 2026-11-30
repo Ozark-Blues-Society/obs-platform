@@ -28,6 +28,25 @@ export const SIGNUP_MESSAGES = {
  */
 export const TRAP_FIELD = "website";
 
+/**
+ * How long after the page appears a signup may go: people take longer to reach the box and type an
+ * address, scripts that post at once don't (bead op-3ad.2, as decision 0009 does for the
+ * classifieds).
+ */
+export const MIN_SECONDS_TO_SIGN_UP = 3;
+
+/** How many times one email address may sign up in a day (bead op-3ad.2). */
+export const SIGNUPS_PER_ADDRESS = 1;
+
+/** How many signups one network address may make in a day: a household's or an office's. */
+export const SIGNUPS_PER_NETWORK = 5;
+
+/**
+ * How many signups the site passes on to MailerLite in a day, so a script spread over many
+ * addresses and networks can't keep the Society emailing strangers all day.
+ */
+export const SIGNUPS_PER_DAY = 100;
+
 /** The address from a submission, trimmed and lowercased, and whether the trap field was filled. */
 export function readSignupForm(formData: FormData): { email: string; trapped: boolean } {
   const trap = formData.get(TRAP_FIELD);

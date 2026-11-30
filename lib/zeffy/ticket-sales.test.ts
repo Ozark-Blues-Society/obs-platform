@@ -13,6 +13,7 @@ import {
   LIST_KEPT_MS,
   createTicketSales,
   seesTicketSales,
+  toImportableTicketSale,
   toTicketSale,
   type TicketSalesResult,
 } from "./ticket-sales";
@@ -67,6 +68,18 @@ describe("toTicketSale", () => {
   });
 });
 
+describe("toImportableTicketSale", () => {
+  it("adds the campaign's description, for the import, and leaves out the same campaigns", () => {
+    expect(toImportableTicketSale(campaign())).toEqual({
+      ...toTicketSale(campaign()),
+      description: "Two nights of Ozarks blues.",
+    });
+    expect(toImportableTicketSale(campaign({ description: "" }))?.description).toBe("");
+    expect(toImportableTicketSale(listedCampaign(membershipCampaign))).toBeNull();
+    expect(toImportableTicketSale(campaign({ is_archived: true }))).toBeNull();
+  });
+});
+
 describe("createTicketSales", () => {
   /** A Zeffy client that answers listCampaigns as told, and the clock the list reads. */
   function setUp(answer: () => Promise<ZeffyCampaign[]>) {
@@ -97,6 +110,10 @@ describe("createTicketSales", () => {
     ]);
     expect(await sales.list()).toEqual(ok(["campaign-newer", "campaign-older"]));
     expect(getClient).toHaveBeenCalledWith({ deadline: clock.now + 5_000 });
+    // Each with its description, for the import (the picker's route leaves it out).
+    expect(await sales.list()).toMatchObject({
+      sales: [{ description: older.description }, { description: newer.description }],
+    });
   });
 
   it("keeps the list for a minute, and asks Zeffy once for requests at the same time", async () => {

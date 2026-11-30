@@ -68,6 +68,16 @@ export const RECURRENCE_FREQUENCIES = [
   { value: "monthly", title: "Every month, on the same weekday (for example, the first Friday)" },
 ] as const;
 
+/**
+ * Where a gig a member submitted stands (decision 0003): the website sets pending when it saves
+ * the draft; the editors' review (backlog N-2) moves it on, and My Account shows it (N-3).
+ */
+export const SUBMISSION_STATUSES = [
+  { value: "pending", title: "Waiting for an editor" },
+  { value: "published", title: "Published" },
+  { value: "declined", title: "Declined" },
+] as const;
+
 /** How a sponsor tier's sponsors appear on the Sponsors page (P-4). */
 export const LOGO_PLACEMENTS = [
   { value: "large", title: "Large logo" },
@@ -120,6 +130,7 @@ export type OptionValue<T extends readonly Option[]> = T[number]["value"];
 export type MembershipLevel = OptionValue<typeof MEMBERSHIP_LEVELS>;
 export type Audience = OptionValue<typeof AUDIENCES>;
 export type RecurrenceFrequency = OptionValue<typeof RECURRENCE_FREQUENCIES>;
+export type SubmissionStatus = OptionValue<typeof SUBMISSION_STATUSES>;
 
 /** A mutable copy of an option list, in the shape Sanity's `options.list` expects. */
 export function optionList<T extends readonly Option[]>(

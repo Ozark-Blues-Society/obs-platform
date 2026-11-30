@@ -1,5 +1,43 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { SHARED_PREVIEW_SECRET } from "../fixtures/sanity-content.mts";
+
+/** The stand-in for Sanity's API: SANITY_STAND_IN_PORT, or E2E_PORT + 400 as in playwright.config.ts. */
+export const SANITY_STAND_IN_URL = `http://127.0.0.1:${
+  process.env.SANITY_STAND_IN_PORT ?? Number(process.env.E2E_PORT ?? 3000) + 400
+}`;
+
+// The made-up tokens playwright.config.ts gives the stand-in and the app.
+const READ_TOKEN = "e2e-stand-in-token";
+const WRITE_TOKEN = "e2e-stand-in-write-token";
+const API = `${SANITY_STAND_IN_URL}/v2026-11-26/data`;
+
+/**
+ * Runs a GROQ query on the stand-in's documents, as the app's read token: "raw" sees drafts and
+ * published documents alike, "published" only what visitors could get.
+ */
+export async function queryStandIn<T>(
+  request: APIRequestContext,
+  query: string,
+  params: Record<string, unknown> = {},
+  perspective: "raw" | "published" = "raw",
+): Promise<T> {
+  const response = await request.post(`${API}/query/development?perspective=${perspective}`, {
+    headers: { authorization: `Bearer ${READ_TOKEN}` },
+    data: { query, params },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  return ((await response.json()) as { result: T }).result;
+}
+
+/** Deletes documents a test wrote to the stand-in, such as a gig's drafts. */
+export async function deleteFromStandIn(request: APIRequestContext, ids: readonly string[]) {
+  if (ids.length === 0) return;
+  const response = await request.post(`${API}/mutate/development`, {
+    headers: { authorization: `Bearer ${WRITE_TOKEN}` },
+    data: { mutations: ids.map((id) => ({ delete: { id } })) },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
 
 /**
  * Keeps Sanity's servers out of a test: requests to them fail at once, as if offline. CI has no

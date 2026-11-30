@@ -10,7 +10,7 @@ recorded training sessions walk through it.
 | ----------------------------------------------------------------------------------------------------- | ------- | ------ |
 | [Content Studio](content-studio.md): signing in, drafts, who can see what, photos, previews and links | Editors | Draft  |
 | [Pages](pages.md): templates, page blocks and menus                                                   | Editors | Draft  |
-| [Events and venues](events-and-venues.md): events, repeats, Zeffy ticket sales, venues and the venue directory | Editors | Draft  |
+| [Events and venues](events-and-venues.md): events, repeats, Zeffy ticket sales, venues, gigs members send and the venue directory | Editors | Draft  |
 | [Blog posts](blog-posts.md): writing, scheduling and the email digest                                 | Editors | Draft  |
 | [Monthly email digest](monthly-digest.md): the month's blog posts as a newsletter for MailerLite      | Editors | Draft  |
 | [Sponsors](sponsors.md): sponsors, the featured sponsor and sponsor tiers                             | Editors | Draft  |

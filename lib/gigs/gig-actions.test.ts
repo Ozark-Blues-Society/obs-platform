@@ -1,0 +1,351 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { GigEventDraft, GigVenueDraft } from "./gig-documents";
+import { GIG_MESSAGES, MAX_PHOTO_BYTES } from "./gig-state";
+
+const MEMBER_ID = "00000000-0000-4000-8100-000000000019";
+const OTHER_ID = "00000000-0000-4000-8100-000000000018";
+const DAY = 24 * 60 * 60 * 1000;
+
+// A stand-in for Supabase as the signed-in member (their own profile, as row level security
+// allows) and for Sanity (sanity/content/gig-submissions.ts). Every call is recorded in `calls`.
+const world = vi.hoisted(() => ({
+  signedIn: true,
+  open: true,
+  profile: null as object | null,
+  profileError: null as { code: string; message: string } | null,
+  venues: ["venue-old-mill"] as string[],
+  sanityDown: false,
+  calls: [] as unknown[][],
+  saved: [] as { event: GigEventDraft; venue: GigVenueDraft | null }[],
+}));
+
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`redirect ${url}`);
+  },
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    auth: {
+      getClaims: async () =>
+        world.signedIn
+          ? { data: { claims: { sub: MEMBER_ID, email: "marcus.lane@example.com" } }, error: null }
+          : { data: null, error: null },
+    },
+    from: (table: string) => {
+      const builder = {
+        select: (columns: string) => {
+          world.calls.push(["select", table, columns]);
+          return builder;
+        },
+        eq: (column: string, value: unknown) => {
+          world.calls.push(["eq", table, column, value]);
+          return builder;
+        },
+        maybeSingle: async () => ({ data: world.profile, error: world.profileError }),
+      };
+      return builder;
+    },
+  }),
+}));
+vi.mock("@/sanity/content/gig-submissions", () => ({
+  get gigSubmissionsOpen() {
+    return world.open;
+  },
+  findVenue: async (id: string) => {
+    world.calls.push(["findVenue", id]);
+    if (world.sanityDown) throw new Error("Sanity can't be reached");
+    return world.venues.includes(id) ? { id, name: "Old Mill Music Hall" } : null;
+  },
+  uploadGigPhoto: async (bytes: Uint8Array, type: string) => {
+    world.calls.push(["upload", bytes.length, type]);
+    return "image-0a1b2c3d-1x1-png";
+  },
+  saveGigDrafts: async (drafts: { event: GigEventDraft; venue: GigVenueDraft | null }) => {
+    world.calls.push(["save"]);
+    if (world.sanityDown) throw new Error("Sanity can't be reached");
+    world.saved.push(drafts);
+  },
+}));
+
+const { submitGig } = await import("./gig-actions");
+
+const membership = (level: string | null, expiresInDays: number | null) => ({
+  first_name: "Marcus",
+  last_name: "Lane",
+  level,
+  expires_at:
+    expiresInDays === null ? null : new Date(Date.now() + expiresInDays * DAY).toISOString(),
+});
+
+/** A date a week from now, on the Society's calendar. */
+function nextWeek(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(
+    new Date(Date.now() + 7 * DAY),
+  );
+}
+
+// A 1x1 PNG.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+function gigForm(changes: Record<string, string | File | null> = {}): FormData {
+  const fields: Record<string, string | File | null> = {
+    title: "The Mavis Crane Band",
+    date: nextWeek(),
+    time: "20:00",
+    venue: "venue-old-mill",
+    price: "$10 at the door",
+    description: "Hill-country grooves and slide guitar.",
+    photoAlt: "",
+    ...changes,
+  };
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    if (value !== null) form.append(name, value);
+  }
+  return form;
+}
+
+const sanityCalls = () =>
+  world.calls.filter((call) => ["findVenue", "upload", "save"].includes(String(call[0])));
+
+beforeEach(() => {
+  Object.assign(world, {
+    signedIn: true,
+    open: true,
+    profile: membership("band", 120),
+    profileError: null,
+    venues: ["venue-old-mill"],
+    sanityDown: false,
+    calls: [],
+    saved: [],
+  });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("submitGig", () => {
+  it("sends a visitor to sign in, and back to the form", async () => {
+    world.signedIn = false;
+    await expect(submitGig(gigForm())).rejects.toThrow(
+      "redirect /sign-in?next=%2Faccount%2Fgigs%2Fnew",
+    );
+    expect(sanityCalls()).toEqual([]);
+  });
+
+  it.each([
+    ["an active Individual member", membership("individual", 120), GIG_MESSAGES.level],
+    ["a member who never paid", membership(null, null), GIG_MESSAGES.join],
+    ["a Band member whose membership ended", membership("band", -1), GIG_MESSAGES.renew],
+    ["a Sponsor member whose membership ended", membership("sponsor", -30), GIG_MESSAGES.renew],
+    ["a level without an expiry", membership("business", null), GIG_MESSAGES.join],
+    ["a member with no profile row", null, GIG_MESSAGES.join],
+  ])("refuses %s, and writes nothing to Sanity", async (_who, profile, message) => {
+    world.profile = profile;
+    expect(await submitGig(gigForm())).toEqual({ status: "error", field: null, message });
+    expect(sanityCalls()).toEqual([]);
+  });
+
+  it.each(["band", "business", "sponsor"])(
+    "saves an active %s member's gig as an unpublished draft, waiting for an editor",
+    async (level) => {
+      world.profile = membership(level, 120);
+      expect(await submitGig(gigForm())).toEqual({
+        status: "submitted",
+        title: "The Mavis Crane Band",
+      });
+      expect(world.saved).toHaveLength(1);
+      const [{ event, venue }] = world.saved;
+      expect(venue).toBeNull();
+      expect(event._id).toMatch(/^drafts\.[0-9a-f-]{36}$/);
+      expect(event).toMatchObject({
+        _type: "event",
+        submittedBy: { profileId: MEMBER_ID, name: "Marcus Lane" },
+        submissionStatus: "pending",
+        title: "The Mavis Crane Band",
+        venue: { _type: "reference", _ref: "venue-old-mill" },
+        priceText: "$10 at the door",
+      });
+      expect(event).not.toHaveProperty("image");
+      // The venue was checked with Sanity first, as published.
+      expect(sanityCalls()).toEqual([["findVenue", "venue-old-mill"], ["save"]]);
+    },
+  );
+
+  it("reads the member from the session, never from the form", async () => {
+    const form = gigForm();
+    form.append("profileId", OTHER_ID);
+    form.append("submittedBy", OTHER_ID);
+    await submitGig(form);
+    expect(world.calls).toContainEqual(["eq", "profiles", "id", MEMBER_ID]);
+    expect(world.saved[0].event.submittedBy.profileId).toBe(MEMBER_ID);
+  });
+
+  it("gives each gig its own draft", async () => {
+    await submitGig(gigForm());
+    await submitGig(gigForm());
+    expect(new Set(world.saved.map(({ event }) => event._id)).size).toBe(2);
+  });
+
+  it("saves a new venue as a draft too, with the event pointing at it", async () => {
+    const result = await submitGig(
+      gigForm({
+        venue: "new",
+        venueName: "The Blue Room",
+        venueAddress: "12 Main Street\nEureka Springs",
+        venueMapUrl: "",
+      }),
+    );
+    expect(result.status).toBe("submitted");
+    const [{ event, venue }] = world.saved;
+    expect(venue).toMatchObject({
+      _type: "venue",
+      name: "The Blue Room",
+      address: "12 Main Street\nEureka Springs",
+    });
+    expect(venue?._id).toMatch(/^drafts\./);
+    expect(event.venue).toEqual({
+      _type: "reference",
+      _ref: venue?._id.slice("drafts.".length),
+      _weak: true,
+      _strengthenOnPublish: { type: "venue" },
+    });
+    expect(sanityCalls()).toEqual([["save"]]);
+  });
+
+  it("refuses a venue that isn't on the list, such as one an editor removed", async () => {
+    world.venues = [];
+    expect(await submitGig(gigForm())).toEqual({
+      status: "error",
+      field: "venue",
+      message: GIG_MESSAGES.venueUnknown,
+    });
+    expect(world.saved).toEqual([]);
+  });
+
+  it("checks every field on the server, and saves nothing when one is wrong", async () => {
+    expect(await submitGig(gigForm({ title: "  " }))).toEqual({
+      status: "error",
+      field: "title",
+      message: GIG_MESSAGES.titleMissing,
+    });
+    expect(await submitGig(gigForm({ date: "2020-01-01" }))).toMatchObject({ field: "date" });
+    expect(await submitGig(gigForm({ venue: "drafts.venue-old-mill" }))).toMatchObject({
+      field: "venue",
+    });
+    expect(await submitGig(gigForm({ description: null }))).toMatchObject({
+      field: "description",
+    });
+    expect(sanityCalls()).toEqual([]);
+  });
+
+  describe("with a photo", () => {
+    const png = (bytes: Uint8Array = PNG, type = "image/png", name = "IMG_0042.png") =>
+      new File([new Uint8Array(bytes)], name, { type });
+
+    it("uploads the photo and adds it to the draft with its description", async () => {
+      const result = await submitGig(gigForm({ photo: png(), photoAlt: "The band on stage" }));
+      expect(result.status).toBe("submitted");
+      expect(sanityCalls()).toEqual([
+        ["findVenue", "venue-old-mill"],
+        ["upload", PNG.length, "image/png"],
+        ["save"],
+      ]);
+      expect(world.saved[0].event.image).toEqual({
+        _type: "image",
+        asset: { _type: "reference", _ref: "image-0a1b2c3d-1x1-png" },
+        alt: "The band on stage",
+      });
+    });
+
+    it("goes by the photo's bytes, not the type the browser names", async () => {
+      // A PNG named as a JPEG is uploaded as the PNG it is.
+      await submitGig(gigForm({ photo: png(PNG, "image/jpeg", "x.jpg"), photoAlt: "Band" }));
+      expect(world.calls).toContainEqual(["upload", PNG.length, "image/png"]);
+
+      world.calls = [];
+      const fake = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>");
+      expect(await submitGig(gigForm({ photo: png(fake), photoAlt: "Band" }))).toEqual({
+        status: "error",
+        field: "photo",
+        message: GIG_MESSAGES.photoType,
+      });
+      expect(sanityCalls()).toEqual([]);
+    });
+
+    it("refuses a photo that's too big or of another type, before reading it", async () => {
+      const big = png(new Uint8Array(MAX_PHOTO_BYTES + 1));
+      expect(await submitGig(gigForm({ photo: big, photoAlt: "Band" }))).toMatchObject({
+        field: "photo",
+        message: GIG_MESSAGES.photoTooBig,
+      });
+      const gif = png(new TextEncoder().encode("GIF89a"), "image/gif", "x.gif");
+      expect(await submitGig(gigForm({ photo: gif, photoAlt: "Band" }))).toMatchObject({
+        field: "photo",
+        message: GIG_MESSAGES.photoType,
+      });
+      expect(sanityCalls()).toEqual([]);
+    });
+
+    it("needs the photo described", async () => {
+      expect(await submitGig(gigForm({ photo: png() }))).toMatchObject({
+        field: "photoAlt",
+        message: GIG_MESSAGES.photoAltMissing,
+      });
+      expect(sanityCalls()).toEqual([]);
+    });
+
+    it("treats an empty file input as no photo", async () => {
+      const empty = new File([], "", { type: "application/octet-stream" });
+      expect((await submitGig(gigForm({ photo: empty }))).status).toBe("submitted");
+      expect(world.saved[0].event).not.toHaveProperty("image");
+    });
+  });
+
+  it("needs a name on the profile, for the editors", async () => {
+    world.profile = { ...membership("band", 120), first_name: " ", last_name: null };
+    expect(await submitGig(gigForm())).toEqual({
+      status: "error",
+      field: null,
+      message: GIG_MESSAGES.nameMissing,
+    });
+    expect(sanityCalls()).toEqual([]);
+  });
+
+  it("uses the first name alone, or the last name alone, when that's all there is", async () => {
+    world.profile = { ...membership("band", 120), last_name: null };
+    await submitGig(gigForm());
+    expect(world.saved[0].event.submittedBy.name).toBe("Marcus");
+  });
+
+  it("says gig submissions aren't open while the website can't write to Sanity", async () => {
+    world.open = false;
+    expect(await submitGig(gigForm())).toEqual({
+      status: "error",
+      field: null,
+      message: GIG_MESSAGES.closed,
+    });
+    expect(world.calls).toEqual([]);
+  });
+
+  it("asks the member to try again when the profile or Sanity can't be reached", async () => {
+    world.profileError = { code: "PGRST000", message: "down" };
+    expect(await submitGig(gigForm())).toEqual({
+      status: "error",
+      field: null,
+      message: GIG_MESSAGES.unavailable,
+    });
+
+    world.profileError = null;
+    world.sanityDown = true;
+    expect(await submitGig(gigForm())).toMatchObject({ message: GIG_MESSAGES.unavailable });
+    world.venues = [];
+    expect(
+      await submitGig(gigForm({ venue: "new", venueName: "X", venueAddress: "Y" })),
+    ).toMatchObject({ message: GIG_MESSAGES.unavailable });
+    expect(world.saved).toEqual([]);
+  });
+});
