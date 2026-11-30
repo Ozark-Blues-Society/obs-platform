@@ -1,25 +1,16 @@
 /**
  * Synthetic events and venues for the events calendar's end-to-end tests (backlog P-2), which the
  * e2e stand-in for Sanity serves with the documents in ./sanity-content.mts. Events start at
- * 01:00 UTC some days from today (7 or 8 PM the evening before in Central Time): the same all day,
- * in the stand-in and in the tests, which read their expectations from these starts. The
+ * 01:00 UTC some days from the day the run started (7 or 8 PM the evening before in Central Time),
+ * on the run's one clock (./clock.mts), so the stand-in and the tests, which read their
+ * expectations from these starts, have the same dates. The
  * members-only event's venue, description and ticket sale hold MEMBERS_ONLY_MARKER, so a test can
  * check that no response reaches a viewer who may not see it. Its photo is public, like its title.
  * One event is at a venue from the venue directory, whose entry has a booking contact.
  */
+import { daysFromNow, startIn } from "./clock.mts";
 import { JUKE_JOINT, MEMBERS_ONLY_MARKER, photo } from "./sanity-content.mts";
 import { FAILING_CAMPAIGN_ID, ZEFFY_CAMPAIGNS } from "./zeffy-campaigns.mts";
-
-const DAY = 24 * 60 * 60 * 1000;
-const daysFromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString();
-
-/** 01:00 UTC, `days` days from today in UTC. */
-function startIn(days: number): string {
-  const today = new Date();
-  return new Date(
-    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + days, 1),
-  ).toISOString();
-}
 
 export const VENUES = {
   open: {

@@ -10,6 +10,7 @@
  * (./sanity-site-settings.mts), so the header and footer stay the built-in ones that other tests
  * expect.
  */
+import { daysFromNow } from "./clock.mts";
 import { SITE_SETTINGS_DOCUMENTS } from "./sanity-site-settings.mts";
 
 /** In every members-only field. A response to someone who may not see the post must not hold it. */
@@ -28,9 +29,6 @@ export const SHARED_PREVIEW_SECRET = "e2e-shared-preview-secret-4d8b";
 export const DIRECTORY_MARKER = "E2E-DIRECTORY-ONLY-8d2f";
 /** In the venue directory's booking contacts: for Band, Business and Sponsor members only. */
 export const BOOKING_CONTACT_MARKER = "E2E-BOOKING-CONTACT-3b6e";
-
-const DAY = 24 * 60 * 60 * 1000;
-const daysFromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
 function body(text: string) {
   return [
@@ -177,7 +175,7 @@ export const SPONSORS_PAGE = {
   },
 } as const;
 
-/** A date `days` from today, as Sanity stores date fields. */
+/** The date `days` days after the run started (./clock.mts), as Sanity stores date fields. */
 const dateFromNow = (days: number) => daysFromNow(days).slice(0, 10);
 
 /** A photo in the Studio: an asset id names its file. Tests refuse requests to Sanity's CDN. */

@@ -15,6 +15,9 @@
  * until the stand-in stops, and queries see it.
  *
  *   node e2e/support/sanity-stand-in.mts      (SANITY_STAND_IN_PORT, default 3400)
+ *
+ * with E2E_CLOCK_ANCHOR set, the time the fixtures take their dates from (../fixtures/clock.mts):
+ * the same value as the tests that use this stand-in, which playwright.config.ts gives both.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";

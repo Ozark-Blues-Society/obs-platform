@@ -1857,7 +1857,11 @@ emails come here.
   same values: `NEXT_PUBLIC_SANITY_PROJECT_ID=e2estandin SANITY_API_HOST_STAND_IN=http://127.0.0.1:3400 SANITY_API_READ_TOKEN=e2e-stand-in-token pnpm build`
   (CI does). A dev server you started yourself doesn't have them: stop it and let Playwright start
   one. Add documents there for your own tests, kept out of menus so the layout tests still see the
-  built-in ones. For draft mode, a test opens a shared preview link (`openSharedPreviewLink()` in
+  built-in ones, and date them with `daysFromNow()` or `startIn()` from `e2e/fixtures/clock.mts`,
+  never the clock: the stand-in and each test worker load the fixtures at different times, and
+  both take the dates from the run's `E2E_CLOCK_ANCHOR` (set in `playwright.config.ts`), so they
+  agree even when a run crosses midnight. A stand-in you start yourself needs the tests' value.
+  For draft mode, a test opens a shared preview link (`openSharedPreviewLink()` in
   `e2e/support/sanity.ts`): the stand-in holds the link's secret, and the server sets its own
   draft-mode cookie, so this works against both `pnpm dev` and the production build. Photos and
   logos point at Sanity's image CDN, so a spec that opens a page showing them, the home page
