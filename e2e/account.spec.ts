@@ -8,6 +8,10 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { LEVEL_DUES } from "../lib/members/levels";
+import { ZEFFY_LEVEL_MAPPING } from "../lib/zeffy/level-mapping";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
+import type { MembershipPayment } from "../lib/zeffy/membership";
 import { BENEFITS, MEMBER_PERK_CODE, SPONSOR_PERK_CODE } from "./fixtures/sanity-site-settings.mts";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -28,6 +32,11 @@ type Membership = {
   /** Days from now until expires_at: negative once it has lapsed. */
   expiresInDays: number;
   autoRenew: boolean;
+  /**
+   * The payment behind it: made online on Zeffy, or a check the membership manager recorded and
+   * Zeffy has (A-1). None by default, like a member who came in with the import.
+   */
+  paidBy?: "zeffy" | "check";
 };
 
 type TestMember = { id: string; email: string; expiresAt: string; joinedAt: string };
@@ -38,18 +47,73 @@ function adminClient(): SupabaseClient {
   });
 }
 
-/** Deletes the members whose address starts with `prefix`, with their profiles. */
+/** Deletes the members whose address starts with `prefix`, with their profiles and payments. */
 async function deleteMembers(admin: SupabaseClient, prefix: string) {
   const { data, error } = await admin.from("profiles").select("id").like("email", `${prefix}%`);
   expect(error).toBeNull();
   for (const { id } of data ?? []) {
+    // First: a payment outlives its member (its profile_id is set to null).
+    const { error: paymentsError } = await admin.from("payments").delete().eq("profile_id", id);
+    expect(paymentsError).toBeNull();
     const { error: deleteError } = await admin.auth.admin.deleteUser(id);
     expect(deleteError).toBeNull();
   }
 }
 
 /**
- * Runs `body` with a new member who has this membership, as the payment webhook (M-5) will record it, and
+ * Records the payment behind a member's membership in the ledger, as the Zeffy webhook (M-5) or the
+ * check and cash screen (A-1) does: applied (period_end set), with what Zeffy says about it.
+ */
+async function recordPayment(
+  admin: SupabaseClient,
+  member: { id: string; email: string; expiresAt: string },
+  membership: Membership,
+) {
+  const zeffyId = `e2e-my-account-${randomBytes(6).toString("hex")}`;
+  const paidAt = new Date(Date.parse(member.expiresAt) - 365 * DAY);
+  const dues = LEVEL_DUES.find((each) => each.level === membership.level)!;
+  const rate = ZEFFY_LEVEL_MAPPING.find((each) => each.level === membership.level)!;
+  const online = membership.paidBy === "zeffy";
+  // The fields of Zeffy's payment that the ledger keeps: a card payment on the membership form,
+  // renewing each year or not, or the check, entered in Zeffy by hand.
+  const details: MembershipPayment = {
+    id: zeffyId,
+    created: Math.floor(paidAt.getTime() / 1000),
+    amount: dues.pricePerYear * 100,
+    currency: "usd",
+    status: "succeeded",
+    type: online ? "online" : "manual",
+    refund_status: "none",
+    dispute: null,
+    buyer: { email: member.email, first_name: "Sam", last_name: "Rivers" },
+    campaign_id: rate.campaignId,
+    campaign_category: "membership",
+    items: [{ type: "ticket", rate_id: rate.rateId, rate_title: dues.title }],
+    receipt_url: null,
+    recurring:
+      online && membership.autoRenew
+        ? {
+            is_recurring: true,
+            status: "active",
+            current_period_end: Math.floor(Date.parse(member.expiresAt) / 1000),
+          }
+        : null,
+  };
+  const { error } = await admin.from("payments").insert({
+    profile_id: member.id,
+    kind: membership.paidBy,
+    amount_cents: details.amount,
+    paid_at: paidAt.toISOString(),
+    level: membership.level,
+    period_end: member.expiresAt,
+    zeffy_payment_id: zeffyId,
+    zeffy_details: details,
+  });
+  expect(error).toBeNull();
+}
+
+/**
+ * Runs `body` with a new member who has this membership, as the payment webhook (M-5) records it, and
  * deletes them afterwards, with any an earlier run of the same test left behind.
  */
 async function withMember(
@@ -85,6 +149,7 @@ async function withMember(
       })
       .eq("id", id);
     expect(updateError).toBeNull();
+    if (membership.paidBy) await recordPayment(admin, { id, email, expiresAt }, membership);
     await body({ id, email, expiresAt, joinedAt });
   } finally {
     await deleteMembers(admin, prefix);
@@ -144,10 +209,46 @@ async function expectNoSidewaysScrolling(page: Page) {
   expect(overflow, "no sideways scrolling").toBeLessThanOrEqual(0);
 }
 
-test("an active Sponsor member sees their membership and both perk codes", async ({
+/** The membership card's link to manage the payment and auto-renew on Zeffy (M-6). */
+const MANAGE_PAYMENT = "Manage payment or auto-renew on Zeffy";
+const SIGN_IN_HINT =
+  "Sign in to Zeffy, the service that takes our payments, with the email address you paid with.";
+const AUTO_RENEW_NOTE =
+  "To have your membership renew by itself each year, renew online and leave auto-renew on.";
+
+/**
+ * Refuses every request the browser would send off this machine, and answers the manage-payment
+ * address with a stand-in page. Returns the requests that were on their way to Zeffy.
+ */
+async function keepOffline(page: Page): Promise<string[]> {
+  const toZeffy: string[] = [];
+  await page.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    async (route) => {
+      const url = route.request().url();
+      if (/(^|\.)zeffy\.com$/.test(new URL(url).hostname)) toZeffy.push(url);
+      if (url === ZEFFY_MANAGE_PAYMENT_URL) {
+        await route.fulfill({
+          contentType: "text/html",
+          body: "<!doctype html><title>Zeffy stand-in</title><h1>Zeffy stand-in</h1>",
+        });
+      } else {
+        await route.abort();
+      }
+    },
+  );
+  return toZeffy;
+}
+
+test("an active Sponsor member who paid by check sees their membership and both perk codes", async ({
   page,
 }, testInfo) => {
-  const membership = { level: "sponsor", expiresInDays: 200, autoRenew: false } as const;
+  const membership = {
+    level: "sponsor",
+    expiresInDays: 200,
+    autoRenew: false,
+    paidBy: "check",
+  } as const;
   await withMember(testInfo, "sponsor", membership, async (member) => {
     await signIn(page, member.email);
 
@@ -159,7 +260,9 @@ test("an active Sponsor member sees their membership and both perk codes", async
       ["Auto-renew", "Off"],
       ["Member since", year(member.joinedAt)],
     ]);
+    // Nothing to manage on Zeffy for a check, even one Zeffy has: only how to get auto-renew.
     await expect(card.getByRole("link")).toHaveCount(0);
+    await expect(card).toContainText(AUTO_RENEW_NOTE);
 
     const perks = page.getByRole("region", { name: "Member perks" });
     expect(await facts(perks)).toEqual([
@@ -174,8 +277,14 @@ test("an active Sponsor member sees their membership and both perk codes", async
 test("an Individual member on auto-renew gets the member code but never the Sponsor code", async ({
   page,
 }, testInfo) => {
-  // Within 30 days of the renewal date, but it renews by itself: nothing for the member to do.
-  const membership = { level: "individual", expiresInDays: 12, autoRenew: true } as const;
+  // Within 30 days of the renewal date, but it renews by itself: nothing for the member to do but
+  // manage it on Zeffy if they want to.
+  const membership = {
+    level: "individual",
+    expiresInDays: 12,
+    autoRenew: true,
+    paidBy: "zeffy",
+  } as const;
   await withMember(testInfo, "auto-renew", membership, async (member) => {
     await signIn(page, member.email);
 
@@ -187,7 +296,12 @@ test("an Individual member on auto-renew gets the member code but never the Spon
       ["Auto-renew", "On"],
       ["Member since", year(member.joinedAt)],
     ]);
-    await expect(card.getByRole("link")).toHaveCount(0);
+    await expect(card.getByRole("link")).toHaveCount(1);
+    await expect(card.getByRole("link", { name: MANAGE_PAYMENT })).toHaveAttribute(
+      "href",
+      ZEFFY_MANAGE_PAYMENT_URL,
+    );
+    await expect(card).not.toContainText(AUTO_RENEW_NOTE);
 
     const perks = page.getByRole("region", { name: "Member perks" });
     expect(await facts(perks)).toEqual([["Member discount code", MEMBER_PERK_CODE]]);
@@ -195,6 +309,41 @@ test("an Individual member on auto-renew gets the member code but never the Spon
     const sent = await everythingSent(page.request, "/account");
     expect(sent).toContain(MEMBER_PERK_CODE);
     expect(sent).not.toContain(SPONSOR_PERK_CODE);
+  });
+});
+
+test("a member who paid on Zeffy manages their payment there: the link opens Zeffy in the same tab", async ({
+  page,
+}, testInfo) => {
+  // Paid once, without auto-renew: Zeffy still has the payment and its receipt.
+  const membership = {
+    level: "band",
+    expiresInDays: 150,
+    autoRenew: false,
+    paidBy: "zeffy",
+  } as const;
+  await withMember(testInfo, "paid-on-zeffy", membership, async (member) => {
+    const toZeffy = await keepOffline(page);
+    await signIn(page, member.email);
+
+    const card = page.getByRole("region", { name: "Band member" });
+    expect(await facts(card)).toContainEqual(["Auto-renew", "Off"]);
+    const manage = card.getByRole("link", { name: MANAGE_PAYMENT });
+    await expect(manage).toHaveAttribute("href", ZEFFY_MANAGE_PAYMENT_URL);
+    await expect(card.getByRole("link")).toHaveCount(1);
+    await expect(card).toContainText(SIGN_IN_HINT);
+    await expect(card).not.toContainText(AUTO_RENEW_NOTE);
+    await expectNoSidewaysScrolling(page);
+    expect(toZeffy).toEqual([]);
+
+    await manage.click();
+    await expect(page.getByRole("heading", { name: "Zeffy stand-in" })).toBeVisible();
+    expect(page.url()).toBe(ZEFFY_MANAGE_PAYMENT_URL);
+    expect(toZeffy).toEqual([ZEFFY_MANAGE_PAYMENT_URL]);
+    // Back returns to My Account.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByRole("region", { name: "Band member" })).toBeVisible();
   });
 });
 

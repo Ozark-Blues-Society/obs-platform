@@ -5,9 +5,11 @@ import {
   formatMembershipDate,
   joinedYear,
   levelTitle,
+  managedOnZeffy,
   membershipStanding,
   statusLabel,
   type MembershipFacts,
+  type MembershipStanding,
 } from "./membership";
 
 // Noon in the Ozarks on December 31, 2026 (Central Standard Time, UTC-6).
@@ -94,6 +96,36 @@ describe("membershipStanding", () => {
       const active = membershipStanding(facts, NOW).kind === "active";
       expect(active, JSON.stringify(facts)).toBe(activeLevel(viewer, NOW) !== null);
     }
+  });
+});
+
+describe("managedOnZeffy", () => {
+  const activeMember = (autoRenew: boolean): MembershipStanding => ({
+    kind: "active",
+    level: "band",
+    expiresAt: "2027-06-01T05:00:00Z",
+    autoRenew,
+    endsSoon: false,
+  });
+  const lapsedMember: MembershipStanding = {
+    kind: "lapsed",
+    level: "band",
+    expiresAt: "2026-06-01T05:00:00Z",
+  };
+
+  it("is Zeffy's when the latest payment was made online there, or when auto-renew is on", () => {
+    expect(managedOnZeffy(activeMember(false), true)).toBe(true);
+    expect(managedOnZeffy(activeMember(true), true)).toBe(true);
+    // Only a Zeffy payment sets up auto-renew, so its plan is on Zeffy to stop.
+    expect(managedOnZeffy(activeMember(true), false)).toBe(true);
+    expect(managedOnZeffy(lapsedMember, true)).toBe(true);
+  });
+
+  it("isn't Zeffy's for a check, cash or imported payment, or without a membership", () => {
+    expect(managedOnZeffy(activeMember(false), false)).toBe(false);
+    expect(managedOnZeffy(lapsedMember, false)).toBe(false);
+    expect(managedOnZeffy({ kind: "none" }, false)).toBe(false);
+    expect(managedOnZeffy({ kind: "none" }, true)).toBe(false);
   });
 });
 
