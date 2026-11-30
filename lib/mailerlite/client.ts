@@ -42,6 +42,12 @@ const STATUSES: readonly string[] = [
   "junk",
 ] satisfies SubscriberStatus[];
 
+/** The statuses MailerLite sends no campaign to until the subscriber asks to come back. */
+export const BLOCKED_STATUSES: readonly SubscriberStatus[] = ["unsubscribed", "bounced", "junk"];
+
+const isStatus = (value: unknown): value is SubscriberStatus =>
+  typeof value === "string" && STATUSES.includes(value);
+
 /** A subscriber as getSubscriber() reads them. */
 export interface MailerLiteSubscriber {
   id: string;
@@ -67,8 +73,8 @@ export interface MailerLiteClient {
   /** The groups whose name contains `search`; every group when it's left out. */
   listGroups(search?: string): Promise<MailerLiteGroup[]>;
   createGroup(name: string): Promise<MailerLiteGroup>;
-  /** The subscriber with this address (or id), or null when there's none. */
-  findSubscriber(idOrEmail: string): Promise<{ id: string } | null>;
+  /** The subscriber with this address (or id) and their status, or null when there's none. */
+  findSubscriber(idOrEmail: string): Promise<{ id: string; status: SubscriberStatus } | null>;
   /**
    * The subscriber with this id (or address), with their status and groups, or null when there's
    * none.
@@ -83,9 +89,10 @@ export interface MailerLiteClient {
    * subscriber who unsubscribed, bounced or marked a campaign as spam, MailerLite refuses that with
    * 422, since only a resubscribe brings them back, and that's for them to ask for.
    *
-   * `status: "active"` makes a new or unconfirmed subscriber active at once; MailerLite ignores it
-   * for those three. `resubscribe: true` brings them back: send it only when the person has asked to
-   * get emails again (MailerLite's rule).
+   * `status: "active"` makes a new or unconfirmed subscriber active at once, with no email asking
+   * them to confirm: the account's double opt-in is only the default for a request without a
+   * status. MailerLite ignores it for those three. `resubscribe: true` brings them back: send it
+   * only when the person has asked to get emails again (MailerLite's rule).
    */
   upsertSubscriber(subscriber: {
     email: string;
@@ -132,13 +139,12 @@ function subscriberOf(data: unknown): MailerLiteSubscriber {
   if (
     typeof id !== "string" ||
     typeof email !== "string" ||
-    typeof status !== "string" ||
-    !STATUSES.includes(status) ||
+    !isStatus(status) ||
     !groupIds?.every((groupId) => typeof groupId === "string")
   ) {
     throw new Error("MailerLite's answer to fetching a subscriber wasn't a subscriber with groups");
   }
-  return { id, email, status: status as SubscriberStatus, groupIds };
+  return { id, email, status, groupIds };
 }
 
 export function createMailerLiteClient(options: {
@@ -209,7 +215,12 @@ export function createMailerLiteClient(options: {
     async findSubscriber(idOrEmail) {
       try {
         const data = await request("find a subscriber", "GET", url(subscriberPath(idOrEmail)));
-        return { id: idOf(data, "finding a subscriber") };
+        const id = idOf(data, "finding a subscriber");
+        const status = (data as { status?: unknown }).status;
+        if (!isStatus(status)) {
+          throw new Error("MailerLite's answer to finding a subscriber had no status it knows");
+        }
+        return { id, status };
       } catch (error) {
         if (error instanceof MailerLiteError && error.status === 404) return null;
         throw error;

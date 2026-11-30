@@ -198,7 +198,8 @@ Every fixture member can sign in locally with their address (for example
 
 Members sign in at `/sign-in`, with a link sent by email or with a password, and sign out from
 `/account`. `/account` is members-only (a placeholder until M-8 builds My Account).
-Sign-in links never create accounts: people become members by joining.
+Nobody can make an account by signing in or through Supabase Auth's API: sign-in links never create
+accounts, and sign-ups are off (see **No sign-ups** below). People become members by joining.
 
 Locally, every email Auth sends lands in Mailpit at <http://127.0.0.1:54324>; nothing leaves the
 machine. Ask for a link for a fixture member (see the table above), open the email in Mailpit,
@@ -231,6 +232,21 @@ How it fits together:
   `lib/supabase/server.ts`. Both read the request, so call them inside a `<Suspense>` boundary
   (Cache Components). Check the member in every page, Server Function and Route Handler that needs
   one; the proxy's redirect is a convenience, not the security check.
+- **No sign-ups.** `auth.enable_signup` is `false` in `supabase/config.jsonc`, so Supabase Auth
+  refuses every request that would make an account (422 `signup_disabled`). That covers a sign-up
+  with an address and a password. It also covers a link request for an address Auth doesn't know,
+  when the request lets it make an account (the site's own requests don't:
+  `shouldCreateUser: false`, which Auth answers with `otp_disabled`). Anonymous sign-ins are off as
+  well. So a session proves its email address, which the email switches on My Account rely on.
+  Server code makes accounts with the service role (`auth.admin.createUser`), which the setting
+  doesn't affect. It has to make them confirmed (`email_confirm: true`). Auth answers a link request
+  for an unconfirmed account by signing it up, which is now refused, so that member would be told
+  "Sign-in isn't working right now". `e2e/sign-ups.spec.ts` checks all of this against the local
+  stack. After changing the setting, restart the stack (`supabase stop`, then `supabase start`): the
+  spec fails on a stack that still allows sign-ups.
+- **Hosted projects:** turn off **Allow new users to sign up** (Authentication → Sign In /
+  Providers, under User Signups) and leave **Allow anonymous sign-ins** off. **Confirm email** can
+  stay as it is: accounts made with `email_confirm: true` are confirmed either way.
 
 ### Passwords
 
@@ -1052,11 +1068,16 @@ a member, it also puts them in the two lists people choose for themselves, `News
 - **The seven groups are the site's; the rest is MailerLite's.** The sync adds and removes members
   of these groups and sets the subscriber's address and name (MailerLite's `name` and `last_name`
   fields). Apart from a member's first upsert, which also holds the two lists, it never touches
-  another group. It never sends a status. A new subscriber gets the account's default (active, or
-  unconfirmed with double opt-in), and someone who unsubscribed, bounced or marked a campaign as
-  spam stays that way: MailerLite refuses an upsert for them without a resubscribe, so they're added
-  to the groups one at a time. Their other groups are left alone. Someone who stops being a member
-  (a refund, a deleted account) leaves the seven groups and stays in MailerLite.
+  another group. Someone who stops being a member (a refund, a deleted account) leaves the seven
+  groups and stays in MailerLite.
+- **Members are added as active subscribers, with no confirmation email**
+  ([decision 0019](docs/decisions/0019-members-skip-mailerlite-confirmation.md)): they gave the
+  Society their address when they joined. To add a member, the sync looks their address up first.
+  A new subscriber, or one who hasn't confirmed their address yet (a blog sign-up, say), is upserted
+  with `status: "active"`, which MailerLite applies at once: the account's double opt-in, which the
+  blog's signup box needs, only covers requests without a status. Someone who unsubscribed, bounced
+  or marked a campaign as spam stays that way: the sync sends them no status and adds them to the
+  groups one at a time, never to the lists. It sends no other status.
 - **A new address** is set on the same MailerLite subscriber, who keeps their status. If MailerLite
   refuses (another subscriber has the address, or this one's address already changed this month),
   the old subscriber leaves the groups and the member is added under the new address.
@@ -1064,9 +1085,9 @@ a member, it also puts them in the two lists people choose for themselves, `News
   deleted group comes back with its members. A renamed group is no longer the site's.
 - **It stops in time.** The sync shares the daily run's 15 seconds and starts no request after
   them, or once MailerLite answers 429 (it allows 120 requests a minute); the next run carries on.
-  A sync after a change gets 10 seconds. Adding a member takes one request and a change of status
-  two or three, so the first run with a few hundred members takes a few runs: press **Run now** on
-  the daily jobs' function a few times, or let the nights do it.
+  A sync after a change gets 10 seconds. Adding a member takes two requests (the look-up and the
+  upsert) and a change of status two or three, so the first run with a few hundred members takes
+  several runs: press **Run now** on the daily jobs' function a few times, or let the nights do it.
 - **The daily summary** says what it did under `mailerLite` (members synced, removed, left to
   another run, left for the next run, failed), or `"off"`. Its errors, with profile ids and never
   addresses, make the route answer 500.
@@ -1084,8 +1105,9 @@ Leave the key empty locally and in CI: the tests use a stand-in for MailerLite's
 account.
 
 **Tests.** `lib/mailerlite/sync.test.ts` runs the sync against the stand-in API (the groups, moves,
-removals, statuses left alone, the lists on a member's first time only, new addresses, subscribers
-and groups deleted in MailerLite, a member another run has, the deadline, 429 and errors). `lib/mailerlite/client.test.ts` checks the requests
+removals, members added as active and unsubscribed people left alone, the lists on a member's first
+time only, new addresses, subscribers and groups deleted in MailerLite, a member another run has,
+the deadline, 429 and errors). `lib/mailerlite/client.test.ts` checks the requests
 and answers, `supabase/tests/mailerlite_subscribers_test.sql` the records, the lease and who can
 reach them, and `e2e/mailerlite-sync.spec.ts` runs the sync against the local database with the
 stand-in API, for the members it creates only.
@@ -1118,10 +1140,11 @@ finds both groups by name and makes one that's missing when it has someone to pu
   answer, so the box doesn't tell who's on the list. A hidden field catches form-filling bots.
 - **Members are on both lists to start with.** The first time the member group sync adds a member
   to MailerLite, its upsert puts them in both groups too, unless their membership has already
-  lapsed (the box says "Members get it automatically"). After that the groups are the member's:
-  the sync never puts anyone back. A member added again later (a deleted MailerLite subscriber, or
-  a new address MailerLite wouldn't move) keeps that subscriber's own lists. Someone who
-  unsubscribed, bounced or marked a campaign as spam isn't put on the lists.
+  lapsed (the box says "Members get it automatically"). It adds members as active subscribers, with
+  no confirmation email (decision 0019), so the lists reach them at once. After that the groups are
+  the member's: the sync never puts anyone back. A member added again later (a deleted MailerLite
+  subscriber, or a new address MailerLite wouldn't move) keeps that subscriber's own lists. Someone
+  who unsubscribed, bounced or marked a campaign as spam isn't put on the lists.
 - **The switches on My Account** (`app/(site)/account/email-choices-card.tsx` and
   `email-choices-form.tsx`, Server Function in `lib/account/email-choices-actions.ts`) show a list
   as on when MailerLite has the member in its group and sends them campaigns. A member who hasn't
@@ -1136,10 +1159,9 @@ finds both groups by name and makes one that's missing when it has someone to pu
   nothing else, so campaigns to the member groups, which are about the membership, still reach
   them. Emails about the member's own membership or listing have no switch.
 - **Signing in has to prove the address.** The switches trust the session: that's what lets a
-  member subscribe or resubscribe without a confirmation email. Local Supabase allows sign-ups
-  through Auth's API without a confirmation (`enable_signup` with `enable_confirmations: false` in
-  `supabase/config.jsonc`), which the app never uses: production must not. Turn off **Allow new
-  users to sign up**, or keep **Confirm email** on, in the production project's Auth settings.
+  member subscribe or resubscribe without a confirmation email. A session proves its address
+  because nobody can make an account through Supabase Auth's API: see **No sign-ups** under
+  [Sign-in](#sign-in-supabase-auth), which also gives the production setting.
 - **Hidden until `MAILERLITE_API_KEY` is set.** Both read the key at request time, never when the
   site is built.
 
@@ -1147,15 +1169,30 @@ finds both groups by name and makes one that's missing when it has someone to pu
 
 1. In MailerLite, open **Account settings**, then **Subscribe settings**, and turn on **Double
    opt-in for API and integrations** (MailerLite's help: "How to use double opt-in when collecting
-   subscribers"). Without it, the box adds new addresses as active, with no confirmation, and the
-   member group sync does too. Edit the confirmation email there, so it comes from the Society.
+   subscribers"). Without it, the box adds new addresses as active, with no confirmation. Members
+   aren't asked either way: the member group sync adds them as active (decision 0019). Edit the
+   confirmation email there, so it comes from the Society.
 2. When the old mailing list is imported into MailerLite (data migration), import it into the
    `Newsletter` group. People on it stay on the newsletter that way.
-3. Once the key is set, check the live API once with an address of your own: sign up from the
-   blog, confirm, then switch Monthly newsletter off and on in My Account (as a member) and watch
-   the subscriber's groups in MailerLite. The site reads a subscriber's groups from MailerLite's
-   "fetch a subscriber" answer (asked with `include=groups`), which the documentation shows only
-   in examples.
+3. Before the key is set, check that MailerLite adds a subscriber sent as active without asking
+   them to confirm, despite step 1, as its API documentation says. Otherwise the first runs would
+   email every member a confirmation link. With the new token in `TOKEN`, and an address of your
+   own that MailerLite doesn't have in place of `you@example.org`:
+
+   ```bash
+   curl -X POST https://connect.mailerlite.com/api/subscribers \
+     -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"email": "you@example.org", "status": "active"}'
+   ```
+
+   The answer should say `"status":"active"`, and no confirmation email should arrive. Then delete
+   that subscriber in MailerLite. If it says `unconfirmed`, don't set the key.
+
+4. Once the key is set, check the rest of the live API once: sign up from the blog with another
+   address of your own and confirm it, then switch Monthly newsletter off and on in My Account (as
+   a member) and watch the subscriber's groups in MailerLite. The site reads a subscriber's groups
+   from MailerLite's "fetch a subscriber" answer (asked with `include=groups`), which the
+   documentation shows only in examples.
 
 **Tests.** `lib/mailerlite/topics.test.ts` runs the box and the switches against the stand-in API
 (statuses, groups made, the subscriber id first, resubscribes only for members). The Server
@@ -1163,8 +1200,8 @@ Functions and components have their own tests. In the end-to-end tests, Playwrig
 MailerLite stand-in (`e2e/support/mailerlite-stand-in.mts`, the same stand-in API, with double
 opt-in) and gives the app its made-up key and address (`MAILERLITE_API_URL_STAND_IN`, loopback
 only), so the box and the switches show: `e2e/newsletter-signup.spec.ts` and
-`e2e/email-choices.spec.ts` drive them and read the result from the stand-in. Nothing reaches
-MailerLite.
+`e2e/email-choices.spec.ts` drive them, and a member's first sync after a change of name, and read
+the result from the stand-in. Nothing reaches MailerLite.
 
 ## Zeffy (payments)
 

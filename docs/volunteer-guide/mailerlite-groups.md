@@ -42,7 +42,8 @@ membership, such as a payment, shows in the groups by the next morning at the la
 - **Visitors** sign up for the newsletter in the box at the end of the blog page. MailerLite emails
   them a link to confirm their address, and they're on the list once they do.
 - **Members** are on both lists from the day the website first adds them to MailerLite, unless
-  their membership had already ended. They switch each list off or on in My Account, under
+  their membership had already ended. They aren't asked to confirm their address: they gave it to
+  the Society when they joined. They switch each list off or on in My Account, under
   **Newsletter and announcements**.
 - **MailerLite keeps the choices.** My Account shows what MailerLite has, so it always matches
   MailerLite's own unsubscribe link. Someone who unsubscribed gets nothing from any group; a member
@@ -76,7 +77,8 @@ Adding someone to a group sends them nothing. Only a campaign or an automation s
   stops being updated.
 - **Unsubscribe, don't delete.** To stop emails to someone, unsubscribe them in MailerLite.
   Unsubscribed people stay in the groups, but campaigns skip them, and the website never subscribes
-  them again. Someone deleted from MailerLite comes back the next time their membership changes.
+  them again. Someone deleted from MailerLite comes back, as an active subscriber, the next time
+  their membership changes.
 
 ## What the website sends MailerLite
 
@@ -84,10 +86,11 @@ Adding someone to a group sends them nothing. Only a campaign or an automation s
   When a member changes their address or name on the website, it changes in MailerLite too.
 - The first time it adds a member, it puts them on the two lists too, unless their membership has
   ended. After that, only the member changes their lists, in My Account.
-- Members already in MailerLite, from the mailing list for example, keep their status and their
-  other groups. Someone who unsubscribed stays unsubscribed and isn't put on the lists.
-- If the account asks new subscribers to confirm their address (double opt-in), new members get
-  MailerLite's confirmation email first, as they would from MailerLite's own sign-up forms.
+- It adds members as active subscribers, with no email asking them to confirm their address, even
+  though MailerLite asks people who sign up on the blog page to confirm theirs. A member who signed
+  up on the blog and never confirmed becomes active too.
+- Members already in MailerLite, from the mailing list for example, keep their other groups.
+  Someone who unsubscribed stays unsubscribed and isn't put on the lists.
 - Someone who stops being a member, say after a refund, leaves the website's groups and stays in
   MailerLite with their other groups.
 
