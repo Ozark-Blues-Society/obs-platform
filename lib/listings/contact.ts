@@ -6,7 +6,7 @@ import { renderEmail } from "@/emails/render";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getEmailSender } from "@/lib/email/send";
 import { serverEnv } from "@/lib/env/server";
-import { clientAddress } from "@/lib/site/client-address";
+import { clientNetwork } from "@/lib/site/client-address";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -115,13 +115,14 @@ export async function sendContactMessage(
     }
     poster = posterName(posterProfile?.first_name, posterProfile?.last_name);
 
-    // Without an address from the host (locally, say), there's no network limit: a made-up one per
-    // message, rather than one shared by everyone.
-    const address = clientAddress(requestHeaders) ?? `none:${randomUUID()}`;
+    // The limit counts by the sender's network (an IPv6 address by its /64). Without an address
+    // from the host (locally, say), there's no network limit: a made-up one per message, rather
+    // than one shared by everyone.
+    const network = clientNetwork(requestHeaders) ?? `none:${randomUUID()}`;
     const { data: recorded, error: recordError } = await admin.rpc("record_listing_message", {
       p_listing_id: listing.id,
       p_email_hash: sha256(email.toLowerCase()),
-      p_ip_hash: sha256(address),
+      p_ip_hash: sha256(network),
       p_sender_limit: MESSAGES_PER_SENDER,
       p_listing_limit: MESSAGES_PER_LISTING,
     });
