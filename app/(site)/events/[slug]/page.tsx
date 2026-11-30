@@ -1,28 +1,33 @@
 import type { Metadata } from "next";
-import { PortableText, stegaClean, type PortableTextBlock } from "next-sanity";
+import { stegaClean } from "next-sanity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { Prose } from "@/components/blocks/prose";
+import { RichText } from "@/components/blocks/rich-text";
+import { SanityImage } from "@/components/blocks/sanity-image";
 import { EventDetails, type EventVenue } from "@/components/events/event-details";
 import { TicketPrices } from "@/components/events/ticket-prices";
 import { PageHeader } from "@/components/layout/page-header";
 import { MemberFiles, type MemberFileLink } from "@/components/members/member-files";
 import { MembersOnlyLock } from "@/components/members/members-only-lock";
 import { Tag } from "@/components/ui/tag";
+import { cx } from "@/lib/cx";
 import { repeatText } from "@/lib/events/describe";
 import { readSchedule, upcomingOccurrences } from "@/lib/events/occurrences";
 import { activeLevel } from "@/lib/members/access";
 import { getViewer } from "@/lib/members/viewer";
+import { blockPhoto, richTextBody } from "@/lib/pages/blocks";
 import { eventTicketSale } from "@/lib/zeffy/ticket-sale-link";
 import { getGatedItem } from "@/sanity/content";
 import { EVENTS_PATH, eventPath } from "@/sanity/paths";
 import { EVENT_CATEGORIES, optionTitle } from "@/sanity/schemas/options";
 
-// An event's page (backlog P-2): what, when, where and what it costs, the description and
-// "Add to calendar", plus "Buy tickets" and the ticket prices when the event links a ticket sale on
-// Zeffy (Z-3). A members-only event shows a viewer who may not see it the title, the date and the
-// prices the editor wrote, as the approved concept does, with a lock instead of the place, the
-// description and the ticket sale.
+// An event's page (backlog P-2): its photo, what, when, where and what it costs, the description
+// and "Add to calendar", plus "Buy tickets" and the ticket prices when the event links a ticket
+// sale on Zeffy (Z-3). A members-only event shows a viewer who may not see it the title, the date,
+// the photo and the prices the editor wrote, as the approved concept does, with a lock instead of
+// the place, the description and the ticket sale.
 //
 // The event is read through sanity/content, which leaves the venue, the description, the files and
 // the ticket sale out of Sanity's answer for a viewer who may not see them, so they never reach
@@ -34,7 +39,7 @@ const EVENT_CONTENT =
   '{ body, "venue": venue->{ name, address, mapUrl }, memberFiles[]{ title, fileId }, zeffyCampaign{ url, campaignId } }';
 
 type EventContent = {
-  body?: PortableTextBlock[];
+  body?: unknown;
   venue?: { name?: string; address?: string; mapUrl?: string } | null;
   memberFiles?: MemberFileLink[];
   zeffyCampaign?: { url?: string; campaignId?: string } | null;
@@ -89,6 +94,9 @@ async function Event({ params }: Pick<PageProps<"/events/[slug]">, "params">) {
   const ticketSale = allowed
     ? eventTicketSale(clean(content.zeffyCampaign?.url), clean(content.zeffyCampaign?.campaignId))
     : null;
+  // Public, like the title: every viewer gets the photo.
+  const photo = blockPhoto(event.image);
+  const body = allowed ? richTextBody(content.body) : [];
 
   return (
     <>
@@ -99,8 +107,28 @@ async function Event({ params }: Pick<PageProps<"/events/[slug]">, "params">) {
           </Tag>
         )}
       </PageHeader>
-      <div className="mx-auto grid w-full max-w-site gap-8 px-gutter py-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <div className="lg:col-start-2 lg:row-start-1">
+      <div
+        className={cx(
+          "mx-auto grid w-full max-w-site gap-8 px-gutter py-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start",
+          // On a computer the photo sits over the description, beside the details. The second row
+          // takes whatever more the details need, so the first stays as tall as the photo.
+          photo && "lg:grid-rows-[auto_1fr]",
+        )}
+      >
+        {photo && (
+          // The page opens with it, as the concept's event page does: first on a phone. As wide as
+          // a post's cover photo and the page templates' photo block.
+          <div className="relative aspect-video max-w-3xl overflow-hidden rounded-card bg-muted-soft lg:col-start-1 lg:row-start-1">
+            <SanityImage
+              photo={photo}
+              fill
+              preload
+              sizes="(min-width: 50.5rem) 48rem, 100vw"
+              className="object-cover"
+            />
+          </div>
+        )}
+        <div className={cx("lg:col-start-2", photo ? "lg:row-[1/span_2]" : "lg:row-start-1")}>
           <EventDetails
             startsAt={schedule.start.toISOString()}
             repeats={
@@ -123,10 +151,14 @@ async function Event({ params }: Pick<PageProps<"/events/[slug]">, "params">) {
             }
           />
         </div>
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className={cx("min-w-0 lg:col-start-1", photo ? "lg:row-start-2" : "lg:row-start-1")}>
           {allowed ? (
             <article className="grid max-w-prose gap-4">
-              {content.body && <PortableText value={content.body} />}
+              {body.length > 0 && (
+                <Prose>
+                  <RichText value={body} />
+                </Prose>
+              )}
               <MemberFiles files={content.memberFiles} />
             </article>
           ) : (
