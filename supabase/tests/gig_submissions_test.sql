@@ -6,7 +6,7 @@
 -- 00000000-0000-4000-8a10-; the last two digits name them below. The limits below are 30 seconds
 -- between a member's gigs and 3 gigs a day, unless a test says otherwise.
 begin;
-select plan(28);
+select plan(29);
 
 insert into auth.users (id, email)
 values
@@ -20,6 +20,23 @@ values
 -- The counts of all rows below start from none. A database that people sent gigs on holds some
 -- for a day; the rollback at the end brings them back.
 delete from public.gig_submissions;
+
+-- Records a gig from member 06 and says whether the id that came back is the new row's. The call
+-- is in the declarations and the check in the body: one statement can't see the row its own call
+-- inserted.
+create function pg_temp.returns_its_row_id() returns boolean
+language plpgsql
+as $$
+declare
+  recorded constant bigint :=
+    public.record_gig_submission('00000000-0000-4000-8a10-000000000006', 0, 1000);
+begin
+  return exists (
+    select 1 from public.gig_submissions
+    where id = recorded and profile_id = '00000000-0000-4000-8a10-000000000006'
+  );
+end;
+$$;
 
 -- Who can reach the table and the function. The behaviour tests below cover what they do.
 
@@ -231,6 +248,13 @@ select ok(
       and (classid::bigint << 32) | objid::bigint = hashtextextended('gig_submissions', 0)
   ),
   'recording a gig takes the gigs'' lock until the transaction ends'
+);
+
+-- The website takes back a gig it couldn't save by the id that came back.
+
+select ok(
+  pg_temp.returns_its_row_id(),
+  'the id that comes back is the new row''s'
 );
 
 -- Rows belong to members.
