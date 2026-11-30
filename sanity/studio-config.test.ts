@@ -1,12 +1,18 @@
 // @vitest-environment node
+import { evaluate, parse } from "groq-js";
 import type { Workspace } from "sanity";
 // createStructureBuilder is internal to Sanity; it's how the Structure tool builds the navigation.
-import { createStructureBuilder, type ListBuilder } from "sanity/structure";
+import {
+  createStructureBuilder,
+  type DocumentList,
+  type ListBuilder,
+  type ListItem,
+} from "sanity/structure";
 import { beforeAll, describe, expect, it } from "vitest";
 import { resolve } from "./presentation";
 import { documentTypes } from "./schemas";
 import { BOARD_BENEFITS } from "./schemas/board-benefits";
-import { structure } from "./structure";
+import { MEMBER_SUBMISSIONS_FILTER, structure } from "./structure";
 import { createTestWorkspace } from "./test-workspace";
 
 let workspace: Workspace;
@@ -14,6 +20,16 @@ let workspace: Workspace;
 beforeAll(async () => {
   workspace = await createTestWorkspace(() => []);
 });
+
+function navigation(): ListItem[] {
+  const S = createStructureBuilder({
+    source: workspace.unstable_sources[0],
+    perspectiveStack: [],
+  });
+  return (structure(S, {} as never) as ListBuilder)
+    .serialize({ path: [] })
+    .items.filter((item): item is ListItem => item.type === "listItem");
+}
 
 describe("the Content Studio", () => {
   it("lists the content in the concept's order, with Site settings last", () => {
@@ -25,6 +41,7 @@ describe("the Content Studio", () => {
     expect(items.map((item) => (item.type === "divider" ? "—" : item.title))).toEqual([
       "Pages",
       "Events",
+      "Member submissions",
       "Blog posts",
       "Sponsors",
       "Sponsor tiers",
@@ -34,9 +51,11 @@ describe("the Content Studio", () => {
       "—",
       "Site settings",
     ]);
-    expect(items.map((item) => item.id).filter((id) => !id.startsWith("__"))).toEqual(
-      documentTypes.map((type) => type.name),
-    );
+    expect(
+      items
+        .map((item) => item.id)
+        .filter((id) => !id.startsWith("__") && id !== "memberSubmissions"),
+    ).toEqual(documentTypes.map((type) => type.name));
   });
 
   it("has the Import from Zeffy tool, after the Studio's own tools", () => {
@@ -128,5 +147,98 @@ describe("the Presentation tool", () => {
       { route: "/events/:slug", filter: '_type == "event" && slug.current == $slug' },
       { route: "/:slug", filter: '_type == "page" && slug.current == $slug' },
     ]);
+  });
+});
+
+/**
+ * The documents a Studio list sees: Sanity queries in the drafts perspective, where a draft takes
+ * its published copy's place, under the published ID.
+ */
+function inDraftsPerspective(documents: ({ _id: string } & Record<string, unknown>)[]) {
+  const seen = new Map<string, Record<string, unknown>>();
+  for (const document of documents) {
+    if (document._id.startsWith("drafts.")) continue;
+    seen.set(document._id, document);
+  }
+  for (const document of documents) {
+    if (!document._id.startsWith("drafts.")) continue;
+    const publishedId = document._id.slice("drafts.".length);
+    seen.set(publishedId, { ...document, _id: publishedId, _originalId: document._id });
+  }
+  return [...seen.values()];
+}
+
+describe("Member submissions", () => {
+  const gig = (id: string, submissionStatus: string) => ({
+    _id: id,
+    _type: "event",
+    title: id,
+    submittedBy: { profileId: "00000000-0000-4000-8100-000000000019", name: "Sam Rivers" },
+    submissionStatus,
+  });
+
+  it("sits under Events, listing the gigs members sent that wait, the soonest first", () => {
+    const item = navigation().find((each) => each.id === "memberSubmissions");
+    expect(item?.title).toBe("Member submissions");
+    expect(item?.schemaType?.name).toBe("event");
+    const list = item?.child as DocumentList;
+    expect(list).toMatchObject({
+      id: "memberSubmissions",
+      title: "Member submissions",
+      type: "documentList",
+      schemaTypeName: "event",
+      options: {
+        filter: MEMBER_SUBMISSIONS_FILTER,
+        defaultOrdering: [{ field: "start", direction: "asc" }],
+      },
+    });
+    // Nobody creates an event from it: an editor's own events belong under Events.
+    expect(list.initialValueTemplates).toEqual([]);
+  });
+
+  it("shows each gig still waiting, and none an editor published or declined", async () => {
+    const dataset = inDraftsPerspective([
+      gig("drafts.gig-waiting", "pending"),
+      gig("drafts.gig-declined", "declined"),
+      gig("gig-published", "published"),
+      // A published gig an editor is changing again.
+      gig("gig-edited", "published"),
+      gig("drafts.gig-edited", "published"),
+      // Published some other way (a release, say), so still saying pending: it stays listed.
+      gig("gig-released", "pending"),
+      { _id: "drafts.editors-own", _type: "event", title: "Open jam" },
+      { _id: "editors-published", _type: "event", title: "Fall Fest" },
+      { _id: "drafts.post-1", _type: "post", submissionStatus: "pending" },
+    ]);
+    const listed = await (
+      await evaluate(parse(`*[${MEMBER_SUBMISSIONS_FILTER}]._id`), { dataset })
+    ).get();
+    expect([...listed].sort()).toEqual(["gig-released", "gig-waiting"]);
+  });
+});
+
+describe("an event's actions", () => {
+  const actionsOf = (schemaType: string) =>
+    workspace.document
+      .actions({ schemaType, documentId: "gig-1" } as never)
+      .map((action) => [action.action, action.displayName]);
+
+  it("review members' gigs: Publish marks them, Decline comes next, Schedule waits", () => {
+    const actions = actionsOf("event");
+    expect(actions.slice(0, 2)).toEqual([
+      ["publish", "GigPublishAction"],
+      ["declineGig", "DeclineGigAction"],
+    ]);
+    expect(actions).toContainEqual(["schedule", "GigScheduleAction"]);
+    expect(actions.filter(([action]) => action === "publish")).toHaveLength(1);
+  });
+
+  it("are the Studio's own on every other type", () => {
+    for (const type of ["page", "post", "venue"]) {
+      const actions = actionsOf(type);
+      expect(actions).toContainEqual(["publish", "PublishAction"]);
+      expect(actions.map(([action]) => action)).not.toContain("declineGig");
+      expect(actions.map(([, name]) => name)).not.toContain("GigScheduleAction");
+    }
   });
 });

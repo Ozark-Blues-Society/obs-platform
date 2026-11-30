@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { GigNotice } from "./editor-notice";
 import type { GigEventDraft, GigVenueDraft } from "./gig-documents";
 import { GIG_MESSAGES, MAX_PHOTO_BYTES } from "./gig-state";
 
@@ -18,6 +19,18 @@ const world = vi.hoisted(() => ({
   sanityDown: false,
   calls: [] as unknown[][],
   saved: [] as { event: GigEventDraft; venue: GigVenueDraft | null }[],
+  // What submitGig left for after the answer (next/server's after()), and the emails to the
+  // editors those tasks asked for (./editor-notice.ts).
+  afterTasks: [] as (() => unknown)[],
+  notices: [] as GigNotice[],
+}));
+
+vi.mock("next/server", () => ({ after: (task: () => unknown) => world.afterTasks.push(task) }));
+vi.mock("./editor-notice", () => ({
+  emailEditorsAboutGig: async (notice: GigNotice) => {
+    world.notices.push(notice);
+    return 1;
+  },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -123,9 +136,16 @@ beforeEach(() => {
     sanityDown: false,
     calls: [],
     saved: [],
+    afterTasks: [],
+    notices: [],
   });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
+
+/** Runs what submitGig left for after the answer, as Next.js does. */
+async function runAfterTasks() {
+  for (const task of world.afterTasks) await task();
+}
 
 describe("submitGig", () => {
   it("sends a visitor to sign in, and back to the form", async () => {
@@ -347,5 +367,54 @@ describe("submitGig", () => {
       await submitGig(gigForm({ venue: "new", venueName: "X", venueAddress: "Y" })),
     ).toMatchObject({ message: GIG_MESSAGES.unavailable });
     expect(world.saved).toEqual([]);
+  });
+});
+
+describe("submitGig, telling the editors", () => {
+  it("emails the editors about a saved gig once the member has their answer", async () => {
+    expect(await submitGig(gigForm())).toMatchObject({ status: "submitted" });
+    // Nothing goes out before the answer...
+    expect(world.notices).toEqual([]);
+    expect(world.afterTasks).toHaveLength(1);
+
+    // ...then the editors hear about this gig: its draft, its venue and who sent it.
+    await runAfterTasks();
+    const [{ event }] = world.saved;
+    expect(world.notices).toEqual([
+      {
+        eventId: event._id.slice("drafts.".length),
+        title: "The Mavis Crane Band",
+        start: event.start,
+        venueName: "Old Mill Music Hall",
+        newVenue: false,
+        memberName: "Marcus Lane",
+      },
+    ]);
+  });
+
+  it("names a new venue as the member entered it, for the editor to publish first", async () => {
+    await submitGig(
+      gigForm({ venue: "new", venueName: "The Blue Room", venueAddress: "12 Main Street" }),
+    );
+    await runAfterTasks();
+    expect(world.notices).toEqual([
+      expect.objectContaining({ venueName: "The Blue Room", newVenue: true }),
+    ]);
+    expect(world.notices[0].eventId).toBe(world.saved[0].event._id.slice("drafts.".length));
+  });
+
+  it("emails nobody when the gig isn't saved", async () => {
+    world.profile = membership("individual", 120);
+    await submitGig(gigForm());
+    world.profile = membership("band", 120);
+    await submitGig(gigForm({ title: "" }));
+    world.venues = [];
+    await submitGig(gigForm());
+    world.venues = ["venue-old-mill"];
+    world.sanityDown = true;
+    await submitGig(gigForm({ venue: "new", venueName: "X", venueAddress: "Y" }));
+
+    expect(world.saved).toEqual([]);
+    expect(world.afterTasks).toEqual([]);
   });
 });

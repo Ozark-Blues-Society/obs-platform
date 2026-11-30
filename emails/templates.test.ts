@@ -42,6 +42,7 @@ const all = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].map((
 it("finds the templates", () => {
   expect(files).toEqual(
     expect.arrayContaining([
+      "gig-submitted.tsx",
       "listing-approved.tsx",
       "listing-expiring.tsx",
       "listing-message.tsx",
