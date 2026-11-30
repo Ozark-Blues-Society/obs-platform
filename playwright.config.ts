@@ -27,8 +27,8 @@ const SANITY_STAND_IN_ENV = {
 // (e2e/fixtures/clock.mts), and they load in more than one process, at different times: in the
 // stand-in and in each test worker. Set here, in the runner, before it starts either: the stand-in
 // gets it below, and the workers inherit it and keep it when they load this file again. Without it,
-// a run that crossed midnight UTC had the two disagree on every event's date (bug op-73f.40). Set
-// it yourself to date the fixtures from another time.
+// a run that crossed midnight UTC had the two disagree on every event's date (bug op-73f.40). A
+// stand-in you start yourself needs the same value: export it before starting both.
 const CLOCK_ANCHOR = (process.env.E2E_CLOCK_ANCHOR ??= String(Date.now()));
 
 // MailerLite is a local stand-in too (e2e/support/mailerlite-stand-in.mts), never MailerLite: tests
