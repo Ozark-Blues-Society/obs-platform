@@ -115,6 +115,17 @@ describe.each(templates)("$file", ({ file, template, rendered: { subject, html, 
     expect((html.match(/<img\b[^>]*>/g) ?? []).filter((tag) => !/ alt="/.test(tag))).toEqual([]);
   });
 
+  it("loads images only from absolute addresses on the site, each with its size given", () => {
+    const images = html.match(/<img\b[^>]*>/g) ?? [];
+    // The Society's logo, in the header, at least.
+    expect(images.length).toBeGreaterThan(0);
+    const sources = images.map((tag) => decode(/ src="([^"]*)"/.exec(tag)?.[1] ?? ""));
+    expect(sources.filter((src) => !src.startsWith(`${siteUrl}/`))).toEqual([]);
+    expect(images.filter((tag) => !/ width="\d+"/.test(tag) || !/ height="\d+"/.test(tag))).toEqual(
+      [],
+    );
+  });
+
   it("has a plain-text version with the same content and no markup or missing values", () => {
     expect(text).not.toMatch(/<[a-z!/]/i);
     expect(text).not.toMatch(/\b(?:undefined|null|NaN|Invalid Date)\b/);

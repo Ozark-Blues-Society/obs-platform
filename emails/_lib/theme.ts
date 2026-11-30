@@ -8,7 +8,6 @@ export const colors = {
   primaryDark: "#001a33",
   primary: "#003060",
   primaryLight: "#1f5288",
-  accentLight: "#f0d49a",
   accentDark: "#7a5512",
   canvas: "#f7f2e8",
   surface: "#fffdf8",
