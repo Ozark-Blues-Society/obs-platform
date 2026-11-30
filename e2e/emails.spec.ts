@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { EMAIL_LOGO } from "../emails/_components/layout";
 import type { EmailTemplate } from "../emails/_lib/template";
 import ListingApprovedEmail from "../emails/listing-approved";
 import ListingExpiringEmail from "../emails/listing-expiring";
@@ -43,11 +44,24 @@ const emails = [
 
 for (const email of emails) {
   test(`the ${email.name} email fits the screen`, async ({ page }) => {
-    // An email loads nothing from anywhere; block requests so a test can't leave the machine.
-    await page.route("**/*", (route) => route.abort());
+    // An email loads nothing but the Society's logo, from the site. The samples' site is a local
+    // address, so the logo comes from this test's app server instead, which serves it from public/.
+    // Every other request is refused, so a test can't leave the machine.
+    const logo = await page.request.get(EMAIL_LOGO.path);
+    expect(logo.ok(), `the site serves ${EMAIL_LOGO.path}`).toBe(true);
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).pathname === EMAIL_LOGO.path
+        ? route.fulfill({ response: logo })
+        : route.abort(),
+    );
     await page.setContent((await email.render()).html);
 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const image = page.getByRole("img", { name: EMAIL_LOGO.alt });
+    await expect(image).toBeVisible();
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(EMAIL_LOGO.width);
     const button = page.getByRole("link", { name: email.button });
     await expect(button).toBeVisible();
 

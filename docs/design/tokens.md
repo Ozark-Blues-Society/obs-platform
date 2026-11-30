@@ -83,7 +83,7 @@ A pair the site uses belongs here.
 | `muted`         | `muted-soft`    | Neutral tags ("Weekly", "Expired")                       | 4.79:1  | 4.5:1    |
 | `white`         | `primary-dark`  | Header, footer, hero, toast; the preview banner's button | 17.56:1 | 4.5:1    |
 | `muted-on-dark` | `primary-dark`  | Hero intro, nav links, footer text                       | 12.23:1 | 4.5:1    |
-| `accent-light`  | `primary-dark`  | Email logo tagline, phone menu labels, "Next up" date    | 12.20:1 | 4.5:1    |
+| `accent-light`  | `primary-dark`  | Phone menu labels, "Next up" date                        | 12.20:1 | 4.5:1    |
 | `accent`        | `primary-dark`  | Eyebrows on the hero                                     | 6.68:1  | 4.5:1    |
 | `white`         | `primary`       | Page header, dark buttons, date badges, selected pills   | 13.19:1 | 4.5:1    |
 | `white`         | `primary-light` | Dark buttons on hover                                    | 8.01:1  | 4.5:1    |
@@ -172,8 +172,19 @@ replace them:
    `variable` names (or update the `@theme inline` block in `app/globals.css`).
 4. Update copies outside the web app, which can't read CSS variables: the React Email templates'
    colors in `emails/_lib/theme.ts` (step 2's `pnpm test` names each one that no longer matches),
-   and the Auth email templates in `supabase/templates/`, which no test checks: search them for the
-   old values.
+   and the Auth email templates in `supabase/templates/`, whose colors no test checks apart from
+   the header's navy: search them for the old values. A new `primary-dark` also means a new email
+   logo (step 5).
 5. For a new logo, replace `components/layout/obs-logo-white.png`, the white version the dark
    header shows (trimmed, 192px high), and its size in `components/layout/site-header.tsx`. An SVG
-   would be sharper still, if the board has one.
+   would be sharper still, if the board has one. Then remake the emails' copy,
+   `public/email/obs-logo.png`: the same logo with the header's navy filled in behind it, at the
+   same path, because emails already sent load it from there. From the repository's root:
+
+   ```bash
+   node -e 'require(require.resolve("sharp", { paths: [require.resolve("next")] }))("components/layout/obs-logo-white.png").flatten({ background: "#001a33" }).png({ palette: true, quality: 100, dither: 0 }).toFile("public/email/obs-logo.png")'
+   ```
+
+   with the new `primary-dark` in place of `#001a33`. If the size changed, update `EMAIL_LOGO` in
+   `emails/_components/layout.tsx` and the logo's `width` in the Auth email templates. `pnpm test`
+   checks that the file's size and navy match, and that the Auth templates show the same logo.
