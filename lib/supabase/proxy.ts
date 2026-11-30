@@ -1,6 +1,7 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import type { CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { readSupabaseConfig, SESSION_COOKIE_OPTIONS } from "./config";
+import { createSessionAuth } from "./auth";
+import { readSupabaseConfig } from "./config";
 
 /**
  * Path prefixes that only signed-in members can open. Visitors are sent to sign in first. The
@@ -14,7 +15,9 @@ let warnedUnconfigured = false;
  * Runs on every request (see proxy.ts). It refreshes the member's session when the access token
  * has expired, passing the new cookies on to the page being rendered and back to the browser.
  * Server Components can't write cookies, so without this a refreshed session would be lost. It also
- * sends visitors who open a members-only path to the sign-in page.
+ * sends visitors who open a members-only path to the sign-in page. The refresh tells Supabase Auth
+ * the visitor's address (./auth.ts): a refused refresh signs the member out, so it mustn't share
+ * one rate limit with every other member.
  *
  * This is an early redirect, not the security check: pages and Server Functions check the session
  * again themselves (lib/auth/user.ts).
@@ -34,26 +37,23 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const cookieChanges: { name: string; value: string; options: CookieOptions }[] = [];
   const headerChanges: Record<string, string> = {};
 
-  const supabase = createServerClient(config.url, config.publishableKey, {
-    cookieOptions: SESSION_COOKIE_OPTIONS,
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet, headers) {
-        // Pages rendered for this request read the request's cookies, so update those too.
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
-        cookieChanges.push(...cookiesToSet);
-        Object.assign(headerChanges, headers);
-      },
+  const auth = createSessionAuth(config, {
+    getAll() {
+      return request.cookies.getAll();
+    },
+    setAll(cookiesToSet, headers) {
+      // Pages rendered for this request read the request's cookies, so update those too.
+      for (const { name, value } of cookiesToSet) {
+        request.cookies.set(name, value);
+      }
+      cookieChanges.push(...cookiesToSet);
+      Object.assign(headerChanges, headers);
     },
   });
 
   // Checks the session and refreshes it if it has expired. Keep this the first call on the client:
   // anything that ran before it would see the stale session.
-  const { data } = await supabase.auth.getClaims();
+  const { data } = await auth.getClaims();
   const signedIn = Boolean(data?.claims);
 
   const { pathname, search } = request.nextUrl;

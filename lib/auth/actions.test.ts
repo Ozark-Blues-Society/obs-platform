@@ -5,7 +5,9 @@ import { PASSWORD_MESSAGES } from "./password-state";
 import { SIGN_IN_LINK_MIN_MS } from "./sign-in-state";
 
 // A stand-in for Supabase: signInWithOtp() answers with `otpError`, getClaims() finds a session
-// when `signedIn`, and updateUser() and verifyOtp() are mocks.
+// when `signedIn`, and updateUser() and verifyOtp() are mocks. The sign-in calls exist only on
+// createAuth()'s client, the one that tells Auth the visitor's address (lib/supabase/auth.ts); the
+// data client only says who is signed in (lib/auth/user.ts).
 const supabase = vi.hoisted(() => ({
   otpError: null as { code: string; message: string } | null,
   signedIn: true,
@@ -16,10 +18,6 @@ const supabase = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
-      signInWithOtp: async () => ({
-        data: { user: null, session: null },
-        error: supabase.otpError,
-      }),
       getClaims: async () =>
         supabase.signedIn
           ? {
@@ -27,9 +25,15 @@ vi.mock("@/lib/supabase/server", () => ({
               error: null,
             }
           : { data: null, error: null },
-      updateUser: supabase.updateUser,
-      verifyOtp: supabase.verifyOtp,
     },
+  }),
+  createAuth: async () => ({
+    signInWithOtp: async () => ({
+      data: { user: null, session: null },
+      error: supabase.otpError,
+    }),
+    updateUser: supabase.updateUser,
+    verifyOtp: supabase.verifyOtp,
   }),
 }));
 
