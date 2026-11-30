@@ -11,6 +11,8 @@ import {
   EVENT_TIME_ZONE,
 } from "@/scripts/fixtures/events.mts";
 import { LEVELS as FIXTURE_LEVELS } from "@/scripts/fixtures/members.mts";
+import { gigDrafts } from "@/lib/gigs/gig-documents";
+import type { GigDetails } from "@/lib/gigs/gig-state";
 import { ticketingCampaign } from "@/lib/zeffy/fixtures";
 import { createTestWorkspace, stubClient, type Fetch } from "@/sanity/test-workspace";
 import { documentTypes, schemaTypes } from ".";
@@ -336,6 +338,53 @@ describe("Studio validation", () => {
     expect(found.every((error) => error.endsWith(": Required"))).toBe(true);
     const fields = new Set(found.map((error) => error.split(/[.:]/)[0]));
     expect([...fields].sort()).toEqual([...required].sort());
+  });
+
+  it("accepts the drafts a member's gig becomes (decision 0003), so an editor can publish them as they are", async () => {
+    const gig: GigDetails = {
+      title: "The Mavis Crane Band",
+      date: "2026-12-04",
+      start: "2026-12-05T02:00:00.000Z",
+      venue: { kind: "listed", id: "fixture-venue-old-mill" },
+      price: "$10 at the door",
+      description: "Hill-country grooves and slide guitar.\n\nDoors at 7.",
+      photoAlt: "The band on stage under warm lights",
+    };
+    const drafts = (venue: GigDetails["venue"]) =>
+      gigDrafts({
+        gig: { ...gig, venue },
+        submitter: { profileId: "00000000-0000-4000-8100-000000000019", name: "Marcus Lane" },
+        ids: { event: "gig-event-test", venue: "gig-venue-test" },
+        photo: { assetId: "image-abc123-1600x900-jpg", alt: "The band on stage under warm lights" },
+      });
+
+    expect(await errors(drafts(gig.venue).event)).toEqual([]);
+    const atNewVenue = drafts({
+      kind: "new",
+      name: "The Blue Room",
+      address: "12 Main Street\nEureka Springs",
+      mapUrl: "https://maps.example.com/blue-room",
+    });
+    expect(await errors(atNewVenue.event)).toEqual([]);
+    expect(await errors(atNewVenue.venue!)).toEqual([]);
+  });
+
+  it("keeps a gig's submission fields read-only, and hidden on other events", () => {
+    type Field = {
+      name: string;
+      type: { readOnly?: unknown; hidden?: (context: { value: unknown }) => boolean };
+    };
+    const fields = (schema.get("event") as { fields: Field[] }).fields;
+    const set = {
+      submittedBy: { profileId: "x", name: "Marcus Lane" },
+      submissionStatus: "pending",
+    };
+    for (const [name, value] of Object.entries(set)) {
+      const field = fields.find((each) => each.name === name)?.type;
+      expect(field?.readOnly, name).toBe(true);
+      expect(field?.hidden?.({ value: undefined }), name).toBe(true);
+      expect(field?.hidden?.({ value }), name).toBe(false);
+    }
   });
 
   it("rejects a web address another document of the same type uses", async () => {

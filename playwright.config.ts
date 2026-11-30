@@ -11,12 +11,16 @@ const isCI = !!process.env.CI;
 // Sanity itself: CI has no Sanity project, and tests must never touch a real one. The app finds the
 // stand-in through these variables, which override any in .env.local. CI's build step sets the same
 // values (.github/workflows/ci.yml), because Next.js reads NEXT_PUBLIC_SANITY_PROJECT_ID when it
-// builds. The token is a made-up one the stand-in checks, to act like a private dataset.
+// builds. The tokens are made-up ones the stand-in checks, to act like a private dataset: the
+// read token reads, and the write token, which member gig submissions write drafts with (decision
+// 0003), writes too. The write token is server-only, read at request time, so CI's build doesn't
+// need it.
 const STAND_IN_PORT = Number(process.env.SANITY_STAND_IN_PORT ?? PORT + 400);
 const SANITY_STAND_IN_ENV = {
   NEXT_PUBLIC_SANITY_PROJECT_ID: "e2estandin",
   SANITY_API_HOST_STAND_IN: `http://127.0.0.1:${STAND_IN_PORT}`,
   SANITY_API_READ_TOKEN: "e2e-stand-in-token",
+  SANITY_API_WRITE_TOKEN: "e2e-stand-in-write-token",
 };
 
 // MailerLite is a local stand-in too (e2e/support/mailerlite-stand-in.mts), never MailerLite: tests

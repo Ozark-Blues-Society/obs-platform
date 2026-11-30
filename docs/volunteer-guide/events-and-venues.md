@@ -1,6 +1,7 @@
 # Events and venues
 
-Add an event once and it shows on the calendar, on its own event page and on the home page.
+Add an event once and it shows on the calendar, on its own event page and on the home page. Band,
+Business and Sponsor members can send their gigs too: see [Gigs members send](#gigs-members-send).
 
 ## Adding an event
 
@@ -120,6 +121,34 @@ Open **Venues** to fix a typo or add a map link; every event at that venue picks
 
 Everything on a venue is public, so never put booking contacts there. They go in the venue's
 directory entry, which only members see.
+
+## Gigs members send
+
+Band, Business and Sponsor members can send their own gigs from My Account (**Submit a gig**).
+Nothing they send goes on the website by itself: each gig arrives in **Events** as a draft, for an
+editor to check and publish.
+
+A member's gig is an ordinary event draft with two extra fields at the top, which the website
+fills in and you can't change:
+
+- **Submitted by**: the member's name, as their profile had it, and their account on the website.
+- **Submission status**: **Waiting for an editor** until the gig has been reviewed.
+
+The member gave the title, the date and start time, the venue, the price, a description and, if
+they wanted, a photo with a description of it for people who can't see it. The website filled in
+the rest, so the draft is ready to publish: category **Concert**, **Does not repeat**, open to
+**Everyone**, and a web address made from the title and the date. Check it as you would an event
+of your own, change anything that needs it (another category, a members' price, a better photo
+crop), then publish it.
+
+If the member's venue wasn't on the list, they typed in its name, address and, perhaps, a map
+link, and the website made the venue as a draft too. Open it from the event's **Venue** field,
+check it, and publish it first: the Studio publishes the event only once its venue is published.
+If the venue is in the Studio already under another name, pick that one in the event's **Venue**
+field instead, and delete the new venue's draft.
+
+Still to come: a list of the gigs waiting for review, an email to editors when one arrives, and a
+way to turn a gig down that tells the member.
 
 ## The venue directory
 

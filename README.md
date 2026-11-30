@@ -78,6 +78,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | `NEXT_PUBLIC_SANITY_PROJECT_ID`        | Public      | The Sanity project (a placeholder until there is one) |
 | `NEXT_PUBLIC_SANITY_DATASET`           | Public      | The Sanity dataset: `development` unless set          |
 | `SANITY_API_READ_TOKEN`                | Secret      | Reads the private datasets (decision 0001)            |
+| `SANITY_API_WRITE_TOKEN`               | Secret      | Saves members' gigs as drafts (decision 0003)         |
 | `SANITY_API_HOST_STAND_IN`             | Server-only | End-to-end tests only: the stand-in for Sanity's API  |
 | `SITE_URL`                             | Server-only | The site's own address, for links in emails           |
 | `EMAIL_FROM`                           | Server-only | The address every email is sent from (decision 0005)  |
@@ -461,6 +462,7 @@ With a project, set these in `.env.local`:
 | `NEXT_PUBLIC_SANITY_PROJECT_ID` | The project's ID, from [sanity.io/manage](https://www.sanity.io/manage) |
 | `NEXT_PUBLIC_SANITY_DATASET`    | `development` (the default)                                             |
 | `SANITY_API_READ_TOKEN`         | A token with the Viewer role (Manage → API → Tokens). It's a secret.    |
+| `SANITY_API_WRITE_TOKEN`        | Optional: a token with the Editor role, for member gig submissions      |
 
 Then, in Manage → API → CORS origins, add `http://localhost:3000` with "Allow credentials" ticked,
 so the Studio can sign in from there. Every address that serves the site needs that entry.
@@ -477,10 +479,11 @@ only, so open the Studio on port 3000.
 `pnpm fixtures:sanity` loads the Sanity fixtures from `scripts/fixtures/events.mts` (the venues
 and their directory entries, the events), the Sponsor tier and Site settings into the
 `development` dataset of the project in `.env.local` (`scripts/fixtures/sanity-fixtures.mts`). It
-refuses any other dataset. It needs a token with the Editor role in `SANITY_API_WRITE_TOKEN`, which
-nothing else reads, so pass it to the one command instead of keeping it in `.env.local`. On the
-factory server, the development project's Editor token is `SANITY_EDITOR_TOKEN` in the secrets
-file:
+refuses any other dataset. It needs a token with the Editor role in `SANITY_API_WRITE_TOKEN`. Pass
+it to the one command instead of keeping it in `.env.local`, where it would also turn on member gig
+submissions, which write members' gigs into the dataset (see
+[Member gig submissions](#member-gig-submissions)). On the factory server, the development
+project's Editor token is `SANITY_EDITOR_TOKEN` in the secrets file:
 
 ```sh
 SANITY_API_WRITE_TOKEN=$(awk -F= '$1 == "SANITY_EDITOR_TOKEN" { print substr($0, index($0, "=") + 1) }' ~/factory/secrets/.env) pnpm fixtures:sanity
@@ -746,6 +749,9 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   saves them as the member, so row level security and the column privileges apply: members never
   change their level, status or `expires_at` (`supabase/tests/profiles_test.sql`). A new name goes
   to MailerLite after the answer is sent (see [MailerLite member groups](#mailerlite-member-groups)).
+- **Post your gigs:** for Band, Business and Sponsor members whose membership is active, a link to
+  submit a gig (see [Member gig submissions](#member-gig-submissions)). Nobody else sees it, and it
+  stays off until the website can write to Sanity.
 - **Newsletter and announcements:** the two email switches, Monthly newsletter and Event
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
@@ -754,6 +760,51 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   listings, where they renew and remove them (see [My listings](#my-listings)). It has its own
   loading boundary, so the rest of the page doesn't wait for the listings or fail with them.
 - Links to set a password and to post a classifieds listing, and Sign out.
+
+## Member gig submissions
+
+Band, Business and Sponsor members send their gigs to the events calendar from My Account
+(decision 0003, backlog N-1): the form at `/account/gigs/new`
+(`app/(site)/account/gigs/new/`). A gig never goes on the site by itself. It becomes a Sanity
+draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name) and
+`submissionStatus: "pending"`, which an editor reviews and publishes in the Studio
+([`docs/volunteer-guide/events-and-venues.md`](docs/volunteer-guide/events-and-venues.md)).
+
+- **Who:** an active membership at the Band, Business or Sponsor level (`GIG_SUBMITTERS` in
+  `lib/members/access.ts`). My Account shows the link only to them, the page shows everyone else
+  why there's no form, and the Server Function, `submitGig` in `lib/gigs/gig-actions.ts`, checks
+  the session and the membership again before anything else. The member is whoever is signed in:
+  nothing in the form names them.
+- **Fields:** title, date and start time (Central Time, in the future, within two years), the
+  venue (one from the list, or Somewhere else with a name, an address and an optional https map
+  link), an optional price, the description, and an optional photo with its description (the alt
+  text, needed with a photo). `checkGig()` in `lib/gigs/gig-state.ts` checks them in the form
+  first, and again on the server. The photo must be a JPEG, PNG or WebP of up to 4 MB; the server
+  goes by its first bytes, not the type the browser names. The photo travels with the form, so
+  `next.config.ts` lets Server Functions take up to 4.5 MB (Netlify takes about 4.5 MB of image in
+  a request, 6 MB less its Base64).
+- **The drafts:** `gigDrafts()` in `lib/gigs/gig-documents.ts` builds them: category Concert, no
+  repeats, open to everyone, a web address from the title and date, the description as rich text.
+  A listed venue must still be published when the gig is sent. A new venue becomes a draft venue
+  too, and the event points at it as the Studio does for a venue created from an event: a weak
+  reference with `_strengthenOnPublish`, which Sanity makes a normal one when the event is
+  published (the Studio publishes the event only once the venue is). Venue and event go in one
+  transaction, each created, never replaced.
+- **The write token** is `SANITY_API_WRITE_TOKEN`, server-only (an Editor token: a Viewer token
+  can't write). Only `sanity/content/gig-submissions.ts` uses it, a server-only module. Without it,
+  or without a Sanity project, the form and its link stay off. The photo is uploaded under a plain
+  file name (`gig-photo.<ext>`), not the one on the member's device. Like every Sanity image, an
+  uploaded photo can be opened by anyone with its address, even before the gig is published.
+- **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing
+  Individual members, members whose membership ended and people who never paid, with nothing
+  written), `sanity/content/gig-submissions.test.ts`, the form's tests, and
+  `sanity/schemas/schemas.test.ts`, which runs the Studio's own validation on the drafts.
+  `e2e/gig-submission.spec.ts` sends gigs through the e2e stand-in for Sanity, which takes writes
+  with its made-up write token: the drafts stay unpublished, an Individual member's and a
+  non-member's copy of a Band member's request is refused, and the write token never reaches the
+  browser.
+- Still to come: the editors' list of gigs waiting and their email (N-2), and the member's list of
+  their gigs with limits (N-3).
 
 ## Classifieds listings
 
@@ -1574,7 +1625,9 @@ emails come here.
   over the documents in `e2e/fixtures/sanity-content.mts`. It acts like a private dataset (no
   token, no content). Playwright starts it on `E2E_PORT` + 400 and gives the app
   `SANITY_API_HOST_STAND_IN` (loopback addresses only, see `lib/env/schema.ts`), a made-up project ID
-  and a made-up token. Next.js reads the project ID when it builds, so for `CI=1` build with the
+  and made-up tokens. It takes writes with the write token only (mutations and image uploads, as
+  member gig submissions make them), keeps them in memory, and queries see them;
+  `queryStandIn()` and `deleteFromStandIn()` in `e2e/support/sanity.ts` read and remove them. Next.js reads the project ID when it builds, so for `CI=1` build with the
   same values: `NEXT_PUBLIC_SANITY_PROJECT_ID=e2estandin SANITY_API_HOST_STAND_IN=http://127.0.0.1:3400 SANITY_API_READ_TOKEN=e2e-stand-in-token pnpm build`
   (CI does). A dev server you started yourself doesn't have them: stop it and let Playwright start
   one. Add documents there for your own tests, kept out of menus so the layout tests still see the

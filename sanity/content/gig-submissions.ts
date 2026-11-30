@@ -1,0 +1,106 @@
+// Member gig submissions in Sanity (decision 0003, backlog N-1): the venues a member can pick, and
+// saving a gig as drafts for an editor to review. It writes with SANITY_API_WRITE_TOKEN, a
+// server-only secret: this module never runs in the browser (server-only), and the token is never
+// handed to anything that does. Members never publish: everything written here is a draft.
+//
+// Venues are public (sanity/schemas/documents/venue.ts), so the list needs no gate. Reads ask for
+// published documents only, twice over (the perspective, and IDs without a dot), so a venue another
+// member sent, still a draft, is never offered. They skip the CDN, so a venue an editor just
+// removed isn't offered or accepted.
+import "server-only";
+import { createClient, type SanityClient } from "next-sanity";
+import type { GigEventDraft, GigVenueDraft } from "@/lib/gigs/gig-documents";
+import { photoExtension, type PhotoType, type VenueChoice } from "@/lib/gigs/gig-state";
+import { serverEnv } from "@/lib/env/server";
+import { apiVersion, dataset, isConfigured, projectId } from "../env";
+
+const env = serverEnv("SANITY_API_WRITE_TOKEN", "SANITY_API_HOST_STAND_IN");
+
+const writeToken = env.SANITY_API_WRITE_TOKEN;
+
+// End-to-end tests only: the local stand-in for Sanity's API (see sanity/live.ts). lib/env accepts
+// only a loopback address, so a mistake can't send the token anywhere else.
+const standInHost = env.SANITY_API_HOST_STAND_IN;
+
+/**
+ * Whether members can submit gigs: the Society's Sanity project exists and the website has a
+ * token to write drafts with. Until then the form and its link on My Account stay off.
+ */
+export const gigSubmissionsOpen = isConfigured && writeToken !== undefined;
+
+let writer: SanityClient | undefined;
+
+function writeClient(): SanityClient {
+  if (!writeToken) throw new Error("SANITY_API_WRITE_TOKEN isn't set: gig submissions are off.");
+  writer ??= createClient({
+    projectId,
+    dataset,
+    apiVersion,
+    useCdn: false,
+    perspective: "published",
+    token: writeToken,
+    ...(standInHost ? { apiHost: standInHost, useProjectHostname: false } : {}),
+  });
+  return writer;
+}
+
+/**
+ * Every published venue with a name, by name. `path("*")` matches IDs without a dot: published
+ * documents, not drafts. No server code, so tests run it with groq-js.
+ */
+export const VENUE_CHOICES_QUERY = `*[_type == "venue" && _id in path("*") && defined(name)] | order(lower(name) asc) { _id, name }`;
+
+/** The published venue $id, if there is one. */
+export const VENUE_BY_ID_QUERY = `*[_type == "venue" && _id == $id && _id in path("*") && defined(name)][0]{ _id, name }`;
+
+function venueChoice(value: unknown): VenueChoice | null {
+  const row = (value ?? {}) as { _id?: unknown; name?: unknown };
+  const name = typeof row.name === "string" ? row.name.trim() : "";
+  return typeof row._id === "string" && name ? { id: row._id, name } : null;
+}
+
+/** The venues a member can pick for a gig. Throws if Sanity can't be reached. */
+export async function listVenueChoices(): Promise<VenueChoice[]> {
+  const rows = await writeClient().fetch<unknown>(VENUE_CHOICES_QUERY);
+  return (Array.isArray(rows) ? rows : []).flatMap((row: unknown) => {
+    const choice = venueChoice(row);
+    return choice ? [choice] : [];
+  });
+}
+
+/** The published venue with this ID, or null. Throws if Sanity can't be reached. */
+export async function findVenue(id: string): Promise<VenueChoice | null> {
+  return venueChoice(await writeClient().fetch<unknown>(VENUE_BY_ID_QUERY, { id }));
+}
+
+/**
+ * Uploads a gig's photo to Sanity, under a plain file name rather than the one on the member's
+ * device, and returns the image asset's ID. Throws if Sanity refuses it.
+ */
+export async function uploadGigPhoto(bytes: Uint8Array, type: PhotoType): Promise<string> {
+  const asset = await writeClient().assets.upload("image", Buffer.from(bytes), {
+    filename: `gig-photo.${photoExtension(type)}`,
+    contentType: type,
+  });
+  return asset._id;
+}
+
+/**
+ * Saves a gig's drafts in one transaction, so a new venue is never left without its event. Each is
+ * created, never replaced: an ID that exists already makes the whole transaction fail.
+ */
+export async function saveGigDrafts({
+  event,
+  venue,
+}: {
+  event: GigEventDraft;
+  venue: GigVenueDraft | null;
+}): Promise<void> {
+  if (!event._id.startsWith("drafts.") || (venue && !venue._id.startsWith("drafts."))) {
+    throw new Error("A member's gig is saved as drafts only.");
+  }
+  const transaction = writeClient().transaction();
+  if (venue) transaction.create(venue);
+  transaction.create(event);
+  await transaction.commit();
+}
