@@ -48,7 +48,6 @@ it("finds the templates", () => {
       "listing-rejected.tsx",
       "membership-lapsed.tsx",
       "monthly-newsletter.tsx",
-      "receipt.tsx",
       "renewal-last-reminder.tsx",
       "renewal-reminder.tsx",
       "welcome.tsx",
