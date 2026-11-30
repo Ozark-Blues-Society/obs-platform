@@ -89,6 +89,13 @@ export interface PaymentStore {
   flag(payment: FlagPayment): Promise<"flagged" | "already_flagged" | "already_applied">;
   /** Flags a recorded payment as deleted in Zeffy; false when the site never recorded it. */
   flagDeleted(zeffyPaymentId: string): Promise<boolean>;
+  /**
+   * Takes the payment's welcome email for this run, as of `at`: false when it isn't due, or when
+   * another run took it less than `leaseSeconds` ago and may still be sending it.
+   */
+  claimWelcome(paymentId: string, at: Date, leaseSeconds: number): Promise<boolean>;
+  /** Gives back the welcome email this run took at `claimedAt`, unsent, for the next try. */
+  releaseWelcome(paymentId: string, claimedAt: Date): Promise<void>;
   /** Records that the payment's welcome email went out. */
   welcomeSent(paymentId: string, at: Date): Promise<void>;
 }
@@ -136,6 +143,9 @@ export type PaymentResult =
 
 /** How many times a payment is worked out again when the member's expiry keeps changing. */
 const MAX_TRIES = 4;
+
+/** How long a run that took a welcome email keeps it before another run may send it instead. */
+export const WELCOME_LEASE_SECONDS = 120;
 
 const nameOrNull = (name: string | null) => {
   const trimmed = name?.trim() ?? "";
@@ -224,15 +234,32 @@ export async function recordMembershipPayment(
 
     options.onChange?.(member.id);
     let welcomeSent = false;
-    if (result.welcomeDue && result.paymentId !== null && result.expiresAt !== null) {
-      await deps.sendWelcome({
-        zeffyPaymentId: payment.id,
-        email: decision.email,
-        firstName: nameOrNull(payment.buyer.first_name),
-        level,
-        expiresAt: result.expiresAt,
-        autoRenew: autoRenews(payment),
-      });
+    // Two runs can reach this point for one payment at once (Zeffy sends payment.created and
+    // payment.completed together, and payment.updated soon after), and both see the email due.
+    // Only the run that takes it sends it: each email makes a new sign-in link, which ends the
+    // link in the email before it, and Resend refuses a second email under the same idempotency
+    // key.
+    const claimedAt = new Date(clock());
+    if (
+      result.welcomeDue &&
+      result.paymentId !== null &&
+      result.expiresAt !== null &&
+      (await store.claimWelcome(result.paymentId, claimedAt, WELCOME_LEASE_SECONDS))
+    ) {
+      try {
+        await deps.sendWelcome({
+          zeffyPaymentId: payment.id,
+          email: decision.email,
+          firstName: nameOrNull(payment.buyer.first_name),
+          level,
+          expiresAt: result.expiresAt,
+          autoRenew: autoRenews(payment),
+        });
+      } catch (error) {
+        // The next try sends it; if this fails too, the claim runs out by itself.
+        await store.releaseWelcome(result.paymentId, claimedAt).catch(() => undefined);
+        throw error;
+      }
       await store.welcomeSent(result.paymentId, new Date(clock()));
       welcomeSent = true;
     }

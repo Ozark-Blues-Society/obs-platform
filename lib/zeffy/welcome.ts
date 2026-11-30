@@ -22,7 +22,9 @@ export interface WelcomeOptions {
 /**
  * Sends the welcome email. Without benefits or a sign-in link (Sanity or Supabase Auth didn't
  * answer), it still goes, without the list, and with a button that opens My Account instead.
- * Resend delivers a repeat with the same idempotency key, within 24 hours, only once.
+ * Each one carries a new sign-in link, which ends the link in the one before, so Resend refuses a
+ * second one under the same idempotency key within 24 hours (HTTP 409, a different payload): only
+ * the run that takes the email (PaymentStore.claimWelcome) sends it.
  */
 export function createWelcomeSender(options: WelcomeOptions): SendWelcome {
   return async (welcome) => {
