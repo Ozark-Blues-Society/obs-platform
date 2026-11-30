@@ -49,6 +49,8 @@ type Member = {
   expiresAt: string | null;
   joinedAt: string | null;
   autoRenew?: boolean;
+  /** Addresses they signed in with before (email_address_changes). */
+  formerEmails?: string[];
 };
 type Recorded = {
   id: string;
@@ -94,6 +96,18 @@ class FakeStore implements PaymentStore {
     return this.members
       .filter((member) => member.email.toLowerCase() === email.toLowerCase())
       .map(({ id, expiresAt }) => ({ id, expiresAt }));
+  }
+  /** Like members_with_former_email: signed in with it before, and don't now. */
+  async membersWithFormerEmail(email: string) {
+    this.calls.push("membersWithFormerEmail");
+    const address = email.trim().toLowerCase();
+    return this.members
+      .filter(
+        (member) =>
+          (member.formerEmails ?? []).some((former) => former.toLowerCase() === address) &&
+          member.email.toLowerCase() !== address,
+      )
+      .map(({ id, expiresAt, email: current }) => ({ id, expiresAt, email: current }));
   }
   async createMember(email: string) {
     this.calls.push("createMember");
@@ -520,6 +534,163 @@ describe("recordMembershipPayment", () => {
       outcome: "already_flagged",
       reason: "unmatched",
       profileId: null,
+    });
+  });
+
+  describe("a buyer address a member signed in with before", () => {
+    const PAT_ID = "00000000-0000-4000-8100-000000000003";
+    const STAFF_ID = "00000000-0000-4000-8100-000000000004";
+    /** A member who signed in with Jesse's checkout address, then changed it. */
+    const pat = (changes: Partial<Member> = {}): Member => ({
+      id: PAT_ID,
+      email: "pat.new@example.com",
+      formerEmails: ["Jesse.Carter@Example.com"],
+      expiresAt: "2026-12-14T16:00:00+00:00",
+      joinedAt: "2025-12-14T16:00:00+00:00",
+      ...changes,
+    });
+    /** A renewal with no subscription: a year on from the member's expiry. */
+    const renewal = { ...jesse, recurring: null };
+
+    it("makes no account for it: the payment goes to the review list, naming that member", async () => {
+      const { store, sent, deps } = setup();
+      store.members.push(pat());
+      const onCreated = vi.fn();
+
+      expect(await recordMembershipPayment(jesse, deps, { onCreated })).toEqual({
+        outcome: "flagged",
+        reason: "unmatched",
+        profileId: PAT_ID,
+      });
+      expect(store.flagged).toEqual([
+        expect.objectContaining({ reason: "unmatched", profileId: PAT_ID, level: "individual" }),
+      ]);
+      expect(store.calls).not.toContain("createMember");
+      expect(store.calls).not.toContain("apply");
+      expect(store.members).toHaveLength(1);
+      expect(sent).toEqual([]);
+      expect(onCreated).not.toHaveBeenCalled();
+      // Every later try (payment.updated, the reconciliation) finds it on the list.
+      expect(await recordMembershipPayment(jesse, deps)).toEqual({
+        outcome: "already_flagged",
+        reason: "unmatched",
+        profileId: PAT_ID,
+      });
+      expect(store.calls).not.toContain("createMember");
+    });
+
+    it("names nobody when more than one member signed in with it before", async () => {
+      const { store, deps } = setup();
+      store.members.push(pat(), {
+        id: "00000000-0000-4000-8100-000000000005",
+        email: "quinn.new@example.com",
+        formerEmails: ["jesse.carter@example.com"],
+        expiresAt: null,
+        joinedAt: null,
+      });
+      expect(await recordMembershipPayment(jesse, deps)).toEqual({
+        outcome: "flagged",
+        reason: "unmatched",
+        profileId: null,
+      });
+      expect(store.calls).not.toContain("createMember");
+    });
+
+    it("applies the payment to whoever signs in with the address now, as before", async () => {
+      const { store, deps } = setup();
+      store.members.push(pat(), {
+        id: JESSE_ID,
+        email: "jesse.carter@example.com",
+        expiresAt: null,
+        joinedAt: "2025-12-14T16:00:00+00:00",
+      });
+      expect(
+        await recordMembershipPayment(renewal, deps, { formerAddressOf: PAT_ID }),
+      ).toMatchObject({ outcome: "applied", profileId: JESSE_ID, created: false });
+      expect(store.calls).not.toContain("membersWithFormerEmail");
+    });
+
+    it("leaves a payment it applied before alone when Zeffy sends it again after the change", async () => {
+      // The member paid with the address, then changed it; payment.updated, or the reconciliation
+      // on the next nights, reads the payment again.
+      const { store, sent, deps } = setup();
+      await recordMembershipPayment(jesse, deps);
+      const [member] = store.members;
+      member.formerEmails = [member.email];
+      member.email = "pat.new@example.com";
+      sent.length = 0;
+
+      expect(await recordMembershipPayment(jesse, deps, { current: true })).toEqual({
+        outcome: "ignored",
+        why: "applied before",
+      });
+      expect(store.members).toHaveLength(1);
+      expect(store.created).toHaveLength(1);
+      expect(sent).toEqual([]);
+      // It still decides the member's auto-renew, by the payment's own row.
+      expect(store.followed).toHaveLength(1);
+    });
+
+    it("applies it to that member once a staff member has checked it's theirs", async () => {
+      const { store, sent, deps } = setup();
+      store.members.push(pat());
+      await recordMembershipPayment(renewal, deps);
+      const changed: string[] = [];
+
+      const result = await recordMembershipPayment(renewal, deps, {
+        reviewedBy: STAFF_ID,
+        formerAddressOf: PAT_ID,
+        onChange: (id) => changed.push(id),
+      });
+
+      expect(result).toEqual({
+        outcome: "applied",
+        profileId: PAT_ID,
+        expiresAt: "2027-12-14T16:00:00.000Z",
+        created: false,
+        welcomeSent: false,
+      });
+      expect(store.applied).toEqual([
+        expect.objectContaining({
+          profileId: PAT_ID,
+          expiresAtWas: "2026-12-14T16:00:00+00:00",
+          periodEnd: new Date("2027-12-14T16:00:00Z"),
+          level: "individual",
+          reviewedBy: STAFF_ID,
+        }),
+      ]);
+      expect(store.calls).not.toContain("createMember");
+      expect(changed).toEqual([PAT_ID]);
+      expect(sent).toEqual([]);
+    });
+
+    it("sends a first membership's welcome email to the address the member signs in with now", async () => {
+      const { store, sent, deps } = setup();
+      store.members.push(pat({ expiresAt: null, joinedAt: null }));
+
+      expect(await recordMembershipPayment(jesse, deps, { formerAddressOf: PAT_ID })).toMatchObject(
+        { outcome: "applied", profileId: PAT_ID, welcomeSent: true },
+      );
+      expect(sent.map(({ email }) => email)).toEqual(["pat.new@example.com"]);
+    });
+
+    it("goes by the rules when the member named didn't sign in with the address before", async () => {
+      const { store, deps } = setup();
+      store.members.push(pat());
+      expect(await recordMembershipPayment(jesse, deps, { formerAddressOf: JESSE_ID })).toEqual({
+        outcome: "flagged",
+        reason: "unmatched",
+        profileId: PAT_ID,
+      });
+      // With nobody who did, an account is made for the address, as for any new buyer.
+      store.members[0].formerEmails = [];
+      expect(
+        await recordMembershipPayment({ ...jesse, id: "another-payment" }, deps, {
+          formerAddressOf: PAT_ID,
+        }),
+      ).toMatchObject({ outcome: "applied", created: true });
+      expect(store.created).toEqual(["jesse.carter@example.com"]);
+      expect(store.applied.map(({ profileId }) => profileId)).not.toContain(PAT_ID);
     });
   });
 

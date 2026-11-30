@@ -8,6 +8,7 @@ import {
   AddressRefusedError,
   type ApplyResult,
   type FollowedRenewal,
+  type FormerMemberRecord,
   type MemberRecord,
   type PaymentStore,
   type StoredEvent,
@@ -51,6 +52,20 @@ export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
         if (typeof row.id !== "string") throw new Error("members_with_email returned no id");
         return { id: row.id, expiresAt: stringOrNull(row.expires_at) };
       });
+    },
+
+    async membersWithFormerEmail(email) {
+      // supabase/migrations/20261130184500_members_with_former_email.sql.
+      const { data, error } = await supabase.rpc("members_with_former_email", { p_email: email });
+      if (error) throw failure("members_with_former_email", error);
+      return ((data ?? []) as { id: unknown; expires_at: unknown; email: unknown }[]).map(
+        (row): FormerMemberRecord => {
+          if (typeof row.id !== "string" || typeof row.email !== "string") {
+            throw new Error("members_with_former_email returned no id or email");
+          }
+          return { id: row.id, expiresAt: stringOrNull(row.expires_at), email: row.email };
+        },
+      );
     },
 
     async createMember(email) {
