@@ -9,6 +9,7 @@ import {
   linkHref,
   pageTemplate,
   parsePageBlocks,
+  richTextBody,
   type PageBlock,
 } from "./blocks";
 
@@ -316,6 +317,27 @@ describe("linkHref", () => {
     ]) {
       expect(linkHref(link), JSON.stringify(link)).toBeNull();
     }
+  });
+});
+
+describe("richTextBody", () => {
+  it("keeps the text, photos and videos, and drops anything that isn't an object", () => {
+    const paragraph = {
+      _type: "block",
+      _key: "p",
+      style: "normal",
+      markDefs: [],
+      children: [{ _type: "span", _key: "s", text: "Doors at 7.", marks: [] }],
+    };
+    const photo = { ...PHOTO, _key: "i" };
+    const video = { _type: "videoBlock", _key: "v", url: "https://youtu.be/dQw4w9WgXcQ" };
+    expect(richTextBody([paragraph, null, "Doors at 7.", ["p"], 7, photo, video])).toEqual([
+      paragraph,
+      photo,
+      video,
+    ]);
+    expect(richTextBody(undefined)).toEqual([]);
+    expect(richTextBody(paragraph)).toEqual([]);
   });
 });
 

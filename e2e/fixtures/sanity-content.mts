@@ -175,7 +175,7 @@ export const SPONSORS_PAGE = {
 const dateFromNow = (days: number) => daysFromNow(days).slice(0, 10);
 
 /** A photo in the Studio: an asset id names its file. Tests refuse requests to Sanity's CDN. */
-function photo(name: string, alt: string) {
+export function photo(name: string, alt: string) {
   return {
     _type: "image",
     asset: { _type: "reference", _ref: `image-${name}-1600x900-jpg` },

@@ -36,6 +36,12 @@ type CheckState =
  *
  * Everything it says is in one `role="status"` region that stays in the page, so screen readers
  * announce each change without moving focus, and the links around it stay where they were.
+ *
+ * The check runs once per visit. A refresh of the page (Sanity Live refreshes it when editors
+ * publish, and every 30 seconds after a "goaway") passes a new `atLoad`, which must neither start
+ * the minute again nor take back a confirmation. So it keeps the first `atLoad` it got, and it stops
+ * for good once it has confirmed or given up. Render it with `key={memberId}`, so that someone else
+ * signing in starts a new check.
  */
 export function MembershipCheck({
   memberId,
@@ -46,8 +52,11 @@ export function MembershipCheck({
   atLoad: MembershipStatus;
 }) {
   const [state, setState] = useState<CheckState>({ kind: "checking" });
+  const [atFirstLoad] = useState(atLoad);
+  const checking = state.kind === "checking";
 
   useEffect(() => {
+    if (!checking) return;
     let stopped = false;
     let next: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
@@ -64,7 +73,7 @@ export function MembershipCheck({
       clearBaseline(tabStorage());
       setState({ kind: "confirmed", membership });
     };
-    const before = readBaseline(tabStorage(), memberId, new Date()) ?? atLoad;
+    const before = readBaseline(tabStorage(), memberId, new Date()) ?? atFirstLoad;
 
     async function check() {
       try {
@@ -90,10 +99,10 @@ export function MembershipCheck({
     }
 
     // Recorded already, between the Join page and this one?
-    const already = recordedMembership(before, atLoad, new Date());
+    const already = recordedMembership(before, atFirstLoad, new Date());
     next = already ? setTimeout(() => confirm(already), 0) : setTimeout(check, POLL_INTERVAL_MS);
     return stop;
-  }, [memberId, atLoad]);
+  }, [memberId, atFirstLoad, checking]);
 
   return (
     <div role="status" className="mt-6">

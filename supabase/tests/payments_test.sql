@@ -1,5 +1,6 @@
 -- Membership payments and the Zeffy webhook's event store (backlog M-5, decision 0007):
--- supabase/migrations/20261129223846_zeffy_payments.sql. A member reads only their own payments;
+-- supabase/migrations/20261129223846_zeffy_payments.sql, with the payment's lock from
+-- 20261130013856_zeffy_payment_lock.sql (op-0vy.43). A member reads only their own payments;
 -- administrators and membership managers read all of them and close the open flags as themselves;
 -- the event store and the functions are for the service role only. Then what the functions do.
 --
@@ -10,7 +11,7 @@
 -- a column also gets the SELECT policy as a filter, which would hide an UPDATE policy that lets too
 -- many people in.
 begin;
-select plan(84);
+select plan(96);
 
 insert into auth.users (id, email)
 values
@@ -20,7 +21,8 @@ values
   ('00000000-0000-4000-89b0-000000000004', 'test.payments.admin@example.com'),
   ('00000000-0000-4000-89b0-000000000005', 'test.payments.moderator@example.com'),
   ('00000000-0000-4000-89b0-000000000006', 'test.payments.cleo@example.com'),
-  ('00000000-0000-4000-89b0-000000000007', 'test.payments.dee@example.com');
+  ('00000000-0000-4000-89b0-000000000007', 'test.payments.dee@example.com'),
+  ('00000000-0000-4000-89b0-000000000008', 'test.payments.eve@example.com');
 
 update public.profiles
 set first_name = 'Ada', last_name = 'Lovell', level = 'band', expires_at = '2027-03-14 15:00+00',
@@ -91,6 +93,19 @@ select column_privs_are(
 select column_privs_are(
   'public', 'payments', 'amount_cents', 'authenticated', array['SELECT'],
   'and no other column'
+);
+
+select set_eq(
+  $$
+    select column_name::text collate "default"
+    from information_schema.column_privileges
+    where table_schema = 'public'
+      and table_name = 'payments'
+      and grantee = 'authenticated'
+      and privilege_type = 'UPDATE'
+  $$,
+  array['reviewed_at', 'reviewed_by', 'review_outcome'],
+  'the three review columns are the only ones signed-in users may update'
 );
 
 select table_privs_are(
@@ -485,6 +500,23 @@ select results_eq(
   'a first payment is applied, starts a first membership and makes the welcome email due'
 );
 
+-- One run at a time for each payment: applying takes the payment's lock and holds it until the
+-- transaction ends (payments_race_test.sql shows the races it stops). Nothing before took this
+-- payment's lock.
+select ok(
+  exists (
+    select 1
+    from pg_locks
+    where locktype = 'advisory'
+      and pid = pg_backend_pid()
+      and granted
+      and objsubid = 1
+      and (classid::bigint << 32) | objid::bigint
+        = hashtextextended('public.payments test-pay-cleo-1', 0)
+  ),
+  'applying a payment takes the payment''s lock until the transaction ends'
+);
+
 select results_eq(
   $$
     select level::text, expires_at, status::text, auto_renew, joined_at, first_name, last_name
@@ -749,6 +781,21 @@ select results_eq(
   'a payment with an unmapped rate is recorded and flagged'
 );
 
+-- Flagging takes the payment's lock too (apply_zeffy_payment never got this payment).
+select ok(
+  exists (
+    select 1
+    from pg_locks
+    where locktype = 'advisory'
+      and pid = pg_backend_pid()
+      and granted
+      and objsubid = 1
+      and (classid::bigint << 32) | objid::bigint
+        = hashtextextended('public.payments test-pay-dee-flag', 0)
+  ),
+  'flagging a payment takes the payment''s lock until the transaction ends'
+);
+
 select results_eq(
   $$
     select profile_id::text, level, period_end, review_reason::text, reviewed_at
@@ -905,6 +952,108 @@ select results_eq(
   'and its flag is closed as reprocessed, by the administrator who did it'
 );
 
+-- A payment seen again leaves auto-renew to the member's latest payment (Cleo's), and never
+-- touches another member
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-pay-cleo-1', '00000000-0000-4000-89b0-000000000006', null, '2027-02-10 18:30+00',
+      'individual', false, 3000, 'usd', '2026-02-10 18:30+00', null, null, '{}'
+    )
+  $$,
+  array['already_applied'],
+  'an earlier payment seen again, its subscription stopped'
+);
+
+select is(
+  (select auto_renew from public.profiles where id = '00000000-0000-4000-89b0-000000000006'),
+  true,
+  'doesn''t change auto-renew: the latest payment decides it'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-pay-cleo-2', '00000000-0000-4000-89b0-000000000002', null, '2028-01-20 18:30+00',
+      'band', true, 5000, 'usd', '2027-01-20 18:30+00', null, null, '{}'
+    )
+  $$,
+  array['already_applied'],
+  'a payment seen again for a member other than the one it was applied to'
+);
+
+select results_eq(
+  $$
+    select expires_at, auto_renew
+    from public.profiles
+    where id = '00000000-0000-4000-89b0-000000000002'
+  $$,
+  $$ values (null::timestamptz, false) $$,
+  'changes nothing for that member'
+);
+
+-- Which flags applying a payment closes, and which payments count as the latest (Eve's)
+
+select results_eq(
+  $$
+    select outcome
+    from public.flag_zeffy_payment(
+      'test-pay-eve-2', 'unmapped_rate', '00000000-0000-4000-89b0-000000000008', null, 5000,
+      'usd', '2026-09-01 15:00+00', '{}'
+    )
+  $$,
+  array['flagged'],
+  'Eve''s payment on a rate that isn''t mapped, never applied'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.flag_zeffy_payment(
+      'test-pay-eve-1', 'refunded', '00000000-0000-4000-89b0-000000000008', null, 3000, 'usd',
+      '2026-08-01 15:00+00', '{"refund_status": "full"}'
+    )
+  $$,
+  array['flagged'],
+  'an earlier one of hers, found refunded before it was applied'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-pay-eve-1', '00000000-0000-4000-89b0-000000000008', null, '2027-08-01 15:00+00',
+      'individual', true, 3000, 'usd', '2026-08-01 15:00+00', null, null, '{}'
+    )
+  $$,
+  array['applied'],
+  'then applied from an older copy that says it succeeded'
+);
+
+select results_eq(
+  $$
+    select review_reason::text, reviewed_at
+    from public.payments
+    where zeffy_payment_id = 'test-pay-eve-1'
+  $$,
+  $$ values ('refunded', null::timestamptz) $$,
+  'keeps its refund flag open for a person: applying closes only an unmapped_rate or unmatched '
+    || 'flag'
+);
+
+select results_eq(
+  $$
+    select level::text, auto_renew
+    from public.profiles
+    where id = '00000000-0000-4000-89b0-000000000008'
+  $$,
+  $$ values ('individual', true) $$,
+  'and sets her level and auto-renew: a later payment that was never applied isn''t the latest'
+);
+
 -- claim_zeffy_events
 
 insert into public.zeffy_events (id, type, payload, received_at, processed_at, attempts, lease_until)
@@ -917,11 +1066,13 @@ values
     now() - interval '1 second');
 update public.zeffy_events set received_at = now() - interval '1 minute' where id = 'test-event-1';
 
+-- The check sorts what it gets back: an UPDATE returns its rows in the order it found them, which
+-- on a database that has seen many test runs isn't the order they were added in.
 select results_eq(
-  $$ select id, attempts from public.claim_zeffy_events(10, 60, 5) $$,
-  $$ values ('test-event-retry', 3), ('test-event-1', 1) $$,
-  'claim_zeffy_events takes the pending events, oldest first, skipping processed, held and '
-    || 'given-up ones, and counts the attempt'
+  $$ select id, attempts from public.claim_zeffy_events(10, 60, 5) order by id $$,
+  $$ values ('test-event-1', 1), ('test-event-retry', 3) $$,
+  'claim_zeffy_events takes the pending events, skipping processed, held and given-up ones, and '
+    || 'counts the attempt'
 );
 
 select is_empty(

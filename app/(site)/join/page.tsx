@@ -6,12 +6,15 @@ import { SignedInNote, SignInFirst } from "@/components/join/sign-in-first";
 import { PageHeader } from "@/components/layout/page-header";
 import { findMyMembership, type MyMembership } from "@/lib/account/my-account";
 import { benefitsByLevel } from "@/lib/join/benefits";
+import { formatDues, LEVEL_DUES } from "@/lib/members/levels";
 import { loadJoinPageSettings } from "@/sanity/content/join-page";
+
+/** What the cheapest level costs a year: "$30". */
+const LOWEST_DUES = formatDues(Math.min(...LEVEL_DUES.map((level) => level.pricePerYear)));
 
 export const metadata: Metadata = {
   title: "Membership · Ozark Blues Society",
-  description:
-    "Join the Ozark Blues Society or renew your membership: four levels from $30 a year, and what each one includes.",
+  description: `Join the Ozark Blues Society or renew your membership: four levels from ${LOWEST_DUES} a year, and what each one includes.`,
 };
 
 // Membership Benefits & Join (backlog M-4, decision 0007): the four levels with their prices
