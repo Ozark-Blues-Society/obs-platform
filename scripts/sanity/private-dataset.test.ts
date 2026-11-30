@@ -32,6 +32,32 @@ function fakeSanity(answers: {
   return { fetchFn, calls };
 }
 
+/** Documents every dataset holds under a sub-path (an ID with a dot), even one with no content. */
+const SANITY_OWN_DOCUMENTS = [
+  { _id: "_.groups.administrator", _type: "system.group" },
+  { _id: "_.retention", _type: "system.retention" },
+  { _id: "sanity-preview-url-secret.share-access", _type: "sanity.previewUrlShareAccess" },
+];
+
+/**
+ * Sanity's query API over a dataset in memory, evaluated with groq-js, with Sanity's access rules:
+ * the token reads every document; without it, a public dataset shows only the documents at the root
+ * path (IDs without a dot) and a private one shows nothing.
+ */
+function sanityOver(dataset: { _id: string }[], visibility: "public" | "private") {
+  return (async (input: URL | RequestInfo, init?: RequestInit) => {
+    const groq = new URL(String(input)).searchParams.get("query") ?? "";
+    const token = (init?.headers as Record<string, string> | undefined)?.authorization;
+    const readable = token
+      ? dataset
+      : visibility === "public"
+        ? dataset.filter((doc) => !doc._id.includes("."))
+        : [];
+    const result = await (await evaluate(parse(groq), { dataset: readable })).get();
+    return new Response(JSON.stringify({ result }));
+  }) as typeof fetch;
+}
+
 describe("checkPrivateDataset", () => {
   it("passes when an anonymous query finds nothing and the token finds published content", async () => {
     const { fetchFn, calls } = fakeSanity({
@@ -102,6 +128,32 @@ describe("checkPrivateDataset", () => {
     ).toEqual({ status: "unknown", message: expect.stringContaining("no published documents") });
   });
 
+  it("can't tell when a public dataset holds only Sanity's own documents", async () => {
+    // No anonymous query sees them, public dataset or not, so they prove nothing.
+    const fetchFn = sanityOver(SANITY_OWN_DOCUMENTS, "public");
+    expect(await checkPrivateDataset({ ...OPTIONS, token: "sk-test", fetch: fetchFn })).toEqual({
+      status: "unknown",
+      message: expect.stringContaining("no published documents"),
+    });
+  });
+
+  it("counts only the published documents an anonymous query could find", async () => {
+    const dataset = [
+      ...SANITY_OWN_DOCUMENTS,
+      { _id: "p1", _type: "post", visibility: { audience: "members" } },
+      { _id: "g1", _type: "page", visibility: { audience: "everyone" } },
+    ];
+    const asPrivate = sanityOver(dataset, "private");
+    expect(await checkPrivateDataset({ ...OPTIONS, token: "sk-test", fetch: asPrivate })).toEqual({
+      status: "private",
+      message: expect.stringContaining("found none of its 2 published documents"),
+    });
+    const asPublic = sanityOver(dataset, "public");
+    const result = await checkPrivateDataset({ ...OPTIONS, token: "sk-test", fetch: asPublic });
+    expect(result.status).toBe("public");
+    expect(result.message).toContain("2 documents, members-only ones among them (post p1).");
+  });
+
   it("can't tell when Sanity errors, can't be reached or answers strangely", async () => {
     const cases: [typeof fetch, string][] = [
       [fakeSanity({ status: 404, body: '{"error":"Dataset not found"}' }).fetchFn, "answered 404"],
@@ -155,5 +207,16 @@ describe("ANONYMOUS_QUERY", () => {
       ],
       bookingContacts: 1,
     });
+  });
+});
+
+describe("PUBLISHED_COUNT_QUERY", () => {
+  it("counts only the documents at the root path, which a public dataset shows anyone", async () => {
+    const dataset = [
+      ...SANITY_OWN_DOCUMENTS,
+      { _id: "drafts.p1", _type: "post" },
+      { _id: "p1", _type: "post" },
+    ];
+    expect(await (await evaluate(parse(PUBLISHED_COUNT_QUERY), { dataset })).get()).toBe(1);
   });
 });

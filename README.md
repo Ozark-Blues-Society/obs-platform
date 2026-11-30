@@ -595,9 +595,11 @@ anything in the dataset named in `.env.local`, and fails (exit 1) if it gets any
 members-only pages, posts, events and Directory entries and counting booking contacts. Sanity
 answers an anonymous query on a private dataset with 200 and an empty result, so the check reads the
 result, not the status. With `SANITY_API_READ_TOKEN` set, it also confirms there is published
-content to find; it exits 2 when it can't tell. Run it when a dataset is created or the plan
-changes: a lapsed trial or a downgrade turns private datasets public. The launch runbook (Q-5) runs
-it against production.
+content to find; it exits 2 when it can't tell. It counts only documents whose IDs have no dot:
+Sanity never shows the others (its own system documents, drafts) to anyone without a token, even
+in a public dataset, so on a new dataset the check exits 2 until something is published. Run it
+when a dataset is created or the plan changes: a lapsed trial or a downgrade turns private
+datasets public. The launch runbook (Q-5) runs it against production.
 
 ### Members-only files
 
