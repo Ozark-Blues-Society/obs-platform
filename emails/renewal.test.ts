@@ -225,7 +225,7 @@ describe.each([
   it("shows a name as text, never as markup", async () => {
     const { html } = await render({ firstName: '<img src=x onerror="alert(1)">' });
 
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
   });
 });

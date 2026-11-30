@@ -22,6 +22,49 @@
       font-family: Arial, Helvetica, sans-serif;
     "
   >
+    <!--
+      The header the site's other emails have (emails/_components/layout.tsx): the Society's logo,
+      loaded from the site, and its name in text for email apps that hold back images.
+      emails/_components/layout.test.tsx checks that the two stay the same.
+    -->
+    <div
+      style="
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 16px 28px;
+        background-color: #001a33;
+        border: 1px solid #001a33;
+        border-radius: 10px 10px 0 0;
+      "
+    >
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="width: 68px; vertical-align: middle">
+            <a href="{{ .SiteURL }}/" style="color: #ffffff; text-decoration: none"
+              ><img
+                src="{{ .SiteURL }}/email/obs-logo.png"
+                alt="Ozark Blues Society of Northwest Arkansas"
+                width="68"
+                height="56"
+                style="display: block; border: none; color: #ffffff; font-size: 11px"
+            /></a>
+          </td>
+          <td
+            aria-hidden="true"
+            style="
+              padding-left: 14px;
+              vertical-align: middle;
+              color: #ffffff;
+              font-family: Georgia, &quot;Times New Roman&quot;, serif;
+              font-size: 22px;
+              line-height: 1.2;
+            "
+          >
+            Ozark Blues Society
+          </td>
+        </tr>
+      </table>
+    </div>
     <div
       style="
         max-width: 480px;
@@ -29,21 +72,10 @@
         padding: 32px 28px;
         background-color: #fffdf8;
         border: 1px solid #e4dccb;
-        border-radius: 10px;
+        border-top: none;
+        border-radius: 0 0 10px 10px;
       "
     >
-      <p
-        style="
-          margin: 0 0 8px;
-          font-size: 12px;
-          font-weight: bold;
-          letter-spacing: 2px;
-          text-transform: uppercase;
-          color: #7a5512;
-        "
-      >
-        Ozark Blues Society
-      </p>
       <h1
         style="
           margin: 0 0 16px;

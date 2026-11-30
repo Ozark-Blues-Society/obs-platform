@@ -30,8 +30,7 @@ const PAIRS: [text: Color, background: Color, where: string][] = [
   ["muted", "canvas", "labels on the details panel, footer text"],
   ["primaryLight", "canvas", "footer links"],
   ["white", "primary", "button"],
-  ["white", "primaryDark", "logo"],
-  ["accentLight", "primaryDark", "logo tagline"],
+  ["white", "primaryDark", "the Society's name in the header, the logo's alt text"],
 ];
 
 describe("email theme", () => {

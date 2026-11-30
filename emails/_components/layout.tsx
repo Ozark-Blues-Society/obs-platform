@@ -1,7 +1,37 @@
 import type { ReactNode } from "react";
-import { Body, Container, Head, Html, Link, Preview, Section, Text } from "react-email";
+import {
+  Body,
+  Column,
+  Container,
+  Head,
+  Html,
+  Img,
+  Link,
+  Preview,
+  Row,
+  Section,
+  Text,
+} from "react-email";
 import { siteLink } from "../_lib/format";
 import { colors, fonts } from "../_lib/theme";
+
+/**
+ * The Society's logo as the emails show it (decision 0014): the site header's white logo with the
+ * header's navy (`primaryDark`) filled in behind it. Some email apps invert colors in dark mode,
+ * dark backgrounds included (Gmail on iPhone, for one), and a transparent white logo would vanish
+ * on the lightened header; with its own navy the logo always shows. Emails load it from the site,
+ * and emails already sent keep loading it from there, so the file must never move. `width` and
+ * `height` are the file's size in pixels.
+ */
+export const EMAIL_LOGO = {
+  path: "/email/obs-logo.png",
+  width: 234,
+  height: 192,
+  alt: "Ozark Blues Society of Northwest Arkansas",
+} as const;
+
+/** The logo's height in the header, in pixels: the site header's on a phone. */
+export const EMAIL_LOGO_HEIGHT = 56;
 
 export type EmailLayoutProps = {
   /** The subject line. It's also the document's title. */
@@ -66,7 +96,7 @@ export function EmailLayout({
         {/* The title tag above holds the subject, so Preview mustn't add one of its own. */}
         <Preview useTitleTag={false}>{preview}</Preview>
         <Container style={{ maxWidth: "600px" }}>
-          <Logo siteUrl={siteUrl} />
+          <Header siteUrl={siteUrl} />
           <Section
             style={{
               padding: "32px 28px",
@@ -87,49 +117,49 @@ export function EmailLayout({
 }
 
 /**
- * Placeholder logo: the Society's name, set like the wordmark in the approved concept
- * (docs/design/prototype.html), until the real logo arrives (board decisions, "Brand and
- * content"). The real logo will be an image at an absolute URL on the site, with the Society's
- * name as its alt text.
+ * The header: the Society's logo, linking to the site, and its name beside it in text. Many email
+ * apps hold back images until the reader allows them, and the alt text doesn't fit in the logo's
+ * small box, so the name in text keeps the header readable. Screen readers get the name once, from
+ * the alt text. The plain-text version leaves the header out.
  */
-function Logo({ siteUrl }: { siteUrl: string }) {
+function Header({ siteUrl }: { siteUrl: string }) {
+  const width = Math.round((EMAIL_LOGO_HEIGHT * EMAIL_LOGO.width) / EMAIL_LOGO.height);
   return (
     <Section
       style={{
-        padding: "20px 28px",
+        padding: "16px 28px",
         backgroundColor: colors.primaryDark,
         borderRadius: "10px 10px 0 0",
       }}
+      data-skip-in-text
     >
-      <Link
-        href={siteLink(siteUrl, "/")}
-        style={{ color: colors.white, textDecoration: "none" }}
-        data-skip-in-text
-      >
-        <span
+      <Row>
+        <Column style={{ width: `${width}px`, verticalAlign: "middle" }}>
+          <Link href={siteLink(siteUrl, "/")} style={{ color: colors.white }}>
+            {/* An email app that shows the alt text in place of the image uses these styles. */}
+            <Img
+              src={siteLink(siteUrl, EMAIL_LOGO.path)}
+              alt={EMAIL_LOGO.alt}
+              width={width}
+              height={EMAIL_LOGO_HEIGHT}
+              style={{ color: colors.white, fontFamily: fonts.sans, fontSize: "11px" }}
+            />
+          </Link>
+        </Column>
+        <Column
+          aria-hidden="true"
           style={{
-            display: "block",
+            paddingLeft: "14px",
+            verticalAlign: "middle",
+            color: colors.white,
             fontFamily: fonts.serif,
             fontSize: "22px",
             lineHeight: "1.2",
           }}
         >
           Ozark Blues Society
-        </span>
-        <span
-          style={{
-            display: "block",
-            marginTop: "4px",
-            fontSize: "11px",
-            fontWeight: "bold",
-            letterSpacing: "0.2em",
-            textTransform: "uppercase",
-            color: colors.accentLight,
-          }}
-        >
-          Keeping the blues alive
-        </span>
-      </Link>
+        </Column>
+      </Row>
     </Section>
   );
 }

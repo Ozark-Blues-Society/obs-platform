@@ -73,7 +73,7 @@ describe("welcome email", () => {
       benefits: ["<b>Bold</b> & more"],
     });
 
-    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<img src=x");
     expect(html).not.toContain("<b>");
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
     expect(html).toContain("&lt;b&gt;Bold&lt;/b&gt; &amp; more");

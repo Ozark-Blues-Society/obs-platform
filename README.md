@@ -1144,8 +1144,18 @@ lands in Mailpit (see "Sending" below).
   the token values. A unit test fails when a copy no longer matches `app/globals.css`, or when a
   color pair the emails use falls below WCAG AA. Most email clients don't load web fonts (and
   loading them from Google would tell Google who opened an email), so headings fall back to
-  Georgia and text to Arial. The logo is a placeholder, the Society's name, until the real logo
-  arrives; it will be an image at an absolute address on the site.
+  Georgia and text to Arial.
+- **Logo.** The header shows the Society's logo (decision 0014), `public/email/obs-logo.png`, which
+  the site serves at `/email/obs-logo.png`. Emails load it from `SITE_URL`, so it shows only once
+  the site runs at that address (locally and in tests, that's the local one), and emails already
+  sent keep loading it from there: never move or rename the file. It's the site header's white
+  logo with the header's navy filled in behind it, because email apps that invert colors in dark
+  mode, dark backgrounds included (Gmail on iPhone, for one), would make a transparent white logo
+  vanish ("Changing the brand" in `docs/design/tokens.md` says how to remake it). The Society's
+  name is set in text beside it, since many email apps hold back images until the reader allows
+  them and the alt text doesn't fit the logo's box; screen readers get the name once, from the alt
+  text. The Supabase Auth emails in `supabase/templates/` copy the same header, with
+  `{{ .SiteURL }}` as the address.
 - **Data.** Dates show in Central Time (`SOCIETY_TIME_ZONE`), amounts are in cents (Stripe's unit),
   and level names come from `MEMBERSHIP_LEVELS` (`sanity/schemas/options.ts`). The welcome email's
   benefits are the site settings' benefits table rows for the member's level. Listing titles and
@@ -1156,9 +1166,11 @@ lands in Mailpit (see "Sending" below).
 - **Tests.** `emails/welcome.test.ts`, `emails/renewal.test.ts` (both
   reminders and the lapsed note), `emails/listing.test.ts` and `emails/monthly-newsletter.test.ts`
   render each template. `emails/templates.test.ts` checks every template it finds (one title, the
-  language, absolute links, token colors only, a plain-text version with no gaps), so it covers a
-  new template without changes; a newsletter must be listed in its `NEWSLETTERS`.
-  `e2e/emails.spec.ts` loads each email in the browser at desktop and 390px width.
+  language, absolute links, images from the site, token colors only, a plain-text version with no
+  gaps), so it covers a new template without changes; a newsletter must be listed in its
+  `NEWSLETTERS`. `emails/_components/layout.test.tsx` checks the header, the logo file, and the
+  Auth emails' copy of the header. `e2e/emails.spec.ts` loads each email in the browser at desktop
+  and 390px width, with the logo from the site.
 
 ### The monthly newsletter
 
