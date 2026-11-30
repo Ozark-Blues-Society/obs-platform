@@ -3,10 +3,11 @@
  * e2e stand-in for Sanity serves with the documents in ./sanity-content.mts. Events start at
  * 01:00 UTC some days from today (7 or 8 PM the evening before in Central Time): the same all day,
  * in the stand-in and in the tests, which read their expectations from these starts. The
- * members-only event's venue and description hold MEMBERS_ONLY_MARKER, so a test can check that
- * no response reaches a viewer who may not see it.
+ * members-only event's venue, description and ticket sale hold MEMBERS_ONLY_MARKER, so a test can
+ * check that no response reaches a viewer who may not see it.
  */
 import { MEMBERS_ONLY_MARKER } from "./sanity-content.mts";
+import { FAILING_CAMPAIGN_ID, ZEFFY_CAMPAIGNS } from "./zeffy-campaigns.mts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const daysFromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString();
@@ -48,6 +49,35 @@ export const EVENTS = {
   /** Over: three weeks ago. */
   past: { slug: "e2e-past-show", title: "E2E past show", start: startIn(-20) },
 } as const;
+
+/**
+ * The events' ticket sales on Zeffy (backlog Z-3), each campaign from ./zeffy-campaigns.mts. Their
+ * addresses are made up: tests answer them with a stand-in page, never Zeffy.
+ */
+export const TICKET_SALES = {
+  concert: {
+    url: "https://www.zeffy.com/en-US/ticketing/e2e-open-concert",
+    campaignId: ZEFFY_CAMPAIGNS.concert.id,
+  },
+  social: {
+    url: `https://www.zeffy.com/en-US/ticketing/e2e-members-social-${MEMBERS_ONLY_MARKER}`,
+    campaignId: ZEFFY_CAMPAIGNS.social.id,
+  },
+  /** Zeffy fails on its campaign. */
+  jam: {
+    url: "https://www.zeffy.com/en-US/ticketing/e2e-weekly-jam",
+    campaignId: FAILING_CAMPAIGN_ID,
+  },
+  past: {
+    url: "https://www.zeffy.com/en-US/ticketing/e2e-past-show",
+    campaignId: ZEFFY_CAMPAIGNS.concert.id,
+  },
+} as const;
+
+const ticketSale = (sale: { url: string; campaignId: string }) => ({
+  _type: "zeffyCampaign",
+  ...sale,
+});
 
 function body(text: string) {
   return [
@@ -97,6 +127,7 @@ export const EVENT_DOCUMENTS = [
     memberPrice: "$10",
     venue: venueRef(VENUES.open.id),
     body: body(`The ${EVENTS.concert.title} in full.`),
+    zeffyCampaign: ticketSale(TICKET_SALES.concert),
   }),
   event(EVENTS.social, {
     category: "society",
@@ -104,6 +135,7 @@ export const EVENT_DOCUMENTS = [
     visibility: { _type: "visibility", audience: "members" },
     venue: venueRef(VENUES.secret.id),
     body: body(`The ${EVENTS.social.title} in full. ${MEMBERS_ONLY_MARKER}`),
+    zeffyCampaign: ticketSale(TICKET_SALES.social),
   }),
   event(EVENTS.jam, {
     category: "jam",
@@ -111,11 +143,13 @@ export const EVENT_DOCUMENTS = [
     recurrence: { frequency: "weekly", until: EVENTS.jam.until },
     venue: venueRef(VENUES.open.id),
     body: body(`The ${EVENTS.jam.title} in full.`),
+    zeffyCampaign: ticketSale(TICKET_SALES.jam),
   }),
   event(EVENTS.past, {
     category: "concert",
     priceText: "$10",
     venue: venueRef(VENUES.open.id),
     body: body(`The ${EVENTS.past.title} in full.`),
+    zeffyCampaign: ticketSale(TICKET_SALES.past),
   }),
 ];

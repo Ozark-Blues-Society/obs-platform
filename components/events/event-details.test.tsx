@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { EventDetails } from "./event-details";
+import { TicketPriceList } from "./ticket-prices";
 
 // 8 PM on Friday, December 4 in Central Time.
 const START = "2026-12-05T02:00:00.000Z";
@@ -11,6 +12,16 @@ const VENUE = {
 };
 
 const facts = () => screen.getByRole("region", { name: "Event details" });
+
+const TICKETS = "https://www.zeffy.com/en-US/ticketing/delta-night";
+const PRICE = {
+  id: "rate-1",
+  title: "General admission",
+  price: "$20",
+  description: null,
+  addOn: false,
+  closesAt: null,
+};
 
 describe("EventDetails", () => {
   it("says when, where and what it costs, with a link to add it to a calendar", () => {
@@ -85,6 +96,55 @@ describe("EventDetails", () => {
     );
     expect(facts()).toHaveTextContent("This event is over.");
     expect(screen.queryByRole("link", { name: "Add to calendar" })).not.toBeInTheDocument();
+  });
+
+  it("offers Buy tickets on Zeffy, marked as opening Zeffy, with the ticket prices", () => {
+    render(
+      <EventDetails
+        startsAt={START}
+        locked={false}
+        price="$15"
+        calendarHref="/events/delta-night/calendar.ics"
+        ticketsHref={TICKETS}
+        ticketPrices={<TicketPriceList prices={[PRICE]} />}
+      />,
+    );
+    const buy = screen.getByRole("link", { name: "Buy tickets (opens Zeffy)" });
+    expect(buy).toHaveAttribute("href", TICKETS);
+    expect(buy).not.toHaveAttribute("target");
+    expect(facts()).toHaveTextContent(
+      "Tickets are sold on Zeffy, the service that takes our payments.",
+    );
+    expect(facts()).toHaveTextContent("TicketsGeneral admission $20");
+    // Buy tickets comes before Add to calendar.
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Buy tickets (opens Zeffy)",
+      "Add to calendar",
+    ]);
+  });
+
+  it("offers no tickets for an event that's over, or one without a ticket sale", () => {
+    const { unmount } = render(
+      <EventDetails
+        startsAt={START}
+        locked={false}
+        over
+        ticketsHref={TICKETS}
+        ticketPrices={<TicketPriceList prices={[PRICE]} />}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: /Buy tickets/ })).not.toBeInTheDocument();
+    expect(facts()).not.toHaveTextContent("Tickets");
+    unmount();
+    render(
+      <EventDetails
+        startsAt={START}
+        locked={false}
+        ticketPrices={<TicketPriceList prices={[PRICE]} />}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: /Buy tickets/ })).not.toBeInTheDocument();
+    expect(facts()).not.toHaveTextContent("Tickets");
   });
 
   it("links only to a web address for the map, and leaves out an empty place", () => {

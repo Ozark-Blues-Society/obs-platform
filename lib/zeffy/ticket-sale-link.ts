@@ -1,8 +1,9 @@
 // An event's ticket sale on Zeffy (backlog Z-1, decision 0007): what the Content Studio's picker
-// gets from GET /api/zeffy/campaigns (app/api/zeffy/campaigns/route.ts), and the checks that route
-// and the event's Zeffy ticket sale field (sanity/schemas/objects/zeffy-campaign.ts) share. No
-// server code: the Studio runs this in the browser.
+// gets from GET /api/zeffy/campaigns (app/api/zeffy/campaigns/route.ts), the checks that route and
+// the event's Zeffy ticket sale field (sanity/schemas/objects/zeffy-campaign.ts) share, and what the
+// event page makes of the field (Z-3). No server code: the Studio runs this in the browser.
 import { formatSocietyDate } from "@/lib/society-time";
+import { isZeffyId } from "./ids";
 
 /** Where the Studio's picker gets the list. */
 export const TICKET_SALES_PATH = "/api/zeffy/campaigns";
@@ -75,6 +76,24 @@ export function isOnZeffy(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** An event's ticket sale, as its page offers it (backlog Z-3). */
+export type EventTicketSale = {
+  /** Where Buy tickets goes: the ticket sale's page on zeffy.com. */
+  url: string;
+  /** The Zeffy campaign its prices come from, or null for a pasted address, which has no code. */
+  campaignId: string | null;
+};
+
+/**
+ * The ticket sale the event page offers for an event's Zeffy ticket sale field, `{ url,
+ * campaignId }`, or null when there's none to offer. Buy tickets says it opens Zeffy, so it goes
+ * only to an https page on zeffy.com: the Studio warns an editor who saves any other address.
+ */
+export function eventTicketSale(url: unknown, campaignId: unknown): EventTicketSale | null {
+  if (typeof url !== "string" || !isTicketSaleUrl(url) || !isOnZeffy(url)) return null;
+  return { url, campaignId: isZeffyId(campaignId) ? campaignId : null };
 }
 
 /** How many dates the picker writes out before it says how many more there are. */

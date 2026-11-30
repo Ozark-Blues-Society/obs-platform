@@ -26,7 +26,9 @@ export interface OutgoingEmail {
   replyTo?: string;
   /**
    * Names this email, so that sending it again doesn't deliver it twice: for 24 hours, Resend
-   * answers a repeated key with the first send's result. Up to 256 characters.
+   * answers the same request under the same key with the first send's result. The same key with a
+   * different payload is refused (HTTP 409 invalid_idempotent_request), and so is one sent while
+   * the first is still in progress (409 concurrent_idempotent_requests). Up to 256 characters.
    */
   idempotencyKey?: string;
 }

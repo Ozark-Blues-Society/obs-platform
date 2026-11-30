@@ -158,6 +158,7 @@ describe("parseServerEnv", () => {
       MAILERLITE_API_URL_STAND_IN: undefined,
       ZEFFY_API_KEY: undefined,
       ZEFFY_WEBHOOK_SECRET: undefined,
+      ZEFFY_API_URL_STAND_IN: undefined,
     });
   });
 
@@ -235,6 +236,22 @@ describe("parseServerEnv", () => {
       "http://192.168.1.5:3500",
     ]) {
       expect(envError(() => standIn(host)).keys, host).toEqual(["MAILERLITE_API_URL_STAND_IN"]);
+    }
+  });
+
+  it("takes only a loopback address for the Zeffy stand-in, so nothing reaches Zeffy", () => {
+    const standIn = (value: string) =>
+      parseServerEnv({ ZEFFY_API_URL_STAND_IN: value }, ["ZEFFY_API_URL_STAND_IN"]);
+    expect(standIn("http://127.0.0.1:3600")).toEqual({
+      ZEFFY_API_URL_STAND_IN: "http://127.0.0.1:3600",
+    });
+    for (const host of [
+      "https://api.zeffy.com",
+      "http://127.0.0.1.evil.example:3600",
+      "http://127.0.0.1:3600/api/v1",
+      "http://172.16.0.5:3600",
+    ]) {
+      expect(envError(() => standIn(host)).keys, host).toEqual(["ZEFFY_API_URL_STAND_IN"]);
     }
   });
 
