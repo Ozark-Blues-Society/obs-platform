@@ -3,7 +3,7 @@
 --
 -- pgTAP runs in one session, and the race needs two, so this test runs it through dblink between
 -- two more sessions, in a throwaway database on the same server:
---   - the renewal (the Stripe webhook) renews a member whose membership ended yesterday, holds the
+--   - the renewal (the Zeffy webhook) renews a member whose membership ended yesterday, holds the
 --     row and waits until the refresh is waiting for it, then commits;
 --   - the refresh runs refresh_membership_statuses() meanwhile, so it reads the row before the
 --     renewal commits and has to re-read it afterwards.

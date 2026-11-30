@@ -105,7 +105,7 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
     expect(error).toBeNull();
     const id = data.user!.id;
     ids.set(member.name, id);
-    // As the Stripe webhook will: the sign-up trigger has made the profile.
+    // As the Zeffy webhook will: the sign-up trigger has made the profile.
     const { error: updateError } = await admin
       .from("profiles")
       .update({ level: "band", expires_at: member.expiresAt, auto_renew: member.autoRenew })
