@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   REVIEW_MESSAGES,
@@ -104,8 +104,9 @@ describe("LevelMappings", () => {
     fireEvent.change(rate, { target: { value: "rate-9" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add rate" }));
 
-    expect(await within(form).findByRole("status")).toHaveTextContent(
-      "Added rate rate-9 as Business.",
+    // The status region is always in the page, empty until the rate is added: wait for its text.
+    await waitFor(() =>
+      expect(within(form).getByRole("status")).toHaveTextContent("Added rate rate-9 as Business."),
     );
     const [, sent] = add.mock.calls[1] as unknown as [AddMappingState, FormData];
     expect(Object.fromEntries(sent)).toEqual({
