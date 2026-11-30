@@ -136,6 +136,10 @@ async function withMember(
   } finally {
     if (member) await deleteGigsOf(request, member.id);
     await deleteMembers(admin, prefix);
+    // Every saved gig emails the editors (N-2): take this test's emails out of Mailpit too.
+    await request.delete(`${MAILPIT_URL}/api/v1/search`, {
+      params: { query: `subject:"${gigTitle(testInfo)}"` },
+    });
   }
 }
 

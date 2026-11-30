@@ -221,27 +221,39 @@ describe("Member submissions", () => {
 });
 
 describe("an event's actions", () => {
-  const actionsOf = (schemaType: string) =>
+  const actionsOf = (schemaType: string, versionType?: string) =>
     workspace.document
-      .actions({ schemaType, documentId: "gig-1" } as never)
+      .actions({ schemaType, documentId: "gig-1", versionType } as never)
       .map((action) => [action.action, action.displayName]);
 
+  // The Studio asks for a draft's actions with versionType "draft". Then Sanity's own scheduled
+  // drafts plugin drops every Schedule and puts its own after Publish; the config's actions run
+  // after Sanity's plugins, so they still wrap it.
+  const VERSION_TYPES = [undefined, "draft"];
+
   it("review members' gigs: Publish marks them, Decline comes next, Schedule waits", () => {
-    const actions = actionsOf("event");
-    expect(actions.slice(0, 2)).toEqual([
-      ["publish", "GigPublishAction"],
-      ["declineGig", "DeclineGigAction"],
-    ]);
-    expect(actions).toContainEqual(["schedule", "GigScheduleAction"]);
-    expect(actions.filter(([action]) => action === "publish")).toHaveLength(1);
+    for (const versionType of VERSION_TYPES) {
+      const actions = actionsOf("event", versionType);
+      expect(actions.slice(0, 2), versionType).toEqual([
+        ["publish", "GigPublishAction"],
+        ["declineGig", "DeclineGigAction"],
+      ]);
+      expect(
+        actions.filter(([action]) => action === "schedule"),
+        versionType,
+      ).toEqual([["schedule", "GigScheduleAction"]]);
+      expect(actions.filter(([action]) => action === "publish")).toHaveLength(1);
+    }
   });
 
   it("are the Studio's own on every other type", () => {
-    for (const type of ["page", "post", "venue"]) {
-      const actions = actionsOf(type);
-      expect(actions).toContainEqual(["publish", "PublishAction"]);
-      expect(actions.map(([action]) => action)).not.toContain("declineGig");
-      expect(actions.map(([, name]) => name)).not.toContain("GigScheduleAction");
+    for (const versionType of VERSION_TYPES) {
+      for (const type of ["page", "post", "venue"]) {
+        const actions = actionsOf(type, versionType);
+        expect(actions).toContainEqual(["publish", "PublishAction"]);
+        expect(actions.map(([action]) => action)).not.toContain("declineGig");
+        expect(actions.map(([, name]) => name)).not.toContain("GigScheduleAction");
+      }
     }
   });
 });
