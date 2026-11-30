@@ -71,7 +71,7 @@ async function keepsGroupsInStep(admin: SupabaseClient) {
     });
     expect(error).toBeNull();
     ids[name] = data.user!.id;
-    // As the Stripe webhook will: the sign-up trigger has made the profile.
+    // As the Zeffy webhook will: the sign-up trigger has made the profile.
     const { error: updateError } = await admin
       .from("profiles")
       .update(membership)

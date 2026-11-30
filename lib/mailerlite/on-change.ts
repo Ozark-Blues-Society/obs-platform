@@ -10,7 +10,7 @@ const ON_CHANGE_BUDGET_MS = 10_000;
 
 /**
  * Syncs these members' MailerLite groups now, after server code changed their membership (level,
- * status or expiry), address or name: the Stripe webhook, recording a payment, the importer. Call
+ * status or expiry), address or name: the Zeffy webhook, recording a payment, the importer. Call
  * it once the change is saved, inside `after()` from next/server so the answer isn't held up:
  *
  *     after(() => syncMembersToMailerLite([profileId]));
