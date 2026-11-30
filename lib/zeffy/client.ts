@@ -30,6 +30,7 @@ import {
   type ZeffyCreatePaymentRequest,
   type ZeffyErrorEnvelope,
   type ZeffyListCampaignsQuery,
+  type ZeffyListContactsQuery,
   type ZeffyListPaymentsQuery,
   type ZeffyPayment,
   type ZeffyUpsertContactRequest,
@@ -181,6 +182,11 @@ export interface PaymentFilters {
   created?: CreatedRange;
 }
 
+export interface ContactFilters {
+  /** An exact match on the contact's primary or secondary email address. */
+  email?: string;
+}
+
 export interface CampaignFilters {
   /** The id of the Zeffy user who created the campaigns. */
   creatorUserId?: string;
@@ -218,6 +224,11 @@ export interface ZeffyClient {
   upsertContact(
     contact: ZeffyUpsertContactRequest,
   ): Promise<{ contact: ZeffyContact; created: boolean }>;
+  /**
+   * Every contact that matches: with `email`, the ones whose primary or secondary address it is
+   * (usually one, or none).
+   */
+  listContacts(filters?: ContactFilters, options?: ListOptions): Promise<ZeffyContact[]>;
   /** Every campaign that matches. Lists leave out each campaign's questions and rates. */
   listCampaigns(filters?: CampaignFilters, options?: ListOptions): Promise<ZeffyCampaign[]>;
   /** The campaign with its questions and rates, or null when Zeffy has none with this id. */
@@ -450,6 +461,11 @@ export function createZeffyClient(options: ZeffyClientOptions): ZeffyClient {
         answer = await request(what, "PUT", "contacts", { body: contact });
       }
       return { contact: check(contactSchema, answer.data, what), created: answer.status === 201 };
+    },
+
+    listContacts(filters = {}, { maxPages } = {}) {
+      const query = { email: filters.email } satisfies ZeffyListContactsQuery;
+      return list("list contacts", "contacts", query, contactSchema, maxPages);
     },
 
     listCampaigns(filters = {}, { maxPages } = {}) {

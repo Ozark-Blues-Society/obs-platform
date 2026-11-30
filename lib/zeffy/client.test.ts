@@ -423,6 +423,27 @@ describe("requests", () => {
     expect(twice.sent).toHaveLength(2);
   });
 
+  it("lists the contacts with an address, page after page", async () => {
+    const { client, sent } = clientAnswering([
+      answer(200, zeffyList([memberContact], memberContact.id)),
+      answer(200, zeffyList([donorContact])),
+    ]);
+
+    expect(await client.listContacts({ email: memberContact.email })).toStrictEqual([
+      memberContact,
+      donorContact,
+    ]);
+
+    expect(sent.map(query)).toEqual([
+      { email: memberContact.email, limit: String(PAGE_SIZE) },
+      { email: memberContact.email, limit: String(PAGE_SIZE), starting_after: memberContact.id },
+    ]);
+    for (const request of sent) {
+      expect(specOperation(request)).toBe("GET /api/v1/contacts");
+      expect(request.body).toBeUndefined();
+    }
+  });
+
   it("lists campaigns, and gets one with its questions and rates, or null", async () => {
     const listed = [listedCampaign(membershipCampaign), listedCampaign(ticketingCampaign)];
     const { client, sent } = clientAnswering([

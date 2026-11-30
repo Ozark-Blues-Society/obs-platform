@@ -22,6 +22,7 @@ import { ListingsCard } from "./listings-card";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
 import { ProfileForm } from "./profile-form";
+import { MyTickets } from "./tickets-card";
 
 export const metadata: Metadata = {
   title: "My Account · Ozark Blues Society",
@@ -92,6 +93,10 @@ async function AccountSections() {
             once the website can write to Sanity. */}
         {gigSubmissionsOpen && <GigsCard membership={membership} />}
       </div>
+      {/* Its own boundary: it waits on Zeffy, and the rest of the page doesn't wait or fail with it. */}
+      <Suspense fallback={<p className="mt-8 text-muted">Loading your tickets…</p>}>
+        <MyTickets />
+      </Suspense>
       {/* Its own boundary: the rest of the page doesn't wait for the listings, or fail with them. */}
       <Suspense fallback={<p className="mt-8 text-muted">Loading your listings…</p>}>
         <Listings />

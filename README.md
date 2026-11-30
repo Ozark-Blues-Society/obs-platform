@@ -1371,7 +1371,8 @@ payments become memberships (M-5).
 
 - **The client** (`lib/zeffy/client.ts`, server-only) covers what the site needs from Zeffy's Public
   API v1: list and get payments, record an offline payment (check or cash, A-1), upsert a contact
-  (Z-4), and list and get campaigns (Z-1 to Z-3). `getZeffyClient()` returns null until
+  (Z-4), find contacts by address (Z-5), and list and get campaigns (Z-1 to Z-3).
+  `getZeffyClient()` returns null until
   `ZEFFY_API_KEY` is set. The client sends the key as a bearer token, follows `next_cursor` through
   a list (100 records a page, 20 pages unless told otherwise), and waits out a 429's `Retry-After`
   up to three times, never past a `deadline` the caller gives it (Zeffy allows 100 requests a
@@ -1446,6 +1447,24 @@ payments become memberships (M-5).
   can't see the event gets neither the link nor the prices, and Zeffy isn't asked. An event that's
   over offers neither. In the e2e tests the prices come from a stand-in for Zeffy's API
   ([Tests](#tests)).
+- **My tickets on My Account** (Z-5). My Account lists the tickets the member bought on Zeffy,
+  newest first: each ticket sale's title, the day they bought it, the tickets by rate ("2 × General
+  admission"), whether the payment is pending or was refunded, and a link to Zeffy's receipt when
+  there is one (https only). `loadMyTickets()` (`lib/zeffy/my-tickets.ts`) takes the member's
+  address from their session, never from the request, finds their Zeffy contact with
+  `GET /api/v1/contacts?email=` and lists its payments with `GET /api/v1/payments?contact=`. Zeffy's
+  email filter also matches a contact's secondary addresses, which can be someone else's, so only a
+  contact whose own address is the member's counts (whatever its case), and only the payments that
+  contact bought. A ticket purchase is a payment on a ticketing campaign other than the membership
+  form (Zeffy keeps the form as a ticketing campaign too, with `campaign_category` `membership`),
+  succeeded or pending, with at least one ticket. Payments are read leniently, so a value outside
+  the spec snapshot elsewhere in one doesn't hide it, and nothing else from a payment reaches the
+  page. Each server instance keeps a member's tickets for a minute, per member and address, and asks
+  Zeffy about a member once at a time; a member's request waits for Zeffy 5 seconds at most. The
+  card (`app/(site)/account/tickets-card.tsx`) streams in its own `<Suspense>` boundary. Without
+  `ZEFFY_API_KEY` there's no card, and when Zeffy fails it says the tickets can't be shown right
+  now. Tests: `lib/zeffy/my-tickets.test.ts`, `app/(site)/account/tickets-card.test.tsx` and
+  `e2e/my-tickets.spec.ts`, against the e2e stand-in for Zeffy's API ([Tests](#tests)).
 - **The level mapping.** A payment names the rate it bought, not a membership level.
   `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
   campaign and rate to a level: administrators read and change it on the payment review screen
@@ -1654,11 +1673,15 @@ emails come here.
   `.env.local`. It also gives it the local service role key (`SUPABASE_SECRET_KEY`, or what
   `supabase status` prints), which the classifieds queue needs to email posters.
 - **Zeffy in end-to-end tests:** the app server runs with an empty `ZEFFY_API_KEY`, so the site's
-  Zeffy features stay off, except the event pages' ticket prices: they ask a stand-in for Zeffy's
-  API, `e2e/support/zeffy-stand-in.mts`, which serves the campaigns in
-  `e2e/fixtures/zeffy-campaigns.mts` and lists the requests it got. Playwright starts it on
-  `E2E_PORT` + 600 and gives the app `ZEFFY_API_URL_STAND_IN` (loopback addresses only); the app
-  sends it a made-up key (`lib/zeffy/stand-in.ts`). Nothing reaches Zeffy.
+  Zeffy features stay off, except what it reads from Zeffy to show people
+  (`lib/zeffy/read-client.ts`): the event pages' ticket prices and My tickets. They ask a stand-in
+  for Zeffy's API, `e2e/support/zeffy-stand-in.mts`, which serves the campaigns in
+  `e2e/fixtures/zeffy-campaigns.mts` and the contacts and payments each test gives it
+  (`holdZeffyContact()` in `e2e/support/zeffy.ts`; it finds a contact by its own address or a
+  secondary one, as Zeffy does, and `failZeffyContactLookups()` makes an address's look-ups fail),
+  and lists the requests it got. Playwright starts it on `E2E_PORT` + 600 and gives the app
+  `ZEFFY_API_URL_STAND_IN` (loopback addresses only); the app sends it a made-up key
+  (`lib/zeffy/stand-in.ts`). Nothing reaches Zeffy.
 
 ## Continuous integration
 

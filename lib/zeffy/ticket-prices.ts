@@ -18,15 +18,9 @@
 // needs only the event's link, so it stays.
 import "server-only";
 import { cacheLife } from "next/cache";
-import { serverEnv } from "@/lib/env/server";
-import {
-  createZeffyClient,
-  getZeffyClient,
-  type ZeffyClient,
-  type ZeffyClientOptions,
-} from "./client";
+import type { ZeffyClient, ZeffyClientOptions } from "./client";
+import { getZeffyReadClient } from "./read-client";
 import type { ZeffyCampaign, ZeffyRate } from "./schemas";
-import { standInApiUrl, ZEFFY_STAND_IN_KEY } from "./stand-in";
 
 /** A rate of a ticket sale, as the event page lists it. */
 export type TicketPrice = {
@@ -170,23 +164,8 @@ export function createTicketPrices(options: {
   };
 }
 
-/**
- * This environment's Zeffy client (ZEFFY_API_KEY), or in the end-to-end tests their stand-in's
- * (ZEFFY_API_URL_STAND_IN, lib/zeffy/stand-in.ts), which wins, so the tests never reach Zeffy.
- */
-function ticketPricesClient(options: Pick<ZeffyClientOptions, "deadline">): ZeffyClient | null {
-  const { ZEFFY_API_URL_STAND_IN: standIn } = serverEnv("ZEFFY_API_URL_STAND_IN");
-  if (standIn) {
-    return createZeffyClient({
-      ...options,
-      apiKey: ZEFFY_STAND_IN_KEY,
-      apiUrl: standInApiUrl(standIn),
-    });
-  }
-  return getZeffyClient(options);
-}
-
-const ticketPrices = createTicketPrices({ getClient: ticketPricesClient });
+// This environment's Zeffy client, or the end-to-end tests' stand-in (lib/zeffy/read-client.ts).
+const ticketPrices = createTicketPrices({ getClient: getZeffyReadClient });
 
 /**
  * The prices of the Zeffy ticket sale `campaignId` (a Zeffy id), for its event's page, cached
