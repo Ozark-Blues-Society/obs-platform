@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createAuth } from "@/lib/supabase/server";
 import { safeNextPath } from "./next-path";
 import {
   PASSWORD_MESSAGES,
@@ -48,8 +48,8 @@ export async function sendSignInLink(
 
 async function askForSignInLink(email: string): Promise<EmailLinkState> {
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithOtp({
+    const auth = await createAuth();
+    const { error } = await auth.signInWithOtp({
       email,
       options: { shouldCreateUser: false },
     });
@@ -86,8 +86,8 @@ export async function confirmSignIn(formData: FormData): Promise<void> {
 
   if (typeof tokenHash === "string" && tokenHash !== "") {
     try {
-      const supabase = await createClient();
-      const { error } = await supabase.auth.verifyOtp({ type: "email", token_hash: tokenHash });
+      const auth = await createAuth();
+      const { error } = await auth.verifyOtp({ type: "email", token_hash: tokenHash });
       signedIn = !error;
       // "otp_expired" covers links that are used, expired or made up. Anything else is a fault.
       if (error && error.code !== "otp_expired") {
@@ -114,8 +114,8 @@ export async function signInWithPassword(
   }
 
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const auth = await createAuth();
+    const { error } = await auth.signInWithPassword({ email, password });
     if (error) {
       const message = passwordErrorMessage(error);
       if (message === MESSAGES.unavailable) {
@@ -150,8 +150,8 @@ export async function setPassword(
   }
 
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.updateUser({ password: check.password });
+    const auth = await createAuth();
+    const { error } = await auth.updateUser({ password: check.password });
     if (error) {
       const problem = passwordUpdateProblem(error);
       if (problem.message === PASSWORD_MESSAGES.unavailable) {
@@ -168,8 +168,8 @@ export async function setPassword(
 
 /** Signs out on this device only (other devices stay signed in) and returns to the home page. */
 export async function signOut(): Promise<void> {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signOut({ scope: "local" });
+  const auth = await createAuth();
+  const { error } = await auth.signOut({ scope: "local" });
   if (error) {
     // With scope "local", Supabase clears this device's session cookies before it calls the Auth
     // server, so the member is signed out here even when that call fails.
