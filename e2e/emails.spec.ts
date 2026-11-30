@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { EMAIL_LOGO } from "../emails/_components/layout";
 import type { EmailTemplate } from "../emails/_lib/template";
+import GigSubmittedEmail from "../emails/gig-submitted";
 import ListingApprovedEmail from "../emails/listing-approved";
 import ListingExpiringEmail from "../emails/listing-expiring";
 import ListingRejectedEmail from "../emails/listing-rejected";
@@ -47,6 +48,7 @@ const emails = [
   { name: "listing approved", button: "Go to My listings", render: sample(ListingApprovedEmail) },
   { name: "listing rejected", button: "Go to My listings", render: sample(ListingRejectedEmail) },
   { name: "listing expiring", button: "Renew your listing", render: sample(ListingExpiringEmail) },
+  { name: "gig submitted", button: "Review it in the Studio", render: sample(GigSubmittedEmail) },
   {
     name: "monthly newsletter",
     button: "Read more on the blog",

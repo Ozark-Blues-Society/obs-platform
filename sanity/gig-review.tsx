@@ -23,6 +23,7 @@ import { useState } from "react";
 import {
   useClient,
   useDocumentOperation,
+  useDocumentPairPermissions,
   useSyncState,
   useValidationStatus,
   type DocumentActionComponent,
@@ -94,6 +95,8 @@ export const GIG_REVIEW_TEXT = {
     "It won't go on the website, and its status becomes Declined, which the member sees in My Account. It stays here as a draft, off the Member submissions list.",
   declineConfirm: "Decline the gig",
   declineCancel: "Keep it waiting",
+  declineNotAllowed:
+    "Your role in the Studio can't change documents, so it can't decline this gig.",
 } as const;
 
 /** Whether Publish has to mark this gig published: a member's gig, not marked yet. */
@@ -197,8 +200,16 @@ export function gigPublishAction(studioPublish: DocumentActionComponent): Docume
  */
 export const DeclineGigAction: DocumentActionComponent = (props) => {
   const { patch } = useDocumentOperation(props.id, props.type);
+  // As the Studio's own actions do: off for a role that can't change the gig, such as Viewer, whose
+  // change Sanity would refuse anyway, and off until the Studio knows.
+  const [permissions, isPermissionsLoading] = useDocumentPairPermissions({
+    id: props.id,
+    type: props.type,
+    permission: "update",
+  });
   const [confirming, setConfirming] = useState(false);
   if (!canDecline(props)) return null;
+  const notAllowed = !isPermissionsLoading && !permissions?.granted;
   const keepWaiting = () => setConfirming(false);
   const decline = () => {
     patch.execute([DECLINE_PATCH]);
@@ -206,7 +217,8 @@ export const DeclineGigAction: DocumentActionComponent = (props) => {
   };
   return {
     label: GIG_REVIEW_TEXT.decline,
-    disabled: Boolean(patch.disabled),
+    disabled: Boolean(patch.disabled) || isPermissionsLoading || notAllowed,
+    ...(notAllowed ? { title: GIG_REVIEW_TEXT.declineNotAllowed } : {}),
     onHandle: () => setConfirming(true),
     dialog: confirming && {
       type: "dialog",

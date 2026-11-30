@@ -29,11 +29,18 @@ const studio = vi.hoisted(() => ({
   isSyncing: false,
   validation: { isValidating: false, revision: "rev-1" as string | undefined },
   toast: null as unknown as ReturnType<typeof vi.fn>,
+  /** What the Studio says the editor's role may do with the document, and whether it knows yet. */
+  permissions: [{ granted: true }, false] as [{ granted: boolean } | undefined, boolean],
+  permissionAsks: [] as unknown[],
 }));
 vi.mock("sanity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("sanity")>()),
   useClient: () => ({ action: studio.action }),
   useDocumentOperation: () => ({ patch: studio.patch }),
+  useDocumentPairPermissions: (options: unknown) => {
+    studio.permissionAsks.push(options);
+    return studio.permissions;
+  },
   useSyncState: () => ({ isSyncing: studio.isSyncing }),
   useValidationStatus: () => studio.validation,
 }));
@@ -105,6 +112,8 @@ beforeEach(() => {
   studio.isSyncing = false;
   studio.validation = { isValidating: false, revision: "rev-1" };
   studio.toast = vi.fn();
+  studio.permissions = [{ granted: true }, false];
+  studio.permissionAsks = [];
   studioPublish.shows = "enabled";
   studioPublish.onHandle = vi.fn<() => void>();
 });
@@ -290,6 +299,26 @@ describe("Decline", () => {
   it("waits until the Studio can change the gig", () => {
     studio.patch.disabled = "NOT_READY";
     expect(renderHook(() => DeclineGigAction(props())).result.current?.disabled).toBe(true);
+  });
+
+  it("is off, saying why, for a Studio role that can't change the gig", () => {
+    // A Viewer, say: Sanity would refuse the change, as it does the Studio's own Delete.
+    studio.permissions = [{ granted: false }, false];
+    expect(renderHook(() => DeclineGigAction(props())).result.current).toMatchObject({
+      disabled: true,
+      title: GIG_REVIEW_TEXT.declineNotAllowed,
+    });
+    expect(studio.permissionAsks).toContainEqual({
+      id: "gig-1",
+      type: "event",
+      permission: "update",
+    });
+
+    // Off, without a reason yet, while the Studio is still finding out.
+    studio.permissions = [undefined, true];
+    const { result } = renderHook(() => DeclineGigAction(props()));
+    expect(result.current?.disabled).toBe(true);
+    expect(result.current).not.toHaveProperty("title");
   });
 
   it("isn't offered on a gig already published or declined, or on an editor's own event", () => {
