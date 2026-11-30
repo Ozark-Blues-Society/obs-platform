@@ -25,8 +25,16 @@ export const BOOKING_CONTACTS_QUERY = '*[_type == "directoryEntry" && defined(bo
 /** What an anonymous query can see: nothing at all, if the dataset is private. */
 export const ANONYMOUS_QUERY = `{ "total": count(*), "membersOnly": ${MEMBERS_ONLY_QUERY}[0...10], "bookingContacts": count(${BOOKING_CONTACTS_QUERY}) }`;
 
-/** Published documents, counted with the read token. */
-export const PUBLISHED_COUNT_QUERY = "count(*)";
+/**
+ * Published documents an anonymous query would find if the dataset were public, counted with the
+ * read token. That's only those at the root path, whose IDs have no dot: the filter of the read
+ * grant a public dataset gives everyone (Sanity's `_.groups.public` document). Every dataset also
+ * holds documents under a sub-path, which nobody sees without a token: Sanity's own system documents
+ * (`_.groups.administrator`, `_.retention`) and the preview link secret
+ * (`sanity-preview-url-secret.share-access`). Counting those would let a public dataset with no
+ * content pass as private.
+ */
+export const PUBLISHED_COUNT_QUERY = 'count(*[_id in path("*")])';
 
 export type CheckOptions = {
   projectId: string;
