@@ -68,6 +68,44 @@ back, pick the ticket sale from it to add the code. The Studio warns you if an a
 zeffy.com, in case you copied another page by mistake: the event page offers Buy tickets only for a
 ticket sale on Zeffy.
 
+### Importing a ticket sale as a draft event
+
+When a ticket sale is set up on Zeffy before its event is on the website, the Studio can make the
+event for you, as a draft:
+
+1. Open **Import from Zeffy** at the top of the Studio. It lists the Society's ticket sales on Zeffy
+   that no event links to yet, the newest first, with their dates (in Central Time) and what
+   importing each one makes.
+2. Tick the ticket sales to import, then select **Create draft events**.
+3. The Studio makes the drafts and lists them, each with a link that opens it. A draft has the
+   ticket sale's title, its description from Zeffy (plain paragraphs: add any bold text or links
+   again), its date and time, a web address made from the title, **Who can see this event?** set to
+   Everyone, and its **Zeffy ticket sale** filled in.
+4. Open each draft, add the **Venue** and the **Category** (the Studio marks Category in red until
+   you do), check the rest, then **Publish**. Nothing is published until you do.
+
+How Zeffy's dates become events:
+
+- One date: one event.
+- Several dates a week apart, or on the same weekday of each month (every first Friday, say), all at
+  the same time: one event that repeats, from the first date to the last, as **Repeats** says.
+- Other dates, such as a Friday and a Saturday: one draft for each date, whose web address ends with
+  its date. To list them as one event instead, keep one draft, change its date or **Repeats**, and
+  delete the others.
+- No date on Zeffy: one draft without a date, for you to fill in.
+
+A ticket sale that an event links to (picked or pasted under **Zeffy ticket sale**, in a published
+event or a draft) isn't in the list, so importing again never makes a second event. Once no event
+links to a ticket sale any more (you deleted its imported drafts, say), it's back in the list. When
+another event already has the web address an import made from the title, the import adds the date to
+it; if the Studio still marks the web address in red, change it before you publish.
+
+Like the list under **Zeffy ticket sale**, the import needs your website sign-in, as an editor or
+administrator: if it asks you to sign in, select **Sign in to the website**, then **Try again**.
+Before the Society's Zeffy account is connected to the website, it says Zeffy isn't connected, and
+you make events yourself as usual. The website only reads from Zeffy: importing changes nothing
+there.
+
 ### What the event page shows
 
 - **Buy tickets** opens the ticket sale's page on Zeffy, where people pay. A line under it says
