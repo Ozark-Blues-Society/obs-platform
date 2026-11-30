@@ -616,7 +616,7 @@ describe("syncMailerLite", () => {
     expect(api.membersOf(VOLUNTEERS)).toEqual(["ada.quinn@example.com"]);
   });
 
-  it("takes someone out of every member group when their first sync stopped partway and they're no longer a member", async () => {
+  it("takes someone out of every member group after an unfinished first sync, once no longer a member", async () => {
     const api = fakeMailerLite();
     // A first sync of Ada's stopped once MailerLite had put her in two member groups and a list.
     api.addSubscriber("ada.quinn@example.com", "active", [ACTIVE, BAND, NEWSLETTER]);

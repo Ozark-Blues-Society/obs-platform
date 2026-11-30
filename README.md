@@ -1404,10 +1404,10 @@ account.
 **Tests.** `lib/mailerlite/sync.test.ts` runs the sync against the stand-in API (the groups, moves,
 removals, members added as active and unsubscribed people left alone, the lists on a member's first
 time only, new addresses, subscribers and groups deleted in MailerLite, a first sync that stopped
-partway, a member another run has, the deadline, 429 and errors). `lib/mailerlite/client.test.ts` checks the requests
-and answers, `supabase/tests/mailerlite_subscribers_test.sql` the records, the lease and who can
-reach them, and `e2e/mailerlite-sync.spec.ts` runs the sync against the local database with the
-stand-in API, for the members it creates only.
+partway, a member another run has, the deadline, 429 and errors). `lib/mailerlite/client.test.ts`
+checks the requests and answers, `supabase/tests/mailerlite_subscribers_test.sql` the records, the
+lease and who can reach them, and `e2e/mailerlite-sync.spec.ts` runs the sync against the local
+database with the stand-in API, for the members it creates only.
 
 ## Newsletter signup and email switches
 
