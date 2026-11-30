@@ -1866,7 +1866,10 @@ emails come here.
   draft-mode cookie, so this works against both `pnpm dev` and the production build. Photos and
   logos point at Sanity's image CDN, so a spec that opens a page showing them, the home page
   included (its sponsor band), stops those requests leaving the machine: `blockSanity()`, or a
-  `context.route` that aborts everything but loopback.
+  `context.route` that aborts everything but loopback. Behind those, both projects in
+  `playwright.config.ts` send every request that isn't for loopback to a proxy on a closed port,
+  so one a spec forgot fails at once (`net::ERR_PROXY_CONNECTION_FAILED`) instead of leaving. To
+  see what a spec forgot, run it with that proxy pointed at one that logs what reaches it.
 - **Emails in end-to-end tests** go to the local stack's Mailpit, never through Resend: Playwright
   gives the app server `EMAIL_FROM`, `MAILPIT_URL` and an empty `RESEND_API_KEY`, which wins over
   `.env.local`. It also gives it the local service role key (`SUPABASE_SECRET_KEY`, or what

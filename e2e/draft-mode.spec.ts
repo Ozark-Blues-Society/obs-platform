@@ -1,6 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 
+// Nothing leaves the machine: the home page's sponsor logos come from Sanity's CDN, and those
+// requests fail at once, as if offline. Loopback stays open for the site and the stand-in.
+test.beforeEach(async ({ context }) => {
+  await context.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    (route) => route.abort(),
+  );
+});
+
 test("draft mode stays off without a preview secret that Sanity confirms", async ({ request }) => {
   for (const path of [
     "/api/draft-mode/enable",
