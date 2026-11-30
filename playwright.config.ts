@@ -30,6 +30,15 @@ const MAILERLITE_ENV = {
   MAILERLITE_API_URL_STAND_IN: `http://127.0.0.1:${MAILERLITE_STAND_IN_PORT}`,
 };
 
+// The event pages' ticket prices come from a local stand-in for Zeffy's API too
+// (e2e/support/zeffy-stand-in.mts), with a made-up key of their own (lib/zeffy/stand-in.ts). The
+// rest of the site still runs without Zeffy: ZEFFY_API_KEY stays empty (ZEFFY_ENV, below). A
+// server-only value, read at request time, so CI's build doesn't need it.
+const ZEFFY_STAND_IN_PORT = Number(process.env.ZEFFY_STAND_IN_PORT ?? PORT + 600);
+const ZEFFY_STAND_IN_ENV = {
+  ZEFFY_API_URL_STAND_IN: `http://127.0.0.1:${ZEFFY_STAND_IN_PORT}`,
+};
+
 /**
  * The local stack's service role key, which the app server needs to email posters from the
  * moderation queue (backlog K-2): SUPABASE_SECRET_KEY, or what `supabase status` prints. Left in
@@ -104,6 +113,13 @@ export default defineConfig({
       env: { MAILERLITE_STAND_IN_PORT: String(MAILERLITE_STAND_IN_PORT) },
     },
     {
+      command: "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/support/zeffy-stand-in.mts",
+      url: `${ZEFFY_STAND_IN_ENV.ZEFFY_API_URL_STAND_IN}/health`,
+      reuseExistingServer: !isCI,
+      timeout: 20_000,
+      env: { ZEFFY_STAND_IN_PORT: String(ZEFFY_STAND_IN_PORT) },
+    },
+    {
       // CI runs `pnpm build` first and tests the production server; locally the dev server is
       // reused.
       command: isCI ? `pnpm start --port ${PORT}` : `pnpm dev --port ${PORT}`,
@@ -115,6 +131,7 @@ export default defineConfig({
       env: {
         ...SANITY_STAND_IN_ENV,
         ...MAILERLITE_ENV,
+        ...ZEFFY_STAND_IN_ENV,
         ...EMAIL_ENV,
         ...ZEFFY_ENV,
         SITE_URL: baseURL,

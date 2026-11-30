@@ -221,6 +221,8 @@ export interface ZeffyClient {
 export interface ZeffyClientOptions {
   /** The organization's API key. */
   apiKey: string;
+  /** Where Zeffy's API is: the end-to-end tests' stand-in (lib/zeffy/stand-in.ts) passes its own. */
+  apiUrl?: string;
   /** Tests pass a stand-in. */
   fetch?: typeof globalThis.fetch;
   /** How many 429s one request may wait out before it fails. Default 3. */
@@ -276,7 +278,13 @@ function check<S extends z.ZodType>(schema: S, data: unknown, what: string): z.o
 }
 
 export function createZeffyClient(options: ZeffyClientOptions): ZeffyClient {
-  const { apiKey, fetch = globalThis.fetch, maxRetries = DEFAULT_MAX_RETRIES, deadline } = options;
+  const {
+    apiKey,
+    apiUrl = API_URL,
+    fetch = globalThis.fetch,
+    maxRetries = DEFAULT_MAX_RETRIES,
+    deadline,
+  } = options;
 
   /**
    * Sends a request, waiting out 429s, and returns the status and the parsed JSON. `what` names it
@@ -288,7 +296,7 @@ export function createZeffyClient(options: ZeffyClientOptions): ZeffyClient {
     path: string,
     { query = {}, body }: { query?: Query; body?: unknown } = {},
   ): Promise<{ status: number; data: unknown }> {
-    const url = new URL(path, API_URL);
+    const url = new URL(path, apiUrl);
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }

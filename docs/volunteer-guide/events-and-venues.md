@@ -30,15 +30,15 @@ Open **Events** and select **+** (Create).
 ## Selling tickets on Zeffy
 
 When an event's tickets are sold on Zeffy, link the event to its ticket sale there. The event page
-showing **Buy tickets** and the ticket prices is still to come; linking the ticket sale now gets the
-event ready for it.
+then shows a **Buy tickets** button, which opens the ticket sale on Zeffy, and the ticket prices
+from Zeffy (see [What the event page shows](#what-the-event-page-shows)).
 
 1. Set up the ticket sale on Zeffy first, in the Society's Zeffy account.
 2. Open the event in the Content Studio. Under **Zeffy ticket sale**, a list shows the Society's
    ticket sales on Zeffy with their dates, the newest first. **Next** and **Previous** go through
    the list ten at a time.
 3. Select **Link** next to the event's ticket sale. The Studio fills in the ticket sale's web
-   address and its Zeffy campaign code, which the ticket prices will come from.
+   address and its Zeffy campaign code, which the ticket prices come from.
 4. Publish.
 
 To link another ticket sale instead, select **Link** next to it. To take the link away, select
@@ -59,9 +59,25 @@ is connected to the website, or when Zeffy isn't answering). You can still link 
 ticket sale's page on Zeffy, copy its address (it starts with `https://www.zeffy.com/`) and paste
 it into **Ticket sale's web address**. A pasted address has no campaign code, so once the list is
 back, pick the ticket sale from it to add the code. The Studio warns you if an address isn't on
-zeffy.com, in case you copied another page by mistake.
+zeffy.com, in case you copied another page by mistake: the event page offers Buy tickets only for a
+ticket sale on Zeffy.
 
-Like the rest of a members-only event, its ticket sale only goes to people who can see the event.
+### What the event page shows
+
+- **Buy tickets** opens the ticket sale's page on Zeffy, where people pay. A line under it says
+  tickets are sold on Zeffy.
+- **Tickets** lists each ticket type from Zeffy with its price ("$20", "Free", "Pay what you can"),
+  its description on Zeffy, whether it's an add-on, and until when an early-bird price is on sale.
+  It never says how many tickets are left. A change of price on Zeffy shows within about five
+  minutes.
+- The event's own **Price** stays on the page as you wrote it, so keep it in step with Zeffy's
+  prices.
+- A pasted address has no campaign code, so the page shows Buy tickets without the prices until you
+  pick the ticket sale from the list. While Zeffy isn't connected to the website, or isn't
+  answering, the page shows Buy tickets without the prices too.
+- Once the event is over, the page offers neither.
+- Like the rest of a members-only event, its ticket sale only goes to people who can see the event:
+  visitors see neither Buy tickets nor the prices.
 
 ## The calendar
 
