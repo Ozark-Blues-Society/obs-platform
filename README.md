@@ -384,10 +384,47 @@ the board created no family memberships (board decisions §2).
   (`?q=…&status=…&level=…`), which a plain GET form sends. The status is worked out from
   `expires_at` when the page opens, by the rule of `private.membership_status_at()`, so it doesn't
   wait for the daily job. **Export CSV** (`/admin/members/export`, same address query) downloads
-  the members listed; cells a spreadsheet would run as a formula (a name starting with `=`, `+`,
-  `-` or `@`) get a leading apostrophe, and the server logs who exported how many, by profile id.
-  Tests: `lib/admin/members-state.test.ts`, `app/admin/members/*.test.tsx`,
+  the members listed; cells a spreadsheet would run as a formula (a name or phone number starting
+  with `=`, `+`, `-`, `@`, a tab or a carriage return) get a leading apostrophe, and the server logs
+  who exported how many, by profile id. Each name opens the member's page
+  (`/admin/members/<profile id>`, `app/admin/members/[id]/`, reads in
+  `lib/admin/member-payments.ts`): their details and their payments, newest first, with whether
+  Zeffy has each. Tests:
+  `lib/admin/members-state.test.ts`, `app/admin/members/*.test.tsx`,
   `app/admin/members/export/route.test.ts` and `e2e/admin-members.spec.ts`.
+- **Check and cash payments** (backlog A-1, [decision 0007](docs/decisions/0007-zeffy-payments.md),
+  "Check/cash (A-1)"): the member's page records one (`recordPayment` in
+  `lib/admin/member-payment-actions.ts`, the rules in `lib/zeffy/offline-payments.ts`). The Server
+  Function checks the role, then works with the service role:
+  - it records the payment at the level's yearly dues (`LEVEL_DUES`) and extends `expires_at` by
+    M-5's rules (`membershipPeriodEnd`) in one transaction, `record_offline_payment`
+    (`supabase/migrations/20261130073500_offline_payments.sql`), which compares `expires_at` with
+    what the period was worked out from and keeps the form's request id, so a form sent twice
+    records one payment. `auto_renew` stays as it was (it follows Zeffy payments only, in
+    `apply_zeffy_payment` too), and no welcome email is due;
+  - then it writes the payment to Zeffy: `POST /api/v1/payments` on the membership form, one ticket
+    of the level's mapped rate, `cheque` or `cash`, the member's address and name, dated the day
+    it was paid (noon Central), with `send_confirmation_email: true` (Zeffy's confirmation is the
+    member's receipt) and `generate_tax_receipt: false` until Q-20261130-063751-23511 is answered;
+  - it stores the id Zeffy returns (`record_offline_payment_in_zeffy`, which takes the Zeffy
+    payment's advisory lock first, as the webhook does).
+
+  When Zeffy refuses, can't be reached or isn't connected (`ZEFFY_API_KEY` unset, as locally and
+  in CI), the payment stays "not in Zeffy yet" (`in_zeffy` false, the reason in
+  `payments.zeffy_error`), the member's page and the top of the list say why, and the nightly
+  reconciliation writes it again. Zeffy takes no idempotency key, so each write is marked
+  `unconfirmed` before it's sent, and an unconfirmed payment is looked for in Zeffy (a manual
+  payment on the form, for that address and rate, not recorded yet) before it's written again. One
+  try at a time: each takes the payment's write first (`payments.zeffy_write_claimed_at`, held two
+  minutes), so the website's write and the nightly retry, or two runs, never both send it. The
+  webhook can see the payment first: `apply_zeffy_payment` then links a manual Zeffy payment to the
+  member's waiting check or cash payment at the same level instead of adding a second year. Only
+  existing members: a payment from someone without an account goes into Zeffy's dashboard, and the
+  webhook makes the account. Tests: `lib/zeffy/offline-payments.test.ts` (the real client against
+  a stand-in for Zeffy), `lib/admin/member-payment*.test.ts`, `app/admin/members/[id]/*.test.tsx`,
+  `supabase/tests/offline_payments_test.sql`, `supabase/tests/payments_race_test.sql` (the website
+  and the webhook storing one Zeffy payment at once) and `e2e/admin-member-payments.spec.ts`.
+
 - **There's always an administrator.** A trigger refuses to remove the last one, whoever tries: an
   administrator, server code with the service role, or deleting their account (deleting that user
   in Supabase Auth fails). Its error code, `OB001`, is what the Roles screen explains. Removals take
@@ -888,7 +925,9 @@ Sign-in emails belong to Supabase Auth (see [Sign-in](#sign-in-supabase-auth)).
 | `listing-message.tsx`       | Someone writes to a listing's poster   | The listing page's contact form (K-3)       |
 | `monthly-newsletter.tsx`    | Once a month, by the newsletter writer | MailerLite (the Monthly digest screen, E-4) |
 
-Zeffy emails the receipt for every payment (decision 0007), so the site sends none. Members on
+Zeffy emails the receipt for every payment (decision 0007), so the site sends none: for a check
+or cash payment recorded on the members screen (A-1), Zeffy's confirmation goes out once the
+payment is in Zeffy (`send_confirmation_email`). Members on
 yearly auto-renew get no renewal reminders. Each of the site's own emails is about
 the recipient's own membership, payment or listing and promotes nothing, so none has an unsubscribe
 link. The lapsed
@@ -1277,8 +1316,9 @@ payments become memberships (M-5).
   a membership payment made (M-5), the webhook's event run (`lib/zeffy/run-events.ts`) and the
   review list's Process again call it too, with the buyer's name and their address as Zeffy has it
   (`onCreated` in `lib/zeffy/payments.ts`); the nightly reconciliation doesn't, to stay in its time,
-  since Zeffy's checkout filed that contact already. Recording a check or cash payment (A-1) is to
-  call it for the new members it makes.
+  since Zeffy's checkout filed that contact already. Recording a check or cash payment (A-1)
+  doesn't: it makes no accounts, and `POST /api/v1/payments` finds or creates the contact by the
+  member's address.
 - **The spec snapshot.** The client is built against
   [`docs/vendor/zeffy-openapi-2026-11-27.json`](docs/vendor/zeffy-openapi-2026-11-27.json), Zeffy's
   spec as fetched, unedited, from <https://api.zeffy.com/api/docs/openapi.json> on 2026-11-27. The
@@ -1389,9 +1429,10 @@ payments become memberships (M-5).
   Supabase Auth won't make an account for (it refuses accents, quotes and a trailing dot, which a
   checkout may take) goes to the review list as unmatched, with no account and no welcome email, so
   its webhook event and the run still finish. The runs are kept in `zeffy_reconciliations`
-  (`supabase/migrations/20261129232000_zeffy_reconciliations.sql`, service role only). It counts
-  the check and cash payments still "not in Zeffy yet" and retries them once A-1 provides its
-  writer. It also deletes webhook events processed more than 30 days ago (they hold the buyers'
+  (`supabase/migrations/20261129232000_zeffy_reconciliations.sql`, service role only). It writes
+  the check and cash payments still "not in Zeffy yet" to Zeffy again (A-1's
+  `writeOfflinePaymentToZeffy`), while the run has time left; the rest wait for the next night. It
+  also deletes webhook events processed more than 30 days ago (they hold the buyers'
   details; Zeffy retries for only 3 days), those received more than 30 days ago whose 12 tries ran
   out, and runs older than 90 days. Tests:
   `lib/zeffy/reconcile.test.ts`, `lib/zeffy/reconciliation-store.test.ts`,

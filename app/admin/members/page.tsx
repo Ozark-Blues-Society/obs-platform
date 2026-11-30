@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { listWaitingPayments, type WaitingPayment } from "@/lib/admin/member-payments";
 import { listMembers, seesMemberList } from "@/lib/admin/members";
 import {
   MEMBERS_PATH,
@@ -15,6 +16,7 @@ import {
 import { requireUser } from "@/lib/auth/user";
 import { ACCOUNT_PATH } from "@/lib/site/navigation";
 import { MemberCount, MemberFiltersForm, MemberTable, MemberTotalsTable } from "./member-list";
+import { WaitingPayments } from "./waiting-payments";
 
 export const metadata: Metadata = {
   title: "Members · Ozark Blues Society",
@@ -32,7 +34,8 @@ export default function MembersPage({ searchParams }: PageProps<"/admin/members"
       <h1>Members</h1>
       <p className="mt-4 text-muted">
         Everyone with an account on the website, and their membership. Find people by name, email or
-        phone, list them by status or level, and download the list as a spreadsheet file (CSV).
+        phone, list them by status or level, and download the list as a spreadsheet file (CSV). Open
+        a member&rsquo;s page to see their payments or record a check or cash payment.
       </p>
       <Suspense fallback={<p className="mt-8 text-muted">Loading members…</p>}>
         <Members searchParams={searchParams} />
@@ -66,10 +69,11 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
   // The address first, then connection(): Next.js refuses a clock read before the render is at
   // request time, and the address alone isn't enough with partial prefetching.
   await connection();
-  const members = withStatus(loaded, new Date());
+  const members = withStatus(loaded.members, new Date());
   const listed = filterMembers(members, filters);
   return (
     <>
+      <WaitingPayments payments={loaded.waiting} />
       <MemberTotalsTable totals={memberTotals(members)} />
       <section aria-labelledby="member-list" className="mt-12">
         <h2 id="member-list">Find members</h2>
@@ -81,10 +85,13 @@ async function Members({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
-async function load(userId: string): Promise<MemberRow[] | "not-staff" | "unavailable"> {
+async function load(
+  userId: string,
+): Promise<{ members: MemberRow[]; waiting: WaitingPayment[] } | "not-staff" | "unavailable"> {
   try {
     if (!(await seesMemberList(userId))) return "not-staff";
-    return await listMembers();
+    const [members, waiting] = await Promise.all([listMembers(), listWaitingPayments()]);
+    return { members, waiting };
   } catch (cause) {
     console.error("Loading the member list failed:", cause);
     return "unavailable";

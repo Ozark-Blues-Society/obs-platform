@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/ui/form-fields";
 import { Table, type TableColumn } from "@/components/ui/table";
 import { Tag, type TagTone } from "@/components/ui/tag";
+import { memberPath } from "@/lib/admin/member-payments-state";
 import {
   MEMBERSHIP_STATUSES,
   MEMBER_STATUSES,
@@ -26,7 +28,7 @@ import { MEMBERSHIP_LEVELS } from "@/sanity/schemas/options";
 // components: the filters are a GET form, so the list, its address and the export link always
 // agree, with or without JavaScript.
 
-const STATUS_TONES: Record<MemberStatus, TagTone> = {
+export const STATUS_TONES: Record<MemberStatus, TagTone> = {
   active: "success",
   expiring: "accent",
   lapsed: "danger",
@@ -34,7 +36,7 @@ const STATUS_TONES: Record<MemberStatus, TagTone> = {
 };
 
 /** An empty cell: a dash on screen, "none" for screen readers. */
-function Blank() {
+export function Blank() {
   return (
     <>
       <span aria-hidden="true" className="text-muted">
@@ -182,7 +184,17 @@ export function MemberCount({
 }
 
 const MEMBER_COLUMNS: readonly TableColumn<ListedMember>[] = [
-  { key: "name", header: "Name", rowHeader: true, cell: (member) => memberName(member) },
+  {
+    key: "name",
+    header: "Name",
+    rowHeader: true,
+    // No prefetch: a long list would fetch every member's page as it scrolls into view.
+    cell: (member) => (
+      <Link href={memberPath(member.id)} prefetch={false}>
+        {memberName(member)}
+      </Link>
+    ),
+  },
   { key: "email", header: "Email", cell: (member) => member.email },
   {
     key: "level",

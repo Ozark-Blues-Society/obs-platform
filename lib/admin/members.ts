@@ -20,7 +20,8 @@ export async function seesMemberList(userId: string): Promise<boolean> {
 /** Rows per request: PostgREST's max_rows (supabase/config.jsonc) cuts a longer answer short. */
 export const MEMBERS_PAGE = 1000;
 
-type ProfileRow = {
+/** A profiles row as the members screen reads it. */
+export type ProfileRow = {
   id: string;
   first_name: string | null;
   last_name: string | null;
@@ -32,7 +33,7 @@ type ProfileRow = {
   joined_at: string | null;
 };
 
-function memberRow(row: ProfileRow): MemberRow {
+export function memberRow(row: ProfileRow): MemberRow {
   return {
     id: row.id,
     firstName: row.first_name,

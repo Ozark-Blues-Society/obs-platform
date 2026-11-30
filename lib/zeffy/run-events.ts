@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { levelBenefits } from "@/sanity/content/level-benefits";
 import { getZeffyClient, type ZeffyClient } from "./client";
 import { upsertZeffyContact } from "./contacts";
+import { createOfflinePaymentStore } from "./offline-payment-store";
+import { writeOfflinePaymentToZeffy } from "./offline-payments";
 import { createPaymentStore, createSignInLinks, createZeffyEventStore } from "./payment-store";
 import { processZeffyEvents, type EventDeps, type NewMember } from "./payments";
 import { reconcileZeffyPayments, type ReconciliationSummary } from "./reconcile";
@@ -88,7 +90,12 @@ export function zeffyReconciliationJob(
   const deps = zeffyEventDeps(deadline);
   const zeffy = deps.zeffy;
   if (zeffy === null) return undefined;
-  const runs = createReconciliationStore(createAdminClient());
-  // A-1 (the members screen) adds writeOfflinePayment for the check and cash payments.
-  return (run) => reconcileZeffyPayments({ ...deps, zeffy, runs }, run);
+  const supabase = createAdminClient();
+  const runs = createReconciliationStore(supabase);
+  const offline = createOfflinePaymentStore(supabase);
+  // Check and cash payments from the members screen (A-1) that aren't in Zeffy yet: each is
+  // written again, or found in Zeffy if an earlier write may have gone through.
+  const writeOfflinePayment = async ({ id }: { id: string }) =>
+    (await writeOfflinePaymentToZeffy(id, { store: offline, zeffy })).status !== "waiting";
+  return (run) => reconcileZeffyPayments({ ...deps, zeffy, runs, writeOfflinePayment }, run);
 }
