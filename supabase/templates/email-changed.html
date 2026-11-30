@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your Ozark Blues Society sign-in address has changed</title>
+  </head>
+  <!--
+    Supabase Auth's "Email address changed" security notification (op-0vy.31). Auth sends it to
+    the OLD address once a change of sign-in address is done, that is once both confirmation links
+    (supabase/templates/email-change.html) are used. Its OldEmail variable is that address, and
+    Email the new one. The local stack loads it through supabase/config.jsonc
+    (auth.email.notification.email_changed); hosted projects need it turned on and pasted into the
+    dashboard (see the README). There's nothing to confirm, so it has no link to /auth/confirm.
+  -->
+  <body
+    style="
+      margin: 0;
+      padding: 24px 12px;
+      background-color: #f7f2e8;
+      color: #181818;
+      font-family: Arial, Helvetica, sans-serif;
+    "
+  >
+    <div
+      style="
+        max-width: 480px;
+        margin: 0 auto;
+        padding: 32px 28px;
+        background-color: #fffdf8;
+        border: 1px solid #e4dccb;
+        border-radius: 10px;
+      "
+    >
+      <p
+        style="
+          margin: 0 0 8px;
+          font-size: 12px;
+          font-weight: bold;
+          letter-spacing: 2px;
+          text-transform: uppercase;
+          color: #7a5512;
+        "
+      >
+        Ozark Blues Society
+      </p>
+      <h1
+        style="
+          margin: 0 0 16px;
+          font-family: Georgia, &quot;Times New Roman&quot;, serif;
+          font-size: 26px;
+          font-weight: normal;
+          line-height: 1.2;
+        "
+      >
+        Your sign-in address has changed
+      </h1>
+      <p style="margin: 0 0 16px; font-size: 16px; line-height: 1.5">
+        The email address you sign in to your Ozark Blues Society account with has changed from
+        <strong>{{ .OldEmail }}</strong> to <strong>{{ .Email }}</strong>, after the confirmation
+        links we emailed to both addresses were used.
+      </p>
+      <p style="margin: 0 0 16px; font-size: 16px; line-height: 1.5">
+        From now on, sign in with the new address. The Society&rsquo;s emails go there too.
+      </p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5c564b">
+        If you made this change, there&rsquo;s nothing more to do. If you didn&rsquo;t, contact the
+        Society straight away: our email address and phone number are at the bottom of every page of
+        <a href="{{ .SiteURL }}" style="color: #003060">our website</a>.
+      </p>
+    </div>
+  </body>
+</html>

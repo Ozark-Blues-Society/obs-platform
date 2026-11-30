@@ -314,14 +314,18 @@
         }
       },
 
-      // Uncomment to customize notification email template
-      // "notification": {
-      //   "password_changed": {
-      //     "enabled": true,
-      //     "subject": "Your password has been changed",
-      //     "content_path": "./supabase/templates/password_changed_notification.html"
-      //   }
-      // },
+      // Security notifications. "email_changed" tells the address a member signed in with that it
+      // was changed, once both confirmation links are used (op-0vy.31). Supabase Auth sends it to
+      // the old address. Hosted projects: turn it on and paste the same subject and HTML
+      // (Authentication > Emails > Email address changed); see the README. Restart the stack after
+      // changing it.
+      "notification": {
+        "email_changed": {
+          "enabled": true,
+          "subject": "Your Ozark Blues Society sign-in address has changed",
+          "content_path": "./supabase/templates/email-changed.html"
+        }
+      },
     },
 
     "sms": {

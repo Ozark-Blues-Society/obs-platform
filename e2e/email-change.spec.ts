@@ -4,7 +4,14 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { EMAIL_CHANGE_MESSAGES } from "../lib/auth/email-change-state";
 import { MESSAGES } from "../lib/auth/sign-in-state";
 import { standInSubscriber } from "./support/mailerlite";
-import { clearInbox, emailChangeLinkFor, emailsTo } from "./support/mailpit";
+import {
+  clearInbox,
+  EMAIL_CHANGE_SUBJECT,
+  EMAIL_CHANGED_SUBJECT,
+  emailChangeLinkFor,
+  emailHtml,
+  emailsTo,
+} from "./support/mailpit";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 // Changing the sign-in address from My Account (op-0vy.31), against the local Supabase stack, its
@@ -204,6 +211,20 @@ test("a member changes their sign-in address with a link to each address, then s
     expect(record).toEqual([{ old_email: email, new_email: newEmail }]);
     await expect.poll(() => standInSubscriber(request, newEmail)).toEqual(subscriber);
     expect(await standInSubscriber(request, email)).toBeNull();
+
+    // The old address hears that the change is done; the new one only ever got its link.
+    const subjects = async (address: string) =>
+      (await emailsTo(request, address)).map(({ Subject }) => Subject);
+    await expect.poll(() => subjects(email)).toContain(EMAIL_CHANGED_SUBJECT);
+    expect((await subjects(email)).sort()).toEqual([EMAIL_CHANGE_SUBJECT, EMAIL_CHANGED_SUBJECT]);
+    expect(await subjects(newEmail)).toEqual([EMAIL_CHANGE_SUBJECT]);
+    const notice = (await emailsTo(request, email)).find(
+      ({ Subject }) => Subject === EMAIL_CHANGED_SUBJECT,
+    )!;
+    const html = await emailHtml(request, notice.ID);
+    expect(html).toContain(email);
+    expect(html).toContain(newEmail);
+    expect(html).not.toContain("/auth/confirm");
 
     // A link that's been used says so.
     await page.goto(oldLink.pathname + oldLink.search);

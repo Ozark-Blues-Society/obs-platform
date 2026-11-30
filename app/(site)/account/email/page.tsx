@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { requestEmailChange } from "@/lib/auth/actions";
-import { EMAIL_CHANGE_PATH } from "@/lib/auth/email-change-state";
-import { getSignInEmail, requireUser } from "@/lib/auth/user";
-import { ChangeEmailForm } from "./change-email-form";
+import { EMAIL_CHANGE_PATH, RECENT_SIGN_IN_MINUTES } from "@/lib/auth/email-change-state";
+import { getSignInEmail, hasRecentSignIn, requireUser } from "@/lib/auth/user";
+import { ChangeEmailForm, SignInAgain } from "./change-email-form";
 
 export const metadata: Metadata = {
   title: "Your sign-in email address · Ozark Blues Society",
@@ -37,6 +37,10 @@ export default function EmailPage() {
             </h2>
             <ul className="mt-3 list-disc space-y-2 pl-5">
               <li>
+                You need to have signed in on this device in the last {RECENT_SIGN_IN_MINUTES}{" "}
+                minutes. If it&rsquo;s been longer, we ask you to sign in again first.
+              </li>
+              <li>
                 We email a confirmation link to the address you sign in with now, and another to the
                 new address.
               </li>
@@ -59,6 +63,14 @@ export default function EmailPage() {
 
 async function EmailForm() {
   const user = await requireUser(EMAIL_CHANGE_PATH);
+  // requestEmailChange checks this again: the form may stay open past the limit.
+  if (!(await hasRecentSignIn())) {
+    return (
+      <div className="mt-6">
+        <SignInAgain />
+      </div>
+    );
+  }
   const current = await getSignInEmail(user);
   return <ChangeEmailForm action={requestEmailChange} current={current} />;
 }

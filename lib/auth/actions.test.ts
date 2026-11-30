@@ -6,13 +6,19 @@ import { PASSWORD_MESSAGES } from "./password-state";
 import { SIGN_IN_LINK_MIN_MS } from "./sign-in-state";
 
 // A stand-in for Supabase: signInWithOtp() answers with `otpError`, getClaims() finds a session
-// when `signedIn`, and signInWithPassword(), signOut(), updateUser() and verifyOtp() are mocks.
+// when `signedIn`, made by a password sign-in `signedInSecondsAgo` (or with the "amr" claim `amr`,
+// when set), and signInWithPassword(), signOut(), updateUser() and verifyOtp() are mocks.
 // The Auth calls exist only on createAuth()'s client, the one that tells Auth the visitor's address
 // (lib/supabase/auth.ts); the data client only says who is signed in (lib/auth/user.ts) and reads
 // the member's profile, whose address is `profileEmail`.
 const supabase = vi.hoisted(() => ({
   otpError: null as { code: string; message: string } | null,
   signedIn: true,
+  signedInSecondsAgo: 60,
+  amr: undefined as unknown,
+  // getClaims() fails from this call on (counted in `claimsCalls`): a token that just expired.
+  failClaimsFrom: Infinity,
+  claimsCalls: 0,
   profileEmail: "hazel.monroe@example.com" as string | null,
   profileError: null as { code: string; message: string } | null,
   signInWithPassword: vi.fn(),
@@ -32,12 +38,29 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
       getClaims: async () =>
-        supabase.signedIn
-          ? {
-              data: { claims: { sub: "member-id", email: "hazel.monroe@example.com" } },
-              error: null,
-            }
-          : { data: null, error: null },
+        ++supabase.claimsCalls >= supabase.failClaimsFrom
+          ? { data: null, error: { name: "AuthApiError", message: "JWT expired" } }
+          : supabase.signedIn
+            ? {
+                data: {
+                  claims: {
+                    sub: "member-id",
+                    email: "hazel.monroe@example.com",
+                    amr:
+                      supabase.amr === undefined
+                        ? [
+                            {
+                              method: "password",
+                              timestamp:
+                                Math.floor(Date.now() / 1000) - supabase.signedInSecondsAgo,
+                            },
+                          ]
+                        : supabase.amr,
+                  },
+                },
+                error: null,
+              }
+            : { data: null, error: null },
     },
     from: (table: string) => {
       expect(table).toBe("profiles");
@@ -416,6 +439,10 @@ describe("requestEmailChange", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     supabase.signedIn = true;
+    supabase.signedInSecondsAgo = 60;
+    supabase.amr = undefined;
+    supabase.failClaimsFrom = Infinity;
+    supabase.claimsCalls = 0;
     supabase.profileEmail = "hazel.monroe@example.com";
     supabase.profileError = null;
   });
@@ -435,6 +462,54 @@ describe("requestEmailChange", () => {
       requestEmailChange({ status: "idle" }, emailForm(NEW_EMAIL)),
     ).rejects.toMatchObject({
       digest: expect.stringContaining(";/sign-in?next=%2Faccount%2Femail;"),
+    });
+    expect(supabase.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("asks a member who signed in on this device over 10 minutes ago to sign in again first", async () => {
+    supabase.signedInSecondsAgo = 10 * 60 + 5;
+
+    await expect(requestEmailChange({ status: "idle" }, emailForm(NEW_EMAIL))).resolves.toEqual({
+      status: "sign-in-again",
+    });
+    expect(supabase.updateUser).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("takes a sign-in from just under 10 minutes ago", async () => {
+    supabase.signedInSecondsAgo = 10 * 60 - 5;
+
+    await expect(
+      requestEmailChange({ status: "idle" }, emailForm(NEW_EMAIL)),
+    ).resolves.toMatchObject({ status: "sent" });
+    expect(supabase.updateUser).toHaveBeenCalledOnce();
+  });
+
+  it("goes by the session's latest sign-in, and counts one without a time as too old", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    supabase.amr = [
+      { method: "otp", timestamp: now - 60 },
+      { method: "password", timestamp: now - 3600 },
+    ];
+    await expect(
+      requestEmailChange({ status: "idle" }, emailForm(NEW_EMAIL)),
+    ).resolves.toMatchObject({ status: "sent" });
+
+    supabase.updateUser.mockClear();
+    supabase.amr = ["password"];
+    await expect(requestEmailChange({ status: "idle" }, emailForm(NEW_EMAIL))).resolves.toEqual({
+      status: "sign-in-again",
+    });
+    expect(supabase.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("asks for a new sign-in when the session can't be read a second time", async () => {
+    // requireUser reads the session first; the sign-in time is read after it.
+    supabase.claimsCalls = 0;
+    supabase.failClaimsFrom = 2;
+
+    await expect(requestEmailChange({ status: "idle" }, emailForm(NEW_EMAIL))).resolves.toEqual({
+      status: "sign-in-again",
     });
     expect(supabase.updateUser).not.toHaveBeenCalled();
   });

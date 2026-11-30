@@ -1,9 +1,57 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkNewEmail, EMAIL_CHANGE_MESSAGES, emailChangeProblem } from "./email-change-state";
+import {
+  checkNewEmail,
+  EMAIL_CHANGE_MESSAGES,
+  emailChangeProblem,
+  isRecentSignIn,
+  RECENT_SIGN_IN_MINUTES,
+  SIGN_IN_AGAIN_PATH,
+} from "./email-change-state";
 
 const CURRENT = "hazel.monroe@example.com";
+
+describe("isRecentSignIn", () => {
+  const NOW = Date.UTC(2026, 10, 30, 12, 0, 0);
+  // An "amr" entry as Supabase Auth puts it in the session token: seconds since the epoch.
+  const signedIn = (method: string, minutesAgo: number) => ({
+    method,
+    timestamp: Math.floor((NOW - minutesAgo * 60_000) / 1000),
+  });
+
+  it("takes a sign-in within the last 10 minutes, and no older one", () => {
+    expect(RECENT_SIGN_IN_MINUTES).toBe(10);
+    expect(isRecentSignIn([signedIn("password", 0)], NOW)).toBe(true);
+    expect(isRecentSignIn([signedIn("otp", 10)], NOW)).toBe(true);
+    expect(isRecentSignIn([signedIn("otp", 10.05)], NOW)).toBe(false);
+    expect(isRecentSignIn([signedIn("password", 60 * 24)], NOW)).toBe(false);
+  });
+
+  it("goes by the latest sign-in in the session, whatever the order", () => {
+    expect(isRecentSignIn([signedIn("password", 90), signedIn("otp", 2)], NOW)).toBe(true);
+    expect(isRecentSignIn([signedIn("otp", 2), signedIn("password", 90)], NOW)).toBe(true);
+    expect(isRecentSignIn([signedIn("password", 90), signedIn("otp", 30)], NOW)).toBe(false);
+  });
+
+  it.each([
+    ["no claim", undefined],
+    ["an empty claim", []],
+    ["bare method names, with no times", ["password", "otp"]],
+    [
+      "entries without a usable time",
+      [{ method: "otp" }, { method: "otp", timestamp: String(NOW / 1000) }],
+    ],
+    ["something else", { method: "otp", timestamp: NOW / 1000 }],
+  ])("counts %s as an old sign-in", (_case, amr) => {
+    expect(isRecentSignIn(amr, NOW)).toBe(false);
+  });
+
+  it("sends the member to sign in, and a password sign-in back to the form", () => {
+    expect(SIGN_IN_AGAIN_PATH).toBe("/sign-in?next=%2Faccount%2Femail");
+    expect(EMAIL_CHANGE_MESSAGES.signInAgain).toContain("more than 10 minutes");
+  });
+});
 
 describe("checkNewEmail", () => {
   it("takes a new address, trimmed and lowercased as Supabase Auth stores it", () => {
@@ -84,5 +132,23 @@ describe("Supabase Auth's settings for the change (supabase/config.jsonc)", () =
     // Both readers see what's changing.
     expect(template).toContain("{{ .Email }}");
     expect(template).toContain("{{ .NewEmail }}");
+  });
+
+  it("tells the old address once the change is done (the email-changed security notification)", () => {
+    const entry =
+      /"email_changed":\s*\{\s*"enabled":\s*true,[^}]*"content_path":\s*"\.\/(supabase\/templates\/[^"]+)"/.exec(
+        config,
+      );
+    expect(entry, "auth.email.notification.email_changed in supabase/config.jsonc").not.toBeNull();
+    const path = entry![1];
+    expect(existsSync(new URL(`../../${path}`, import.meta.url))).toBe(true);
+
+    const template = read(path);
+    // Supabase Auth sends it to the old address: .OldEmail is that one, .Email the new one.
+    expect(template).toContain("{{ .OldEmail }}");
+    expect(template).toContain("{{ .Email }}");
+    // Nothing to confirm: the change is done.
+    expect(template).not.toMatch(/href="[^"]*\/auth\/confirm/);
+    expect(template).not.toContain("TokenHash");
   });
 });

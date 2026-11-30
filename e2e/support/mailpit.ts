@@ -60,6 +60,16 @@ export async function signInLinkFor(request: APIRequestContext, address: string)
 /** The subject of the email that confirms a change of sign-in address (supabase/config.jsonc). */
 export const EMAIL_CHANGE_SUBJECT = "Confirm your new Ozark Blues Society sign-in address";
 
+/** The subject of the notification the old address gets once the change is done (the same). */
+export const EMAIL_CHANGED_SUBJECT = "Your Ozark Blues Society sign-in address has changed";
+
+/** The HTML of the email with Mailpit id `id`. */
+export async function emailHtml(request: APIRequestContext, id: string): Promise<string> {
+  const response = await request.get(`${MAILPIT_URL}/api/v1/message/${id}`);
+  expect(response.ok(), `Mailpit at ${MAILPIT_URL} should answer`).toBe(true);
+  return ((await response.json()) as { HTML: string }).HTML;
+}
+
 /**
  * Waits for the email to `address` that confirms a change of sign-in address, and returns the link
  * in it. Supabase Auth sends one to the current address and one to the new address, each with its

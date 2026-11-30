@@ -29,7 +29,7 @@ import {
   type EmailLinkState,
   type PasswordState,
 } from "./sign-in-state";
-import { getSignInEmail, requireUser } from "./user";
+import { getSignInEmail, hasRecentSignIn, requireUser } from "./user";
 
 /**
  * Emails a sign-in link (supabase/templates/magic-link.html). It never creates an account: people
@@ -182,7 +182,9 @@ export async function setPassword(
  * another to the new one, and changes the address once both are used (confirmEmailChange). That
  * takes secure email change and email confirmations both on (double_confirm_changes and
  * enable_confirmations in supabase/config.jsonc): with confirmations off, either link alone would
- * do. Until then the member signs in with their current address, and nothing else changes.
+ * do. Until then the member signs in with their current address, and nothing else changes. Asking
+ * needs a sign-in on this device within the last RECENT_SIGN_IN_MINUTES (hasRecentSignIn), so a
+ * device left signed in, or a copied session, can't start a change.
  */
 export async function requestEmailChange(
   _previous: EmailChangeState,
@@ -190,6 +192,9 @@ export async function requestEmailChange(
 ): Promise<EmailChangeState> {
   // Anyone can call a Server Function, so check the session here, not only on the page.
   const user = await requireUser(EMAIL_CHANGE_PATH);
+  if (!(await hasRecentSignIn())) {
+    return { status: "sign-in-again" };
+  }
   const typed = formData.get("email");
 
   let current: string;

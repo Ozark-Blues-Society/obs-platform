@@ -319,6 +319,12 @@ then the member signs in with their current address. Locally both emails land in
   Then it calls Supabase Auth's `updateUser({ email })` through `createAuth()`. An address another
   account has is refused (`email_exists`) and the form says so. The sign-in form never tells who has
   an account, but this form only answers signed-in members.
+- **A recent sign-in:** asking needs a sign-in on that device within the last 10 minutes
+  (`RECENT_SIGN_IN_MINUTES` in `lib/auth/email-change-state.ts`). The time comes from the session
+  token's `amr` claim: Supabase Auth records each sign-in's time there, and a session refresh keeps
+  it. Otherwise the page, and the form if it was left open, ask the member to sign in again
+  (`/sign-in?next=/account/email`). So a device left signed in, or a copied session, can't start a
+  change.
 - **The emails** both come from `supabase/templates/email-change.html`
   (`auth.email.template.email_change`). Supabase sends the same template to both addresses, each
   with its own token, so it names both. Its link goes to `{site_url}/auth/confirm` with
@@ -327,6 +333,9 @@ then the member signs in with their current address. Locally both emails land in
   sends the token hash to `confirmEmailChange()`. The button is there for the same reason as on
   sign-in links: link scanners. Supabase Auth counts the first link. The second changes the address
   and starts a session for the member on that device. A used or expired link says so.
+- **The old address is told** once the change is done: Supabase Auth sends it the email-changed
+  security notification (`auth.email.notification.email_changed`,
+  `supabase/templates/email-changed.html`), naming both addresses.
 - **What follows the change:** the trigger that moves `profiles.email` also records the change in
   `email_address_changes` (the address before and after; only the service role can read it). After
   the second link, `followEmailChange()` (`lib/account/email-change.ts`) runs in `after()`. The
@@ -346,11 +355,12 @@ then the member signs in with their current address. Locally both emails land in
   them off, either link alone changes the address, which the page and the emails don't say.
   After changing either setting, restart the stack (`supabase stop`, then `supabase start`).
 - **Hosted projects:** leave **Secure email change** on and turn on **Confirm email**
-  (Authentication → Sign In / Providers → Email), and paste the template into the dashboard (see
-  the next section).
+  (Authentication → Sign In / Providers → Email), turn on the **Email address changed**
+  notification, and paste both templates into the dashboard (see the next section).
 - **End-to-end test:** `e2e/email-change.spec.ts` makes its own member, asks for the change, uses
   the link from each Mailpit email (the second on a device that isn't signed in), checks the
-  profile, the record and the MailerLite stand-in, then signs in with the new address.
+  profile, the record, the MailerLite stand-in and the old address's notification, then signs in
+  with the new address.
 
 ### Sign-in emails through Resend
 
@@ -377,7 +387,9 @@ sender has to be `onboarding@resend.dev`, which reaches test addresses only (see
 Also on the hosted project: paste the subject and HTML of `supabase/templates/magic-link.html`
 into the Magic link email template, and those of `supabase/templates/email-change.html` (subject
 in `supabase/config.jsonc`, `auth.email.template.email_change`) into the Change email address
-template. Set the site URL to the site's address, and set the email rate limit
+template. Turn on the Email address changed security notification and paste those of
+`supabase/templates/email-changed.html` (`auth.email.notification.email_changed`) into it.
+Set the site URL to the site's address, and set the email rate limit
 (Authentication → Rate limits) high enough for a busy sign-in day. Past that limit, no
 more sign-in emails go out that hour, but the form still says "Check your email" (so it never
 shows who is a member). The server logs a warning each time:

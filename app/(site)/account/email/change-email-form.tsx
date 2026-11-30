@@ -1,9 +1,31 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { SuccessBox, TextField } from "@/components/ui/form-fields";
-import { EMAIL_CHANGE_MESSAGES, type EmailChangeState } from "@/lib/auth/email-change-state";
+import {
+  EMAIL_CHANGE_MESSAGES,
+  SIGN_IN_AGAIN_PATH,
+  type EmailChangeState,
+} from "@/lib/auth/email-change-state";
+
+/**
+ * Shown instead of the form, or after it, when the member last signed in on this device too long
+ * ago (RECENT_SIGN_IN_MINUTES): a password sign-in brings them back here.
+ */
+export function SignInAgain() {
+  return (
+    <div className="rounded-lg border border-danger bg-danger-soft p-4 text-sm text-ink">
+      <p>{EMAIL_CHANGE_MESSAGES.signInAgain}</p>
+      <p className="mt-2">
+        <Link href={SIGN_IN_AGAIN_PATH} className="focus-visible:outline-primary-dark">
+          Sign in again
+        </Link>
+      </p>
+    </div>
+  );
+}
 
 // The Server Function arrives as a prop (from page.tsx), so the form can be tested on its own.
 type RequestEmailChange = (
@@ -57,6 +79,7 @@ export function ChangeEmailForm({ action, current }: ChangeEmailFormProps) {
             </p>
           </SuccessBox>
         )}
+        {!pending && state.status === "sign-in-again" && <SignInAgain />}
       </div>
     </form>
   );

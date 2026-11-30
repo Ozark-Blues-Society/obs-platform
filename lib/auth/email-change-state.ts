@@ -6,11 +6,23 @@ import { looksLikeEmail, normalizeEmail, type AuthErrorLike } from "./sign-in-st
 /** Where members change their sign-in address. */
 export const EMAIL_CHANGE_PATH = "/account/email";
 
+/**
+ * How recently a member must have signed in, on the device they ask from, to change their sign-in
+ * address. A session that has lasted longer (a device left signed in, a copied session cookie) has
+ * to sign in again first, with a password or an emailed link like any sign-in.
+ */
+export const RECENT_SIGN_IN_MINUTES = 10;
+
+/** The sign-in page; a password sign-in there brings the member back to EMAIL_CHANGE_PATH. */
+export const SIGN_IN_AGAIN_PATH = `/sign-in?next=${encodeURIComponent(EMAIL_CHANGE_PATH)}`;
+
 /** The form on EMAIL_CHANGE_PATH, which asks for the change. */
 export type EmailChangeState =
   | { status: "idle" }
   /** Supabase Auth emailed a link to `current` and one to `email`, the new address. */
   | { status: "sent"; current: string; email: string }
+  /** The member last signed in more than RECENT_SIGN_IN_MINUTES ago: they sign in again first. */
+  | { status: "sign-in-again" }
   | { status: "error"; email: string; message: string };
 
 /** The button on the page a confirmation link opens, which uses the link. */
@@ -38,7 +50,29 @@ export const EMAIL_CHANGE_MESSAGES = {
     "Your sign-in address can't be changed right now. Please try again in a few minutes.",
   confirmUnavailable:
     "The change couldn't be confirmed right now. Please try again in a few minutes.",
+  signInAgain: `For your security, sign in again before you change your sign-in address: it's been more than ${RECENT_SIGN_IN_MINUTES} minutes since you signed in on this device.`,
 } as const;
+
+/**
+ * Whether the session token's "amr" claim (getClaims) shows a sign-in within the last
+ * RECENT_SIGN_IN_MINUTES. Supabase Auth gives each sign-in on a device (a password, an emailed
+ * link) an entry with its time, and refreshing the session keeps those times, so the latest one
+ * says when the member last proved who they are on this device, however long the session has
+ * lasted since. A claim without times (an access token hook may send bare method names) counts as
+ * old.
+ */
+export function isRecentSignIn(amr: unknown, now: number = Date.now()): boolean {
+  if (!Array.isArray(amr)) return false;
+  const times = amr
+    .map((entry: unknown) =>
+      entry !== null && typeof entry === "object"
+        ? (entry as { timestamp?: unknown }).timestamp
+        : undefined,
+    )
+    .filter((time): time is number => typeof time === "number" && Number.isFinite(time));
+  if (times.length === 0) return false;
+  return now - Math.max(...times) * 1000 <= RECENT_SIGN_IN_MINUTES * 60_000;
+}
 
 export type NewEmailCheck =
   { ok: true; email: string } | { ok: false; email: string; message: string };
