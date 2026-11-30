@@ -9,7 +9,7 @@
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-89d0- (the other test files use 8900- to 89c0-, the fixtures 8100- to 8300-).
 begin;
-select plan(57);
+select plan(60);
 
 insert into auth.users (id, email)
 values
@@ -806,6 +806,58 @@ select results_eq(
   $$,
   $$ values (false, '2028-03-14 15:00+00'::timestamptz) $$,
   'auto-renew turns off: the later check doesn''t keep that payment from deciding it'
+);
+
+reset role;
+
+-- Gus, an Individual member, pays a check for Band on 28 November. The Individual payment he made
+-- on Zeffy on 20 November, on yearly auto-renew, reaches the website only after that (the nightly
+-- reconciliation picks it up): it's applied as a new payment. auto-renew follows it, since the
+-- later check has no subscription, and the level stays the check's, the latest payment of any kind.
+insert into auth.users (id, email)
+values ('00000000-0000-4000-89d0-000000000008', 'test.offline.gus@example.com');
+
+update public.profiles
+set level = 'individual', expires_at = '2027-06-01 15:00+00', joined_at = '2026-06-01 15:00+00',
+  auto_renew = false
+where id = '00000000-0000-4000-89d0-000000000008';
+
+set local role service_role;
+
+select results_eq(
+  $$
+    select outcome
+    from public.record_offline_payment(
+      '00000000-0000-4000-89d0-0000000000c3', '00000000-0000-4000-89d0-000000000008', 'check',
+      'band', 5000, '2026-11-28 18:00+00', '2027-06-01 15:00+00', '2028-06-01 15:00+00',
+      '00000000-0000-4000-89d0-000000000005'
+    )
+  $$,
+  array['recorded'],
+  'Gus''s check is recorded'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-offline-sub-gus', '00000000-0000-4000-89d0-000000000008', '2028-06-01 15:00+00',
+      '2029-06-01 15:00+00', 'individual', true, 3000, 'usd', '2026-11-20 18:00+00', null, null,
+      '{"id": "test-offline-sub-gus", "type": "online"}'
+    )
+  $$,
+  array['applied'],
+  'his earlier Zeffy payment, on yearly auto-renew, reaches the website after the check'
+);
+
+select results_eq(
+  $$
+    select auto_renew, level, expires_at
+    from public.profiles
+    where id = '00000000-0000-4000-89d0-000000000008'
+  $$,
+  $$ values (true, 'band'::public.membership_level, '2029-06-01 15:00+00'::timestamptz) $$,
+  'auto-renew follows that Zeffy payment, and the level stays the later check''s'
 );
 
 reset role;

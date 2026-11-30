@@ -141,9 +141,12 @@ The reasons:
 - **Zeffy didn't confirm it**: the website sent it, but no answer came back, so Zeffy may have it.
   The website looks for it in Zeffy before it sends it again, so it isn't recorded twice.
 - **Zeffy refused it**, with Zeffy's reason: tell the website's technical contact.
-- **Zeffy has it, but the website has two records of it**: tell the website's technical contact.
 - **The member's account is gone**: the account was deleted after the payment was recorded. The
   payment stays in the records, and Zeffy doesn't get it.
+
+A payment that Zeffy has, but that the website has two records of, shows **Two records** on the
+member's page. It's listed at the top of the member list under **Two records**, not counted with
+the payments not in Zeffy yet. Tell the website's technical contact.
 
 You can also record the payment in Zeffy yourself (a payment recorded by hand on the membership
 form, at the member's level and with their email address): the website notices it and marks its

@@ -118,6 +118,8 @@ export type WaitingPayment = {
   kind: "check" | "cash";
   paidAt: string;
   level: MembershipLevel | null;
+  /** True for one Zeffy has, with two records on the website (zeffy_error 'conflict'). */
+  inZeffy: boolean;
   zeffyError: string | null;
 };
 
@@ -127,7 +129,7 @@ export async function listWaitingPayments(): Promise<WaitingPayment[]> {
   const { data, error } = await supabase
     .from("payments")
     .select(
-      "id, profile_id, kind, paid_at, level, zeffy_error, member:profiles!payments_profile_id_fkey(first_name, last_name, email)",
+      "id, profile_id, kind, paid_at, level, in_zeffy, zeffy_error, member:profiles!payments_profile_id_fkey(first_name, last_name, email)",
     )
     .in("kind", ["check", "cash"])
     .or("in_zeffy.eq.false,zeffy_error.eq.conflict")
@@ -141,6 +143,7 @@ export async function listWaitingPayments(): Promise<WaitingPayment[]> {
     kind: string;
     paid_at: string;
     level: unknown;
+    in_zeffy: boolean;
     zeffy_error: string | null;
     member: { first_name: string | null; last_name: string | null; email: string } | null;
   };
@@ -157,6 +160,7 @@ export async function listWaitingPayments(): Promise<WaitingPayment[]> {
     kind: row.kind === "cash" ? "cash" : "check",
     paidAt: row.paid_at,
     level: isMembershipLevel(row.level) ? row.level : null,
+    inZeffy: row.in_zeffy === true,
     zeffyError: row.zeffy_error,
   }));
 }
