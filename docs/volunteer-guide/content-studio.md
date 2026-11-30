@@ -10,7 +10,9 @@ website's address, for example `https://<the Society's website>/studio`. It work
 computer is easier for longer edits.
 
 The list on the left follows the website: Pages, Events, Blog posts, Sponsors, Sponsor tiers,
-Venues, Directory entries and People, with Site settings at the bottom. Every field in a form has a
+Venues, Directory entries and People, with Site settings at the bottom. Member submissions, just
+under Events, holds the gigs members sent that wait for an editor (see
+[Gigs members send](events-and-venues.md#gigs-members-send)). Every field in a form has a
 short note under it that says what it's for. A field the Studio marks in red needs fixing before
 you can publish.
 

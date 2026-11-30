@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
 import { requireUser } from "@/lib/auth/user";
 import type { LockReason } from "@/lib/members/access";
 import { NEW_GIG_PATH } from "@/lib/site/navigation";
@@ -10,6 +11,7 @@ import {
   saveGigDrafts,
   uploadGigPhoto,
 } from "@/sanity/content/gig-submissions";
+import { emailEditorsAboutGig } from "./editor-notice";
 import { gigDrafts } from "./gig-documents";
 import {
   GIG_MESSAGES,
@@ -25,7 +27,7 @@ import { getGigSubmitter, gigAccess } from "./submitter";
 // Function, so it checks the session and the membership itself, then every field and the photo's
 // bytes. The gig becomes Sanity drafts, written on the server with the write token
 // (sanity/content/gig-submissions.ts), for an editor to review and publish. Members never
-// publish.
+// publish. Once the member has their answer, the editors get an email (./editor-notice.ts).
 
 /** The form's text fields: everything it sends but the photo. */
 const TEXT_FIELDS = [
@@ -79,17 +81,29 @@ export async function submitGig(form: FormData): Promise<SubmitGigResult> {
     const photoType = bytes ? sniffPhotoType(bytes) : null;
     if (bytes && !photoType) return failure("photo", GIG_MESSAGES.photoType);
 
-    if (gig.venue.kind === "listed" && !(await findVenue(gig.venue.id))) {
-      return failure("venue", GIG_MESSAGES.venueUnknown);
-    }
+    const venueName =
+      gig.venue.kind === "new" ? gig.venue.name : (await findVenue(gig.venue.id))?.name;
+    if (!venueName) return failure("venue", GIG_MESSAGES.venueUnknown);
 
     const assetId = bytes && photoType ? await uploadGigPhoto(bytes, photoType) : null;
+    const ids = { event: randomUUID(), venue: randomUUID() };
+    const memberName = submitter.name;
     await saveGigDrafts(
       gigDrafts({
         gig,
-        submitter: { profileId: submitter.userId, name: submitter.name },
-        ids: { event: randomUUID(), venue: randomUUID() },
+        submitter: { profileId: submitter.userId, name: memberName },
+        ids,
         photo: assetId && gig.photoAlt ? { assetId, alt: gig.photoAlt } : null,
+      }),
+    );
+    after(() =>
+      emailEditorsAboutGig({
+        eventId: ids.event,
+        title: gig.title,
+        start: gig.start,
+        venueName,
+        newVenue: gig.venue.kind === "new",
+        memberName,
       }),
     );
     return { status: "submitted", title: gig.title };
