@@ -76,7 +76,12 @@ set local role service_role;
 -- The limits: 1 signup a day per email address, 2 per network address, 4 for the site.
 
 -- The id that comes back is the new row's: the site deletes the row by it when MailerLite doesn't
--- take the signup (lib/newsletter/signup.ts).
+-- take the signup (lib/newsletter/signup.ts). A signup from two days ago goes in first, so the new
+-- row's id isn't 1 even in a fresh database (CI's), where returning 1, or a count of 1, would pass;
+-- recording the new one deletes it.
+insert into public.newsletter_signups (email_hash, ip_hash, signed_up_at)
+values (repeat('0', 64), repeat('0', 64), now() - interval '2 days');
+
 create function pg_temp.first_signup_comes_back_as_its_row() returns boolean
 language plpgsql
 as $$
