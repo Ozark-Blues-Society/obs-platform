@@ -83,6 +83,15 @@ const EMAIL_ENV = {
 // fixtures with: a server-only value, read at request time, so CI's build doesn't need it.
 const ZEFFY_ENV = { ZEFFY_API_KEY: "", ZEFFY_WEBHOOK_SECRET: ZEFFY_TEST_WEBHOOK_SECRET };
 
+// Nothing leaves the machine, whichever spec runs. A spec whose pages ask for something elsewhere
+// refuses it (context.route, or blockSanity()). Behind that, the pages and the request fixture send
+// any request that isn't for loopback to a proxy at port 9 on loopback, where nothing listens, so a
+// request a spec forgot fails at once (net::ERR_PROXY_CONNECTION_FAILED) instead of leaving. The
+// site, the stand-ins and Supabase are all on loopback, which never goes through the proxy. It's on
+// the projects, not in `use`: playwright.guide.config.ts reuses `use`, and its Studio screenshots
+// need Sanity.
+const OFFLINE = { proxy: { server: "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" } };
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -95,9 +104,9 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], ...OFFLINE } },
     // Phone width from the Definition of done (390px), run in Chromium.
-    { name: "phone", use: { ...devices["iPhone 13"], browserName: "chromium" } },
+    { name: "phone", use: { ...devices["iPhone 13"], browserName: "chromium", ...OFFLINE } },
   ],
   webServer: [
     {

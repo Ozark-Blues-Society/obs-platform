@@ -16,6 +16,15 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // day, so each test takes its own back off afterwards: test runs on a long-lived local stack
 // never add up to the limit.
 
+// Nothing leaves the machine: the blog's cover photos come from Sanity's CDN, and those requests
+// fail at once, as if offline. Loopback stays open for the site and the stand-ins.
+test.beforeEach(async ({ context }) => {
+  await context.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    (route) => route.abort(),
+  );
+});
+
 /** How long after the page appears a signup may go (MIN_SECONDS_TO_SIGN_UP), plus a margin. */
 const TYPING_TIME_MS = 3_300;
 
