@@ -282,7 +282,12 @@ test("a payment under the address a member changed from makes no second account:
   // Zeffy's recurring payments may keep.
   const again = { ...zeffyEvent("payment.created", first), id: randomUUID() };
   made.events.push(again.id);
-  const renewalPayment = membershipPayment(oldEmail, { recurring: null });
+  // The renewal comes a second after the first payment, as a renewal is later. Made in the same
+  // second, the two would share a paid_at, and the read below, ordered by it, could swap them.
+  const renewalPayment = membershipPayment(oldEmail, {
+    recurring: null,
+    created: first.created + 1,
+  });
   const renewal = completed(renewalPayment);
   for (const event of [again, renewal]) {
     expect((await deliver(request, JSON.stringify(event))).status()).toBe(200);
