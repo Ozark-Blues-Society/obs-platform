@@ -4,7 +4,7 @@ import { serverEnv } from "@/lib/env/server";
 import { runDailyJobs, type DailyJobsSummary } from "@/lib/jobs/daily";
 import { createListingStore } from "@/lib/jobs/listing-store";
 import { createMembershipStore } from "@/lib/jobs/membership-store";
-import { getMailerLiteClient } from "@/lib/mailerlite/client";
+import { getMailerLiteClient, MAILERLITE_ENV } from "@/lib/mailerlite/client";
 import { createMailerLiteStore } from "@/lib/mailerlite/store";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -47,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const supabase = createAdminClient();
     // The MailerLite group sync is off until MAILERLITE_API_KEY is set.
-    const mailerLiteClient = getMailerLiteClient(serverEnv("MAILERLITE_API_KEY"));
+    const mailerLiteClient = getMailerLiteClient(serverEnv(...MAILERLITE_ENV));
     summary = await runDailyJobs({
       now: new Date(startedAt),
       deadline: startedAt + RUN_BUDGET_MS,
