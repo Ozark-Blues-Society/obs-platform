@@ -200,6 +200,19 @@ describe("GigForm", () => {
     expect(submitFn).toHaveBeenCalledTimes(2);
   });
 
+  it.each([GIG_MESSAGES.pendingFull, GIG_MESSAGES.tooSoon, GIG_MESSAGES.dayFull])(
+    "keeps the gig when a limit stops it: %s",
+    async (message) => {
+      setup(vi.fn<Submit>(async () => ({ status: "error", field: null, message })));
+      fillIn();
+      await submit();
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(message));
+      // The member can send it later, as it is.
+      expect(field("Title")).toHaveValue("The Mavis Crane Band");
+      expect(field("Venue")).toHaveValue("venue-old-mill");
+    },
+  );
+
   it("asks the member to try again when the request doesn't get through", async () => {
     setup(vi.fn(async () => Promise.reject(new Error("Failed to fetch"))));
     fillIn();

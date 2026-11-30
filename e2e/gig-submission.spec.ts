@@ -185,7 +185,7 @@ test("a Band member submits a gig from My Account, which waits unpublished for a
   const title = gigTitle(testInfo);
   await withMember(testInfo, request, "band", { level: "band", expiresInDays: 90 }, async (me) => {
     await signIn(page, me.email);
-    const card = page.getByRole("region", { name: "Post your gigs" });
+    const card = page.getByRole("region", { name: "My gigs" });
     await card.getByRole("link", { name: "Submit a gig" }).click();
     await expect(page).toHaveURL(NEW_GIG);
     await expect(page.getByRole("heading", { level: 1, name: "Submit a gig" })).toBeVisible();
@@ -417,7 +417,7 @@ test("Individual members and non-members get no form, and the server refuses the
                   theirs.getByRole("heading", { level: 1, name: "My Account" }),
                 ).toBeVisible();
                 await expect(theirs.getByText("You’re signed in as")).toBeVisible();
-                await expect(theirs.getByRole("region", { name: "Post your gigs" })).toHaveCount(0);
+                await expect(theirs.getByRole("region", { name: "My gigs" })).toHaveCount(0);
                 await expect(theirs.getByRole("link", { name: "Submit a gig" })).toHaveCount(0);
 
                 // ...the form's page says why, with no form...

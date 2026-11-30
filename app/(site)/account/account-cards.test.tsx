@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { MembershipStanding } from "@/lib/members/membership";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
 import type { MemberPerks } from "@/sanity/content/member-perks";
-import { GigsCard } from "./gigs-card";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
 
@@ -229,33 +228,5 @@ describe("PerksCard", () => {
       <PerksCard membership={active()} perks={{ level: "sponsor", benefits: [], perkCodes: [] }} />,
     );
     expect(screen.getByText("Your perks will appear here soon.")).toBeVisible();
-  });
-});
-
-describe("GigsCard", () => {
-  it.each(["band", "business", "sponsor"] as const)(
-    "offers an active %s member the gig form",
-    (level) => {
-      render(<GigsCard membership={active({ level })} />);
-      const card = screen.getByRole("region", { name: "Post your gigs" });
-      expect(within(card).getByRole("link", { name: "Submit a gig" })).toHaveAttribute(
-        "href",
-        "/account/gigs/new",
-      );
-    },
-  );
-
-  it("still offers it while a membership is about to end", () => {
-    render(<GigsCard membership={active({ level: "band", endsSoon: true })} />);
-    expect(screen.getByRole("link", { name: "Submit a gig" })).toBeInTheDocument();
-  });
-
-  it.each([
-    ["an active Individual member", active({ level: "individual" })],
-    ["a Band member whose membership ended", LAPSED],
-    ["someone who isn't a member", NONE],
-  ])("shows nothing to %s", (_who, membership) => {
-    const { container } = render(<GigsCard membership={membership} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });

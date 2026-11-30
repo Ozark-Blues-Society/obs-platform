@@ -65,3 +65,18 @@ export async function openSharedPreviewLink(page: Page, path = "/") {
   expect(response?.status(), `opening the shared preview link to ${path}`).toBe(200);
   await expect(page).toHaveURL(path);
 }
+
+/**
+ * Writes documents to the stand-in as the Studio would, such as gigs an editor has looked at:
+ * Sanity mutations (createOrReplace, delete, ...), in one transaction.
+ */
+export async function writeToStandIn(
+  request: APIRequestContext,
+  mutations: readonly Record<string, unknown>[],
+) {
+  const response = await request.post(`${API}/mutate/development`, {
+    headers: { authorization: `Bearer ${WRITE_TOKEN}` },
+    data: { mutations },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
