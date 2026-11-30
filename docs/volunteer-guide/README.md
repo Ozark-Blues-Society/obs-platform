@@ -10,8 +10,7 @@ Society's own website looks the same, with its own content in it.
 ## For editors
 
 Editors change what the website shows, in the Content Studio. They need a Content Studio sign-in
-and, for the members-only files and the monthly digest, the **Editor** role on the website (see
-[Roles](roles.md)).
+and the **Editor** role on the website (see [Content Studio](content-studio.md#signing-in)).
 
 | Page                                        | What it covers                                                                  |
 | ------------------------------------------- | ------------------------------------------------------------------------------- |

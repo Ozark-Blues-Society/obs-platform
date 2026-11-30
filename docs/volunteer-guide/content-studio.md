@@ -38,9 +38,10 @@ The administrator picks your role in Sanity when they add you:
 If the Society's Sanity plan is a paid one, every administrator and editor counts as a paid seat;
 viewers don't. To take someone's access away, an administrator removes them under **Members**.
 
-The Studio sign-in only opens the Studio. The website's members-only files, its monthly digest and
-the Studio's list of Zeffy ticket sales need the **Editor** role on the website as well, which an
-administrator gives on the [Roles](roles.md) screen.
+The Studio sign-in only opens the Studio. Editors also need the **Editor** role on the website,
+which an administrator gives on the [Roles](roles.md) screen: it opens the members-only files and
+the monthly digest, lets the Studio list the Zeffy ticket sales, and brings an email for each gig a
+member sends.
 
 ## Drafts save themselves
 
