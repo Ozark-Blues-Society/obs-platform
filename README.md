@@ -1274,8 +1274,27 @@ payments become memberships (M-5).
   can't be applied, without touching the membership. `zeffy_events` is the webhook's store, by
   Zeffy's event id, for the service role only. The rules (which payments count, the new expiry,
   auto-renew) are in `lib/zeffy/membership.ts`. Tests: `supabase/tests/payments_test.sql` and
-  `lib/zeffy/membership.test.ts`. The webhook and the nightly reconciliation that feed them follow
-  (M-5).
+  `lib/zeffy/membership.test.ts`.
+- **The webhook** (M-5): `POST /api/zeffy/webhook` (`app/api/zeffy/webhook/route.ts`,
+  `lib/zeffy/webhook.ts`) checks the `Zeffy-Signature` header (an HMAC-SHA256 of `{t}.{raw body}`
+  keyed with `ZEFFY_WEBHOOK_SECRET`, compared in constant time, refused when signed more than 5
+  minutes from now), stores the event in `zeffy_events` by Zeffy's event id and answers 200 at once.
+  A retry keeps its event id, so it's answered `duplicate: true` and nothing is stored or applied
+  twice. It answers 503 while the secret isn't set and 400 for a bad signature. The events are
+  processed from the store after the answer (`lib/zeffy/payments.ts`, `lib/zeffy/run-events.ts`):
+  `payment.completed` and `payment.created` carry the payment; `payment.updated` and
+  `payment.deleted` carry its id, so the payment is fetched again (with `ZEFFY_API_KEY`; Zeffy's 404
+  means deleted, which flags a payment the site recorded). A membership payment is applied to the
+  member with the buyer's email, or to a new account made for that address, which gets the welcome
+  email with a one-time sign-in link (`emails/welcome.tsx`, idempotency key `welcome/<payment id>`);
+  then the member's MailerLite groups are synced. An event that fails is tried again after each
+  later delivery, up to 12 times; one whose payment can't be read is set aside with its error
+  (`zeffy_events.last_error`). In Zeffy, the webhook is set up under **Settings → Integrations**
+  with the site's `/api/zeffy/webhook` address and the four `payment.*` events (a human step at
+  launch). Tests: `lib/zeffy/webhook.test.ts`, `lib/zeffy/webhook-signature.test.ts`,
+  `lib/zeffy/payments.test.ts`, `lib/zeffy/payment-store.test.ts`, `lib/zeffy/welcome.test.ts` and
+  `e2e/zeffy-webhook.spec.ts`, which posts signed fixtures to the running app. The end-to-end server
+  gets the made-up secret they're signed with from `lib/zeffy/webhook-fixtures.ts`.
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).

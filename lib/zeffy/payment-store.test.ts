@@ -1,0 +1,272 @@
+// @vitest-environment node
+// The requests the stores make to Supabase (the Data API and the Auth admin API), with a stand-in
+// for fetch. supabase/tests/payments_test.sql tests the functions they call, and
+// e2e/zeffy-webhook.spec.ts runs them against the local stack.
+import { createClient } from "@supabase/supabase-js";
+import { describe, expect, it, vi } from "vitest";
+import { recurringMembershipPayment } from "./fixtures";
+import { parseMembershipPayment, type MembershipPayment } from "./membership";
+import { createPaymentStore, createSignInLinks, createZeffyEventStore } from "./payment-store";
+
+const details = (
+  parseMembershipPayment(recurringMembershipPayment) as { payment: MembershipPayment }
+).payment;
+
+/** Stores whose Supabase answers each request in turn with [status, body]. */
+function storesAnswering(...answers: [number, unknown][]) {
+  const queue = [...answers];
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+    const [status, body] = queue.shift() ?? [500, { message: "no answer queued" }];
+    return status === 204 ? new Response(null, { status }) : Response.json(body, { status });
+  });
+  const client = createClient("http://127.0.0.1:54321", "test-service-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch },
+  });
+  const requests = () =>
+    fetch.mock.calls.map(([url, init]) => ({
+      url: new URL(String(url)),
+      method: init?.method,
+      headers: new Headers(init?.headers),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    }));
+  return {
+    payments: createPaymentStore(client),
+    events: createZeffyEventStore(client),
+    signInLink: createSignInLinks(client, "https://example.org"),
+    requests,
+  };
+}
+
+describe("createPaymentStore", () => {
+  it("looks the level up by campaign and rate", async () => {
+    const { payments, requests } = storesAnswering([200, { level: "band" }], [200, null]);
+    expect(await payments.levelFor("campaign-1", "rate-2")).toBe("band");
+    expect(await payments.levelFor("campaign-1", "rate-9")).toBeNull();
+    const [sent] = requests();
+    expect(sent.url.pathname).toBe("/rest/v1/zeffy_level_mappings");
+    expect(sent.url.searchParams.get("campaign_id")).toBe("eq.campaign-1");
+    expect(sent.url.searchParams.get("rate_id")).toBe("eq.rate-2");
+  });
+
+  it("finds members by email through members_with_email, keeping expires_at as sent", async () => {
+    const { payments, requests } = storesAnswering([
+      200,
+      [{ id: "p1", expires_at: "2027-03-14T15:00:00.123456+00:00", joined_at: null }],
+    ]);
+    expect(await payments.membersWithEmail("Jesse.Carter@Example.com")).toEqual([
+      { id: "p1", expiresAt: "2027-03-14T15:00:00.123456+00:00" },
+    ]);
+    expect(requests()[0]).toMatchObject({
+      method: "POST",
+      body: { p_email: "Jesse.Carter@Example.com" },
+    });
+    expect(requests()[0].url.pathname).toBe("/rest/v1/rpc/members_with_email");
+  });
+
+  it("makes a new member's account, confirmed, with nothing from the buyer but the address", async () => {
+    const { payments, requests } = storesAnswering(
+      [200, { id: "new-user", email: "jesse.carter@example.com" }],
+      [422, { code: 422, error_code: "email_exists", msg: "already registered" }],
+    );
+    expect(await payments.createMember("jesse.carter@example.com")).toBe("new-user");
+    expect(await payments.createMember("jesse.carter@example.com")).toBeNull();
+    const [sent] = requests();
+    expect(sent.url.pathname).toBe("/auth/v1/admin/users");
+    expect(sent.body).toEqual({ email: "jesse.carter@example.com", email_confirm: true });
+  });
+
+  it("applies a payment through apply_zeffy_payment", async () => {
+    const { payments, requests } = storesAnswering([
+      200,
+      [
+        {
+          outcome: "applied",
+          payment_id: "row-1",
+          expires_at: "2027-11-20T17:30:00+00:00",
+          first_membership: true,
+          welcome_due: true,
+        },
+      ],
+    ]);
+    const result = await payments.apply({
+      zeffyPaymentId: details.id,
+      profileId: "p1",
+      expiresAtWas: null,
+      periodEnd: new Date("2027-11-20T17:30:00Z"),
+      level: "individual",
+      autoRenew: true,
+      amountCents: 3000,
+      currency: "usd",
+      paidAt: new Date("2026-11-20T17:30:00Z"),
+      firstName: "Jesse",
+      lastName: "Carter",
+      details,
+      reviewedBy: null,
+    });
+    expect(result).toEqual({
+      outcome: "applied",
+      paymentId: "row-1",
+      expiresAt: "2027-11-20T17:30:00+00:00",
+      welcomeDue: true,
+    });
+    expect(requests()[0].url.pathname).toBe("/rest/v1/rpc/apply_zeffy_payment");
+    expect(requests()[0].body).toEqual({
+      p_zeffy_payment_id: details.id,
+      p_profile_id: "p1",
+      p_expires_at_was: null,
+      p_period_end: "2027-11-20T17:30:00.000Z",
+      p_level: "individual",
+      p_auto_renew: true,
+      p_amount_cents: 3000,
+      p_currency: "usd",
+      p_paid_at: "2026-11-20T17:30:00.000Z",
+      p_first_name: "Jesse",
+      p_last_name: "Carter",
+      p_zeffy_details: details,
+      p_reviewed_by: null,
+    });
+  });
+
+  it("flags a payment through flag_zeffy_payment", async () => {
+    const { payments, requests } = storesAnswering([
+      200,
+      [{ outcome: "flagged", payment_id: "r" }],
+    ]);
+    expect(
+      await payments.flag({
+        zeffyPaymentId: details.id,
+        reason: "unmapped_rate",
+        profileId: null,
+        level: null,
+        amountCents: 3000,
+        currency: "usd",
+        paidAt: new Date("2026-11-20T17:30:00Z"),
+        details,
+      }),
+    ).toBe("flagged");
+    expect(requests()[0].url.pathname).toBe("/rest/v1/rpc/flag_zeffy_payment");
+    expect(requests()[0].body).toMatchObject({ p_reason: "unmapped_rate", p_profile_id: null });
+  });
+
+  it("refuses an answer it doesn't know, rather than guess", async () => {
+    const { payments } = storesAnswering([200, [{ outcome: "maybe" }]]);
+    await expect(
+      payments.flag({
+        zeffyPaymentId: details.id,
+        reason: "refunded",
+        profileId: null,
+        level: null,
+        amountCents: 3000,
+        currency: "usd",
+        paidAt: new Date("2026-11-20T17:30:00Z"),
+        details,
+      }),
+    ).rejects.toThrow("flag_zeffy_payment answered maybe");
+  });
+
+  it("flags a recorded payment as deleted, once; one it never recorded isn't its business", async () => {
+    const { payments, requests } = storesAnswering(
+      [200, null],
+      [200, { id: "row-1", review_reason: "deleted" }],
+      [200, { id: "row-2", review_reason: null }],
+      [204, null],
+    );
+    expect(await payments.flagDeleted("unknown")).toBe(false);
+    expect(await payments.flagDeleted("already")).toBe(true);
+    expect(await payments.flagDeleted("recorded")).toBe(true);
+    const update = requests()[3];
+    expect(update.method).toBe("PATCH");
+    expect(update.url.searchParams.get("id")).toBe("eq.row-2");
+    expect(update.body).toMatchObject({
+      review_reason: "deleted",
+      reviewed_at: null,
+      reviewed_by: null,
+      review_outcome: null,
+    });
+    expect(requests()).toHaveLength(4);
+  });
+
+  it("records that the welcome email went out", async () => {
+    const { payments, requests } = storesAnswering([204, null]);
+    await payments.welcomeSent("row-1", new Date("2026-11-29T23:00:00Z"));
+    expect(requests()[0].body).toEqual({
+      welcome_due: false,
+      welcome_sent_at: "2026-11-29T23:00:00.000Z",
+    });
+  });
+
+  it("says which request failed, with Supabase's code", async () => {
+    const { payments } = storesAnswering([500, { code: "57014", message: "canceling statement" }]);
+    await expect(payments.membersWithEmail("x@example.com")).rejects.toThrow(
+      "members_with_email: 57014 canceling statement",
+    );
+  });
+});
+
+describe("createZeffyEventStore", () => {
+  it("stores an event once, by its id", async () => {
+    const { events, requests } = storesAnswering([201, [{ id: "e1" }]], [200, []]);
+    expect(await events.save({ id: "e1", type: "payment.completed", payload: { id: "e1" } })).toBe(
+      true,
+    );
+    expect(await events.save({ id: "e1", type: "payment.completed", payload: { id: "e1" } })).toBe(
+      false,
+    );
+    const [sent] = requests();
+    expect(sent.url.pathname).toBe("/rest/v1/zeffy_events");
+    expect(sent.url.searchParams.get("on_conflict")).toBe("id");
+    expect(sent.headers.get("prefer")).toContain("resolution=ignore-duplicates");
+  });
+
+  it("claims events through claim_zeffy_events", async () => {
+    const { events, requests } = storesAnswering([
+      200,
+      [{ id: "e1", type: "payment.completed", payload: { id: "e1" }, attempts: 1 }],
+    ]);
+    expect(await events.claim(10, 120, 12)).toEqual([
+      { id: "e1", type: "payment.completed", payload: { id: "e1" }, attempts: 1 },
+    ]);
+    expect(requests()[0].body).toEqual({ p_limit: 10, p_lease_seconds: 120, p_max_attempts: 12 });
+  });
+
+  it("finishes an event as processed, or lets it go for a retry", async () => {
+    const { events, requests } = storesAnswering([204, null], [204, null], [204, null]);
+    await events.finish("e1", {});
+    await events.finish("e2", { error: "x".repeat(1200), retry: true });
+    await events.finish("e3", { error: "can't be read", retry: false });
+    const [done, retry, givenUp] = requests().map((request) => request.body);
+    expect(done).toEqual({ lease_until: null, last_error: null, processed_at: expect.any(String) });
+    expect(retry).toEqual({ lease_until: null, last_error: "x".repeat(1000) });
+    expect(givenUp).toEqual({
+      lease_until: null,
+      last_error: "can't be read",
+      processed_at: expect.any(String),
+    });
+  });
+});
+
+describe("createSignInLinks", () => {
+  it("makes a one-time link to /auth/confirm that opens My Account", async () => {
+    const { signInLink, requests } = storesAnswering([
+      200,
+      {
+        id: "u1",
+        email: "jesse.carter@example.com",
+        action_link: "http://127.0.0.1:54321/auth/v1/verify?token=x",
+        email_otp: "123456",
+        hashed_token: "hash-1",
+        redirect_to: "",
+        verification_type: "magiclink",
+      },
+    ]);
+    expect(await signInLink("jesse.carter@example.com")).toBe(
+      "https://example.org/auth/confirm?token_hash=hash-1&type=email&next=%2Faccount",
+    );
+    expect(requests()[0].url.pathname).toBe("/auth/v1/admin/generate_link");
+    expect(requests()[0].body).toMatchObject({
+      type: "magiclink",
+      email: "jesse.carter@example.com",
+    });
+  });
+});

@@ -27,6 +27,7 @@ const ZEFFY_ID_KINDS = {
   subscription: "11",
   user: "12",
   fund: "13",
+  event: "14",
 } as const;
 
 /**
