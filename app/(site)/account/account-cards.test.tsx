@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MembershipStanding } from "@/lib/members/membership";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
 import type { MemberPerks } from "@/sanity/content/member-perks";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
@@ -29,9 +30,18 @@ function facts(): [string, string][] {
     .map((term) => [term.textContent ?? "", term.nextElementSibling?.textContent ?? ""]);
 }
 
+/** The names of the card's links, in order. */
+const links = () => screen.queryAllByRole("link").map((link) => link.textContent);
+
+const MANAGE = "Manage payment or auto-renew on Zeffy";
+const SIGN_IN_HINT =
+  "Sign in to Zeffy, the service that takes our payments, with the email address you paid with.";
+const AUTO_RENEW_NOTE =
+  "To have your membership renew by itself each year, renew online and leave auto-renew on.";
+
 describe("MembershipCard", () => {
   it("shows an active membership's level, status, renewal date and auto-renew", () => {
-    render(<MembershipCard membership={active()} joinedAt={JOINED} />);
+    render(<MembershipCard membership={active()} joinedAt={JOINED} paidOnline />);
 
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Sponsor member");
     expect(facts()).toEqual([
@@ -41,11 +51,55 @@ describe("MembershipCard", () => {
       ["Auto-renew", "Off"],
       ["Member since", "2019"],
     ]);
-    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("links a member who paid on Zeffy to Zeffy, in the same tab, to manage the payment", () => {
+    render(<MembershipCard membership={active()} joinedAt={JOINED} paidOnline />);
+
+    const manage = screen.getByRole("link", { name: MANAGE });
+    expect(manage).toHaveAttribute("href", ZEFFY_MANAGE_PAYMENT_URL);
+    expect(manage).not.toHaveAttribute("target");
+    expect(links()).toEqual([MANAGE]);
+    expect(screen.getByText(SIGN_IN_HINT)).toBeVisible();
+    expect(screen.queryByText(AUTO_RENEW_NOTE)).toBeNull();
+  });
+
+  it("links a member on auto-renew to Zeffy to manage it, with nothing else to do", () => {
+    render(
+      <MembershipCard membership={active({ autoRenew: true })} joinedAt={JOINED} paidOnline />,
+    );
+
+    expect(facts()).toContainEqual(["Auto-renew", "On"]);
+    expect(facts()).toContainEqual(["Status", "Active"]);
+    expect(links()).toEqual([MANAGE]);
+    expect(screen.queryByText(AUTO_RENEW_NOTE)).toBeNull();
+  });
+
+  it("links a member on auto-renew to Zeffy even when their latest payment wasn't online", () => {
+    // Auto-renew only ever comes from a Zeffy payment, so its plan is on Zeffy to stop.
+    render(
+      <MembershipCard
+        membership={active({ autoRenew: true })}
+        joinedAt={JOINED}
+        paidOnline={false}
+      />,
+    );
+    expect(links()).toEqual([MANAGE]);
+  });
+
+  it("gives a member who paid by check, cash or the import no link, only how to get auto-renew", () => {
+    render(<MembershipCard membership={active()} joinedAt={JOINED} paidOnline={false} />);
+
+    expect(facts()).toContainEqual(["Auto-renew", "Off"]);
+    expect(links()).toEqual([]);
+    expect(screen.getByText(AUTO_RENEW_NOTE)).toBeVisible();
+    expect(screen.queryByText(SIGN_IN_HINT)).toBeNull();
   });
 
   it("asks a member whose membership ends soon to renew", () => {
-    render(<MembershipCard membership={active({ endsSoon: true })} joinedAt={null} />);
+    render(
+      <MembershipCard membership={active({ endsSoon: true })} joinedAt={null} paidOnline={false} />,
+    );
 
     expect(facts()).toEqual([
       ["Level", "Sponsor"],
@@ -55,18 +109,17 @@ describe("MembershipCard", () => {
     ]);
     expect(screen.getByText("Renew by March 14, 2027 to keep your member perks.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Renew now" })).toHaveAttribute("href", "/join");
+    expect(links()).toEqual(["Renew now"]);
+    expect(screen.getByText(AUTO_RENEW_NOTE)).toBeVisible();
   });
 
-  it("tells a member on auto-renew nothing needs doing", () => {
-    render(<MembershipCard membership={active({ autoRenew: true })} joinedAt={JOINED} />);
-
-    expect(facts()).toContainEqual(["Auto-renew", "On"]);
-    expect(facts()).toContainEqual(["Status", "Active"]);
-    expect(screen.queryByRole("link")).toBeNull();
+  it("asks a member who paid on Zeffy to renew first when it ends soon, then links to Zeffy", () => {
+    render(<MembershipCard membership={active({ endsSoon: true })} joinedAt={null} paidOnline />);
+    expect(links()).toEqual(["Renew now", MANAGE]);
   });
 
   it("says when a lapsed membership ended, and offers renewal", () => {
-    render(<MembershipCard membership={LAPSED} joinedAt={JOINED} />);
+    render(<MembershipCard membership={LAPSED} joinedAt={JOINED} paidOnline={false} />);
 
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
       "Your membership has ended",
@@ -80,14 +133,25 @@ describe("MembershipCard", () => {
       "href",
       "/join",
     );
+    expect(links()).toEqual(["Renew your membership"]);
+    expect(screen.queryByText(AUTO_RENEW_NOTE)).toBeNull();
+  });
+
+  it("still links a lapsed member who paid on Zeffy there, after the offer to renew", () => {
+    // Zeffy retries a failed renewal for a while: a new card there may renew the membership.
+    render(<MembershipCard membership={LAPSED} joinedAt={JOINED} paidOnline />);
+    expect(links()).toEqual(["Renew your membership", MANAGE]);
+    expect(screen.getByText(SIGN_IN_HINT)).toBeVisible();
   });
 
   it("invites someone who isn't a member yet to join", () => {
-    render(<MembershipCard membership={NONE} joinedAt={null} />);
+    render(<MembershipCard membership={NONE} joinedAt={null} paidOnline={false} />);
 
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Not a member yet");
     expect(screen.queryAllByRole("term")).toEqual([]);
     expect(screen.getByRole("link", { name: "Join the Society" })).toHaveAttribute("href", "/join");
+    expect(links()).toEqual(["Join the Society"]);
+    expect(screen.queryByText(AUTO_RENEW_NOTE)).toBeNull();
   });
 });
 
