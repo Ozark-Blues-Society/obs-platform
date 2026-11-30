@@ -344,6 +344,18 @@ export const listCampaignsQuerySchema = z.object({
   ...cursorParams,
 });
 
+/** GET /api/v1/contacts's query. */
+export const listContactsQuerySchema = z.object({
+  /** An exact match on the contact's primary or secondary email address. */
+  email: z.string().optional(),
+  "updated[lte]": z.number().optional(),
+  "updated[lt]": z.number().optional(),
+  "updated[gte]": z.number().optional(),
+  "updated[gt]": z.number().optional(),
+  ...createdFilters,
+  ...cursorParams,
+});
+
 const createPaymentAnswerSchema = z.object({
   question_id: z.string(),
   /** A name question takes "First Last"; a checkbox takes "true". */
@@ -398,6 +410,18 @@ export const upsertContactRequestSchema = z.object({
   address: addressSchema.nullable().optional(),
 });
 
+/**
+ * PATCH /api/v1/contacts/{id}: changes the fields given, and only those; null clears a field. The
+ * only way to change a contact's email, since PUT /contacts finds contacts by it.
+ */
+export const updateContactRequestSchema = z.object({
+  email: z.string().nullable().optional(),
+  first_name: z.string().max(255).nullable().optional(),
+  last_name: z.string().max(255).nullable().optional(),
+  phone_number: z.string().max(50).nullable().optional(),
+  address: addressSchema.nullable().optional(),
+});
+
 // --- Types ---------------------------------------------------------------------------------------
 
 export type ZeffyAddress = z.infer<typeof addressSchema>;
@@ -418,5 +442,7 @@ export type ZeffyList<Item> = {
 export type ZeffyErrorEnvelope = z.infer<typeof errorSchema>;
 export type ZeffyListPaymentsQuery = z.input<typeof listPaymentsQuerySchema>;
 export type ZeffyListCampaignsQuery = z.input<typeof listCampaignsQuerySchema>;
+export type ZeffyListContactsQuery = z.input<typeof listContactsQuerySchema>;
 export type ZeffyCreatePaymentRequest = z.input<typeof createPaymentRequestSchema>;
 export type ZeffyUpsertContactRequest = z.input<typeof upsertContactRequestSchema>;
+export type ZeffyUpdateContactRequest = z.input<typeof updateContactRequestSchema>;
