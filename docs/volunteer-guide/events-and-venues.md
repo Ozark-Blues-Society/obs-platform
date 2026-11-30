@@ -193,6 +193,12 @@ the rest, so the draft is ready to publish: category **Concert**, **Does not rep
 of your own, change anything that needs it (another category, a members' price, a better photo
 crop), then publish it.
 
+Each member sees their gigs on My Account, under **My gigs**, with where each one stands:
+**Waiting for an editor**, **Published** or **Declined**. A member can have up to five gigs
+waiting at one time, and can send another only once an editor has dealt with one of them, so
+don't leave a gig waiting that you won't publish. The website also keeps each member's gigs at
+least 30 seconds apart, and takes at most ten from them in a day.
+
 If the member's venue wasn't on the list, they typed in its name, address and, perhaps, a map
 link, and the website made the venue as a draft too. Open it from the event's **Venue** field,
 check it, and publish it first: the Studio publishes the event only once its venue is published.

@@ -814,13 +814,15 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   saves them as the member, so row level security and the column privileges apply: members never
   change their level, status or `expires_at` (`supabase/tests/profiles_test.sql`). A new name goes
   to MailerLite after the answer is sent (see [MailerLite member groups](#mailerlite-member-groups)).
-- **Post your gigs:** for Band, Business and Sponsor members whose membership is active, a link to
-  submit a gig (see [Member gig submissions](#member-gig-submissions)). Nobody else sees it, and it
-  stays off until the website can write to Sanity.
 - **Newsletter and announcements:** the two email switches, Monthly newsletter and Event
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
   MailerLite is connected, with their own loading boundary.
+- **My gigs:** the gigs the member sent and where each one stands, with the way in to submit a gig
+  for Band, Business and Sponsor members whose membership is active (see
+  [Member gig submissions](#member-gig-submissions)). Anyone else sees it only for gigs they sent
+  before, without the way in. It has its own loading boundary, and it stays off until the website
+  can write to Sanity.
 - **My listings:** the member's classifieds listings and where each one stands, with a link to My
   listings, where they renew and remove them (see [My listings](#my-listings)). It has its own
   loading boundary, so the rest of the page doesn't wait for the listings or fail with them.
@@ -870,8 +872,35 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   with its made-up write token: the drafts stay unpublished, an Individual member's and a
   non-member's copy of a Band member's request is refused, and the write token never reaches the
   browser.
-- Still to come: the editors' list of gigs waiting and their email (N-2), and the member's list of
-  their gigs with limits (N-3).
+- **My gigs** (N-3): My Account lists the member's gigs. `listMemberGigs()` in
+  `sanity/content/gig-submissions.ts` reads every event whose `submittedBy.profileId` is theirs,
+  drafts and published copies alike, with the write token in the `raw` perspective, for that member
+  alone. `myGigs()` in `lib/gigs/my-gigs-state.ts` says where each one stands: **Published** once
+  it has a published copy, whatever that copy's `submissionStatus` says; **Declined** when an editor
+  has declined the draft (`submissionStatus: "declined"` on the draft, which stays); otherwise
+  **Waiting for an editor**. A published gig links to its page. Gigs drop off the list once their
+  date has passed, except those still waiting, which count against the limit below. Members who
+  can no longer post gigs (when their membership has ended, say) still see the ones they sent,
+  without the form.
+- **Limits** (N-3, decision 0003): at most 5 gigs waiting for an editor at one time
+  (`PENDING_GIGS_MAX`), counted in Sanity by the form's page, My Account and the Server Function;
+  and a basic rate limit, a member's gigs at least 30 seconds apart and at most 10 a day
+  (`SECONDS_BETWEEN_GIGS` and `GIGS_PER_DAY` in `lib/gigs/gig-state.ts`). The database keeps the
+  pace: `record_gig_submission()`
+  (`supabase/migrations/20261130160000_gig_submissions.sql`) records each gig, who and when, one at
+  a time under a lock, or refuses it with OB401 (too soon) or OB402 (the day's limit). The record is
+  for the service role only, and a gig that then fails to save is taken back
+  (`lib/gigs/gig-limits.ts`). The spacing also keeps two gigs sent at once from both passing the
+  count of gigs waiting. The limits come after every other check, so a refused gig uploads nothing.
+  The photo's limits are the ones above. Since N-3, gig submissions also need
+  `SUPABASE_SECRET_KEY`, as the classifieds do.
+- **Tests (N-3):** `lib/gigs/my-gigs-state.test.ts`, `lib/gigs/gig-limits.test.ts`, the limits in
+  `lib/gigs/gig-actions.test.ts`, `app/(site)/account/gigs-card.test.tsx`,
+  `supabase/tests/gig_submissions_test.sql` (privileges and the limits) and
+  `gig_submissions_race_test.sql` (two gigs at once, through two sessions), and
+  `e2e/my-gigs.spec.ts`: My Account's list with drafts that stay off the site, the fifth gig
+  waiting, the pace, and a member whose membership has ended.
+- Still to come: the editors' list of gigs waiting and their email (N-2).
 
 ## Classifieds listings
 

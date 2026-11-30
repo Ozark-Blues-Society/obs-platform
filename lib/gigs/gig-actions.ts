@@ -7,18 +7,22 @@ import { NEW_GIG_PATH } from "@/lib/site/navigation";
 import {
   findVenue,
   gigSubmissionsOpen,
+  listMemberGigs,
   saveGigDrafts,
   uploadGigPhoto,
 } from "@/sanity/content/gig-submissions";
 import { gigDrafts } from "./gig-documents";
+import { forgetGigSubmission, recordGigSubmission, type GigPaceRefusal } from "./gig-limits";
 import {
   GIG_MESSAGES,
+  PENDING_GIGS_MAX,
   checkGig,
   sniffPhotoType,
   type GigDraft,
   type GigField,
   type SubmitGigResult,
 } from "./gig-state";
+import { waitingCount } from "./my-gigs-state";
 import { getGigSubmitter, gigAccess } from "./submitter";
 
 // The "Submit a gig" form's Server Function (decision 0003, backlog N-1). Anyone can call a Server
@@ -48,6 +52,11 @@ const REFUSALS: Record<LockReason, string> = {
   level: GIG_MESSAGES.level,
 };
 
+const PACE_REFUSALS: Record<GigPaceRefusal, string> = {
+  "too-soon": GIG_MESSAGES.tooSoon,
+  "day-full": GIG_MESSAGES.dayFull,
+};
+
 function failure(field: GigField | null, message: string): SubmitGigResult {
   return { status: "error", field, message };
 }
@@ -62,6 +71,8 @@ function photoIn(form: FormData): File | null {
 export async function submitGig(form: FormData): Promise<SubmitGigResult> {
   const user = await requireUser(NEW_GIG_PATH);
   if (!gigSubmissionsOpen) return failure(null, GIG_MESSAGES.closed);
+  // The pace's record of this gig (N-3), once there is one: taken back if the gig isn't saved.
+  let recorded: number | null = null;
   try {
     const submitter = await getGigSubmitter(user.id);
     const access = gigAccess(submitter, new Date());
@@ -83,6 +94,17 @@ export async function submitGig(form: FormData): Promise<SubmitGigResult> {
       return failure("venue", GIG_MESSAGES.venueUnknown);
     }
 
+    // The member's limits (decision 0003, backlog N-3), last, so a gig they refuse uploads
+    // nothing: at most PENDING_GIGS_MAX gigs waiting for an editor, counted in Sanity, then the
+    // pace, which records the gig. Two gigs sent at once (within SECONDS_BETWEEN_GIGS) can't both
+    // pass the count: the second is too soon after the first.
+    if (waitingCount(await listMemberGigs(submitter.userId)) >= PENDING_GIGS_MAX) {
+      return failure(null, GIG_MESSAGES.pendingFull);
+    }
+    const pace = await recordGigSubmission(submitter.userId);
+    if ("refused" in pace) return failure(null, PACE_REFUSALS[pace.refused]);
+    recorded = pace.recorded;
+
     const assetId = bytes && photoType ? await uploadGigPhoto(bytes, photoType) : null;
     await saveGigDrafts(
       gigDrafts({
@@ -95,6 +117,8 @@ export async function submitGig(form: FormData): Promise<SubmitGigResult> {
     return { status: "submitted", title: gig.title };
   } catch (cause) {
     console.error("Saving a member's gig in Sanity failed:", cause);
+    // Not saved, so it doesn't count against the member's pace: they're asked to try again.
+    if (recorded !== null) await forgetGigSubmission(recorded);
     return failure(null, GIG_MESSAGES.unavailable);
   }
 }

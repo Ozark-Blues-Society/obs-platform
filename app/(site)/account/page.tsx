@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -11,14 +12,15 @@ import { signOut } from "@/lib/auth/actions";
 import { EMAIL_CHANGE_PATH } from "@/lib/auth/email-change-state";
 import { requireUser } from "@/lib/auth/user";
 import { serverEnv } from "@/lib/env/server";
+import type { MyGig } from "@/lib/gigs/my-gigs-state";
 import { listMyListings } from "@/lib/listings/my-listings";
 import { listingStanding, type MyListing } from "@/lib/listings/my-listings-state";
-import { membershipStanding } from "@/lib/members/membership";
+import { membershipStanding, type MembershipStanding } from "@/lib/members/membership";
 import { ACCOUNT_PATH, NEW_LISTING_PATH } from "@/lib/site/navigation";
-import { gigSubmissionsOpen } from "@/sanity/content/gig-submissions";
+import { gigSubmissionsOpen, listMemberGigs } from "@/sanity/content/gig-submissions";
 import { getMemberPerks } from "@/sanity/content/member-perks";
 import { EmailChoicesCard } from "./email-choices-card";
-import { GigsCard } from "./gigs-card";
+import { GigsCard, postsGigs } from "./gigs-card";
 import { ListingsCard } from "./listings-card";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
@@ -94,14 +96,24 @@ async function AccountSections() {
             <EmailChoicesCard />
           </Suspense>
         )}
-        {/* Band, Business and Sponsor members' way in to submit their gigs (N-1, decision 0003),
-            once the website can write to Sanity. */}
-        {gigSubmissionsOpen && <GigsCard membership={membership} />}
       </div>
       {/* Its own boundary: it waits on Zeffy, and the rest of the page doesn't wait or fail with it. */}
       <Suspense fallback={<p className="mt-8 text-muted">Loading your tickets…</p>}>
         <MyTickets />
       </Suspense>
+      {/* The member's gigs and Band, Business and Sponsor members' way in to submit them (N-1, N-3,
+          decision 0003), once the website can write to Sanity. Its own boundary: it waits on
+          Sanity, and the rest of the page doesn't wait or fail with it. Members who can't post
+          gigs see it only for gigs they sent before, so they aren't told it's loading. */}
+      {gigSubmissionsOpen && (
+        <Suspense
+          fallback={
+            postsGigs(membership) ? <p className="mt-8 text-muted">Loading your gigs…</p> : null
+          }
+        >
+          <Gigs membership={membership} />
+        </Suspense>
+      )}
       {/* Its own boundary: the rest of the page doesn't wait for the listings, or fail with them. */}
       <Suspense fallback={<p className="mt-8 text-muted">Loading your listings…</p>}>
         <Listings />
@@ -118,6 +130,19 @@ async function AccountSections() {
       </div>
     </>
   );
+}
+
+async function Gigs({ membership }: { membership: MembershipStanding }) {
+  const user = await requireUser(ACCOUNT_PATH);
+  let gigs: MyGig[] | null;
+  try {
+    gigs = await listMemberGigs(user.id);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Loading the member's gigs for My Account failed:", error);
+    gigs = null;
+  }
+  return <GigsCard membership={membership} gigs={gigs} now={new Date()} />;
 }
 
 async function Listings() {

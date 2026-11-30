@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/user";
 import { submitGig } from "@/lib/gigs/gig-actions";
-import { GIG_MESSAGES, type VenueChoice } from "@/lib/gigs/gig-state";
+import { GIG_MESSAGES, PENDING_GIGS_MAX, type VenueChoice } from "@/lib/gigs/gig-state";
+import { waitingCount } from "@/lib/gigs/my-gigs-state";
 import { getGigSubmitter, gigAccess, type GigSubmitter } from "@/lib/gigs/submitter";
 import { ACCOUNT_PATH, JOIN_PATH, NEW_GIG_PATH } from "@/lib/site/navigation";
 import { formatSocietyDate } from "@/lib/society-time";
-import { gigSubmissionsOpen, listVenueChoices } from "@/sanity/content/gig-submissions";
+import {
+  gigSubmissionsOpen,
+  listMemberGigs,
+  listVenueChoices,
+} from "@/sanity/content/gig-submissions";
 import { GigForm } from "./gig-form";
 
 export const metadata: Metadata = {
@@ -18,8 +24,9 @@ export const metadata: Metadata = {
 
 // Band, Business and Sponsor members send their gigs to the events calendar (decision 0003,
 // backlog N-1). Each one becomes a draft that an editor reviews and publishes. Members-only, like
-// all of /account (the proxy sends visitors to sign in). This page checks the membership, and so
-// does the Server Function (lib/gigs/gig-actions.ts). The heading and intro are the static shell;
+// all of /account (the proxy sends visitors to sign in). This page checks the membership and how
+// many of the member's gigs are waiting for an editor (N-3), and so does the Server Function
+// (lib/gigs/gig-actions.ts). The heading and intro are the static shell;
 // the rest needs the member, so it streams in at request time.
 export default function NewGigPage() {
   return (
@@ -106,11 +113,24 @@ async function NewGig() {
   }
 
   let venues: VenueChoice[];
+  let waiting: number;
   try {
-    venues = await listVenueChoices();
+    const [choices, gigs] = await Promise.all([listVenueChoices(), listMemberGigs(user.id)]);
+    venues = choices;
+    waiting = waitingCount(gigs);
   } catch (error) {
-    console.error("Loading the venues for a new gig failed:", error);
+    unstable_rethrow(error);
+    console.error("Loading the venues and the member's gigs for a new gig failed:", error);
     return <Unavailable />;
+  }
+
+  // The most gigs a member may have waiting (decision 0003): the Server Function checks it too.
+  if (waiting >= PENDING_GIGS_MAX) {
+    return (
+      <p className="mt-8">
+        {GIG_MESSAGES.pendingFull} <Link href={ACCOUNT_PATH}>See your gigs on My Account</Link>
+      </p>
+    );
   }
 
   return <GigForm submit={submitGig} venues={venues} />;
