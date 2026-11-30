@@ -3,16 +3,19 @@
 //   1. processes the webhook's stored events that are still waiting (a delivery whose processing
 //      failed, or one whose after() never ran);
 //   2. asks Zeffy for every payment created since the last run that finished, less two days of
-//      overlap (three days back on the first run), and puts each through the same rules as the
-//      webhook (lib/zeffy/payments.ts). A payment is applied once whatever path it takes, so the
-//      overlap costs nothing; check and cash payments that A-1 wrote to Zeffy carry the id Zeffy
-//      returned, so they aren't counted twice either;
+//      overlap (three days back on the first run), but never more than 30 days back, and puts each
+//      through the same rules as the webhook (lib/zeffy/payments.ts). A payment is applied once
+//      whatever path it takes, so the overlap costs nothing; check and cash payments that A-1 wrote
+//      to Zeffy carry the id Zeffy returned, so they aren't counted twice either;
 //   3. counts the check and cash payments still "not in Zeffy yet" (A-1) and, once A-1 provides
 //      its writer, tries each again;
 //   4. deletes webhook events processed more than 30 days ago (Zeffy retries for 3 days, so their
-//      ids aren't needed after that, and they hold the buyers' details) and runs older than 90 days.
+//      ids aren't needed after that, and they hold the buyers' details), and those received more
+//      than 30 days ago whose tries ran out, and runs older than 90 days.
 // It stops starting work at its deadline; a run that didn't get through every payment isn't
-// recorded as finished, so the next run asks for the same window again.
+// recorded as finished, so the next run asks for the same window again. A payment that fails every
+// time holds the runs up for 30 days at most: then it's older than any run asks for, and the runs
+// finish without it (the error says from when).
 //
 // Errors name payments and events by id, never by email.
 import { parseMembershipPayment } from "./membership";
@@ -30,11 +33,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const RECONCILIATION_OVERLAP_MS = 2 * DAY_MS;
 /** With no finished run yet: the day the daily job covers, plus the overlap. */
 export const FIRST_RUN_WINDOW_MS = 3 * DAY_MS;
+/**
+ * The furthest back a run asks, however long ago the last finished run was: long enough for the
+ * daily job to have been off a while (a paused site), short enough that a payment failing every
+ * time stops holding up the runs after a month.
+ */
+export const MAX_WINDOW_MS = 30 * DAY_MS;
 /** Pages of 100 payments a run reads at most; a small society's three days fit in one. */
 export const MAX_PAGES = 5;
 /** Waiting webhook events a run processes at most. */
 export const EVENTS_PER_RUN = 25;
-/** Processed webhook events are kept this long. */
+/** Processed webhook events, and those whose tries ran out, are kept this long. */
 export const EVENT_RETENTION_MS = 30 * DAY_MS;
 /** Runs are kept this long. */
 export const RUN_RETENTION_MS = 90 * DAY_MS;
@@ -58,7 +67,10 @@ export interface ReconciliationStore {
   finishRun(id: number, paymentsSeen: number): Promise<void>;
   /** The check and cash payments flagged "not in Zeffy yet". */
   notInZeffy(): Promise<OfflinePayment[]>;
-  /** Deletes webhook events processed before `events`, and runs started before `runs`. */
+  /**
+   * Deletes webhook events processed before `events`, and those received before it whose tries ran
+   * out (never processed), and runs started before `runs`.
+   */
   prune(before: { events: Date; runs: Date }): Promise<void>;
 }
 
@@ -85,7 +97,7 @@ export interface ReconciliationCounts {
   /** The webhook's waiting events. */
   events: { processed: number; failed: number };
   payments: {
-    /** Listed by Zeffy, membership payments or not. */
+    /** Listed by Zeffy and gone through, membership payments or not. */
     seen: number;
     applied: number;
     flagged: number;
@@ -95,6 +107,8 @@ export interface ReconciliationCounts {
     unreadable: number;
     /** Failed this time (the database, the welcome email): the next run tries again. */
     failed: number;
+    /** Listed but not reached before the deadline: the next run asks for them again. */
+    deferred: number;
   };
   /** Check and cash payments "not in Zeffy yet" (A-1). */
   notInZeffy: { written: number; waiting: number };
@@ -127,7 +141,15 @@ export async function reconcileZeffyPayments(
     createdFrom: new Date(now.getTime() - FIRST_RUN_WINDOW_MS).toISOString(),
     complete: false,
     events: { processed: 0, failed: 0 },
-    payments: { seen: 0, applied: 0, flagged: 0, unchanged: 0, unreadable: 0, failed: 0 },
+    payments: {
+      seen: 0,
+      applied: 0,
+      flagged: 0,
+      unchanged: 0,
+      unreadable: 0,
+      failed: 0,
+      deferred: 0,
+    },
     notInZeffy: { written: 0, waiting: 0 },
     changedProfiles: [],
     errors: [],
@@ -139,13 +161,23 @@ export async function reconcileZeffyPayments(
   events.changedProfiles.forEach((id) => changed.add(id));
   summary.errors.push(...events.errors);
 
-  // 2. The payments since the last finished run, with the overlap.
+  // 2. The payments since the last finished run, with the overlap, within the furthest back.
   try {
     const last = await deps.runs.lastFinishedRun();
-    const createdFrom =
+    const fromLast =
       last === null
-        ? new Date(now.getTime() - FIRST_RUN_WINDOW_MS)
-        : new Date(Math.min(last.getTime(), now.getTime()) - RECONCILIATION_OVERLAP_MS);
+        ? now.getTime() - FIRST_RUN_WINDOW_MS
+        : Math.min(last.getTime(), now.getTime()) - RECONCILIATION_OVERLAP_MS;
+    const furthestBack = now.getTime() - MAX_WINDOW_MS;
+    const createdFrom = new Date(Math.max(fromLast, furthestBack));
+    if (last !== null && fromLast < furthestBack) {
+      // No run has finished for four weeks (a payment that fails every time, more payments than a
+      // run gets through, or the daily job was off): what was created before this isn't asked for
+      // again, so a person may have to look in Zeffy.
+      summary.errors.push(
+        `The last finished Zeffy reconciliation started ${last.toISOString()}: payments created before ${createdFrom.toISOString()} aren't asked for again`,
+      );
+    }
     summary.createdFrom = createdFrom.toISOString();
     const runId = await deps.runs.startRun(now, createdFrom);
     const records = await deps.zeffy.listPaymentRecords(
@@ -154,10 +186,9 @@ export async function reconcileZeffyPayments(
     );
 
     const seen = new Set<string>();
-    let goneThrough = true;
-    for (const record of records) {
+    for (const [index, record] of records.entries()) {
       if (clock() > deadline) {
-        goneThrough = false;
+        summary.payments.deferred = records.length - index;
         break;
       }
       summary.payments.seen += 1;
@@ -187,9 +218,9 @@ export async function reconcileZeffyPayments(
         summary.errors.push(`Zeffy payment ${parsed.payment.id}: ${describeError(error)}`);
       }
     }
-    // A payment that failed is tried again by the next run only if this one isn't recorded as
-    // finished: Zeffy's list goes back to the last finished run.
-    if (goneThrough && summary.payments.failed === 0) {
+    // A payment that failed, or one the deadline left, is tried again by the next run only if this
+    // one isn't recorded as finished: Zeffy's list goes back to the last finished run.
+    if (summary.payments.deferred === 0 && summary.payments.failed === 0) {
       await deps.runs.finishRun(runId, summary.payments.seen);
       summary.complete = true;
     }

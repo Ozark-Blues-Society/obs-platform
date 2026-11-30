@@ -7,8 +7,9 @@
 // For a payment that can change a membership (lib/zeffy/membership.ts decides from the payment):
 //   1. the level comes from the level mapping; a rate that isn't mapped goes to the review list;
 //   2. the member is the profile with the buyer's email, whatever its case. With none, an account
-//      is made for that address (the member signs in with it, by email link); with two or more, the
-//      payment goes to the review list;
+//      is made for that address (the member signs in with it, by email link); with two or more, or
+//      when Supabase Auth won't make an account for the address, the payment goes to the review
+//      list;
 //   3. the new expiry is worked out from the member's current one, and apply_zeffy_payment records
 //      the payment and changes the profile together, only once per payment. If the member's expiry
 //      changed in between (another payment), it starts again from step 2.
@@ -77,13 +78,28 @@ export interface FlagPayment {
   details: MembershipPayment;
 }
 
+/**
+ * Supabase Auth won't make an account for the address: it refuses some that a checkout may take
+ * (accents, quotes, a trailing dot). Trying again would fail the same way. The message holds no
+ * address.
+ */
+export class AddressRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AddressRefusedError";
+  }
+}
+
 /** The payments' side of the database. lib/zeffy/payment-store.ts keeps it in Supabase. */
 export interface PaymentStore {
   /** The level the mapping gives this campaign and rate, or null when it isn't mapped. */
   levelFor(campaignId: string, rateId: string): Promise<MembershipLevel | null>;
   /** The members whose profile has this email, whatever its case. */
   membersWithEmail(email: string): Promise<MemberRecord[]>;
-  /** Makes the account and profile of a new member; null when the email already has one. */
+  /**
+   * Makes the account and profile of a new member; null when the email already has one. Throws
+   * AddressRefusedError when Supabase Auth refuses the address.
+   */
   createMember(email: string): Promise<string | null>;
   apply(payment: ApplyPayment): Promise<ApplyResult>;
   flag(payment: FlagPayment): Promise<"flagged" | "already_flagged" | "already_applied">;
@@ -208,8 +224,17 @@ export async function recordMembershipPayment(
   for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
     let members = await store.membersWithEmail(decision.email);
     if (members.length === 0) {
+      let made: string | null;
+      try {
+        made = await store.createMember(decision.email);
+      } catch (error) {
+        // No account can be made for this address, now or on any later try: a person looks at it,
+        // so the webhook's event and the reconciliation's run can finish.
+        if (error instanceof AddressRefusedError) return flag("unmatched", null, level);
+        throw error;
+      }
       // null: someone else made the account in the meantime (the reconciliation, say).
-      if ((await store.createMember(decision.email)) !== null) created = true;
+      if (made !== null) created = true;
       members = await store.membersWithEmail(decision.email);
     }
     if (members.length !== 1) return flag("unmatched", null, level);

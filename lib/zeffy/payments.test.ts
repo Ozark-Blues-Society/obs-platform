@@ -15,6 +15,7 @@ import { paymentReference, zeffyEvent } from "./webhook-fixtures";
 import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
 import { parseMembershipPayment, type MembershipPayment } from "./membership";
 import {
+  AddressRefusedError,
   EVENT_LEASE_SECONDS,
   MAX_EVENT_ATTEMPTS,
   processZeffyEvent,
@@ -67,6 +68,8 @@ class FakeStore implements PaymentStore {
   interfered = 0;
   /** createMember finds the account made by someone else in the meantime. */
   raceOnCreate = false;
+  /** createMember fails with this (the database, say). */
+  createFails: Error | null = null;
 
   async levelFor(campaignId: string, rateId: string) {
     this.calls.push("levelFor");
@@ -80,6 +83,13 @@ class FakeStore implements PaymentStore {
   }
   async createMember(email: string) {
     this.calls.push("createMember");
+    if (this.createFails) throw this.createFails;
+    // Like Supabase Auth's format check: no accents, spaces, quotes or trailing dot.
+    if (/[^\x21-\x7e]|"|\.$/.test(email)) {
+      throw new AddressRefusedError(
+        "Supabase Auth refused the buyer's address (validation_failed)",
+      );
+    }
     const id = `00000000-0000-4000-8100-0000000009${String(this.members.length).padStart(2, "0")}`;
     this.members.push({ id, email: email.toLowerCase(), expiresAt: null, joinedAt: null });
     if (this.raceOnCreate) return null;
@@ -420,6 +430,35 @@ describe("recordMembershipPayment", () => {
     expect(store.flagged[0].level).toBe("individual");
   });
 
+  it("flags a payment whose buyer address Supabase Auth refuses as unmatched, with its level", async () => {
+    const { store, sent, deps } = setup();
+    const refused = { ...jesse, buyer: { ...jesse.buyer, email: "josé.carter@example.com" } };
+
+    expect(await recordMembershipPayment(refused, deps)).toEqual({
+      outcome: "flagged",
+      reason: "unmatched",
+      profileId: null,
+    });
+    expect(store.flagged).toEqual([
+      expect.objectContaining({ reason: "unmatched", profileId: null, level: "individual" }),
+    ]);
+    expect(store.calls).not.toContain("apply");
+    expect(sent).toEqual([]);
+    // Every later try (the reconciliation, Process again) finds it on the list.
+    expect(await recordMembershipPayment(refused, deps)).toEqual({
+      outcome: "already_flagged",
+      reason: "unmatched",
+      profileId: null,
+    });
+  });
+
+  it("still fails, to be tried again, when making the account fails another way", async () => {
+    const { store, deps } = setup();
+    store.createFails = new Error("Making the new member's account: 503 Service Unavailable");
+    await expect(recordMembershipPayment(jesse, deps)).rejects.toThrow("503 Service Unavailable");
+    expect(store.flagged).toEqual([]);
+  });
+
   it("leaves a payment applied before alone when its mapping is gone", async () => {
     const { store, deps } = setup();
     await recordMembershipPayment(jesse, deps);
@@ -664,6 +703,17 @@ describe("processZeffyEvents", () => {
       ],
     });
     expect(JSON.stringify(result)).not.toContain("@");
+  });
+
+  it("finishes the event of a payment whose buyer address Supabase Auth refuses: it's on the review list", async () => {
+    const refused = {
+      ...recurringMembershipPayment,
+      buyer: { ...recurringMembershipPayment.buyer, email: "x@example.com." },
+    };
+    const { summary, finished, store } = run([stored("payment.completed", refused, 1)]);
+    expect(await summary).toEqual({ processed: 1, failed: 0, changedProfiles: [], errors: [] });
+    expect(finished).toEqual([{ id: "event-1", result: {} }]);
+    expect(store.flagged).toEqual([expect.objectContaining({ reason: "unmatched" })]);
   });
 
   it("starts no event after the deadline: the rest wait for their lease to run out", async () => {

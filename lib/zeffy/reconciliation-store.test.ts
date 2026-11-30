@@ -3,6 +3,7 @@
 // supabase/tests/zeffy_reconciliations_test.sql tests the table.
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
+import { MAX_EVENT_ATTEMPTS } from "./payments";
 import { createReconciliationStore } from "./reconciliation-store";
 
 function storeAnswering(...answers: [number, unknown][]) {
@@ -86,17 +87,23 @@ describe("createReconciliationStore", () => {
     expect(sent.url.searchParams.get("order")).toBe("paid_at.asc");
   });
 
-  it("deletes processed events and runs older than it's told", async () => {
-    const { store, requests } = storeAnswering([204, null], [204, null]);
+  it("deletes processed events, dead ones and runs older than it's told", async () => {
+    const { store, requests } = storeAnswering([204, null], [204, null], [204, null]);
     await store.prune({
       events: new Date("2026-10-30T13:00:00Z"),
       runs: new Date("2026-08-31T13:00:00Z"),
     });
-    const [events, runs] = requests();
+    const [events, dead, runs] = requests();
     expect(events.method).toBe("DELETE");
     expect(events.url.pathname).toBe("/rest/v1/zeffy_events");
-    // Only processed events: a waiting one has no processed_at, so lt never matches it.
+    // Processed events: a waiting one has no processed_at, so lt never matches it.
     expect(events.url.searchParams.get("processed_at")).toBe("lt.2026-10-30T13:00:00.000Z");
+    // Events never processed whose tries ran out: claim_zeffy_events never takes them again.
+    expect(dead.method).toBe("DELETE");
+    expect(dead.url.pathname).toBe("/rest/v1/zeffy_events");
+    expect(dead.url.searchParams.get("processed_at")).toBe("is.null");
+    expect(dead.url.searchParams.get("attempts")).toBe(`gte.${MAX_EVENT_ATTEMPTS}`);
+    expect(dead.url.searchParams.get("received_at")).toBe("lt.2026-10-30T13:00:00.000Z");
     expect(runs.url.pathname).toBe("/rest/v1/zeffy_reconciliations");
     expect(runs.url.searchParams.get("started_at")).toBe("lt.2026-08-31T13:00:00.000Z");
   });

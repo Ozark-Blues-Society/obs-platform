@@ -1307,8 +1307,9 @@ payments become memberships (M-5).
   `payment.completed` and `payment.created` carry the payment; `payment.updated` and
   `payment.deleted` carry its id, so the payment is fetched again (with `ZEFFY_API_KEY`; Zeffy's 404
   means deleted, which flags a payment the site recorded). A membership payment is applied to the
-  member with the buyer's email, or to a new account made for that address, which gets the welcome
-  email with a one-time sign-in link (`emails/welcome.tsx`, idempotency key `welcome/<payment id>`);
+  member with the buyer's email, or to a new account made for that address (one Supabase Auth
+  refuses goes to the review list instead, see below), which gets the welcome email with a one-time
+  sign-in link (`emails/welcome.tsx`, idempotency key `welcome/<payment id>`);
   then the member's MailerLite groups are synced. Zeffy sends `payment.created` and
   `payment.completed` together, so two runs can apply one payment at once; only the run that takes
   the welcome email sends it, since each email's new link ends the one before (while `welcome_due`
@@ -1322,18 +1323,25 @@ payments become memberships (M-5).
   `e2e/zeffy-webhook.spec.ts`, which posts signed fixtures to the running app. The end-to-end server
   gets the made-up secret they're signed with from `lib/zeffy/webhook-fixtures.ts`.
 - **The nightly reconciliation** (M-5, `lib/zeffy/reconcile.ts`): the daily job's first step, off
-  until `ZEFFY_API_KEY` is set (its summary then says `"zeffy": "off"`). It processes the webhook's
-  events still waiting, then lists the payments created since the last run that went through all
-  its payments, less two days (three days back the first time), and puts each through the same
-  rules as the webhook, so a payment whose webhook never arrived is applied the next morning and
-  one applied before changes nothing. A payment the rules can't read is logged and skipped; a run
-  that stops early (its share of the run's time, 5 of 15 seconds, after which Zeffy's requests stop
-  waiting too, or an error) isn't recorded as finished, so the next one asks from the same point.
-  The runs are kept in `zeffy_reconciliations`
+  until `ZEFFY_API_KEY` is set (its summary then says `"zeffy": "off"`, and `"failed"` if the step
+  itself threw). It processes the webhook's events still waiting, then lists the payments created
+  since the last run that went through all its payments, less two days (three days back the first
+  time), but never more than 30 days back, and puts each through the same rules as the webhook, so
+  a payment whose webhook never arrived is applied the next morning and one applied before changes
+  nothing. A payment the rules can't read is logged and skipped; a run that stops early (its share
+  of the run's time, 5 of 15 seconds, after which Zeffy's requests stop waiting too, or an error)
+  isn't recorded as finished, so the next one asks from the same point, and its summary counts the
+  payments it didn't reach (`deferred`). So a payment that fails every night is tried for 30 days,
+  then the runs go on without it: while the 30-day limit cuts in, each run's errors say before when
+  payments aren't asked for again, for a person to check in Zeffy. A payment whose buyer address
+  Supabase Auth won't make an account for (it refuses accents, quotes and a trailing dot, which a
+  checkout may take) goes to the review list as unmatched, with no account and no welcome email, so
+  its webhook event and the run still finish. The runs are kept in `zeffy_reconciliations`
   (`supabase/migrations/20261129232000_zeffy_reconciliations.sql`, service role only). It counts
   the check and cash payments still "not in Zeffy yet" and retries them once A-1 provides its
   writer. It also deletes webhook events processed more than 30 days ago (they hold the buyers'
-  details; Zeffy retries for only 3 days) and runs older than 90 days. Tests:
+  details; Zeffy retries for only 3 days), those received more than 30 days ago whose 12 tries ran
+  out, and runs older than 90 days. Tests:
   `lib/zeffy/reconcile.test.ts`, `lib/zeffy/reconciliation-store.test.ts`,
   `supabase/tests/zeffy_reconciliations_test.sql`, and `e2e/zeffy-reconciliation.spec.ts`, which
   runs it against the local database with a stand-in for Zeffy's list.

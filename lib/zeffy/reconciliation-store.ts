@@ -2,6 +2,7 @@
 // and webhook events it looks after), through a client with the service role.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMembershipLevel } from "@/lib/members/access";
+import { MAX_EVENT_ATTEMPTS } from "./payments";
 import type { OfflinePayment, ReconciliationStore } from "./reconcile";
 
 function failure(what: string, error: { code?: string; message: string }): Error {
@@ -65,6 +66,15 @@ export function createReconciliationStore(supabase: SupabaseClient): Reconciliat
         .delete()
         .lt("processed_at", events.toISOString());
       if (eventsError) throw failure("Deleting old Zeffy events", eventsError);
+      // An event whose tries ran out is never taken again (claim_zeffy_events), and it holds the
+      // buyer's details too.
+      const { error: deadError } = await supabase
+        .from("zeffy_events")
+        .delete()
+        .is("processed_at", null)
+        .gte("attempts", MAX_EVENT_ATTEMPTS)
+        .lt("received_at", events.toISOString());
+      if (deadError) throw failure("Deleting old Zeffy events that never processed", deadError);
       const { error: runsError } = await supabase
         .from("zeffy_reconciliations")
         .delete()
