@@ -1318,10 +1318,13 @@ payments become memberships (M-5).
   can't be applied, without touching the membership. Both take the payment's lock before anything
   else (`supabase/migrations/20261130013856_zeffy_payment_lock.sql`), so two runs on one payment
   take turns and the later one sees what the earlier one did, whichever member each found
-  (`supabase/tests/payments_race_test.sql`). `zeffy_events` is the webhook's store, by
+  (`supabase/tests/payments_race_test.sql`). `follow_zeffy_renewal`
+  (`supabase/migrations/20261130084000_zeffy_renewal_follow.sql`) sets a member's auto-renew from
+  a payment applied before and just read again from Zeffy, whatever its status, when it's their
+  latest payment, and changes nothing else (below). `zeffy_events` is the webhook's store, by
   Zeffy's event id, for the service role only. The rules (which payments count, the new expiry,
-  auto-renew) are in `lib/zeffy/membership.ts`. Tests: `supabase/tests/payments_test.sql` and
-  `lib/zeffy/membership.test.ts`.
+  auto-renew) are in `lib/zeffy/membership.ts`. Tests: `supabase/tests/payments_test.sql`,
+  `supabase/tests/zeffy_renewals_test.sql` and `lib/zeffy/membership.test.ts`.
 - **The webhook** (M-5): `POST /api/zeffy/webhook` (`app/api/zeffy/webhook/route.ts`,
   `lib/zeffy/webhook.ts`) checks the `Zeffy-Signature` header (an HMAC-SHA256 of `{t}.{raw body}`
   keyed with `ZEFFY_WEBHOOK_SECRET`, compared in constant time, refused when signed more than 5
@@ -1339,8 +1342,14 @@ payments become memberships (M-5).
   `payment.completed` together, so two runs can apply one payment at once; only the run that takes
   the welcome email sends it, since each email's new link ends the one before (while `welcome_due`
   is true, `payments.welcome_sent_at` is when a run took it, and after 2 minutes another run may
-  take it). An event that fails is tried again after each later delivery, up to 12 times; one whose
-  payment can't be read is set aside with its error
+  take it). A payment applied before keeps deciding its member's auto-renew while it's their
+  latest payment: on only while it stands as paid (`succeeded`) and its subscription is active.
+  That's how a renewal the member cancels in Zeffy shows. Zeffy then marks every payment of the
+  subscription Stopped, and when a payment's own status changes it sends `payment.updated`, so the
+  payment fetched again turns auto-renew off, with no flag and no other change to the membership.
+  A copy an event carries (`payment.created`, `payment.completed`) never turns it off: it can be
+  older than what the site has read since. An event that fails is tried again after each later
+  delivery, up to 12 times; one whose payment can't be read is set aside with its error
   (`zeffy_events.last_error`). In Zeffy, the webhook is set up under **Settings → Integrations**
   with the site's `/api/zeffy/webhook` address and the four `payment.*` events (a human step at
   launch). Tests: `lib/zeffy/webhook.test.ts`, `lib/zeffy/webhook-signature.test.ts`,
@@ -1361,15 +1370,26 @@ payments become memberships (M-5).
   payments aren't asked for again, for a person to check in Zeffy. A payment whose buyer address
   Supabase Auth won't make an account for (it refuses accents, quotes and a trailing dot, which a
   checkout may take) goes to the review list as unmatched, with no account and no welcome email, so
-  its webhook event and the run still finish. The runs are kept in `zeffy_reconciliations`
+  its webhook event and the run still finish. Then it follows the auto-renewals coming up: Zeffy
+  sends no event when only a subscription's status changes, and a renewal's payment is a year old,
+  older than any run lists. So each run reads again (`GET /api/v1/payments/{id}`) the latest
+  applied Zeffy payment of each member on auto-renew whose membership ends in the next 35 days
+  (`zeffy_renewals_to_check`), at most 20 a run, one at a time, the one read longest ago first
+  (`payments.renewal_checked_at`). A payment Zeffy no longer renews turns the member's auto-renew
+  off through `follow_zeffy_renewal`, by the payment's own row (the buyer's email may not be the
+  member's address a year on). My Account then says "Auto-renew: Off" (and "Expiring soon" in the
+  last 30 days), and the renewal reminders (30 and 7 days before) go out. One the run didn't
+  reach, or couldn't read, stays first for the next run; the summary counts them under
+  `renewals`. The runs are kept in `zeffy_reconciliations`
   (`supabase/migrations/20261129232000_zeffy_reconciliations.sql`, service role only). It counts
   the check and cash payments still "not in Zeffy yet" and retries them once A-1 provides its
   writer. It also deletes webhook events processed more than 30 days ago (they hold the buyers'
   details; Zeffy retries for only 3 days), those received more than 30 days ago whose 12 tries ran
   out, and runs older than 90 days. Tests:
   `lib/zeffy/reconcile.test.ts`, `lib/zeffy/reconciliation-store.test.ts`,
-  `supabase/tests/zeffy_reconciliations_test.sql`, and `e2e/zeffy-reconciliation.spec.ts`, which
-  runs it against the local database with a stand-in for Zeffy's list.
+  `supabase/tests/zeffy_reconciliations_test.sql`, `supabase/tests/zeffy_renewals_test.sql`, and
+  `e2e/zeffy-reconciliation.spec.ts`, which runs it against the local database with a stand-in for
+  Zeffy's list and its payments, including renewals cancelled both ways.
 - **The payment review list** (M-5): `/admin/payments` (`app/admin/payments/`, reads in
   `lib/zeffy/review.ts`, Server Functions in `lib/zeffy/review-actions.ts`; steps for volunteers in
   [`docs/volunteer-guide/payment-review.md`](docs/volunteer-guide/payment-review.md)), for

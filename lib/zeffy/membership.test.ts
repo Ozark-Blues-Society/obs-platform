@@ -205,6 +205,13 @@ describe("auto-renew and dates", () => {
     );
   });
 
+  it("doesn't auto-renew once the payment no longer stands as paid, whatever its subscription says", () => {
+    // Zeffy marks the payments of a renewal the member cancelled Stopped (op-0vy.54).
+    for (const status of ["stopped", "Stopped", "refunded", "failed", "pending"]) {
+      expect(autoRenews({ ...membership, status })).toBe(false);
+    }
+  });
+
   it("reads the payment date and the subscription's period end", () => {
     expect(paidAt(membership)).toEqual(new Date(recurringMembershipPayment.created * 1000));
     expect(currentPeriodEnd(membership)).toEqual(

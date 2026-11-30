@@ -26,6 +26,8 @@ import {
   type ApplyPayment,
   type EventDeps,
   type FlagPayment,
+  type FollowRenewal,
+  type FollowedRenewal,
   type PaymentStore,
   type StoredEvent,
   type WelcomeEmail,
@@ -41,7 +43,13 @@ const read = (payment: unknown): MembershipPayment => {
 const jesse = read(recurringMembershipPayment);
 const JESSE_ID = "00000000-0000-4000-8100-000000000001";
 
-type Member = { id: string; email: string; expiresAt: string | null; joinedAt: string | null };
+type Member = {
+  id: string;
+  email: string;
+  expiresAt: string | null;
+  joinedAt: string | null;
+  autoRenew?: boolean;
+};
 type Recorded = {
   id: string;
   applied: boolean;
@@ -51,15 +59,21 @@ type Recorded = {
   welcomeDue: boolean;
   /** When a run took the welcome email (welcome_sent_at while it's still due), in milliseconds. */
   welcomeClaimedAt: number | null;
+  /** When it was paid, in milliseconds, once applied. */
+  paidAt?: number;
 };
 
-/** A database stand-in with the functions' rules: once per payment, compare-and-set, one flag. */
+/**
+ * A database stand-in with the functions' rules: once per payment, compare-and-set, one flag, and
+ * auto-renew from the member's latest applied payment.
+ */
 class FakeStore implements PaymentStore {
   levels = new Map(ZEFFY_LEVEL_MAPPING.map((m) => [`${m.campaignId}/${m.rateId}`, m.level]));
   members: Member[] = [];
   payments = new Map<string, Recorded>();
   applied: ApplyPayment[] = [];
   flagged: FlagPayment[] = [];
+  followed: FollowRenewal[] = [];
   created: string[] = [];
   welcomes: string[] = [];
   calls: string[] = [];
@@ -102,6 +116,9 @@ class FakeStore implements PaymentStore {
     const member = this.members.find((each) => each.id === payment.profileId)!;
     const recorded = this.payments.get(payment.zeffyPaymentId);
     if (recorded?.applied) {
+      if (recorded.profileId === payment.profileId && this.latest(payment.zeffyPaymentId)) {
+        member.autoRenew = payment.autoRenew;
+      }
       return {
         outcome: "already_applied" as const,
         paymentId: recorded.id,
@@ -135,7 +152,9 @@ class FakeStore implements PaymentStore {
       level: payment.level,
       welcomeDue: first,
       welcomeClaimedAt: null,
+      paidAt: payment.paidAt.getTime(),
     });
+    if (this.latest(payment.zeffyPaymentId)) member.autoRenew = payment.autoRenew;
     return {
       outcome: "applied" as const,
       paymentId: id,
@@ -168,6 +187,30 @@ class FakeStore implements PaymentStore {
     if (recorded.reason === payment.reason) return "already_flagged" as const;
     recorded.reason = payment.reason;
     return "flagged" as const;
+  }
+  /** apply_zeffy_payment's v_latest: no payment applied to the same member was paid later. */
+  latest(zeffyPaymentId: string) {
+    const recorded = this.payments.get(zeffyPaymentId)!;
+    return ![...this.payments].some(
+      ([id, other]) =>
+        id !== zeffyPaymentId &&
+        other.applied &&
+        other.profileId === recorded.profileId &&
+        (other.paidAt ?? 0) > (recorded.paidAt ?? 0),
+    );
+  }
+  /** Like follow_zeffy_renewal: only a payment applied before, only the member's latest. */
+  async followRenewal(payment: FollowRenewal): Promise<FollowedRenewal> {
+    this.calls.push("followRenewal");
+    this.followed.push(payment);
+    const recorded = this.payments.get(payment.zeffyPaymentId);
+    const member = this.members.find((each) => each.id === recorded?.profileId);
+    if (!recorded?.applied || !member) return { outcome: "not_applied", profileId: null };
+    if (this.latest(payment.zeffyPaymentId) && (member.autoRenew ?? false) !== payment.autoRenew) {
+      member.autoRenew = payment.autoRenew;
+      return { outcome: "changed", profileId: member.id };
+    }
+    return { outcome: "unchanged", profileId: member.id };
   }
   async flagDeleted(zeffyPaymentId: string) {
     this.calls.push("flagDeleted");
@@ -585,6 +628,153 @@ describe("recordMembershipPayment", () => {
   });
 });
 
+describe("recordMembershipPayment after a renewal cancelled in Zeffy (op-0vy.54)", () => {
+  /** Jesse joined with yearly auto-renew: the payment is applied, and auto-renew is on. */
+  async function onAutoRenew() {
+    const context = setup();
+    await recordMembershipPayment(jesse, context.deps);
+    const member = context.store.members[0];
+    expect(member.autoRenew).toBe(true);
+    return { ...context, member, expiresAt: member.expiresAt };
+  }
+
+  it("turns auto-renew off when the payment, read again, no longer stands as paid", async () => {
+    const { store, deps, member, expiresAt, sent } = await onAutoRenew();
+    // Zeffy marks every payment of a cancelled renewal Stopped.
+    const stopped = { ...jesse, status: "stopped" };
+    const changed: string[] = [];
+
+    const result = await recordMembershipPayment(stopped, deps, {
+      current: true,
+      onChange: (id) => changed.push(id),
+    });
+
+    expect(result).toEqual({ outcome: "ignored", why: "not paid" });
+    expect(store.followed).toEqual([
+      { zeffyPaymentId: jesse.id, autoRenew: false, details: stopped },
+    ]);
+    expect(member).toMatchObject({ autoRenew: false, expiresAt });
+    // Nothing else: no new period, no flag, no email.
+    expect(store.applied).toHaveLength(1);
+    expect(store.flagged).toEqual([]);
+    expect(store.payments.get(jesse.id)).toMatchObject({ applied: true, reason: null });
+    expect(sent).toHaveLength(1);
+    expect(changed).toEqual([member.id]);
+  });
+
+  it("turns auto-renew off when only the subscription stopped, as apply_zeffy_payment does", async () => {
+    const { store, deps, member, expiresAt } = await onAutoRenew();
+    for (const status of ["cancelled", "stopped"]) {
+      store.followed.length = 0;
+      member.autoRenew = true;
+      const cancelled = { ...jesse, recurring: { ...jesse.recurring!, status } };
+
+      const result = await recordMembershipPayment(cancelled, deps, { current: true });
+
+      expect(result).toMatchObject({ outcome: "already_applied", expiresAt, welcomeSent: false });
+      expect(store.applied.at(-1)).toMatchObject({ autoRenew: false, details: cancelled });
+      expect(member).toMatchObject({ autoRenew: false, expiresAt });
+      expect(store.flagged).toEqual([]);
+      // The already-applied path took care of it.
+      expect(store.followed).toEqual([]);
+    }
+  });
+
+  it("leaves auto-renew to the member's latest payment: an older one read again changes nothing", async () => {
+    const { store, deps, member } = await onAutoRenew();
+    // The next year's payment, renewing by itself: now the latest.
+    const renewal = {
+      ...jesse,
+      id: "zeffy-renewal-2027",
+      created: jesse.created + 365 * 24 * 60 * 60,
+      recurring: {
+        ...jesse.recurring!,
+        current_period_end: jesse.recurring!.current_period_end! + 365 * 24 * 60 * 60,
+      },
+    };
+    expect(await recordMembershipPayment(renewal, deps)).toMatchObject({ outcome: "applied" });
+    const changed: string[] = [];
+
+    await recordMembershipPayment({ ...jesse, status: "stopped" }, deps, {
+      current: true,
+      onChange: (id) => changed.push(id),
+    });
+    await recordMembershipPayment(
+      { ...jesse, recurring: { ...jesse.recurring!, status: "cancelled" } },
+      deps,
+      { current: true },
+    );
+
+    expect(store.followed).toHaveLength(1);
+    expect(member.autoRenew).toBe(true);
+    expect(changed).toEqual([]);
+  });
+
+  it("doesn't act on a webhook event's own copy that isn't paid: it may be older than the site's", async () => {
+    const { store, deps, member } = await onAutoRenew();
+    // payment.created, sent while the payment was still going through, processed after
+    // payment.completed.
+    const result = await recordMembershipPayment({ ...jesse, status: "processing" }, deps);
+
+    expect(result).toEqual({ outcome: "ignored", why: "not paid" });
+    expect(store.calls).not.toContain("followRenewal");
+    expect(member.autoRenew).toBe(true);
+  });
+
+  it("changes nothing for a payment never applied, read again unpaid", async () => {
+    const { store, deps } = setup();
+
+    const result = await recordMembershipPayment({ ...jesse, status: "stopped" }, deps, {
+      current: true,
+    });
+
+    expect(result).toEqual({ outcome: "ignored", why: "not paid" });
+    expect(store.calls).toEqual(["followRenewal"]);
+    expect(store.members).toEqual([]);
+    expect(store.payments.size).toBe(0);
+  });
+
+  it("still leaves a refund to a person, but auto-renew follows the payment read again", async () => {
+    const { store, deps, member, expiresAt } = await onAutoRenew();
+    const refunded = {
+      ...jesse,
+      refund_status: "full",
+      recurring: { ...jesse.recurring!, status: "cancelled" },
+    };
+
+    const result = await recordMembershipPayment(refunded, deps, { current: true });
+
+    expect(result).toMatchObject({ outcome: "flagged", reason: "refunded" });
+    expect(store.followed).toEqual([
+      { zeffyPaymentId: jesse.id, autoRenew: false, details: refunded },
+    ]);
+    expect(member).toMatchObject({ autoRenew: false, expiresAt });
+  });
+
+  it("keeps auto-renew on for a refund whose subscription Zeffy still renews", async () => {
+    const { store, deps, member } = await onAutoRenew();
+    const refunded = { ...jesse, refund_status: "full" };
+
+    const result = await recordMembershipPayment(refunded, deps, { current: true });
+
+    expect(result).toMatchObject({ outcome: "flagged", reason: "refunded" });
+    expect(store.followed).toEqual([
+      { zeffyPaymentId: jesse.id, autoRenew: true, details: refunded },
+    ]);
+    expect(member.autoRenew).toBe(true);
+  });
+
+  it("keeps auto-renew on while the payment read again still renews", async () => {
+    const { store, deps, member } = await onAutoRenew();
+
+    await recordMembershipPayment(jesse, deps, { current: true });
+    await recordMembershipPayment({ ...jesse, refund_status: "partial" }, deps, { current: true });
+
+    expect(member.autoRenew).toBe(true);
+    expect(store.applied.map((each) => each.autoRenew)).toEqual([true, true, true]);
+  });
+});
+
 describe("processZeffyEvent", () => {
   const event = (type: string, data: unknown, n = 1): StoredEvent => ({
     id: zeffyEvent(type, data, n).id,
@@ -624,6 +814,40 @@ describe("processZeffyEvent", () => {
     expect(getPaymentRecord).toHaveBeenCalledWith(recurringMembershipPayment.id);
     expect(result).toMatchObject({ outcome: "flagged", reason: "refunded" });
     expect(store.calls).not.toContain("apply");
+  });
+
+  it("turns auto-renew off when payment.updated's payment is Stopped now: a renewal cancelled in Zeffy", async () => {
+    const getPaymentRecord = vi.fn(async () => ({
+      ...recurringMembershipPayment,
+      status: "stopped",
+    }));
+    const { deps, store } = eventDeps({ getPaymentRecord });
+    await processZeffyEvent(event("payment.completed", recurringMembershipPayment), deps);
+    expect(store.members[0].autoRenew).toBe(true);
+
+    const result = await processZeffyEvent(
+      event("payment.updated", paymentReference(recurringMembershipPayment.id), 2),
+      deps,
+    );
+
+    expect(result).toEqual({ outcome: "ignored", why: "not paid" });
+    expect(store.members[0].autoRenew).toBe(false);
+    expect(store.followed).toEqual([
+      expect.objectContaining({ zeffyPaymentId: recurringMembershipPayment.id, autoRenew: false }),
+    ]);
+  });
+
+  it("leaves auto-renew alone for payment.created's own copy that isn't paid", async () => {
+    const { deps, store } = eventDeps();
+    await processZeffyEvent(event("payment.completed", recurringMembershipPayment), deps);
+
+    await processZeffyEvent(
+      event("payment.created", { ...recurringMembershipPayment, status: "processing" }, 2),
+      deps,
+    );
+
+    expect(store.calls).not.toContain("followRenewal");
+    expect(store.members[0].autoRenew).toBe(true);
   });
 
   it("flags a payment Zeffy no longer has as deleted, if the site recorded it", async () => {

@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZeffyPageLimitError } from "./client";
 import { disputedMembershipPayment, recurringMembershipPayment, ticketPayment } from "./fixtures";
-import type { EventRunSummary, PaymentResult } from "./payments";
+import type { EventRunSummary, FollowedRenewal, FollowRenewal, PaymentResult } from "./payments";
 
 const mocks = vi.hoisted(() => ({ record: vi.fn(), events: vi.fn() }));
 vi.mock("./payments", async (original) => ({
@@ -21,11 +21,14 @@ const {
   MAX_PAGES,
   MAX_WINDOW_MS,
   RECONCILIATION_OVERLAP_MS,
+  RENEWAL_WINDOW_MS,
+  RENEWALS_PER_RUN,
   RUN_RETENTION_MS,
   reconcileZeffyPayments,
 } = await import("./reconcile");
 type ReconciliationDeps = import("./reconcile").ReconciliationDeps;
 type OfflinePayment = import("./reconcile").OfflinePayment;
+type RenewalToCheck = import("./reconcile").RenewalToCheck;
 
 const NOW = new Date("2026-11-29T13:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -33,29 +36,50 @@ const NO_EVENTS: EventRunSummary = { processed: 0, failed: 0, changedProfiles: [
 
 function setup(
   records: unknown[],
-  { last = null as Date | null, clock = () => NOW.getTime() } = {},
+  {
+    last = null as Date | null,
+    clock = () => NOW.getTime(),
+    renewals = [] as RenewalToCheck[],
+  } = {},
 ) {
   const runs = {
     lastFinishedRun: vi.fn(async () => last),
     startRun: vi.fn(async () => 41),
     finishRun: vi.fn(async () => {}),
+    renewalsToCheck: vi.fn(async (): Promise<RenewalToCheck[]> => renewals),
+    renewalChecked: vi.fn(async () => {}),
     notInZeffy: vi.fn(async (): Promise<OfflinePayment[]> => []),
     prune: vi.fn(async () => {}),
   };
   const zeffy = {
     listPaymentRecords: vi.fn(async () => records),
-    getPaymentRecord: vi.fn(),
+    getPaymentRecord: vi.fn<(id: string) => Promise<unknown>>(async () => null),
+  };
+  // The store's part in the renewals (the rest of it is recordMembershipPayment's, stood in for).
+  const store = {
+    followRenewal: vi.fn<(payment: FollowRenewal) => Promise<FollowedRenewal>>(async () => ({
+      outcome: "unchanged",
+      profileId: "profile-x",
+    })),
+    flagDeleted: vi.fn(async () => true),
   };
   const deps: ReconciliationDeps = {
-    store: {} as ReconciliationDeps["store"],
+    store: store as unknown as ReconciliationDeps["store"],
     events: {} as ReconciliationDeps["events"],
     sendWelcome: vi.fn(),
     zeffy,
     runs,
     clock,
   };
-  return { deps, runs, zeffy };
+  return { deps, runs, zeffy, store };
 }
+
+/** A member on auto-renew whose membership ends soon, by their latest payment. */
+const renewal = (n: number): RenewalToCheck => ({
+  paymentId: `payment-row-${n}`,
+  zeffyPaymentId: `zeffy-payment-${n}`,
+  profileId: `profile-${n}`,
+});
 
 const applied = (profileId: string): PaymentResult => ({
   outcome: "applied",
@@ -105,6 +129,8 @@ describe("reconcileZeffyPayments", () => {
     expect(mocks.record.mock.calls[0][0]).toMatchObject({ id: recurringMembershipPayment.id });
     // The payment as the rules read it: the buyer's address isn't passed on.
     expect(JSON.stringify(mocks.record.mock.calls[0][0])).not.toContain("Example Street");
+    // Listed just now, so the rules may act on a payment applied before (auto-renew).
+    expect(mocks.record.mock.calls[0][2]).toMatchObject({ current: true });
     expect(runs.finishRun).toHaveBeenCalledExactlyOnceWith(41, 3);
     expect(summary).toEqual({
       createdFrom: createdFrom.toISOString(),
@@ -119,6 +145,7 @@ describe("reconcileZeffyPayments", () => {
         failed: 0,
         deferred: 0,
       },
+      renewals: { checked: 0, stopped: 0, failed: 0, deferred: 0 },
       notInZeffy: { written: 0, waiting: 0 },
       changedProfiles: ["profile-jesse"],
       errors: [],
@@ -331,6 +358,154 @@ describe("reconcileZeffyPayments", () => {
     expect(summary.errors).toEqual([
       "Writing payment payment-2 to Zeffy failed: Zeffy refused to record an offline payment (HTTP 403)",
     ]);
+  });
+
+  describe("the auto-renewals coming up (op-0vy.54)", () => {
+    const renewing = { ...recurringMembershipPayment, id: "zeffy-payment-1" };
+    // Zeffy marks the payments of a renewal the member cancelled Stopped: the payment's status, or
+    // its subscription's.
+    const stopped = { ...recurringMembershipPayment, id: "zeffy-payment-2", status: "stopped" };
+    const cancelled = {
+      ...recurringMembershipPayment,
+      id: "zeffy-payment-3",
+      recurring: { ...recurringMembershipPayment.recurring!, status: "cancelled" },
+    };
+    const byId = (...payments: { id: string }[]) =>
+      vi.fn(
+        async (id: string): Promise<unknown> => payments.find((each) => each.id === id) ?? null,
+      );
+
+    it("reads again the latest payment of each member on auto-renew ending within 35 days, and their auto-renew follows it", async () => {
+      const { deps, runs, zeffy, store } = setup([], {
+        renewals: [renewal(1), renewal(2), renewal(3)],
+      });
+      zeffy.getPaymentRecord = byId(renewing, stopped, cancelled);
+      store.followRenewal.mockImplementation(async (payment) =>
+        payment.zeffyPaymentId === "zeffy-payment-1"
+          ? { outcome: "unchanged", profileId: "profile-1" }
+          : {
+              outcome: "changed",
+              profileId: payment.zeffyPaymentId.replace("zeffy-payment", "profile"),
+            },
+      );
+
+      const summary = await reconcileZeffyPayments(deps, {
+        now: NOW,
+        deadline: NOW.getTime() + 5_000,
+      });
+
+      expect(RENEWAL_WINDOW_MS).toBe(35 * DAY);
+      expect(RENEWALS_PER_RUN).toBe(20);
+      expect(runs.renewalsToCheck).toHaveBeenCalledExactlyOnceWith(
+        NOW,
+        new Date(NOW.getTime() + 35 * DAY),
+        RENEWALS_PER_RUN,
+      );
+      expect(zeffy.getPaymentRecord.mock.calls).toEqual([
+        ["zeffy-payment-1"],
+        ["zeffy-payment-2"],
+        ["zeffy-payment-3"],
+      ]);
+      expect(store.followRenewal.mock.calls.map(([payment]) => payment)).toEqual([
+        expect.objectContaining({ zeffyPaymentId: "zeffy-payment-1", autoRenew: true }),
+        expect.objectContaining({ zeffyPaymentId: "zeffy-payment-2", autoRenew: false }),
+        expect.objectContaining({ zeffyPaymentId: "zeffy-payment-3", autoRenew: false }),
+      ]);
+      // The payment as the rules read it: the buyer's address isn't kept.
+      const kept = store.followRenewal.mock.calls[1][0];
+      expect(kept.details.status).toBe("stopped");
+      expect(JSON.stringify(kept.details)).not.toContain("Example Street");
+      // Not through all the rules, which find the member by the buyer's email.
+      expect(mocks.record).not.toHaveBeenCalled();
+      expect(runs.renewalChecked.mock.calls).toEqual([
+        ["payment-row-1", NOW],
+        ["payment-row-2", NOW],
+        ["payment-row-3", NOW],
+      ]);
+      expect(summary.renewals).toEqual({ checked: 3, stopped: 2, failed: 0, deferred: 0 });
+      expect(summary.changedProfiles).toEqual(["profile-2", "profile-3"]);
+      expect(summary.errors).toEqual([]);
+      // After the payments' list, before the check and cash payments; the run still finishes.
+      expect(zeffy.listPaymentRecords.mock.invocationCallOrder[0]).toBeLessThan(
+        zeffy.getPaymentRecord.mock.invocationCallOrder[0],
+      );
+      expect(zeffy.getPaymentRecord.mock.invocationCallOrder[2]).toBeLessThan(
+        runs.notInZeffy.mock.invocationCallOrder[0],
+      );
+      expect(summary.complete).toBe(true);
+    });
+
+    it("starts none after the deadline: those it left aren't recorded as read, so they come first next run", async () => {
+      let now = NOW.getTime();
+      const { deps, runs, zeffy } = setup([], {
+        renewals: [renewal(1), renewal(2), renewal(3)],
+        clock: () => (now += 3_000),
+      });
+      zeffy.getPaymentRecord = byId({ ...renewing, id: "zeffy-payment-1" });
+
+      const summary = await reconcileZeffyPayments(deps, {
+        now: NOW,
+        deadline: NOW.getTime() + 4_000,
+      });
+
+      expect(zeffy.getPaymentRecord).toHaveBeenCalledOnce();
+      expect(runs.renewalChecked.mock.calls).toEqual([["payment-row-1", NOW]]);
+      expect(summary.renewals).toEqual({ checked: 1, stopped: 0, failed: 0, deferred: 2 });
+    });
+
+    it("goes on after one it can't read, which isn't recorded as read either", async () => {
+      const { deps, runs, zeffy, store } = setup([], {
+        renewals: [renewal(1), renewal(2), renewal(3), renewal(4)],
+      });
+      const { amount, ...noAmount } = { ...recurringMembershipPayment, id: "zeffy-payment-2" };
+      void amount;
+      zeffy.getPaymentRecord = vi.fn(async (id: string): Promise<unknown> => {
+        if (id === "zeffy-payment-1") throw new Error("Zeffy answered 500 (internal_error)");
+        if (id === "zeffy-payment-2") return noAmount;
+        return { ...stopped, id };
+      });
+      store.followRenewal.mockRejectedValueOnce(
+        new Error("follow_zeffy_renewal for payment zeffy-payment-3: 08006 connection lost"),
+      );
+
+      const summary = await reconcileZeffyPayments(deps, { now: NOW, deadline: Infinity });
+
+      expect(summary.renewals).toEqual({ checked: 1, stopped: 1, failed: 3, deferred: 0 });
+      expect(runs.renewalChecked.mock.calls).toEqual([["payment-row-4", NOW]]);
+      expect(summary.errors).toEqual([
+        "Reading Zeffy payment zeffy-payment-1 again for its renewal failed: Zeffy answered 500 (internal_error)",
+        expect.stringMatching(
+          /^Reading Zeffy payment zeffy-payment-2 again for its renewal failed: it can't be read \(amount/,
+        ),
+        "Reading Zeffy payment zeffy-payment-3 again for its renewal failed: follow_zeffy_renewal for payment zeffy-payment-3: 08006 connection lost",
+      ]);
+      expect(summary.errors.join("\n")).not.toContain("@");
+    });
+
+    it("flags a payment Zeffy no longer has as deleted, as the webhook does, and records it as read", async () => {
+      const { deps, runs, store } = setup([], { renewals: [renewal(1)] });
+
+      const summary = await reconcileZeffyPayments(deps, { now: NOW, deadline: Infinity });
+
+      expect(store.flagDeleted).toHaveBeenCalledExactlyOnceWith("zeffy-payment-1");
+      expect(store.followRenewal).not.toHaveBeenCalled();
+      expect(runs.renewalChecked).toHaveBeenCalledExactlyOnceWith("payment-row-1", NOW);
+      expect(summary.renewals).toEqual({ checked: 1, stopped: 0, failed: 0, deferred: 0 });
+    });
+
+    it("says so when it can't find the renewals, and still does the rest", async () => {
+      const { deps, runs } = setup([]);
+      runs.renewalsToCheck.mockRejectedValue(new Error("zeffy_renewals_to_check: 57014 canceled"));
+
+      const summary = await reconcileZeffyPayments(deps, { now: NOW, deadline: Infinity });
+
+      expect(summary.errors).toEqual([
+        "Finding the auto-renewals to check failed: zeffy_renewals_to_check: 57014 canceled",
+      ]);
+      expect(summary.complete).toBe(true);
+      expect(runs.notInZeffy).toHaveBeenCalled();
+      expect(runs.prune).toHaveBeenCalled();
+    });
   });
 
   it("deletes webhook events processed over 30 days ago and runs over 90 days old", async () => {

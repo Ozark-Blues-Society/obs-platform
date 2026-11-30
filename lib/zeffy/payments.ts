@@ -14,6 +14,9 @@
 //      the payment and changes the profile together, only once per payment. If the member's expiry
 //      changed in between (another payment), it starts again from step 2.
 // A payment that starts someone's first membership sends the welcome email, with a sign-in link.
+// A payment applied before keeps deciding the member's auto-renew while it's their latest: read
+// again from Zeffy (payment.updated, the reconciliation), it turns auto-renew off once it no longer
+// stands as paid or its subscription stopped, which is how a renewal cancelled in Zeffy shows.
 // Nothing here removes access: refunds and lost disputes go to the review list for a person.
 //
 // Errors name payments and profiles by id, never by email.
@@ -78,6 +81,21 @@ export interface FlagPayment {
   details: MembershipPayment;
 }
 
+/** A payment applied before, read again from Zeffy: what follow_zeffy_renewal records. */
+export interface FollowRenewal {
+  zeffyPaymentId: string;
+  /** The member's auto-renew, if this is their latest payment (autoRenews). */
+  autoRenew: boolean;
+  details: MembershipPayment;
+}
+
+export interface FollowedRenewal {
+  /** changed: auto-renew changed; not_applied: the site never applied the payment. */
+  outcome: "changed" | "unchanged" | "not_applied";
+  /** The member the payment was applied to, or null. */
+  profileId: string | null;
+}
+
 /**
  * Supabase Auth won't make an account for the address: it refuses some that a checkout may take
  * (accents, quotes, a trailing dot). Trying again would fail the same way. The message holds no
@@ -103,6 +121,12 @@ export interface PaymentStore {
   createMember(email: string): Promise<string | null>;
   apply(payment: ApplyPayment): Promise<ApplyResult>;
   flag(payment: FlagPayment): Promise<"flagged" | "already_flagged" | "already_applied">;
+  /**
+   * For a payment just read again from Zeffy, whatever its status: when the site applied it and
+   * it's the member's latest payment, their auto-renew follows it. Changes nothing else, and
+   * nothing at all for a payment the site never applied.
+   */
+  followRenewal(payment: FollowRenewal): Promise<FollowedRenewal>;
   /** Flags a recorded payment as deleted in Zeffy; false when the site never recorded it. */
   flagDeleted(zeffyPaymentId: string): Promise<boolean>;
   /**
@@ -154,6 +178,13 @@ export interface RecordOptions {
   onChange?: (profileId: string) => void;
   /** Called with the member when the payment made their account, for their Zeffy contact. */
   onCreated?: (member: NewMember) => void;
+  /**
+   * The payment as Zeffy has it now, read from its API for this run (payment.updated, the
+   * reconciliation), not the copy a webhook event carries from when it was sent. Only then can a
+   * payment applied before turn its member's auto-renew off: an event's copy can be older than one
+   * the site has read since (payment.created, sent while the payment was still processing).
+   */
+  current?: boolean;
 }
 
 export type PaymentResult =
@@ -191,8 +222,29 @@ export async function recordMembershipPayment(
   options: RecordOptions = {},
 ): Promise<PaymentResult> {
   const { store, clock = Date.now } = deps;
+  /**
+   * A payment the site applied before still decides its member's auto-renew when it's their
+   * latest, whatever its status: off once it no longer stands as paid or its subscription stopped.
+   * That's how the site hears of a renewal cancelled in Zeffy, which marks the subscription's
+   * payments Stopped. apply_zeffy_payment does the same for a payment that is still paid.
+   */
+  const followRenewal = async () => {
+    if (!options.current) return;
+    const followed = await store.followRenewal({
+      zeffyPaymentId: payment.id,
+      autoRenew: autoRenews(payment),
+      details: payment,
+    });
+    if (followed.outcome === "changed" && followed.profileId !== null) {
+      options.onChange?.(followed.profileId);
+    }
+  };
+
   const decision = decidePayment(payment);
-  if (decision.action === "ignore") return { outcome: "ignored", why: decision.why };
+  if (decision.action === "ignore") {
+    if (decision.why === "not paid") await followRenewal();
+    return { outcome: "ignored", why: decision.why };
+  }
 
   const recorded = {
     zeffyPaymentId: payment.id,
@@ -207,6 +259,9 @@ export async function recordMembershipPayment(
     level: MembershipLevel | null,
   ): Promise<PaymentResult> => {
     const outcome = await store.flag({ ...recorded, reason, profileId, level });
+    // A refund or a lost dispute leaves the membership to a person, but a payment applied before
+    // still decides the member's auto-renew.
+    await followRenewal();
     // A payment applied before isn't flagged unmapped or unmatched later: it stays as it is.
     if (outcome === "already_applied") return { outcome: "ignored", why: "applied before" };
     return { outcome, reason, profileId };
@@ -413,7 +468,10 @@ export async function processZeffyEvent(
       // to the review list; access isn't removed automatically.
       return { outcome: "deleted", recorded: await deps.store.flagDeleted(id) };
     }
-    return recordMembershipPayment(readPayment(record, event.id), deps, options);
+    return recordMembershipPayment(readPayment(record, event.id), deps, {
+      ...options,
+      current: true,
+    });
   }
 
   // contact.* and anything Zeffy adds later: nothing for memberships.

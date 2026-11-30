@@ -156,10 +156,16 @@ export function paidAt(payment: MembershipPayment): Date {
   return new Date(payment.created * 1000);
 }
 
-/** Whether the membership renews by itself: the payment's subscription is active. */
+/**
+ * Whether the membership renews by itself: the payment still stands as paid and its subscription
+ * is active. When a member cancels their renewal in Zeffy, Zeffy marks every payment of the
+ * subscription Stopped, in the payment's status or its subscription's.
+ */
 export function autoRenews(payment: MembershipPayment): boolean {
   return (
-    payment.recurring?.is_recurring === true && payment.recurring.status.toLowerCase() === "active"
+    payment.status === "succeeded" &&
+    payment.recurring?.is_recurring === true &&
+    payment.recurring.status.toLowerCase() === "active"
   );
 }
 
