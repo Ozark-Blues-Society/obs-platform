@@ -5,6 +5,7 @@
 import { defineConfig } from "sanity";
 import { presentationTool } from "sanity/presentation";
 import { structureTool } from "sanity/structure";
+import { zeffyImportTool } from "@/sanity/components/zeffy-import-tool";
 import { dataset, projectId, studioBasePath } from "@/sanity/env";
 import { resolve } from "@/sanity/presentation";
 import { schemaTypes } from "@/sanity/schemas";
@@ -47,4 +48,6 @@ export default defineConfig({
       },
     }),
   ],
+  // Import from Zeffy (backlog Z-2): draft events from the Society's ticket sales on Zeffy.
+  tools: (tools) => [...tools, zeffyImportTool],
 });

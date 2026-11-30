@@ -1420,6 +1420,18 @@ payments become memberships (M-5).
   title, web address and dates, never the key. Without `ZEFFY_API_KEY` it answers 503
   `not-connected`, and the input says Zeffy isn't connected and lets editors paste the web address.
   The e2e app server runs with `ZEFFY_API_KEY` empty (`playwright.config.ts`).
+- **Import from Zeffy** (Z-2). A Studio tool (`sanity/components/zeffy-import-tool.tsx`, added in
+  `sanity.config.ts`) lists the ticket sales that no event links to, by campaign id or web address,
+  drafts included, and creates draft events of the ones an editor ticks; nothing is published. The
+  ticket sales, with their descriptions, come from `GET /api/zeffy/campaigns/import`
+  (`app/api/zeffy/campaigns/import/route.ts`), gated like the picker's route and sharing its
+  one-minute list. The Studio reads and creates the events with the editor's own Sanity sign-in
+  (`useClient`, raw perspective), so Sanity checks the editor's own rights and the import needs no
+  write token on the server. Each draft's ID comes from the campaign (`drafts.zeffy-<campaign id>`,
+  plus the start's Unix time when a ticket sale makes several events), created with
+  `createIfNotExists` after a fresh check of the links, so running the import again, or two editors
+  at once, makes no duplicates. How dates map to events, and the description's conversion to rich
+  text, are in `lib/zeffy/ticket-sale-import.ts`.
 - **Buy tickets on event pages** (Z-3). An event page whose event links a ticket sale on zeffy.com
   shows **Buy tickets**, a link to it marked as opening Zeffy, and a **Tickets** row with the prices
   from the campaign's `rates[]` (`components/events/ticket-prices.tsx`), never `seats`, which is the
