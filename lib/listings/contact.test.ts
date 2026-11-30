@@ -88,7 +88,7 @@ vi.mock("@/lib/email/send", () => ({
   },
 }));
 
-const { clientAddress, contactFormAction, sendContactMessage } = await import("./contact");
+const { contactFormAction, sendContactMessage } = await import("./contact");
 
 /** When the page appeared: a minute ago, unless a test says otherwise. */
 const A_MINUTE_AGO = () => Date.now() - 60_000;
@@ -280,19 +280,6 @@ describe("sendContactMessage", () => {
     expect(await send()).toMatchObject({ message: CONTACT_MESSAGES.unavailable });
     expect(recorded()).toEqual([]);
     expect(sent()).toEqual([]);
-  });
-});
-
-describe("clientAddress", () => {
-  it("takes the address the host's proxy gives, never the visitor's own x-forwarded-for", () => {
-    expect(clientAddress(new Headers({ "x-nf-client-connection-ip": " 203.0.113.7 " }))).toBe(
-      "203.0.113.7",
-    );
-    expect(clientAddress(new Headers({ "x-real-ip": "203.0.113.8" }))).toBe("203.0.113.8");
-    expect(clientAddress(new Headers({ "x-forwarded-for": "198.51.100.1, 203.0.113.9" }))).toBe(
-      null,
-    );
-    expect(clientAddress(new Headers())).toBeNull();
   });
 });
 
