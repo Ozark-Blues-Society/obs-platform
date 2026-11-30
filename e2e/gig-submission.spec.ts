@@ -20,9 +20,9 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // e2e stand-in for Sanity, which takes the drafts the website writes with its write token
 // (e2e/support/sanity-stand-in.mts) and answers queries about them.
 //
-// Each test makes the members it needs, with that membership, and deletes them and their drafts
-// afterwards. The addresses carry the browser project's name, so the desktop and phone runs never
-// share a member.
+// Each test makes the members it needs, with that membership, and deletes them, their drafts and
+// the editors' emails about their gigs afterwards. The addresses carry the browser project's name,
+// so the desktop and phone runs never share a member.
 
 const ADDRESS_PREFIX = "gigs.";
 const PASSWORD = "gig-submission-e2e-only";

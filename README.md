@@ -884,7 +884,10 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   publish, which Sanity applies together or not at all. A new venue must be published first: the
   Studio's validation says so on the Venue field and keeps Publish off. **Decline** sets
   `"declined"` on the draft after the editor confirms in a dialog, and **Schedule** is hidden until
-  the gig is published. Both run with the editor's own Studio sign-in.
+  the gig is published. Both run with the editor's own Studio sign-in. The Studio doesn't turn a
+  custom action off for a role that can't change documents (Viewer), whose change Sanity refuses,
+  so Decline asks `useDocumentPairPermissions` for `update`, as the Studio's own actions do: it's
+  off while that loads, and off with the reason as its tooltip when the role can't.
 - **The editors' email (N-2):** once `submitGig` has saved the drafts, it leaves
   `emailEditorsAboutGig()` (`lib/gigs/editor-notice.ts`) to `after()`, so the member's answer
   doesn't wait. Everyone with the Editor role gets `emails/gig-submitted.tsx`, with a link to
