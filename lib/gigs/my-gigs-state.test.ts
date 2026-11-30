@@ -56,11 +56,18 @@ describe("myGigs", () => {
     ]);
   });
 
+  it("has a gig an editor unpublished declined: back to a draft no editor is asked to look at", () => {
+    // The Studio's Unpublish copies the published gig, "published" included, back to a draft and
+    // deletes the published copy. The editors' Member submissions list shows "pending" only, and
+    // Decline applies to pending gigs only, so the gig mustn't keep one of the member's places.
+    const gigs = myGigs([row("drafts.a1", { submissionStatus: "published" })]);
+    expect(gigs).toMatchObject([{ id: "a1", status: "declined", path: null }]);
+    expect(waitingCount(gigs)).toBe(0);
+    // Like any gig an editor has dealt with, it drops off the list after its date.
+    expect(gigsToList(gigs, new Date("2026-12-06T12:00:00Z"))).toEqual([]);
+  });
+
   it("goes by the documents, not a status the draft can't have yet", () => {
-    // An editor unpublished it: back to a draft, which waits for an editor again.
-    expect(myGigs([row("drafts.a1", { submissionStatus: "published" })])).toMatchObject([
-      { status: "pending" },
-    ]);
     expect(myGigs([row("drafts.a1", { submissionStatus: undefined })])).toMatchObject([
       { status: "pending" },
     ]);

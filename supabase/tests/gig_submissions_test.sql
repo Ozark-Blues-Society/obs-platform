@@ -206,13 +206,15 @@ select isnt(
   'under a higher limit, the same gig is recorded'
 );
 
--- Gigs from a day ago or more don't count, and go: member 06's three are a day old.
+-- Gigs from a day ago or more don't count, and go: member 06's three are a day old, and so is one
+-- of member 01's, which goes too when member 06 sends a gig.
 
 insert into public.gig_submissions (profile_id, submitted_at)
 values
   ('00000000-0000-4000-8a10-000000000006', now() - interval '1 day'),
   ('00000000-0000-4000-8a10-000000000006', now() - interval '1 day 1 minute'),
-  ('00000000-0000-4000-8a10-000000000006', now() - interval '3 days');
+  ('00000000-0000-4000-8a10-000000000006', now() - interval '3 days'),
+  ('00000000-0000-4000-8a10-000000000001', now() - interval '2 days');
 
 select isnt(
   public.record_gig_submission('00000000-0000-4000-8a10-000000000006', 30, 1),

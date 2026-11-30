@@ -11,6 +11,7 @@ import {
 import { GIG_MESSAGES, GIGS_PER_DAY, PENDING_GIGS_MAX } from "../lib/gigs/gig-state";
 import { dateInSocietyTimeZone, societyInstant } from "../lib/society-time";
 import { VENUES } from "./fixtures/sanity-events.mts";
+import { MAILPIT_URL } from "./support/mailpit";
 import { deleteFromStandIn, queryStandIn, writeToStandIn } from "./support/sanity";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -22,8 +23,8 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // sanity/content/gig-submissions.test.ts cover published gigs.
 //
 // Each test makes the member it needs, and deletes them (with them goes the database's record of
-// the gigs they sent) and their gigs afterwards. The addresses carry the browser project's name,
-// so the desktop and phone runs never share a member.
+// the gigs they sent), their gigs and the editors' emails about them afterwards. The addresses
+// carry the browser project's name, so the desktop and phone runs never share a member.
 
 const ADDRESS_PREFIX = "my-gigs.";
 const PASSWORD = "my-gigs-e2e-only";
@@ -42,9 +43,11 @@ function adminClient(): SupabaseClient {
 /** The day `days` from now, on the Society's calendar. */
 const dayFromNow = (days: number) => dateInSocietyTimeZone(new Date(Date.now() + days * DAY))!;
 
+/** What every title of this test ends with, so the two browser projects never share one. */
+const titleTag = (testInfo: TestInfo) => `(${testInfo.project.name}, ${testInfo.testId.slice(-8)})`;
+
 /** A title of this test's own, so the two browser projects never touch each other's gigs. */
-const titleFor = (testInfo: TestInfo, what: string) =>
-  `E2E ${what} (${testInfo.project.name}, ${testInfo.testId.slice(-8)})`;
+const titleFor = (testInfo: TestInfo, what: string) => `E2E ${what} ${titleTag(testInfo)}`;
 
 /** The member's gigs in the stand-in, drafts included. */
 const gigsOf = (request: APIRequestContext, profileId: string) =>
@@ -164,6 +167,11 @@ async function withMember(
       );
     }
     await deleteMembers(admin, prefix);
+    // Every gig the website saves emails the editors (N-2): take this test's emails out of
+    // Mailpit too.
+    await request.delete(`${MAILPIT_URL}/api/v1/search`, {
+      params: { query: `subject:"${titleTag(testInfo)}"` },
+    });
   }
 }
 
