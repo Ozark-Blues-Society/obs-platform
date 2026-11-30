@@ -150,7 +150,7 @@ export const siteSettings = defineType({
       type: "boolean",
       group: "membership",
       description:
-        "Leave this off unless the Society has Zeffy email members about renewing. While it's off, the website emails each member 30 days and 7 days before their membership ends (members on auto-renew are told it renews by itself). Turned on, the website sends neither email, so members don't get Zeffy's reminders and the website's too. The note 14 days after a membership ends goes out either way.",
+        "Who reminds members to renew: the website or Zeffy, whose membership form has renewal reminders of its own (on Zeffy, in the form's Set up automated communications). Never both. While this is off, the website emails each member 30 days and 7 days before their membership ends (members on auto-renew are told it renews by itself), and Zeffy's reminders must be turned off. Turn this on only while Zeffy's are on: the website then sends neither email. The note 14 days after a membership ends goes out either way.",
     }),
     // Members-only (board-decisions §1, §5 and §6): sanity/content/member-perks.ts reads these for
     // My Account, for members with an active membership at the levels ticked, and nothing else

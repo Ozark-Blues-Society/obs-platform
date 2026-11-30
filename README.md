@@ -1069,11 +1069,12 @@ payment is in Zeffy (`send_confirmation_email`). Members on yearly auto-renew ge
 notices instead of the reminders: their membership renews by itself, so the notices ask for nothing
 and link to Zeffy, where members update their card or turn auto-renew off (M-6). Site settings'
 **Zeffy sends renewal reminders** turns off both, for everyone, if the Society prefers Zeffy's own
-reminders (decision 0007, [Daily jobs](#daily-jobs)). Each of the site's own emails is about the
-recipient's own membership or listing and promotes nothing, so none has an unsubscribe link. The
-lapsed note says that the membership has ended and how to renew, with no offers
-(Q-20261126-104811-8667 asks Parker to confirm; a promotional email would also need the Society's
-postal address and an opt-out).
+reminders (decision 0007, [Daily jobs](#daily-jobs)). Zeffy's membership form sends those unless
+they're turned off there, so the switch must be on exactly while they are, or members get both.
+Each of the site's own emails is about the recipient's own membership or listing and promotes
+nothing, so none has an unsubscribe link. The lapsed note says that the membership has ended and
+how to renew, with no offers (Q-20261126-104811-8667 asks Parker to confirm; a promotional email
+would also need the Society's postal address and an opt-out).
 
 ```bash
 pnpm email:preview   # preview server at http://localhost:3030
@@ -1234,7 +1235,9 @@ renewal emails are Launch 2, decision 0002). In Netlify's environment variables:
 Without `CRON_SECRET`, the function logs "The daily jobs are off" and does nothing. Who sends the
 renewal reminders isn't an environment variable: it's Site settings' **Zeffy sends renewal
 reminders**, off unless an editor turns it on, which the route reads with the site's own Sanity
-settings.
+settings. Before setting `CRON_SECRET`, open the Zeffy membership form's **Set up automated
+communications**: with the switch off, its two yearly renewal reminders must be off too, or members
+who paid on Zeffy get both (docs/volunteer-guide/membership-emails.md).
 
 **Running it locally.** In `.env.local`, set `SUPABASE_SECRET_KEY` to the local secret key
 (`supabase status` prints it as `SECRET_KEY`) and `CRON_SECRET` to any value, say `local-secret`.

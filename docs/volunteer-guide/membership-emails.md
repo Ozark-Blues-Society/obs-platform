@@ -40,16 +40,32 @@ website hears of the change (see [The member list](members.md#what-each-status-m
 
 ## When Zeffy sends the reminders instead
 
-Zeffy can send its own renewal reminders. If the Society would rather members got Zeffy's, an
-editor turns on **Zeffy sends renewal reminders** in the Content Studio, under **Site settings →
-Membership** (see [Site settings](site-settings.md)), and presses **Publish**. From the next
-morning, the website sends none of the four emails above that come before a membership ends, to
-anyone, so members don't get Zeffy's reminders and the website's too. The note 14 days after a
-membership ends still goes out.
+Zeffy's membership form has renewal reminders of its own: the **Yearly membership expiration
+reminder**, for members not on auto-renew, and the **Yearly membership auto-renew reminder**,
+which tells members on auto-renew that their card will be charged. Zeffy sends each one 30 days
+before a membership ends, unless the Society changes the day or turns it off. Both are in Zeffy's
+dashboard, under **Campaigns**: press the pencil next to the membership form, then open **Set up
+automated communications** (see Zeffy's help page
+[Set up membership renewal reminder emails](https://support.zeffy.com/set-up-membership-renewal-reminder-emails-ks5to)).
 
-Turn it on only once Zeffy is set up to send them: otherwise members get no reminder at all. Turned
-off again, the website's emails start again the next morning, and members whose membership ends
-within 30 days get the one they missed (the 7-day one, if it ends within a week).
+So the Society uses either the website's reminders or Zeffy's, never both at once:
+
+- **The website's** (the usual way): leave **Zeffy sends renewal reminders** off, and turn both of
+  Zeffy's reminders off. If Zeffy's stay on, members who paid on Zeffy get two emails 30 days
+  before their membership ends.
+- **Zeffy's**: turn both of Zeffy's reminders on, then an editor turns on **Zeffy sends renewal
+  reminders** in the Content Studio, under **Site settings → Membership** (see
+  [Site settings](site-settings.md)), and presses **Publish**. From the next morning, the website
+  sends none of the four emails above that come before a membership ends, to anyone. The note 14
+  days after a membership ends still goes out.
+
+Zeffy only reminds members it has a membership for: those who paid on Zeffy, or whom the Society
+added to the form by hand. While the switch is on, a member whose membership isn't in Zeffy (for
+example, one moved over from ClubExpress but not added to Zeffy) gets no reminder at all.
+
+Turned off again, the website's emails start the next morning, and members whose membership ends
+within 30 days get the one they missed (the 7-day one, if it ends within a week), even if Zeffy
+already reminded them.
 
 ## Questions members ask
 
