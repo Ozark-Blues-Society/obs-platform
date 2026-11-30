@@ -3,9 +3,11 @@
 -- a foreign table) lets anyone with the public API key read every row. A SECURITY DEFINER
 -- function there can do the same, and so can a function whose SET clause switches role: anyone
 -- with that key can call it, and it skips row level security. These cover future tables and
--- functions automatically; each table's own policies still need their own tests.
+-- functions automatically; each table's own policies still need their own tests. The last two
+-- pin what the security review (docs/security-review.md) checked: the tables in public, and every
+-- privilege visitors (anon) and signed-in members (authenticated) hold there.
 begin;
-select plan(5);
+select plan(7);
 
 select is_empty(
   $$
@@ -98,6 +100,104 @@ select is_empty(
     || 'anyone with the public API key could call them and run as service_role, which skips row '
     || 'level security: drop the role setting, or move the function to a schema the API does not '
     || 'expose, such as private'
+);
+
+-- The tables in public, each with the test file that pins its privileges and policies and shows
+-- that a member can't read or change another member's rows (the file is named beside each). A new
+-- table fails this until it's added here, with its own tests: row level security with no policies
+-- shows its rows to nobody but the service role, but one permissive policy can show them all.
+select set_eq(
+  $$
+    select c.relname::text
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p')
+  $$,
+  array[
+    'listing_messages', -- listing_messages_test.sql
+    'listing_reminders', -- listing_expiry_test.sql
+    'listings', -- listings_test.sql
+    'mailerlite_subscribers', -- mailerlite_subscribers_test.sql
+    'member_files', -- member_files_test.sql
+    'membership_emails', -- membership_emails_test.sql
+    'payments', -- payments_test.sql
+    'profiles', -- profiles_test.sql
+    'user_roles', -- user_roles_test.sql
+    'zeffy_events', -- payments_test.sql
+    'zeffy_level_mapping_changes', -- zeffy_level_mapping_changes_test.sql
+    'zeffy_level_mappings', -- zeffy_level_mappings_test.sql
+    'zeffy_reconciliations' -- zeffy_reconciliations_test.sql
+  ],
+  'every table in public is one with its own tests: add a new table here, beside its test file'
+);
+
+-- Everything visitors and signed-in members can do with the Data API before row level security
+-- has its say: privileges on whole tables, on single columns, and functions they can call.
+-- has_table_privilege() and its kin count grants to PUBLIC and inherited ones too. Supabase's
+-- default privileges give anon and authenticated everything on a new table (and EXECUTE on a new
+-- function) until a migration revokes it, so a missed revoke fails here. A grant a new feature
+-- needs goes in this list in the same change, where a reviewer sees it.
+select set_eq(
+  $$
+    with roles(role) as (values ('anon'), ('authenticated')),
+    tables as (
+      select c.oid, c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    ),
+    table_privileges(privilege) as (
+      values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'),
+        ('TRIGGER'), ('MAINTAIN')
+    ),
+    column_privileges(privilege) as (values ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES'))
+    select format('%s %s %s', r.role, p.privilege, t.relname)
+    from roles r
+    cross join tables t
+    cross join table_privileges p
+    where has_table_privilege(r.role, t.oid, p.privilege)
+    union all
+    select format('%s %s %s (%s)', r.role, p.privilege, t.relname,
+      string_agg(a.attname, ', ' order by a.attname))
+    from roles r
+    cross join tables t
+    cross join column_privileges p
+    join pg_attribute a on a.attrelid = t.oid and a.attnum > 0 and not a.attisdropped
+    where not has_table_privilege(r.role, t.oid, p.privilege)
+      and has_column_privilege(r.role, t.oid, a.attnum, p.privilege)
+    group by r.role, p.privilege, t.relname
+    union all
+    select format('%s EXECUTE %s', r.role, f.oid::regprocedure)
+    from roles r
+    cross join pg_proc f
+    join pg_namespace n on n.oid = f.pronamespace
+    where n.nspname = 'public' and has_function_privilege(r.role, f.oid, 'EXECUTE')
+  $$,
+  array[
+    'anon SELECT listings',
+    'authenticated SELECT listings',
+    'authenticated INSERT listings (body, category, contact_pref, photo_path, price, title)',
+    'authenticated UPDATE listings (body, category, contact_pref, photo_path, price, '
+      || 'reject_reason, status, title)',
+    'authenticated DELETE listings',
+    'authenticated SELECT member_files',
+    'authenticated INSERT member_files',
+    'authenticated DELETE member_files',
+    'authenticated SELECT payments',
+    'authenticated UPDATE payments (review_outcome, reviewed_at, reviewed_by)',
+    'authenticated SELECT profiles',
+    'authenticated UPDATE profiles (first_name, last_name, phone)',
+    'authenticated SELECT user_roles',
+    'authenticated INSERT user_roles',
+    'authenticated DELETE user_roles',
+    'authenticated SELECT zeffy_level_mapping_changes',
+    'authenticated SELECT zeffy_level_mappings',
+    'authenticated INSERT zeffy_level_mappings',
+    'authenticated UPDATE zeffy_level_mappings',
+    'authenticated DELETE zeffy_level_mappings'
+  ],
+  'visitors and signed-in members hold exactly the privileges in public that the security '
+    || 'review checked: list a new grant here, beside the tests of the policies that limit it'
 );
 
 select * from finish();

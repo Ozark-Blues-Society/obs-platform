@@ -2,6 +2,7 @@
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { PASSWORD_MESSAGES } from "./password-state";
+import { SIGN_IN_LINK_MIN_MS } from "./sign-in-state";
 
 // A stand-in for Supabase: signInWithOtp() answers with `otpError`, getClaims() finds a session
 // when `signedIn`, and updateUser() and verifyOtp() are mocks.
@@ -46,20 +47,57 @@ describe("sendSignInLink", () => {
   let warn: MockInstance<typeof console.warn>;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     supabase.otpError = null;
   });
 
+  /** Asks for a link as the form does, and lets the minimum time (SIGN_IN_LINK_MIN_MS) pass. */
+  async function askForLink(email: string) {
+    const answer = sendSignInLink({ status: "idle" }, emailForm(email));
+    await vi.advanceTimersByTimeAsync(SIGN_IN_LINK_MIN_MS);
+    return answer;
+  }
+
   it("says the link was sent, and logs nothing, when Supabase sends it", async () => {
-    await expect(sendSignInLink({ status: "idle" }, emailForm(EMAIL))).resolves.toEqual({
-      status: "sent",
-      email: EMAIL,
-    });
+    await expect(askForLink(EMAIL)).resolves.toEqual({ status: "sent", email: EMAIL });
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a member's address", null],
+    ["an address that isn't a member's", { code: "otp_disabled", message: "Signups not allowed" }],
+    ["a fault", { code: "unexpected_failure", message: "Database error" }],
+  ])("answers no sooner than the minimum time for %s", async (_case, otpError) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    supabase.otpError = otpError;
+    let answered = false;
+    const answer = sendSignInLink({ status: "idle" }, emailForm(EMAIL)).finally(() => {
+      answered = true;
+    });
+
+    // Supabase has long answered, but the timing mustn't say which of these it was.
+    await vi.advanceTimersByTimeAsync(SIGN_IN_LINK_MIN_MS - 1);
+    expect(answered).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answered).toBe(true);
+    await answer;
+  });
+
+  it("explains a typing mistake at once, without asking Supabase", async () => {
+    let answered = false;
+    const answer = sendSignInLink({ status: "idle" }, emailForm("not an address")).finally(() => {
+      answered = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(answered).toBe(true);
+    await expect(answer).resolves.toMatchObject({ status: "error" });
   });
 
   it.each([
@@ -71,10 +109,7 @@ describe("sendSignInLink", () => {
   ])("still says sent, but logs a warning, for %s", async (_case, message) => {
     supabase.otpError = { code: "over_email_send_rate_limit", message };
 
-    await expect(sendSignInLink({ status: "idle" }, emailForm(EMAIL))).resolves.toEqual({
-      status: "sent",
-      email: EMAIL,
-    });
+    await expect(askForLink(EMAIL)).resolves.toEqual({ status: "sent", email: EMAIL });
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith(expect.any(String), "over_email_send_rate_limit", message);
     // Server logs aren't the place for members' addresses.
@@ -84,10 +119,7 @@ describe("sendSignInLink", () => {
   it("logs nothing for an address that isn't a member's", async () => {
     supabase.otpError = { code: "otp_disabled", message: "Signups not allowed for otp" };
 
-    await expect(sendSignInLink({ status: "idle" }, emailForm(EMAIL))).resolves.toEqual({
-      status: "sent",
-      email: EMAIL,
-    });
+    await expect(askForLink(EMAIL)).resolves.toEqual({ status: "sent", email: EMAIL });
     expect(warn).not.toHaveBeenCalled();
   });
 });

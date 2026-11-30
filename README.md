@@ -7,6 +7,8 @@ backlog adds them.
 - What we're building: [`docs/spec/scope.md`](docs/spec/scope.md),
   [`docs/spec/architecture.md`](docs/spec/architecture.md), [`docs/backlog.md`](docs/backlog.md)
 - How we work (branches, pull requests, definition of done): [`CLAUDE.md`](CLAUDE.md)
+- What the security review checked, what it found and how to repeat it:
+  [`docs/security-review.md`](docs/security-review.md)
 
 ## Prerequisites
 
@@ -1564,6 +1566,9 @@ every page is a 404, and the build's manifest files are public.
 - `curl -H 'x-nf-debug-logging: 1'` shows the cache headers Netlify's CDN otherwise keeps to
   itself: `debug-netlify-cdn-cache-control`, `debug-netlify-cache-tag`, and
   `debug-x-nf-edge-functions` when the proxy ran.
+- The security headers (HSTS, `nosniff`, the referrer policy, `frame-ancestors`) come from
+  `headers()` in `next.config.ts`, not from `netlify.toml`: Netlify adds none of them itself, and
+  its own header rules skip server-rendered pages. `curl -sI <site>/sign-in` shows them on a deploy.
 - To try a Netlify build without an account, use the Netlify CLI (not a project dependency):
   `NETLIFY_TELEMETRY_DISABLED=1 npx netlify-cli build --offline`. `npx netlify-cli serve` builds
   again and serves the result locally, without Netlify's CDN, so a page revalidated with

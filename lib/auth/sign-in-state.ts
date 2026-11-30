@@ -37,6 +37,15 @@ export function looksLikeEmail(email: string): boolean {
 }
 
 /**
+ * The least time asking for a sign-in link takes once Supabase is asked (sendSignInLink() in
+ * ./actions.ts). Supabase answers at once for an address that isn't a member's, but only after
+ * emailing the link for a member's (hundreds of milliseconds through SMTP), so without it the
+ * answer's timing, not its words, would say whether an address belongs to a member (security
+ * review, docs/security-review.md).
+ */
+export const SIGN_IN_LINK_MIN_MS = 2000;
+
+/**
  * What to tell someone who asked for a sign-in link. The answer must not reveal whether the address
  * belongs to a member. So an unknown address ("otp_disabled": sign-in links never create accounts)
  * and a repeat request ("over_email_send_rate_limit": a link went out moments ago) both get the

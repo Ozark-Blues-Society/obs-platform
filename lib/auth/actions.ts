@@ -15,6 +15,7 @@ import {
   looksLikeEmail,
   normalizeEmail,
   passwordErrorMessage,
+  SIGN_IN_LINK_MIN_MS,
   type EmailLinkState,
   type PasswordState,
 } from "./sign-in-state";
@@ -36,6 +37,16 @@ export async function sendSignInLink(
     return { status: "error", email, message: MESSAGES.emailInvalid };
   }
 
+  // Every answer from here on waits for this, whatever Supabase said and however fast.
+  const minimum = new Promise((resolve) => setTimeout(resolve, SIGN_IN_LINK_MIN_MS));
+  try {
+    return await askForSignInLink(email);
+  } finally {
+    await minimum;
+  }
+}
+
+async function askForSignInLink(email: string): Promise<EmailLinkState> {
   try {
     const supabase = await createClient();
     const { error } = await supabase.auth.signInWithOtp({

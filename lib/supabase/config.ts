@@ -20,6 +20,14 @@ export function readSupabaseConfig(): SupabaseConfig | null {
   return url && publishableKey ? { url, publishableKey } : null;
 }
 
+/**
+ * How the session cookies are stored, for both server clients (./server.ts and ./proxy.ts).
+ * @supabase/ssr leaves them readable by the page's scripts by default, for a browser client to
+ * use. The site has none: only the server reads the session, so page scripts don't get the
+ * refresh token, even if one were injected (security review, docs/security-review.md).
+ */
+export const SESSION_COOKIE_OPTIONS = { httpOnly: true } as const;
+
 /** The Supabase URL and publishable key. Throws an EnvError naming them when they aren't set. */
 export function getSupabaseConfig(): SupabaseConfig {
   const config = readSupabaseConfig();
