@@ -195,6 +195,7 @@ describe("runDailyJobs", () => {
         failed: 0,
         deferred: 0,
       },
+      renewals: { checked: 2, stopped: 1, failed: 0, deferred: 0 },
       notInZeffy: { written: 0, waiting: 0 },
     };
     const zeffy = vi.fn(async () => ({
