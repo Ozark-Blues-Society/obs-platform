@@ -221,4 +221,21 @@ test("a membership manager records a cash payment: the year is added at once, an
   await expect(waitingRow).toContainText("BandThe website isn't connected to Zeffy yet.");
   await expect(waitingRow.getByRole("link", { name })).toHaveAttribute("href", `${LIST}/${ada.id}`);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+  // Once Zeffy has it, with two records on the website (record_offline_payment_in_zeffy's
+  // 'conflict'), it's listed under its own heading and no longer counted as not in Zeffy.
+  const { error: conflictError } = await db
+    .from("payments")
+    .update({ in_zeffy: true, zeffy_error: "conflict" })
+    .eq("profile_id", ada.id);
+  expect(conflictError).toBeNull();
+  await page.reload();
+  const twoRecordsRow = page
+    .getByRole("table", { name: "Check and cash payments with two records, oldest first" })
+    .getByRole("row")
+    .filter({ hasText: name });
+  await expect(twoRecordsRow).toContainText("Cash");
+  await expect(twoRecordsRow).toContainText("Band");
+  await expect(waiting.getByRole("row").filter({ hasText: name })).toHaveCount(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
 });

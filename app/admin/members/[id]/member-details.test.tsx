@@ -141,9 +141,12 @@ describe("WaitingPayments", () => {
     kind: "check",
     paidAt: at(2026, 11, 27),
     level: "individual",
+    inZeffy: false,
     zeffyError: null,
     ...changes,
   });
+  const conflict = (changes: Partial<WaitingPayment>) =>
+    waiting({ inZeffy: true, zeffyError: "conflict", ...changes });
 
   it("shows nothing when every check and cash payment is in Zeffy", () => {
     const { container } = render(<WaitingPayments payments={[]} />);
@@ -178,5 +181,51 @@ describe("WaitingPayments", () => {
     );
     expect(within(deleted).getByRole("rowheader")).toHaveTextContent("A deleted account");
     expect(deleted).toHaveTextContent("It's waiting to be written to Zeffy.");
+    expect(screen.queryByRole("heading", { name: /^Two records/ })).toBeNull();
+  });
+
+  it("counts only the payments Zeffy lacks, and lists those with two records under their own heading", () => {
+    render(
+      <WaitingPayments
+        payments={[
+          waiting({ id: "w1", zeffyError: "not_connected" }),
+          conflict({ id: "c1", memberName: "Ada Lovell", kind: "cash", level: "band" }),
+          waiting({ id: "w2", zeffyError: "busy" }),
+        ]}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Not in Zeffy yet (2)" })).toBeVisible();
+    const notInZeffy = screen.getByRole("table", {
+      name: "Check and cash payments not in Zeffy yet, oldest first",
+    });
+    expect(within(notInZeffy).getAllByRole("row")).toHaveLength(3);
+    expect(notInZeffy).not.toHaveTextContent("Ada Lovell");
+
+    const section = screen.getByRole("region", { name: "Two records (1)" });
+    expect(section).toHaveTextContent(
+      "Zeffy has these check and cash payments, but the website has two records of each. " +
+        "Please tell the website’s technical contact.",
+    );
+    const twoRecords = within(section).getByRole("table", {
+      name: "Check and cash payments with two records, oldest first",
+    });
+    const [header, ada] = within(twoRecords).getAllByRole("row");
+    expect(
+      within(header)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Member", "How", "Paid", "Level"]);
+    expect(within(ada).getByRole("link", { name: "Ada Lovell" })).toHaveAttribute(
+      "href",
+      "/admin/members/00000000-0000-4000-8100-000000000006",
+    );
+    expect(ada).toHaveTextContent("CashNov 27, 2026Band");
+  });
+
+  it("shows only the two-records list when Zeffy has every payment", () => {
+    render(<WaitingPayments payments={[conflict({ id: "c1" })]} />);
+    expect(screen.getByRole("heading", { name: "Two records (1)" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: /^Not in Zeffy yet/ })).toBeNull();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 });
