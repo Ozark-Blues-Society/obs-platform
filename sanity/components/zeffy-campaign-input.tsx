@@ -6,8 +6,13 @@
 // The list comes from the website (app/api/zeffy/campaigns/route.ts), which asks Zeffy with the
 // site's API key and lets only editors and administrators have it, by their website sign-in: the
 // Studio is on the same site, so the browser sends that sign-in along.
+//
+// With the keyboard (op-tpw2.3): the last answer stays on screen while the next one loads, so the
+// control the editor used keeps focus. When that control is gone, or can't be used again (Next on
+// the last page), focus moves to what took its place. One status region, there from the first
+// render, reads out the loading, page and problem texts.
 import { Box, Button, Card, Flex, Spinner, Stack, Text } from "@sanity/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { set, setIfMissing, unset, type ObjectInputProps } from "sanity";
 import {
   TICKET_SALES_PATH,
@@ -86,6 +91,43 @@ export const PROBLEM_MESSAGES: Record<PickerProblem, string> = {
   unavailable: `The list of ticket sales isn't available right now. Try again in a minute, or ${PASTE}.`,
 };
 
+const LOADING_TEXT = "Getting the ticket sales from Zeffy…";
+
+const NO_SALES_TEXT =
+  "There are no ticket sales on Zeffy to pick from. Set up the ticket sale on Zeffy first, then select Refresh.";
+
+/** What the status region says about a page of the list: how many there are, and which page. */
+function pageStatusText({ page, pageCount, total }: TicketSalesPage): string {
+  const count = `${total} ${total === 1 ? "ticket sale" : "ticket sales"} on Zeffy.`;
+  return pageCount > 1 ? `${count} Page ${page} of ${pageCount}.` : count;
+}
+
+/** Out of sight but read by screen readers, as Tailwind's `sr-only` (not in the Studio) does it. */
+const VISUALLY_HIDDEN: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
+
+/**
+ * Room around text that focus can go to. @sanity/ui trims Text's box to its capital letters, so a
+ * focus outline drawn on it crosses the letters: the Box around the text takes focus instead,
+ * padded clear of them, with negative margins so that nothing moves.
+ */
+const FOCUS_ROOM: CSSProperties = { padding: "4px 0", margin: "-4px 0" };
+
+/** Whether focus is still on `control`, or fell to the page, so moving it takes it from nothing. */
+function focusIsFree(control: Element): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || active === control;
+}
+
 export function TicketSalePicker({
   linkedId,
   linkedUrl,
@@ -125,19 +167,79 @@ export function TicketSalePicker({
     return () => controller.abort();
   }, [load, page, attempt]);
 
-  const result = loaded?.key === key ? loaded.result : null;
-  const shown = result && "page" in result ? result.page : null;
+  // The last answer stays on screen while the next one loads, and so do its buttons.
+  const shown = loaded?.result ?? null;
+  const loading = loaded?.key !== key;
+  const problem = shown && "problem" in shown ? shown.problem : null;
+  const list = shown && "page" in shown ? shown.page : null;
+  const sales = list?.sales ?? [];
   const linkedSale = linkedId
-    ? ([picked, ...(shown?.sales ?? [])].find((sale) => sale?.id === linkedId) ?? null)
+    ? ([picked, ...sales].find((sale) => sale?.id === linkedId) ?? null)
     : null;
-  const tryAgain = () => setAttempt((count) => count + 1);
+  const statusText = loading
+    ? LOADING_TEXT
+    : problem
+      ? PROBLEM_MESSAGES[problem]
+      : list && sales.length > 0
+        ? pageStatusText(list)
+        : NO_SALES_TEXT;
+
+  const root = useRef<HTMLDivElement>(null);
+  // The sentence that says what the field links to, or that it links to nothing.
+  const sentence = useRef<HTMLDivElement>(null);
+  const status = useRef<HTMLDivElement>(null);
+  const listElement = useRef<HTMLUListElement>(null);
+  const tryAgainButton = useRef<HTMLButtonElement>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  // The control the editor asked for the next answer with, if it had focus.
+  const askedWith = useRef<Element | null>(null);
+  // What the editor did to the link (the ticket sale linked, or null for removed) and with what,
+  // until the field's value shows it.
+  const linkChange = useRef<{ to: string | null; control: Element | null } | null>(null);
+
+  /** The focused element, when it's in the picker: the control the editor is using. */
+  const focusedControl = () => {
+    const active = document.activeElement;
+    return active && root.current?.contains(active) ? active : null;
+  };
+  const ask = (change: () => void) => {
+    askedWith.current = focusedControl();
+    linkChange.current = null;
+    change();
+  };
+  const tryAgain = () => ask(() => setAttempt((count) => count + 1));
+
+  // Once the answer is in: if the control the editor used is gone (the problem's Try again, a list's
+  // Refresh), or can't be used again (Chrome takes focus from a disabled button), focus goes to
+  // what took its place. Never on the first load, nor when the editor has gone elsewhere meanwhile.
+  useLayoutEffect(() => {
+    const control = askedWith.current;
+    if (control === null || loading) return;
+    askedWith.current = null;
+    if (control.isConnected && !control.matches(":disabled")) return;
+    if (!focusIsFree(control)) return;
+    // Only the answer's own elements are on screen, so the first one there is the right one.
+    const target =
+      tryAgainButton.current ?? listElement.current ?? refreshButton.current ?? status.current;
+    target?.focus();
+  }, [loading]);
+
+  // Link turns its button into "Linked", and Remove takes its own row away: once the value shows
+  // the change, focus goes to the sentence that says what the field now links to.
+  useLayoutEffect(() => {
+    const change = linkChange.current;
+    if (change === null) return;
+    if (change.to === null ? linkedId || linkedUrl : linkedId !== change.to) return;
+    linkChange.current = null;
+    if (change.control && focusIsFree(change.control)) sentence.current?.focus();
+  }, [linkedId, linkedUrl]);
 
   return (
-    <Card border radius={2} padding={3}>
+    <Card border radius={2} padding={3} ref={root}>
       <Stack gap={4}>
         {linkedId || linkedUrl ? (
           <Flex gap={3} align="center" wrap="wrap">
-            <Box flex={1} style={{ minWidth: "12rem" }}>
+            <Box flex={1} style={{ minWidth: "12rem", ...FOCUS_ROOM }} ref={sentence} tabIndex={-1}>
               <Text size={1}>
                 {linkedSale
                   ? `This event links to the ticket sale ${linkedSale.title} (${ticketSaleDatesText(linkedSale.dates)}).`
@@ -150,57 +252,60 @@ export function TicketSalePicker({
               text="Remove the ticket sale"
               disabled={readOnly}
               onClick={() => {
+                linkChange.current = { to: null, control: focusedControl() };
                 setPicked(null);
                 onRemove();
               }}
             />
           </Flex>
         ) : (
-          <Text size={1}>
-            Pick the event&rsquo;s ticket sale from the Society&rsquo;s ticket sales on Zeffy.
-          </Text>
+          <Box style={FOCUS_ROOM} ref={sentence} tabIndex={-1}>
+            <Text size={1}>
+              Pick the event&rsquo;s ticket sale from the Society&rsquo;s ticket sales on Zeffy.
+            </Text>
+          </Box>
         )}
 
-        {result === null ? (
-          <Flex gap={2} align="center" role="status">
-            <Spinner muted />
-            <Text size={1} muted>
-              Getting the ticket sales from Zeffy&hellip;
-            </Text>
-          </Flex>
-        ) : "problem" in result ? (
-          <Card tone="caution" padding={3} radius={2}>
-            <Stack gap={3}>
-              <Text size={1} role="status">
-                {PROBLEM_MESSAGES[result.problem]}
-              </Text>
-              {result.problem !== "not-connected" && (
-                <Flex gap={2} wrap="wrap">
-                  {result.problem === "sign-in" && (
-                    <Button
-                      as="a"
-                      href="/sign-in"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      mode="ghost"
-                      text="Sign in to the website (opens a new tab)"
-                    />
-                  )}
-                  <Button mode="ghost" text="Try again" onClick={tryAgain} />
-                </Flex>
-              )}
-            </Stack>
-          </Card>
-        ) : (
+        {/* The answer: a problem's card, or the list. It stays the same element throughout. */}
+        <Card tone={problem ? "caution" : "inherit"} padding={problem ? 3 : 0} radius={2}>
           <Stack gap={3}>
-            {result.page.sales.length === 0 ? (
-              <Text size={1} role="status">
-                There are no ticket sales on Zeffy to pick from. Set up the ticket sale on Zeffy
-                first, then select Refresh.
-              </Text>
-            ) : (
-              <Stack as="ul" gap={2} aria-label="The Society's ticket sales on Zeffy">
-                {result.page.sales.map((sale) => {
+            {/* The status region: there from the first render, and only its text changes. Over a
+                list it's out of sight, since the page buttons show the page. */}
+            <Flex gap={2} align="center" style={sales.length > 0 ? VISUALLY_HIDDEN : undefined}>
+              {loading && sales.length === 0 && <Spinner muted aria-hidden />}
+              <Box flex={1} style={FOCUS_ROOM} role="status" ref={status} tabIndex={-1}>
+                <Text size={1} muted={loading}>
+                  {statusText}
+                </Text>
+              </Box>
+            </Flex>
+
+            {problem && problem !== "not-connected" && (
+              <Flex gap={2} wrap="wrap">
+                {problem === "sign-in" && (
+                  <Button
+                    as="a"
+                    href="/sign-in"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    mode="ghost"
+                    text="Sign in to the website (opens a new tab)"
+                  />
+                )}
+                <Button mode="ghost" text="Try again" ref={tryAgainButton} onClick={tryAgain} />
+              </Flex>
+            )}
+
+            {sales.length > 0 && (
+              <Stack
+                as="ul"
+                gap={2}
+                aria-label="The Society's ticket sales on Zeffy"
+                aria-busy={loading}
+                ref={listElement}
+                tabIndex={-1}
+              >
+                {sales.map((sale) => {
                   const isLinked = sale.id === linkedId;
                   return (
                     <Card
@@ -231,6 +336,7 @@ export function TicketSalePicker({
                             aria-label={`Link ${sale.title}`}
                             disabled={readOnly}
                             onClick={() => {
+                              linkChange.current = { to: sale.id, control: focusedControl() };
                               setPicked(sale);
                               onPick(sale);
                             }}
@@ -242,36 +348,40 @@ export function TicketSalePicker({
                 })}
               </Stack>
             )}
-            <Flex gap={2} align="center" wrap="wrap">
-              {result.page.pageCount > 1 && (
-                <Flex
-                  as="nav"
-                  aria-label="Pages of ticket sales"
-                  gap={2}
-                  align="center"
-                  wrap="wrap"
-                >
-                  <Button
-                    mode="ghost"
-                    text="Previous"
-                    disabled={result.page.page <= 1}
-                    onClick={() => setPage(result.page.page - 1)}
-                  />
-                  <Text size={1}>
-                    Page {result.page.page} of {result.page.pageCount}
-                  </Text>
-                  <Button
-                    mode="ghost"
-                    text="Next"
-                    disabled={result.page.page >= result.page.pageCount}
-                    onClick={() => setPage(result.page.page + 1)}
-                  />
-                </Flex>
-              )}
-              <Button mode="bleed" text="Refresh" onClick={tryAgain} />
-            </Flex>
+
+            {list && (
+              <Flex gap={2} align="center" wrap="wrap">
+                {list.pageCount > 1 && (
+                  <Flex
+                    as="nav"
+                    aria-label="Pages of ticket sales"
+                    gap={2}
+                    align="center"
+                    wrap="wrap"
+                  >
+                    <Button
+                      mode="ghost"
+                      text="Previous"
+                      disabled={list.page <= 1}
+                      onClick={() => ask(() => setPage(list.page - 1))}
+                    />
+                    <Text size={1}>
+                      Page {list.page} of {list.pageCount}
+                    </Text>
+                    <Button
+                      mode="ghost"
+                      text="Next"
+                      disabled={list.page >= list.pageCount}
+                      onClick={() => ask(() => setPage(list.page + 1))}
+                    />
+                  </Flex>
+                )}
+                <Button mode="bleed" text="Refresh" ref={refreshButton} onClick={tryAgain} />
+                {loading && sales.length > 0 && <Spinner muted aria-hidden />}
+              </Flex>
+            )}
           </Stack>
-        )}
+        </Card>
       </Stack>
     </Card>
   );
