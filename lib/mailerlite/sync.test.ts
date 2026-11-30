@@ -280,30 +280,70 @@ describe("syncMailerLite", () => {
     expect([...store.rows.keys()]).toEqual([CY]);
   });
 
-  it("never sends a status: unsubscribed people stay so, and new ones get the account's default", async () => {
+  it("adds members as active, with no email asking them to confirm, though the account uses double opt-in", async () => {
     const api = fakeMailerLite({ doubleOptIn: true });
-    api.addSubscriber("ada.quinn@example.com", "unsubscribed", [VOLUNTEERS]);
-    api.addSubscriber("cy.okafor@example.com", "bounced");
+    // Bo signed up on the blog and never confirmed their address.
+    api.addSubscriber("bo.reyes@example.com", "unconfirmed", [NEWSLETTER]);
 
     expect(await sync(api, memoryStore(profiles()))).toEqual({ ...NOTHING, synced: 3 });
 
-    const ada = api.subscriber("ada.quinn@example.com");
-    expect(ada?.status).toBe("unsubscribed");
+    // Decision 0019: they gave the Society their address when they joined.
+    for (const email of [
+      "ada.quinn@example.com",
+      "bo.reyes@example.com",
+      "cy.okafor@example.com",
+    ]) {
+      expect(api.subscriber(email)?.status, email).toBe("active");
+    }
+    expect(api.confirmationEmails).toEqual([]);
+    expect(api.membersOf(NEWSLETTER)).toEqual(["ada.quinn@example.com", "bo.reyes@example.com"]);
+    expect(api.membersOf(EXPIRING)).toEqual(["bo.reyes@example.com"]);
+    // Each upsert says so; none asks for a resubscribe.
+    const upserts = api.requests.filter((r) => r.method === "POST" && r.path === "subscribers");
+    expect(upserts.map((r) => r.body?.status)).toEqual(["active", "active", "active"]);
+    for (const { body } of api.requests) expect(body ?? {}).not.toHaveProperty("resubscribe");
+  });
+
+  it("never brings back someone who unsubscribed, bounced or marked a campaign as spam", async () => {
+    const api = fakeMailerLite({ doubleOptIn: true });
+    api.addSubscriber("ada.quinn@example.com", "unsubscribed", [VOLUNTEERS]);
+    api.addSubscriber("bo.reyes@example.com", "junk");
+    api.addSubscriber("cy.okafor@example.com", "bounced");
+    const store = memoryStore(profiles());
+
+    expect(await sync(api, store)).toEqual({ ...NOTHING, synced: 3 });
+
+    expect(api.subscriber("ada.quinn@example.com")?.status).toBe("unsubscribed");
+    expect(api.subscriber("bo.reyes@example.com")?.status).toBe("junk");
+    expect(api.subscriber("cy.okafor@example.com")?.status).toBe("bounced");
+    // Still in their member groups (a campaign skips them), with their name and other groups.
     expect(api.membersOf(ACTIVE)).toEqual(["ada.quinn@example.com"]);
     expect(api.membersOf(BAND)).toEqual(["ada.quinn@example.com"]);
-    expect(api.membersOf(VOLUNTEERS)).toEqual(["ada.quinn@example.com"]);
-    // Ada chose to get nothing, so the lists leave her out.
-    expect(api.membersOf(NEWSLETTER)).toEqual(["bo.reyes@example.com"]);
-    expect(ada?.fields).toEqual({ name: "Ada", last_name: "Quinn" });
-    expect(api.subscriber("cy.okafor@example.com")?.status).toBe("bounced");
+    expect(api.membersOf(SPONSOR)).toEqual(["bo.reyes@example.com"]);
     expect(api.membersOf(LAPSED)).toEqual(["cy.okafor@example.com"]);
-    // With double opt-in, MailerLite asks a new subscriber to confirm, as for its own forms.
-    expect(api.subscriber("bo.reyes@example.com")?.status).toBe("unconfirmed");
-    expect(api.confirmationEmails).toEqual(["bo.reyes@example.com"]);
+    expect(api.membersOf(VOLUNTEERS)).toEqual(["ada.quinn@example.com"]);
+    expect(api.subscriber("ada.quinn@example.com")?.fields).toEqual({
+      name: "Ada",
+      last_name: "Quinn",
+    });
+    // They chose to get nothing, so the lists leave them out.
+    expect(api.membersOf(NEWSLETTER)).toEqual([]);
+    expect(api.membersOf(EVENTS)).toEqual([]);
+
+    // Ada moves to an address someone who unsubscribed already has: MailerLite won't move her
+    // subscriber there, so she's added under it, and that subscriber stays unsubscribed too.
+    api.addSubscriber("ada.q@example.com", "unsubscribed");
+    store.members[ADA].email = "ada.q@example.com";
+    expect(await sync(api, store)).toEqual({ ...NOTHING, synced: 1 });
+    expect(api.subscriber("ada.q@example.com")?.status).toBe("unsubscribed");
+    expect(api.membersOf(ACTIVE)).toEqual(["ada.q@example.com"]);
+
+    // Not one request sent a status, or asked for a resubscribe.
     for (const { body } of api.requests) {
       expect(body ?? {}).not.toHaveProperty("status");
       expect(body ?? {}).not.toHaveProperty("resubscribe");
     }
+    expect(api.confirmationEmails).toEqual([]);
   });
 
   it("gives MailerLite a member's new address and name", async () => {
@@ -356,7 +396,7 @@ describe("syncMailerLite", () => {
   });
 
   it("adds a member again when their subscriber was deleted in MailerLite", async () => {
-    const api = fakeMailerLite();
+    const api = fakeMailerLite({ doubleOptIn: true });
     const store = memoryStore(profiles());
     await sync(api, store);
     api.subscribers.delete(api.subscriber("ada.quinn@example.com")!.id);
@@ -366,6 +406,9 @@ describe("syncMailerLite", () => {
 
     expect(api.membersOf(EXPIRING)).toEqual(["ada.quinn@example.com", "bo.reyes@example.com"]);
     expect(api.membersOf(BAND)).toEqual(["ada.quinn@example.com"]);
+    // Active again, with no email asking her to confirm.
+    expect(api.subscriber("ada.quinn@example.com")?.status).toBe("active");
+    expect(api.confirmationEmails).toEqual([]);
   });
 
   it("makes a member group again, with its members, when it was deleted in MailerLite", async () => {
@@ -424,10 +467,10 @@ describe("syncMailerLite", () => {
     const api = fakeMailerLite();
     const store = memoryStore(profiles());
     // The clock moves one step per request: listing the groups and making them takes 8, then
-    // finding and making the lists' groups 3 more, before Ada's upsert.
+    // looking Ada up and finding and making the lists' groups 4 more, before her upsert.
     const clock = () => api.requests.length;
 
-    expect(await sync(api, store, { clock, deadline: 12 })).toEqual({
+    expect(await sync(api, store, { clock, deadline: 13 })).toEqual({
       ...NOTHING,
       synced: 1,
       deferred: 2,

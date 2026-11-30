@@ -442,6 +442,17 @@ describe("requests", () => {
       "GET /api/v1/campaigns/{id}",
     ]);
   });
+
+  it("sends its requests to another address when given apiUrl, as the e2e stand-in is", async () => {
+    const { client, sent } = clientAnswering([answer(200, ticketingCampaign)], {
+      apiUrl: "http://127.0.0.1:3600/api/v1/",
+    });
+    expect(await client.getCampaign(ticketingCampaign.id)).toStrictEqual(ticketingCampaign);
+    expect(sent.map((request) => request.url.href)).toEqual([
+      `http://127.0.0.1:3600/api/v1/campaigns/${ticketingCampaign.id}`,
+    ]);
+    expect(sent[0].headers.get("authorization")).toBe(`Bearer ${API_KEY}`);
+  });
 });
 
 describe("429 and Retry-After", () => {

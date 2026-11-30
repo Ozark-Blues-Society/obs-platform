@@ -76,6 +76,29 @@ describe("createPaymentStore", () => {
     expect(sent.body).toEqual({ email: "jesse.carter@example.com", email_confirm: true });
   });
 
+  it("uses the account another run made at the same moment, which Auth answers with a 500", async () => {
+    const { payments, requests } = storesAnswering(
+      [
+        500,
+        { code: 500, error_code: "unexpected_failure", msg: "Database error creating new user" },
+      ],
+      [200, [{ id: "other-run", expires_at: null, joined_at: null }]],
+      [
+        500,
+        { code: 500, error_code: "unexpected_failure", msg: "Database error creating new user" },
+      ],
+      [200, []],
+    );
+    expect(await payments.createMember("jesse.carter@example.com")).toBeNull();
+    await expect(payments.createMember("jesse.carter@example.com")).rejects.toThrow(
+      "Making the new member's account",
+    );
+    const [, reread] = requests();
+    expect(reread.url.pathname).toBe("/rest/v1/rpc/members_with_email");
+    expect(reread.body).toEqual({ p_email: "jesse.carter@example.com" });
+    expect(requests()).toHaveLength(4);
+  });
+
   it("applies a payment through apply_zeffy_payment", async () => {
     const { payments, requests } = storesAnswering([
       200,
@@ -185,6 +208,33 @@ describe("createPaymentStore", () => {
       review_outcome: null,
     });
     expect(requests()).toHaveLength(4);
+  });
+
+  it("takes the welcome email with one update, only while it's due and nobody else holds it", async () => {
+    const { payments, requests } = storesAnswering([200, [{ id: "row-1" }]], [200, []]);
+    const at = new Date("2026-11-29T23:00:00Z");
+    expect(await payments.claimWelcome("row-1", at, 120)).toBe(true);
+    expect(await payments.claimWelcome("row-1", at, 120)).toBe(false);
+    const [claim] = requests();
+    expect(claim.method).toBe("PATCH");
+    expect(claim.url.pathname).toBe("/rest/v1/payments");
+    expect(claim.url.searchParams.get("id")).toBe("eq.row-1");
+    expect(claim.url.searchParams.get("welcome_due")).toBe("eq.true");
+    expect(claim.url.searchParams.get("or")).toBe(
+      '(welcome_sent_at.is.null,welcome_sent_at.lt."2026-11-29T22:58:00.000Z")',
+    );
+    expect(claim.body).toEqual({ welcome_sent_at: "2026-11-29T23:00:00.000Z" });
+  });
+
+  it("gives back a welcome email it took, only if the claim is still its own", async () => {
+    const { payments, requests } = storesAnswering([204, null]);
+    await payments.releaseWelcome("row-1", new Date("2026-11-29T23:00:00Z"));
+    const [release] = requests();
+    expect(release.method).toBe("PATCH");
+    expect(release.url.searchParams.get("id")).toBe("eq.row-1");
+    expect(release.url.searchParams.get("welcome_due")).toBe("eq.true");
+    expect(release.url.searchParams.get("welcome_sent_at")).toBe("eq.2026-11-29T23:00:00.000Z");
+    expect(release.body).toEqual({ welcome_sent_at: null });
   });
 
   it("records that the welcome email went out", async () => {

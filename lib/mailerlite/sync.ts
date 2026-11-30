@@ -4,8 +4,10 @@
 //   - one group per level, for the members of that level whose membership hasn't lapsed.
 // A member is in their status's group and, until their membership lapses, their level's group.
 // The website made these groups and owns them: it adds and removes members, and nothing else. A
-// subscriber's other groups, and their status, are MailerLite's: someone who unsubscribed stays
-// unsubscribed.
+// subscriber's other groups are MailerLite's, and so is their status, except that a member the
+// sync adds is an active subscriber at once, with no email asking them to confirm their address
+// (decision 0019): they gave it to the Society when they joined. Someone who unsubscribed, bounced
+// or marked a campaign as spam stays that way: the sync never sends them a status.
 //
 // The one exception is a member's first time: the sync also puts them in the two lists people
 // choose for themselves, Newsletter and Event announcements (lib/mailerlite/topics.ts), unless
@@ -22,7 +24,12 @@
 
 import type { MembershipStatus } from "@/lib/jobs/daily";
 import type { MembershipLevel } from "@/sanity/schemas/options";
-import { MailerLiteError, type MailerLiteClient, type SubscriberFields } from "./client";
+import {
+  BLOCKED_STATUSES,
+  MailerLiteError,
+  type MailerLiteClient,
+  type SubscriberFields,
+} from "./client";
 import { findTopicGroups, TOPICS } from "./topics";
 
 /**
@@ -231,34 +238,23 @@ export async function syncMailerLite(
   /**
    * Adds the member to MailerLite under their address, in the groups they belong in. On their
    * `first` time, the two lists' groups too, unless their membership has lapsed.
+   *
+   * A new subscriber, or one who hasn't confirmed their address, becomes active at once, with no
+   * email asking them to confirm (decision 0019). The account's double opt-in, which the blog's
+   * signup box needs (decision 0015), only applies to a request without a status.
    */
   async function addSubscriber(
     member: Member,
     wanted: string[],
     first = false,
   ): Promise<SyncedMember> {
-    let lists: string[] = [];
-    if (first && member.status !== "lapsed") {
-      listIds ??= Object.values(await call((c) => findTopicGroups(c, TOPICS)));
-      lists = listIds;
-    }
+    // Looked up first, so the status goes only to someone it may.
+    const found = await call((c) => c.findSubscriber(member.email));
     let subscriberId: string;
-    try {
-      ({ id: subscriberId } = await call((c) =>
-        c.upsertSubscriber({
-          email: member.email,
-          fields: fieldsOf(member, false),
-          groups: [...wanted, ...lists],
-        }),
-      ));
-    } catch (error) {
-      if (!(error instanceof MailerLiteError && error.status === 422)) throw error;
-      // MailerLite refuses this for a subscriber who unsubscribed, bounced or marked a campaign as
-      // spam. They still belong in the member groups (a campaign skips them), so add them one group
-      // at a time, which leaves them unsubscribed. Not to the lists: they chose to get nothing. If
-      // there's no such subscriber, the address itself was refused.
-      const found = await call((c) => c.findSubscriber(member.email));
-      if (!found) throw error;
+    if (found && BLOCKED_STATUSES.includes(found.status)) {
+      // They unsubscribed, bounced or marked a campaign as spam. They still belong in the member
+      // groups (a campaign skips them), so add them one group at a time, which leaves their status
+      // alone. Not to the lists: they chose to get nothing.
       subscriberId = found.id;
       for (const groupId of wanted) await call((c) => c.addToGroup(subscriberId, groupId));
       // The name, as the upsert would have set it.
@@ -266,6 +262,22 @@ export async function syncMailerLite(
       if (Object.keys(fields).length > 0) {
         await call((c) => c.updateSubscriber(subscriberId, { fields }));
       }
+    } else {
+      let lists: string[] = [];
+      if (first && member.status !== "lapsed") {
+        listIds ??= Object.values(await call((c) => findTopicGroups(c, TOPICS)));
+        lists = listIds;
+      }
+      // Should they unsubscribe in between, MailerLite ignores the status: only a resubscribe
+      // brings someone back.
+      ({ id: subscriberId } = await call((c) =>
+        c.upsertSubscriber({
+          email: member.email,
+          fields: fieldsOf(member, false),
+          groups: [...wanted, ...lists],
+          status: "active",
+        }),
+      ));
     }
     const { email, firstName, lastName } = member;
     return { subscriberId, email, firstName, lastName, groupIds: wanted };

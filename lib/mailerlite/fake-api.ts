@@ -6,8 +6,9 @@
 //     subscriber who unsubscribed, bounced or marked a campaign as spam unless the request has a
 //     status or resubscribe. resubscribe brings such a subscriber back; a status of "active"
 //     doesn't, and any other status is applied. Other subscribers take the status sent;
-//   - a new subscriber is active, or unconfirmed when the account uses double opt-in, and then
-//     MailerLite emails them a link to confirm (`confirmationEmails` lists those addresses);
+//   - a new subscriber takes the status sent. Without one, they're active, or unconfirmed when the
+//     account uses double opt-in, and then MailerLite emails them a link to confirm
+//     (`confirmationEmails` lists those addresses);
 //   - fetching a subscriber shows their groups, as group objects. The documentation's examples show
 //     the objects (and an empty list for a subscriber in no group); check it on the live API;
 //   - an address can change once a month, and not to one another subscriber has;

@@ -35,7 +35,10 @@ export interface WelcomeEmailProps {
   benefits: readonly string[];
 }
 
-/** Sent when someone joins (decision 0002: Launch 1). The receipt is a separate email. */
+/**
+ * Sent when someone joins (decision 0002: Launch 1), by the Zeffy webhook (M-5). Zeffy emails the
+ * payment receipt itself (decision 0007), so the site sends none.
+ */
 export default function WelcomeEmail(props: WelcomeEmailProps) {
   const { siteUrl, level, expiresAt, autoRenew, benefits } = props;
   const firstName = firstNameOf(props.firstName);

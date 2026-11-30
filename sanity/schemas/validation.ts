@@ -75,10 +75,13 @@ export function ticketSaleUrlRule(url: string | undefined, context: ValidationCo
   return "Paste the ticket sale's whole web address from Zeffy. It starts with https://.";
 }
 
-/** A warning, not an error: every Zeffy ticket sale's page is on zeffy.com. */
+/**
+ * A warning, not an error: every Zeffy ticket sale's page is on zeffy.com, and the event page offers
+ * Buy tickets only for one there (lib/zeffy/ticket-sale-link.ts eventTicketSale).
+ */
 export function ticketSaleOnZeffyRule(url: string | undefined): RuleResult {
   if (!url || !isTicketSaleUrl(url) || isOnZeffy(url)) return true;
-  return "This isn't a Zeffy address. Check that you copied the ticket sale's own page on Zeffy: its address starts with https://www.zeffy.com/.";
+  return "This isn't a Zeffy address, so the event page won't offer Buy tickets. Check that you copied the ticket sale's own page on Zeffy: its address starts with https://www.zeffy.com/.";
 }
 
 /** The Zeffy campaign code, which picking a ticket sale from the list fills in. */

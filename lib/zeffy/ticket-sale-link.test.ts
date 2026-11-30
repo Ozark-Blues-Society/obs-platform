@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { isOnZeffy, isTicketSaleUrl, ticketSaleDatesText } from "./ticket-sale-link";
+import {
+  eventTicketSale,
+  isOnZeffy,
+  isTicketSaleUrl,
+  ticketSaleDatesText,
+} from "./ticket-sale-link";
 
 describe("isTicketSaleUrl", () => {
   it("takes a whole https web address", () => {
@@ -57,5 +62,28 @@ describe("ticketSaleDatesText", () => {
 
   it("says when Zeffy has no dates", () => {
     expect(ticketSaleDatesText([])).toBe("No dates on Zeffy");
+  });
+});
+
+describe("eventTicketSale", () => {
+  const url = "https://www.zeffy.com/en-US/ticketing/winter-blues-weekend";
+  const campaignId = "00000000-0000-4000-8300-010000000002";
+
+  it("offers a ticket sale on Zeffy, with its campaign code for the prices", () => {
+    expect(eventTicketSale(url, campaignId)).toEqual({ url, campaignId });
+  });
+
+  it("offers a pasted address without prices: it has no campaign code", () => {
+    expect(eventTicketSale(url, undefined)).toEqual({ url, campaignId: null });
+    expect(eventTicketSale(url, "../payments")).toEqual({ url, campaignId: null });
+  });
+
+  it.each([
+    ["no address", undefined],
+    ["an address that isn't on Zeffy", "https://www.example.com/tickets"],
+    ["an address that isn't https", "http://www.zeffy.com/en-US/ticketing/x"],
+    ["something that isn't an address", "javascript:alert(1)"],
+  ])("offers nothing for %s", (_, address) => {
+    expect(eventTicketSale(address, campaignId)).toBeNull();
   });
 });
