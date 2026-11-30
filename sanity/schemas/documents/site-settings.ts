@@ -142,6 +142,16 @@ export const siteSettings = defineType({
         "The address of the Society's membership form on Zeffy, from the form's Share button, like https://www.zeffy.com/en-US/ticketing/your-form-name. The Join buttons on the Membership Benefits & Join page open it. Until it's filled in, the page shows a placeholder instead of the Join buttons.",
       validation: (rule) => rule.uri({ scheme: ["https"] }).custom(zeffyFormRule),
     }),
+    // Decision 0007: the daily job (lib/jobs/daily.ts) reads it through
+    // sanity/content/renewal-reminders.ts, and only true turns the site's reminders off.
+    defineField({
+      name: "zeffySendsRenewalReminders",
+      title: "Zeffy sends renewal reminders",
+      type: "boolean",
+      group: "membership",
+      description:
+        "Who reminds members to renew: the website or Zeffy, whose membership form has renewal reminders of its own (on Zeffy, in the form's Set up automated communications). Never both. While this is off, the website emails each member 30 days and 7 days before their membership ends (members on auto-renew are told it renews by itself), and Zeffy's reminders must be turned off. Turn this on only while Zeffy's are on: the website then sends neither email. The note 14 days after a membership ends goes out either way.",
+    }),
     // Members-only (board-decisions §1, §5 and §6): sanity/content/member-perks.ts reads these for
     // My Account, for members with an active membership at the levels ticked, and nothing else
     // reads them. Other queries of Site settings list the fields they read.
@@ -263,6 +273,6 @@ export const siteSettings = defineType({
       ],
     }),
   ],
-  initialValue: { membershipBenefits: BOARD_BENEFITS },
+  initialValue: { membershipBenefits: BOARD_BENEFITS, zeffySendsRenewalReminders: false },
   preview: { prepare: () => ({ title: "Site settings" }) },
 });

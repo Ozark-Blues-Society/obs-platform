@@ -23,8 +23,10 @@ and where the settings are, so you can answer their questions.
    **My Account**.
 
 Renewing works the same way: a member whose membership has ended, or ends soon, presses **Join** on
-their level and pays again. The renewal emails and My Account's **Renew** button lead to the same
-page. A member on yearly auto-renew doesn't need to do anything. The page tells them so.
+their level and pays again. The renewal reminders and My Account's **Renew** button lead to the same
+page. A member on yearly auto-renew doesn't need to do anything. The page tells them so, and so do
+the renewal notices they get instead of the reminders, which link to Zeffy (see
+[Membership statuses and automatic emails](membership-emails.md#the-emails-members-get)).
 
 Zeffy keeps the card and the auto-renew of a membership paid online. Members change them on Zeffy,
 not on the website. My Account's membership card shows whether auto-renew is on. For members who

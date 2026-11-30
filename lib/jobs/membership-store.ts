@@ -1,6 +1,7 @@
-// The daily jobs' data in Supabase (supabase/migrations/20261126143035_membership_emails.sql),
-// through a client with the service role: the functions and membership_emails are for server code
-// only. lib/supabase/admin.ts makes that client.
+// The daily jobs' data in Supabase (supabase/migrations/20261126143035_membership_emails.sql, and
+// due_membership_emails() as 20261130165800_renewal_reminders_setting.sql replaced it), through a
+// client with the service role: the functions and membership_emails are for server code only.
+// lib/supabase/admin.ts makes that client.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMembershipLevel } from "@/lib/members/access";
@@ -39,19 +40,21 @@ export function createMembershipStore(supabase: SupabaseClient): MembershipStore
       return moved;
     },
 
-    async dueEmails(now) {
+    async dueEmails(now, renewalReminders) {
       const { data, error } = await supabase.rpc("due_membership_emails", {
         p_now: now.toISOString(),
+        p_renewal_reminders: renewalReminders,
       });
       if (error) throw failure("due_membership_emails", error);
       return ((data ?? []) as Record<string, unknown>[]).map((row): DueMembershipEmail => {
-        const { profile_id, kind, expires_at, email, first_name, level } = row;
+        const { profile_id, kind, expires_at, email, first_name, level, auto_renew } = row;
         if (
           typeof profile_id !== "string" ||
           !isKind(kind) ||
           typeof expires_at !== "string" ||
           typeof email !== "string" ||
-          !isMembershipLevel(level)
+          !isMembershipLevel(level) ||
+          typeof auto_renew !== "boolean"
         ) {
           throw new Error(
             `due_membership_emails returned a row it shouldn't: ${String(profile_id)}`,
@@ -64,6 +67,7 @@ export function createMembershipStore(supabase: SupabaseClient): MembershipStore
           email,
           firstName: typeof first_name === "string" ? first_name : null,
           level,
+          autoRenew: auto_renew,
         };
       });
     },

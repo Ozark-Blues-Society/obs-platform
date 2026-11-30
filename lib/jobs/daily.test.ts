@@ -5,6 +5,7 @@
 // The classifieds step is tested in lib/jobs/listings.test.ts; here, only where it runs.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
 import { SOCIETY_TIME_ZONE } from "@/sanity/schemas/options";
 import type { OutgoingEmail, SendEmail } from "@/lib/email/send";
 import type { MailerLiteClient } from "@/lib/mailerlite/client";
@@ -32,6 +33,7 @@ const REMINDER: DueMembershipEmail = {
   email: "bev.grant@example.com",
   firstName: "Bev",
   level: "individual",
+  autoRenew: false,
 };
 const LAST_REMINDER: DueMembershipEmail = {
   profileId: "00000000-0000-4000-8100-000000000012",
@@ -40,6 +42,7 @@ const LAST_REMINDER: DueMembershipEmail = {
   email: "otis.ivy@example.com",
   firstName: null,
   level: "individual",
+  autoRenew: false,
 };
 const LAPSED: DueMembershipEmail = {
   profileId: "00000000-0000-4000-8100-000000000014",
@@ -48,13 +51,33 @@ const LAPSED: DueMembershipEmail = {
   email: "lena.park@example.com",
   firstName: "Lena",
   level: "band",
+  autoRenew: false,
+};
+// The same two reminders' days, for members on yearly auto-renew.
+const AUTO_RENEW_REMINDER: DueMembershipEmail = {
+  profileId: "00000000-0000-4000-8100-000000000015",
+  kind: "renewal_reminder",
+  expiresAt: "2026-12-26T18:00:00+00:00",
+  email: "ray.cole@example.com",
+  firstName: "Ray",
+  level: "band",
+  autoRenew: true,
+};
+const AUTO_RENEW_LAST_REMINDER: DueMembershipEmail = {
+  profileId: "00000000-0000-4000-8100-000000000016",
+  kind: "renewal_last_reminder",
+  expiresAt: "2026-12-03T18:00:00+00:00",
+  email: "mae.dunn@example.com",
+  firstName: null,
+  level: "sponsor",
+  autoRenew: true,
 };
 
 type Claim = { email: DueMembershipEmail; providerId?: string; sentAt?: Date };
 
 /**
- * A store in memory that works like the database: an email is due until it's claimed, and an email
- * can be claimed once.
+ * A store in memory that works like the database: an email is due until it's claimed, an email can
+ * be claimed once, and no renewal reminder is due while Zeffy sends them.
  */
 function memoryStore(due: DueMembershipEmail[]) {
   const claims = new Map<number, Claim>();
@@ -70,8 +93,10 @@ function memoryStore(due: DueMembershipEmail[]) {
       expiring: 2,
       lapsed: 1,
     })),
-    dueEmails: vi.fn<MembershipStore["dueEmails"]>(async () =>
-      due.filter((email) => !isClaimed(email)),
+    dueEmails: vi.fn<MembershipStore["dueEmails"]>(async (_now, renewalReminders) =>
+      due.filter(
+        (email) => !isClaimed(email) && (renewalReminders || email.kind === "membership_lapsed"),
+      ),
     ),
     claim: vi.fn<MembershipStore["claim"]>(async (email) => {
       if (isClaimed(email)) return null;
@@ -141,6 +166,7 @@ function options(
     send,
     siteUrl: SITE_URL,
     clock: () => NOW.getTime(),
+    zeffySendsRenewalReminders: async () => false,
     ...extra,
   };
 }
@@ -153,7 +179,7 @@ describe("runDailyJobs", () => {
     const summary = await runDailyJobs(options(store, send));
 
     expect(store.refreshStatuses).toHaveBeenCalledExactlyOnceWith(NOW);
-    expect(store.dueEmails).toHaveBeenCalledExactlyOnceWith(NOW);
+    expect(store.dueEmails).toHaveBeenCalledExactlyOnceWith(NOW, true);
     expect(sent.map(({ to, subject }) => ({ to, subject }))).toEqual([
       { to: "bev.grant@example.com", subject: "Time to renew your Ozark Blues Society membership" },
       {
@@ -170,6 +196,7 @@ describe("runDailyJobs", () => {
         failed: 0,
         claimedElsewhere: 0,
         deferred: 0,
+        zeffySendsRenewalReminders: false,
       },
       listings: { expired: 0, reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 } },
       mailerLite: "off",
@@ -350,6 +377,90 @@ describe("runDailyJobs", () => {
     expect(lastReminder.text).toContain("December 3, 2026");
   });
 
+  it("sends a member on auto-renew a notice that the membership renews by itself, not a reminder to pay", async () => {
+    const { send, sent } = recordingSender();
+
+    const summary = await runDailyJobs(
+      options(memoryStore([AUTO_RENEW_REMINDER, AUTO_RENEW_LAST_REMINDER, REMINDER]), send),
+    );
+
+    expect(sent.map(({ to, subject }) => ({ to, subject }))).toEqual([
+      {
+        to: "ray.cole@example.com",
+        subject: "Your Ozark Blues Society membership renews on December 26, 2026",
+      },
+      {
+        to: "mae.dunn@example.com",
+        subject: "Reminder: your membership renews on December 3, 2026",
+      },
+      { to: "bev.grant@example.com", subject: "Time to renew your Ozark Blues Society membership" },
+    ]);
+    const [notice, lastNotice, reminder] = sent;
+    for (const email of [notice, lastNotice]) {
+      expect(email.html).toContain(`href="${ZEFFY_MANAGE_PAYMENT_URL}"`);
+      expect(email.html).not.toContain(`href="${SITE_URL}/join"`);
+      expect(email.text).not.toContain("Pay for another year");
+    }
+    expect(notice.html).toContain("Your renewal is coming up, Ray");
+    expect(lastNotice.text).toMatch(/Membership +Sponsor\n/);
+    expect(reminder.html).toContain(`href="${SITE_URL}/join"`);
+    // Claimed and counted under the reminders' kinds: one 30-day and one 7-day email a member.
+    expect(summary.emails.sent).toEqual({
+      renewal_reminder: 2,
+      renewal_last_reminder: 1,
+      membership_lapsed: 0,
+    });
+    expect(send.mock.calls[0][0].idempotencyKey).toBe(
+      "renewal_reminder/00000000-0000-4000-8100-000000000015/2026-12-26T18:00:00+00:00",
+    );
+  });
+
+  it("sends no renewal reminder or notice while Zeffy sends the reminders, but still the lapsed note", async () => {
+    const store = memoryStore([REMINDER, AUTO_RENEW_LAST_REMINDER, LAPSED]);
+    const { send, sent } = recordingSender();
+    const zeffySendsRenewalReminders = vi.fn(async () => true);
+
+    const summary = await runDailyJobs(options(store, send, { zeffySendsRenewalReminders }));
+
+    expect(zeffySendsRenewalReminders).toHaveBeenCalledOnce();
+    expect(store.dueEmails).toHaveBeenCalledExactlyOnceWith(NOW, false);
+    expect(sent.map((email) => email.to)).toEqual(["lena.park@example.com"]);
+    expect(summary.emails.sent).toEqual({
+      renewal_reminder: 0,
+      renewal_last_reminder: 0,
+      membership_lapsed: 1,
+    });
+    expect(summary.emails.zeffySendsRenewalReminders).toBe(true);
+    expect(summary.errors).toEqual([]);
+
+    // Turned off again the same day: the reminders, unclaimed, go out on the next run.
+    const next = recordingSender();
+    await runDailyJobs(options(store, next.send));
+    expect(next.sent.map((email) => email.to)).toEqual([
+      "bev.grant@example.com",
+      "mae.dunn@example.com",
+    ]);
+  });
+
+  it("holds the renewal reminders back for the next run when the setting can't be read", async () => {
+    const store = memoryStore([REMINDER, AUTO_RENEW_REMINDER, LAPSED]);
+    const { send, sent } = recordingSender();
+    const zeffySendsRenewalReminders = vi.fn(async () => {
+      throw new Error("Request timed out");
+    });
+
+    const summary = await runDailyJobs(options(store, send, { zeffySendsRenewalReminders }));
+
+    expect(store.dueEmails).toHaveBeenCalledExactlyOnceWith(NOW, false);
+    expect(sent.map((email) => email.to)).toEqual(["lena.park@example.com"]);
+    expect(summary.emails.zeffySendsRenewalReminders).toBeNull();
+    expect(summary.errors).toEqual([
+      `Reading Site settings' "Zeffy sends renewal reminders" failed, so the renewal reminders wait for the next run: Request timed out`,
+    ]);
+    // Statuses, listings and the rest of the run go ahead.
+    expect(summary.statuses).toEqual({ active: 0, expiring: 2, lapsed: 1 });
+  });
+
   it("names each email for Resend, so a retried send isn't delivered twice", async () => {
     const { send } = recordingSender();
 
@@ -492,7 +603,7 @@ describe("runDailyJobs", () => {
     ]);
     expect(summary.emails.deferred).toBe(1);
     expect(store.claims.size).toBe(2);
-    expect(await store.dueEmails(NOW)).toEqual([LAPSED]);
+    expect(await store.dueEmails(NOW, true)).toEqual([LAPSED]);
   });
 
   it("still sends the emails when updating the statuses fails", async () => {
@@ -541,14 +652,20 @@ describe("runDailyJobs", () => {
 
 describe("the database's calendar", () => {
   it("counts days in the Society's time zone, the one the emails show dates in", () => {
-    const migration = readFileSync(
-      new URL("../../supabase/migrations/20261126143035_membership_emails.sql", import.meta.url),
-      "utf8",
-    );
-    const zones = new Set(
-      [...migration.matchAll(/at time zone '([^']+)'/g)].map(([, zone]) => zone),
-    );
+    for (const file of [
+      "20261126143035_membership_emails.sql",
+      // due_membership_emails() as it stands.
+      "20261130165800_renewal_reminders_setting.sql",
+    ]) {
+      const migration = readFileSync(
+        new URL(`../../supabase/migrations/${file}`, import.meta.url),
+        "utf8",
+      );
+      const zones = new Set(
+        [...migration.matchAll(/at time zone '([^']+)'/g)].map(([, zone]) => zone),
+      );
 
-    expect([...zones]).toEqual([SOCIETY_TIME_ZONE]);
+      expect([...zones], file).toEqual([SOCIETY_TIME_ZONE]);
+    }
   });
 });

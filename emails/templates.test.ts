@@ -4,6 +4,7 @@
 // Each one is rendered with its PreviewProps.
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
 import type { EmailTemplate } from "./_lib/template";
 import { colors } from "./_lib/theme";
 import { renderEmail } from "./render";
@@ -19,6 +20,9 @@ const NEWSLETTERS = new Set(["monthly-newsletter.tsx"]);
 // Emails that pass on someone's message, with their address as the Reply-To: replying reaches them.
 const PASSED_ON = new Set(["listing-message.tsx"]);
 const MAILERLITE_LINKS = ["{$unsubscribe}", "{$url}"];
+// The notices to members on yearly auto-renew link to Zeffy, where members update their card or
+// turn auto-renew off, as My Account does (backlog M-6).
+const MANAGED_ON_ZEFFY = new Set(["renewal-last-notice.tsx", "renewal-notice.tsx"]);
 
 const templates = await Promise.all(
   files.map(async (file) => {
@@ -49,7 +53,9 @@ it("finds the templates", () => {
       "listing-rejected.tsx",
       "membership-lapsed.tsx",
       "monthly-newsletter.tsx",
+      "renewal-last-notice.tsx",
       "renewal-last-reminder.tsx",
+      "renewal-notice.tsx",
       "renewal-reminder.tsx",
       "welcome.tsx",
     ]),
@@ -76,14 +82,18 @@ describe.each(templates)("$file", ({ file, template, rendered: { subject, html, 
     expect(text).not.toContain(decode(preview!).trim());
   });
 
-  it("links only to absolute addresses on the site, and a newsletter to MailerLite's pages", () => {
+  it("links only to absolute addresses on the site, a newsletter to MailerLite's pages and a renewal notice to Zeffy", () => {
     const links = all(html, / href="([^"]*)"/g).map(decode);
     expect(links.length).toBeGreaterThan(0);
+    const zeffy = MANAGED_ON_ZEFFY.has(file);
     const allowed = (link: string) =>
-      link.startsWith(`${siteUrl}/`) || (newsletter && MAILERLITE_LINKS.includes(link));
+      link.startsWith(`${siteUrl}/`) ||
+      (newsletter && MAILERLITE_LINKS.includes(link)) ||
+      (zeffy && link === ZEFFY_MANAGE_PAYMENT_URL);
     expect(links.filter((link) => !allowed(link))).toEqual([]);
     if (newsletter) expect(links).toEqual(expect.arrayContaining(MAILERLITE_LINKS));
     else expect(html).not.toContain("{$");
+    if (zeffy) expect(links).toContain(ZEFFY_MANAGE_PAYMENT_URL);
   });
 
   it("uses only the design tokens' colors", () => {

@@ -23,22 +23,61 @@ status may say "Expiring" until the next morning.
 | When                   | Email                                                       | Who gets it                         |
 | ---------------------- | ----------------------------------------------------------- | ----------------------------------- |
 | 30 days before it ends | "Time to renew your Ozark Blues Society membership"         | Members not on yearly auto-renew    |
+|                        | "Your Ozark Blues Society membership renews on …"           | Members on yearly auto-renew        |
 | 7 days before it ends  | "Last reminder: your membership ends on …"                  | Members not on yearly auto-renew    |
+|                        | "Reminder: your membership renews on …"                     | Members on yearly auto-renew        |
 | 14 days after it ended | "Your Ozark Blues Society membership has ended" (sent once) | Every member whose membership ended |
 
-Members on yearly auto-renew don't get the two reminders: Stripe, which takes the payments, emails
-them before it renews their membership.
+The reminders and the lapsed note have a button to renew on the website. When a member renews,
+their membership gets a new end date, and the reminders come again before that one.
 
-Each email has a button to renew on the website. When a member renews, their membership gets a new
-end date, and the reminders come again before that one.
+Members on yearly auto-renew have nothing to do, so their two emails are notices, not reminders:
+they say the membership renews by itself on that date, and nothing asks them to pay. Each notice
+links to Zeffy, the service that takes our payments, where the member can update their card or turn
+auto-renew off (see [How members join and renew](joining.md)). A member who turns auto-renew off
+after the first notice gets the last reminder to renew 7 days before, not a second notice, once the
+website hears of the change (see [The member list](members.md#what-each-status-means)).
+
+## When Zeffy sends the reminders instead
+
+Zeffy's membership form has renewal reminders of its own: the **Yearly membership expiration
+reminder**, for members not on auto-renew, and the **Yearly membership auto-renew reminder**,
+which tells members on auto-renew that their card will be charged. Zeffy sends each one 30 days
+before a membership ends, unless the Society changes the day or turns it off. Both are in Zeffy's
+dashboard, under **Campaigns**: press the pencil next to the membership form, then open **Set up
+automated communications** (see Zeffy's help page
+[Set up membership renewal reminder emails](https://support.zeffy.com/set-up-membership-renewal-reminder-emails-ks5to)).
+
+So the Society uses either the website's reminders or Zeffy's, never both at once:
+
+- **The website's** (the usual way): leave **Zeffy sends renewal reminders** off, and turn both of
+  Zeffy's reminders off. If Zeffy's stay on, members who paid on Zeffy get two emails 30 days
+  before their membership ends.
+- **Zeffy's**: turn both of Zeffy's reminders on, then an editor turns on **Zeffy sends renewal
+  reminders** in the Content Studio, under **Site settings → Membership** (see
+  [Site settings](site-settings.md)), and presses **Publish**. From the next morning, the website
+  sends none of the four emails above that come before a membership ends, to anyone. The note 14
+  days after a membership ends still goes out.
+
+Zeffy only reminds members it has a membership for: those who paid on Zeffy, or whom the Society
+added to the form by hand. While the switch is on, a member whose membership isn't in Zeffy (for
+example, one moved over from ClubExpress but not added to Zeffy) gets no reminder at all.
+
+Turned off again, the website's emails start the next morning, and members whose membership ends
+within 30 days get the one they missed (the 7-day one, if it ends within a week), even if Zeffy
+already reminded them.
 
 ## Questions members ask
 
 - **"I renewed, but I got a reminder."** The reminder may have gone out the same morning, before
   they paid. Once their payment is recorded, the new end date stops any more reminders.
-- **"I never got a reminder."** Check the date their membership ends, whether they're on yearly
-  auto-renew (they get Stripe's emails instead), and their spam folder. Emails come from the
-  Society's no-reply address; replies to it aren't read.
+- **"I never got a reminder."** Check the date their membership ends, whether **Zeffy sends renewal
+  reminders** is on in Site settings (then the reminders come from Zeffy), and their spam folder.
+  Emails come from the Society's no-reply address; replies to it aren't read. Members on yearly
+  auto-renew get the two notices instead (above).
+- **"Do I need to pay? I'm on auto-renew."** No: Zeffy renews their membership on its renewal
+  date. To change the card it's charged to, or to stop it renewing, they sign in to Zeffy with the
+  email address they paid with, from the link in the notice or on their My Account page.
 
 The emails come from the website's email service. A technical volunteer can see each one in the
 service's dashboard (Resend).

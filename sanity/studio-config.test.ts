@@ -110,9 +110,12 @@ describe("the Content Studio", () => {
     expect(actionsInRelease("page")).toContain("unpublishVersion");
   });
 
-  it("starts Site settings with the board's benefits table", () => {
+  it("starts Site settings with the board's benefits table, and the site sending its renewal reminders", () => {
     const template = workspace.templates.find((t) => t.id === "siteSettings");
-    expect(template?.value).toEqual({ membershipBenefits: BOARD_BENEFITS });
+    expect(template?.value).toEqual({
+      membershipBenefits: BOARD_BENEFITS,
+      zeffySendsRenewalReminders: false,
+    });
   });
 });
 

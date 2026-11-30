@@ -1,8 +1,12 @@
-// What the renewal reminders (30 and 7 days before a membership ends) and the lapsed note (14 days
-// after) share. Members renew the way they join: on the Join page, signed in (backlog M-4).
+// What the renewal emails share: the reminders (30 and 7 days before a membership ends) and the
+// lapsed note (14 days after), and the notices that members on yearly auto-renew get instead of
+// the reminders (decision 0007). Members renew the way they join: on the Join page, signed in
+// (backlog M-4). Members on auto-renew have nothing to do: Zeffy renews the membership, and they
+// update their card or turn auto-renew off on Zeffy (backlog M-6).
 import { JOIN_PATH } from "../../lib/site/navigation";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "../../lib/zeffy/manage-payment";
 import { formatDate, levelName, siteLink, type MembershipLevel } from "../_lib/format";
-import { Details, Note, Paragraph, PrimaryButton } from "./ui";
+import { Details, Note, Paragraph, PrimaryButton, TextLink } from "./ui";
 
 export interface RenewalReminderProps {
   /** The site's address, such as https://example.org. */
@@ -10,16 +14,20 @@ export interface RenewalReminderProps {
   /** profiles.first_name. Null when the member didn't give one. */
   firstName: string | null;
   level: MembershipLevel;
-  /** profiles.expires_at (ISO 8601): when the membership ends. */
+  /** profiles.expires_at (ISO 8601): when the membership ends, or renews by itself. */
   expiresAt: string;
 }
 
 /**
  * The footer's reason for both reminders. They go only to members who aren't on yearly auto-renew;
- * Stripe emails those who are (docs/spec/architecture.md, "Scheduled jobs").
+ * those who are get the renewal notices instead (docs/spec/architecture.md, "Scheduled jobs").
  */
 export const RENEWAL_REMINDER_REASON =
   "You're getting this email because your Ozark Blues Society membership ends soon and isn't set to renew automatically.";
+
+/** The footer's reason for both notices to members on yearly auto-renew. */
+export const RENEWAL_NOTICE_REASON =
+  "You're getting this email because your Ozark Blues Society membership is set to renew automatically. We let you know 30 days and 7 days before it renews.";
 
 /** The rest of a reminder after its opening paragraph: the membership, how to renew, the button. */
 export function RenewalReminderDetails({
@@ -40,6 +48,34 @@ export function RenewalReminderDetails({
         you don&apos;t have to remember next time.
       </Paragraph>
       <RenewButton siteUrl={siteUrl} />
+    </>
+  );
+}
+
+/**
+ * The rest of a notice to a member on yearly auto-renew after its opening paragraph: the
+ * membership and its renewal date (My Account's "Renewal date"), who renews it, and My Account's
+ * "Manage payment or auto-renew" link to Zeffy. Nothing asks the member to pay or to renew.
+ */
+export function RenewalNoticeDetails({
+  level,
+  expiresAt,
+}: Pick<RenewalReminderProps, "level" | "expiresAt">) {
+  return (
+    <>
+      <Details
+        rows={[
+          { label: "Membership", value: levelName(level) },
+          { label: "Renewal date", value: formatDate(expiresAt) },
+        ]}
+      />
+      <Paragraph>
+        Zeffy, the service that takes our payments, renews it for you. To update your card or turn
+        off auto-renew, sign in to Zeffy with the email address you paid with.
+      </Paragraph>
+      <Paragraph>
+        <TextLink href={ZEFFY_MANAGE_PAYMENT_URL}>Manage payment or auto-renew on Zeffy</TextLink>
+      </Paragraph>
     </>
   );
 }

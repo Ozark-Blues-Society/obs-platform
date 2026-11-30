@@ -5,6 +5,7 @@ import { createMailpitSender, type SendEmail } from "../lib/email/send";
 import { runDailyJobs } from "../lib/jobs/daily";
 import { createListingStore } from "../lib/jobs/listing-store";
 import { createMembershipStore } from "../lib/jobs/membership-store";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
 import { clearInbox, emailsTo, MAILPIT_URL } from "./support/mailpit";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -13,11 +14,12 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 //
 // The jobs run here in the test, not through the route: the route always works from the real
 // clock and across every member, and the local database is shared. Here the clock is fake, in
-// 2001 and 2002, when only the members and listings these tests create have memberships ending or
-// listings coming down, so it emails nobody else and takes no one else's listing down. Each test
-// has its own date and its own addresses, so the two can run at the same time without touching
-// each other's members. The status update is left out for the same reason: it would move every
-// member in the database to "active" (supabase/tests/membership_emails_test.sql covers it).
+// 2001, 2002 and 2003, when only the members and listings these tests create have memberships
+// ending or listings coming down, so it emails nobody else and takes no one else's listing down.
+// Each test has its own date and its own addresses, so they can run at the same time without
+// touching each other's members. The status update is left out for the same reason: it would move
+// every member in the database to "active" (supabase/tests/membership_emails_test.sql covers it).
+// So is Sanity: each run is told what Site settings' "Zeffy sends renewal reminders" says.
 const inDesktop = (testInfo: TestInfo) => testInfo.project.name === "desktop";
 const DESKTOP_ONLY = "No page: runs once, in the desktop project";
 
@@ -67,12 +69,24 @@ const MEMBERS: TestMember[] = [
     autoRenew: false,
     subject: "Your Ozark Blues Society membership has ended",
   },
-  { name: "auto-renew", expiresAt: "2001-07-15T23:00:00Z", autoRenew: true, subject: null },
+  // On auto-renew: a notice that the membership renews by itself, not a reminder to pay.
+  {
+    name: "auto-renew",
+    expiresAt: "2001-07-15T23:00:00Z",
+    autoRenew: true,
+    subject: "Your Ozark Blues Society membership renews on July 15, 2001",
+  },
   {
     name: "send-fails",
     expiresAt: "2001-07-10T23:00:00Z",
     autoRenew: false,
     subject: "Time to renew your Ozark Blues Society membership",
+  },
+  {
+    name: "auto-renew-last",
+    expiresAt: "2001-06-22T17:00:00Z",
+    autoRenew: true,
+    subject: "Reminder: your membership renews on June 22, 2001",
   },
 ];
 
@@ -142,9 +156,12 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
     return data!;
   };
   const afterFirst = await claims();
+  // A notice is claimed under its reminder's kind.
   expect(afterFirst.map((claim) => claim.kind).sort()).toEqual([
     "membership_lapsed",
     "renewal_last_reminder",
+    "renewal_last_reminder",
+    "renewal_reminder",
     "renewal_reminder",
   ]);
   for (const claim of afterFirst) {
@@ -153,6 +170,21 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
     expect(claim.provider_id).toBe(email.ID);
     expect(claim.sent_at).not.toBeNull();
     expect(new Date(claim.expires_at).toISOString()).toBe(new Date(member.expiresAt).toISOString());
+  }
+
+  // The notices link to Zeffy, where members manage their card and auto-renew, never to the Join
+  // page; the reminders link to the Join page.
+  for (const name of ["auto-renew", "auto-renew-last", "reminder"]) {
+    const member = MEMBERS.find((m) => m.name === name)!;
+    const [email] = await emailsTo(request, addressOf(member));
+    const message = (await (
+      await request.get(`${MAILPIT_URL}/api/v1/message/${email.ID}`)
+    ).json()) as { HTML: string };
+    const toJoin = message.HTML.includes('href="http://localhost:3000/join"');
+    const toZeffy = message.HTML.includes(`href="${ZEFFY_MANAGE_PAYMENT_URL}"`);
+    expect({ toJoin, toZeffy }, `links in the email to the ${name} member`).toEqual(
+      member.autoRenew ? { toJoin: false, toZeffy: true } : { toJoin: true, toZeffy: false },
+    );
   }
 
   // The same day again: only the email that failed goes out.
@@ -165,13 +197,21 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
       member.subject ? [member.subject] : [],
     );
   }
-  expect(await claims()).toHaveLength(4);
+  expect(await claims()).toHaveLength(6);
 
   for (const member of MEMBERS) await clearInbox(request, addressOf(member));
 }
 
-/** Runs the daily jobs at `now`, without the status update (see the top of this file). */
-function runJobsAt(admin: SupabaseClient, send: SendEmail, now: Date) {
+/**
+ * Runs the daily jobs at `now`, without the status update (see the top of this file), as if Site
+ * settings' "Zeffy sends renewal reminders" said `zeffySendsRenewalReminders`.
+ */
+function runJobsAt(
+  admin: SupabaseClient,
+  send: SendEmail,
+  now: Date,
+  zeffySendsRenewalReminders = false,
+) {
   const jobs = { ...createMembershipStore(admin), refreshStatuses: async () => ({}) };
   return runDailyJobs({
     now,
@@ -179,7 +219,81 @@ function runJobsAt(admin: SupabaseClient, send: SendEmail, now: Date) {
     listings: createListingStore(admin),
     send,
     siteUrl: "http://localhost:3000",
+    zeffySendsRenewalReminders: async () => zeffySendsRenewalReminders,
   });
+}
+
+/** The setting test's clock and addresses, apart from the other tests'. */
+const ZEFFY_NOW = new Date("2003-06-15T13:00:00Z");
+const ZEFFY_PREFIX = "daily-jobs-zeffy.";
+
+test("sends no renewal reminders while Zeffy sends them, and catches up when it stops", async ({
+  request,
+}, testInfo) => {
+  test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
+  const admin = createClient(SUPABASE_URL, secretKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  await deleteTestMembers(admin, ZEFFY_PREFIX);
+  try {
+    await sendsNoRemindersWhileZeffyDoes(request, admin);
+  } finally {
+    await deleteTestMembers(admin, ZEFFY_PREFIX);
+  }
+});
+
+async function sendsNoRemindersWhileZeffyDoes(request: APIRequestContext, admin: SupabaseClient) {
+  const run = randomBytes(4).toString("hex");
+  const members = [
+    { name: "reminder", expiresAt: "2003-07-15T23:00:00Z", autoRenew: false },
+    { name: "auto-renew-last", expiresAt: "2003-06-22T17:00:00Z", autoRenew: true },
+    { name: "lapsed", expiresAt: "2003-06-01T17:00:00Z", autoRenew: false },
+  ];
+  const addressOf = (name: string) => `${ZEFFY_PREFIX}${run}.${name}@example.com`;
+  for (const member of members) {
+    await clearInbox(request, addressOf(member.name));
+    const { data, error } = await admin.auth.admin.createUser({
+      email: addressOf(member.name),
+      email_confirm: true,
+      user_metadata: { first_name: "Sam" },
+    });
+    expect(error).toBeNull();
+    const { error: updateError } = await admin
+      .from("profiles")
+      .update({ level: "band", expires_at: member.expiresAt, auto_renew: member.autoRenew })
+      .eq("id", data.user!.id);
+    expect(updateError).toBeNull();
+  }
+  const subjects = async (name: string) =>
+    (await emailsTo(request, addressOf(name))).map((email) => email.Subject);
+  const mailpit = createMailpitSender({ url: MAILPIT_URL, from: "onboarding@resend.dev" });
+
+  // Site settings' "Zeffy sends renewal reminders" is on: only the lapsed note goes out.
+  const whileZeffySends = await runJobsAt(admin, mailpit, ZEFFY_NOW, true);
+
+  expect(whileZeffySends.errors).toEqual([]);
+  expect(whileZeffySends.emails.zeffySendsRenewalReminders).toBe(true);
+  expect(whileZeffySends.emails.sent).toEqual({
+    renewal_reminder: 0,
+    renewal_last_reminder: 0,
+    membership_lapsed: 1,
+  });
+  expect(await subjects("reminder")).toEqual([]);
+  expect(await subjects("auto-renew-last")).toEqual([]);
+  expect(await subjects("lapsed")).toEqual(["Your Ozark Blues Society membership has ended"]);
+
+  // Turned off again: the reminders still within their days go out, and nothing goes twice.
+  const afterwards = await runJobsAt(admin, mailpit, ZEFFY_NOW, false);
+
+  expect(afterwards.errors).toEqual([]);
+  expect(afterwards.emails.zeffySendsRenewalReminders).toBe(false);
+  expect(await subjects("reminder")).toEqual(["Time to renew your Ozark Blues Society membership"]);
+  expect(await subjects("auto-renew-last")).toEqual([
+    "Reminder: your membership renews on June 22, 2003",
+  ]);
+  expect(await subjects("lapsed")).toEqual(["Your Ozark Blues Society membership has ended"]);
+
+  for (const member of members) await clearInbox(request, addressOf(member.name));
 }
 
 /** The classifieds test's clock and addresses, apart from the membership test's. */

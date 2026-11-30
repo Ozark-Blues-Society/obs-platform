@@ -11,7 +11,8 @@ Its tabs:
   phone number shown at the bottom of every page.
 - **Social links**: the Society's pages on Facebook, Instagram, YouTube and so on, in the order
   the footer shows them. Each link starts with `https://`.
-- **Membership**: two things for the Membership Benefits & Join page.
+- **Membership**: two things for the Membership Benefits & Join page, and who sends the renewal
+  reminders.
   - **Membership benefits**: the benefits table. Each row is one benefit, with a tick for every
     membership level that gets it. It starts out as the table the board approved. Prices aren't set
     here: see [How members join and renew](joining.md#where-the-settings-are). Members also see the
@@ -20,6 +21,13 @@ Its tabs:
     page's Join buttons open. Copy it from the form's **Share** button in Zeffy. Until it's filled
     in, the page shows a placeholder instead of the Join buttons. See
     [How members join and renew](joining.md).
+  - **Zeffy sends renewal reminders**: who reminds members to renew, the website or Zeffy, whose
+    membership form has renewal reminders of its own. Never both: while this is off, the website
+    emails each member 30 days and 7 days before their membership ends (members on auto-renew are
+    told it renews by itself), and Zeffy's reminders must be off. Turn it on only while Zeffy's are
+    on: the website then sends neither email. The note 14 days after a membership ends goes out
+    either way. If the switch sits in the middle, it has never been set, which counts as off. See
+    [When Zeffy sends the reminders instead](membership-emails.md#when-zeffy-sends-the-reminders-instead).
 - **Member perks**: the codes members use for their perks, such as the merchandise discount. See
   [Member perk codes](#member-perk-codes) below.
 - **Menus**: menu links to things that aren't pages in the Studio, such as another website. Give
