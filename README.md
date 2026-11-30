@@ -1225,6 +1225,20 @@ payments become memberships (M-5).
   `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
   mapping to a stack seeded before it existed:
   `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
+- **Payments** (M-5, `supabase/migrations/20261129223846_zeffy_payments.sql`). `payments` is the
+  ledger: one row per membership payment (Zeffy's now; check, cash and imported ones later), unique
+  by Zeffy's id, so a payment is never applied twice however often it arrives. A member reads their
+  own payments. Administrators and membership managers read all of them and close the flags of the
+  admin review list as themselves: a rate missing from the mapping, a payment that can't be matched
+  to one member, a full refund, a lost dispute, a payment deleted in Zeffy. `apply_zeffy_payment`
+  records a payment and changes the member's profile in one transaction (the expiry, the status by
+  the daily job's rule, the level and auto-renew from the latest payment, the join date), unless the
+  member's expiry changed since the caller read it; `flag_zeffy_payment` records a payment that
+  can't be applied, without touching the membership. `zeffy_events` is the webhook's store, by
+  Zeffy's event id, for the service role only. The rules (which payments count, the new expiry,
+  auto-renew) are in `lib/zeffy/membership.ts`. Tests: `supabase/tests/payments_test.sql` and
+  `lib/zeffy/membership.test.ts`. The webhook and the nightly reconciliation that feed them follow
+  (M-5).
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).
