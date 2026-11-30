@@ -128,6 +128,10 @@ const NOTHING = { synced: 0, removed: 0, claimedElsewhere: 0, deferred: 0, faile
 const requestsSince = (api: FakeMailerLite, from: number) =>
   api.requests.slice(from).map(({ method, path }) => `${method} ${path.split("?")[0]}`);
 
+/** The member groups the subscriber with this address is in, by name. */
+const memberGroupsOf = (api: FakeMailerLite, email: string) =>
+  Object.values(MEMBER_GROUPS).filter((name) => api.membersOf(name).includes(email));
+
 describe("syncMailerLite", () => {
   it("puts each member in their status's group and, until it lapses, their level's group", async () => {
     const api = fakeMailerLite();
@@ -177,6 +181,50 @@ describe("syncMailerLite", () => {
 
     expect(requestsSince(api, before)).toEqual(["GET groups"]);
     expect(store.claim).toHaveBeenCalledTimes(3);
+  });
+
+  it("adds each member with two requests, the look-up and the upsert, even one MailerLite has", async () => {
+    const api = fakeMailerLite();
+    for (const name of [...Object.values(MEMBER_GROUPS), NEWSLETTER, EVENTS]) api.addGroup(name);
+    // Bo signed up on the blog before becoming a member.
+    api.addSubscriber("bo.reyes@example.com", "active", [NEWSLETTER]);
+
+    expect(await sync(api, memoryStore(profiles()))).toEqual({ ...NOTHING, synced: 3 });
+
+    expect(requestsSince(api, 0)).toEqual([
+      "GET groups",
+      "GET subscribers/ada.quinn%40example.com",
+      // The lists' groups, found once a run.
+      "GET groups",
+      "POST subscribers",
+      "GET subscribers/bo.reyes%40example.com",
+      "POST subscribers",
+      "GET subscribers/cy.okafor%40example.com",
+      "POST subscribers",
+    ]);
+  });
+
+  it("uses a member group that another run made between listing the groups and making it", async () => {
+    const api = fakeMailerLite();
+    let band: string | undefined;
+    const client = createMailerLiteClient({
+      apiKey: FAKE_API_KEY,
+      fetch: async (input, init) => {
+        const body = init?.body ? (JSON.parse(String(init.body)) as { name?: unknown }) : {};
+        if (!band && init?.method === "POST" && body.name === BAND) band = api.addGroup(BAND);
+        return api.fetch(input, init);
+      },
+    });
+
+    // MailerLite refuses the name that's now taken; the run finds the group by it instead.
+    expect(await sync(api, memoryStore(profiles()), { client })).toEqual({
+      ...NOTHING,
+      synced: 3,
+    });
+
+    expect(api.groupId(BAND)).toBe(band);
+    expect(api.membersOf(BAND)).toEqual(["ada.quinn@example.com"]);
+    expect([...api.groups.values()].filter((name) => name === BAND)).toHaveLength(1);
   });
 
   it("makes the member groups that are missing and uses the ones that exist", async () => {
@@ -377,14 +425,15 @@ describe("syncMailerLite", () => {
     const api = fakeMailerLite();
     const store = memoryStore(profiles());
     await sync(api, store);
-    // The new address is already a subscriber, from MailerLite's own sign-up form.
-    api.addSubscriber("ada.q@example.com", "active", [VOLUNTEERS]);
+    // The new address is already a subscriber, from MailerLite's own sign-up form, and in a member
+    // group that nothing records (a volunteer put them there, say).
+    api.addSubscriber("ada.q@example.com", "active", [VOLUNTEERS, SPONSOR]);
     store.members[ADA].email = "ada.q@example.com";
 
     expect(await sync(api, store)).toEqual({ ...NOTHING, synced: 1 });
 
-    expect(api.membersOf(ACTIVE)).toEqual(["ada.q@example.com"]);
-    expect(api.membersOf(BAND)).toEqual(["ada.q@example.com"]);
+    // In exactly the member groups Ada belongs in.
+    expect(memberGroupsOf(api, "ada.q@example.com")).toEqual([ACTIVE, BAND]);
     expect(api.membersOf(VOLUNTEERS)).toEqual(["ada.q@example.com"]);
     // Not Ada's first time: that subscriber's lists stay theirs.
     expect(api.membersOf(EVENTS)).not.toContain("ada.q@example.com");
@@ -409,6 +458,21 @@ describe("syncMailerLite", () => {
     // Active again, with no email asking her to confirm.
     expect(api.subscriber("ada.quinn@example.com")?.status).toBe("active");
     expect(api.confirmationEmails).toEqual([]);
+  });
+
+  it("adds a member again in exactly their groups when another subscriber now has their address", async () => {
+    const api = fakeMailerLite();
+    const store = memoryStore(profiles());
+    await sync(api, store);
+    // Ada's subscriber was deleted in MailerLite, and her address came back in an import that a
+    // volunteer put in a member group.
+    api.subscribers.delete(api.subscriber("ada.quinn@example.com")!.id);
+    api.addSubscriber("ada.quinn@example.com", "active", [SPONSOR]);
+    store.members[ADA].status = "expiring";
+
+    expect(await sync(api, store)).toEqual({ ...NOTHING, synced: 1 });
+
+    expect(memberGroupsOf(api, "ada.quinn@example.com")).toEqual([EXPIRING, BAND]);
   });
 
   it("makes a member group again, with its members, when it was deleted in MailerLite", async () => {
@@ -477,9 +541,95 @@ describe("syncMailerLite", () => {
     });
     expect([...api.subscribers.values()].map((s) => s.email)).toEqual(["ada.quinn@example.com"]);
     expect(store.release).toHaveBeenCalledExactlyOnceWith(BO);
+    const before = api.requests.length;
 
     expect(await sync(api, store)).toEqual({ ...NOTHING, synced: 2 });
     expect(api.membersOf(LAPSED)).toEqual(["cy.okafor@example.com"]);
+    // Bo's first sync stopped before MailerLite had him, so there was nothing to tidy up.
+    expect(requestsSince(api, before).filter((r) => r.startsWith("DELETE"))).toEqual([]);
+  });
+
+  it("takes a member out of the groups a first sync that stopped partway left them in", async () => {
+    const api = fakeMailerLite();
+    const store = memoryStore(profiles());
+    // MailerLite adds Ada, but its answer comes after the client has given up waiting.
+    let answerLost = false;
+    const client = createMailerLiteClient({
+      apiKey: FAKE_API_KEY,
+      fetch: async (input, init) => {
+        const response = await api.fetch(input, init);
+        if (!answerLost && requestsSince(api, api.requests.length - 1)[0] === "POST subscribers") {
+          answerLost = true;
+          throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+        }
+        return response;
+      },
+    });
+
+    expect(await sync(api, store, { client, profileIds: [ADA] })).toEqual({
+      ...NOTHING,
+      failed: 1,
+      errors: [
+        "MailerLite sync: syncing profile profile-ada failed: The operation was aborted due to timeout",
+      ],
+    });
+    expect(memberGroupsOf(api, "ada.quinn@example.com")).toEqual([ACTIVE, BAND]);
+    // Nothing records them: her record has no subscriber.
+    expect(store.rows.get(ADA)).toEqual({ synced: null, taken: false });
+
+    // Her membership is about to end by the time the next run gets to her.
+    store.members[ADA].status = "expiring";
+    expect(await sync(api, store)).toEqual({ ...NOTHING, synced: 3 });
+
+    expect(memberGroupsOf(api, "ada.quinn@example.com")).toEqual([EXPIRING, BAND]);
+    expect(store.rows.get(ADA)?.synced?.groupIds).toEqual([
+      api.groupId(EXPIRING),
+      api.groupId(BAND),
+    ]);
+    // So once it ends, she's in the Lapsed members' group only.
+    store.members[ADA].status = "lapsed";
+    expect(await sync(api, store)).toEqual({ ...NOTHING, synced: 1 });
+    expect(memberGroupsOf(api, "ada.quinn@example.com")).toEqual([LAPSED]);
+  });
+
+  it("does the same for someone who unsubscribed, when the deadline stopped their first sync", async () => {
+    const api = fakeMailerLite();
+    api.addSubscriber("ada.quinn@example.com", "unsubscribed", [VOLUNTEERS]);
+    const store = memoryStore(profiles());
+    // The clock moves one step per request: listing and making the groups takes 8, then looking
+    // Ada up and adding her to her first group 2 more.
+    const clock = () => api.requests.length;
+
+    expect(await sync(api, store, { profileIds: [ADA], clock, deadline: 10 })).toEqual({
+      ...NOTHING,
+      deferred: 1,
+    });
+    expect(memberGroupsOf(api, "ada.quinn@example.com")).toEqual([ACTIVE]);
+    expect(store.rows.get(ADA)).toEqual({ synced: null, taken: false });
+
+    store.members[ADA].status = "expiring";
+    expect(await sync(api, store, { profileIds: [ADA] })).toEqual({ ...NOTHING, synced: 1 });
+
+    expect(memberGroupsOf(api, "ada.quinn@example.com")).toEqual([EXPIRING, BAND]);
+    // Still unsubscribed, and still in the group that isn't the website's.
+    expect(api.subscriber("ada.quinn@example.com")?.status).toBe("unsubscribed");
+    expect(api.membersOf(VOLUNTEERS)).toEqual(["ada.quinn@example.com"]);
+  });
+
+  it("takes someone out of every member group after an unfinished first sync, once no longer a member", async () => {
+    const api = fakeMailerLite();
+    // A first sync of Ada's stopped once MailerLite had put her in two member groups and a list.
+    api.addSubscriber("ada.quinn@example.com", "active", [ACTIVE, BAND, NEWSLETTER]);
+    const store = memoryStore(profiles());
+    store.rows.set(ADA, { synced: null, taken: false });
+    // Then her payment was refunded.
+    Object.assign(store.members[ADA], { level: null, status: null });
+
+    expect(await sync(api, store, { profileIds: [ADA] })).toEqual(NOTHING);
+
+    expect(memberGroupsOf(api, "ada.quinn@example.com")).toEqual([]);
+    expect(api.membersOf(NEWSLETTER)).toEqual(["ada.quinn@example.com"]);
+    expect(store.rows.has(ADA)).toBe(false);
   });
 
   it("stops without an error when MailerLite asks it to slow down", async () => {

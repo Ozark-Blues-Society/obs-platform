@@ -1375,6 +1375,15 @@ a member, it also puts them in the two lists people choose for themselves, `News
 - **A new address** is set on the same MailerLite subscriber, who keeps their status. If MailerLite
   refuses (another subscriber has the address, or this one's address already changed this month),
   the old subscriber leaves the groups and the member is added under the new address.
+- **A first sync that stops partway is tidied up.** It can stop after MailerLite applied some of it
+  (the answer came after the client's 10 seconds, or the run's time ran out between two requests),
+  and then nothing records which member groups the subscriber is in: the member's record has no
+  subscriber. The next run to reach them looks them up as usual and, if MailerLite has them, takes
+  them out of every member group they don't belong in now (MailerLite answers 404 for a group
+  they aren't in), or out of all seven if they're no longer a member. It does the same for a
+  subscriber it falls back to: one that has the new address MailerLite wouldn't move, or one under
+  the address of a subscriber deleted in MailerLite. A first sync that wasn't interrupted takes
+  no extra request.
 - **Missing groups are made.** Each run finds the groups by name and makes any that's missing, so a
   deleted group comes back with its members. A renamed group is no longer the site's.
 - **It stops in time.** The sync shares the daily run's 15 seconds and starts no request after
@@ -1400,11 +1409,11 @@ account.
 
 **Tests.** `lib/mailerlite/sync.test.ts` runs the sync against the stand-in API (the groups, moves,
 removals, members added as active and unsubscribed people left alone, the lists on a member's first
-time only, new addresses, subscribers and groups deleted in MailerLite, a member another run has,
-the deadline, 429 and errors). `lib/mailerlite/client.test.ts` checks the requests
-and answers, `supabase/tests/mailerlite_subscribers_test.sql` the records, the lease and who can
-reach them, and `e2e/mailerlite-sync.spec.ts` runs the sync against the local database with the
-stand-in API, for the members it creates only.
+time only, new addresses, subscribers and groups deleted in MailerLite, a first sync that stopped
+partway, a member another run has, the deadline, 429 and errors). `lib/mailerlite/client.test.ts`
+checks the requests and answers, `supabase/tests/mailerlite_subscribers_test.sql` the records, the
+lease and who can reach them, and `e2e/mailerlite-sync.spec.ts` runs the sync against the local
+database with the stand-in API, for the members it creates only.
 
 ## Newsletter signup and email switches
 
