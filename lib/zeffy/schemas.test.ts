@@ -14,6 +14,7 @@ import {
   createPaymentRequestSchema,
   errorSchema,
   listCampaignsQuerySchema,
+  listContactsQuerySchema,
   listPaymentsQuerySchema,
   listSchema,
   paymentSchema,
@@ -141,6 +142,7 @@ describe("the schemas follow the spec snapshot", () => {
     ["Address", addressSchema],
     ["PaymentList", listSchema(paymentSchema)],
     ["CampaignList", listSchema(campaignSchema)],
+    ["ContactList", listSchema(contactSchema)],
     ["Error", errorSchema],
   ])("answers: %s", (name, schema) => {
     expect(response(schema)).toEqual(component(name));
@@ -156,6 +158,7 @@ describe("the schemas follow the spec snapshot", () => {
   it.each([
     ["/api/v1/payments", listPaymentsQuerySchema],
     ["/api/v1/campaigns", listCampaignsQuerySchema],
+    ["/api/v1/contacts", listContactsQuerySchema],
   ])("queries: GET %s", (path, schema) => {
     expect(request(schema)).toEqual(queryShape(path));
   });

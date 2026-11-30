@@ -85,6 +85,20 @@ ticket sale on Zeffy.
 - Like the rest of a members-only event, its ticket sale only goes to people who can see the event:
   visitors see neither Buy tickets nor the prices.
 
+### Members' tickets on My Account
+
+Members who buy tickets on Zeffy find them on their **My Account** page, under **My tickets**: each
+ticket sale, the day they bought it, how many tickets of each kind, whether the payment is still
+pending or was refunded, and a link to Zeffy's receipt when Zeffy has one. There's nothing to set
+up: the list comes from Zeffy.
+
+- Only tickets bought with the email address the member signs in with show there. If a member says
+  a purchase is missing, ask which address they bought it with.
+- A purchase can take a minute to show up.
+- Membership payments and donations don't show there, only tickets.
+- While Zeffy isn't connected to the website, My Account has no **My tickets**. When Zeffy isn't
+  answering, it says the tickets can't be shown right now.
+
 ## The calendar
 
 The **Events** page (`/events`) shows a month at a time, as a grid or as a list, with arrows to the
