@@ -267,8 +267,12 @@ How it fits together:
   stack. After changing the setting, restart the stack (`supabase stop`, then `supabase start`): the
   spec fails on a stack that still allows sign-ups.
 - **Hosted projects:** turn off **Allow new users to sign up** (Authentication → Sign In /
-  Providers, under User Signups) and leave **Allow anonymous sign-ins** off. **Confirm email** can
-  stay as it is: accounts made with `email_confirm: true` are confirmed either way. Turn on **IP
+  Providers, under User Signups) and leave **Allow anonymous sign-ins** off. Turn on **Confirm
+  email** (`auth.email.enable_confirmations` locally): accounts made with `email_confirm: true` are
+  confirmed either way, so nobody waits for a confirmation email, and Supabase Auth asks for both
+  links of a change of address only while it's on (see
+  [Changing the sign-in address](#changing-the-sign-in-address)). With it on, Supabase also counts
+  every Auth email against the email rate limit (see **Sign-in emails through Resend**). Turn on **IP
   Address Forwarding** (Authentication → Rate Limits; new projects have it off), and set
   `SUPABASE_SECRET_KEY` to a secret key (`sb_secret_…`, Project Settings → API Keys: a legacy
   `service_role` key can't forward addresses), with Netlify's Functions scope, which edge functions
@@ -300,6 +304,53 @@ proves the member owns the address.
   `restorePassword()` (`e2e/support/supabase-auth.ts`), because other tests and
   `supabase/tests/seed_test.sql` expect the fixture password.
 
+### Changing the sign-in address
+
+Members change the address they sign in with at `/account/email`, linked from My Account
+(op-0vy.31). Supabase Auth's secure email change (`auth.email.double_confirm_changes` in
+`supabase/config.jsonc`) emails a confirmation link to the current address and another to the new
+one, and changes the address once both are used, within an hour (`auth.email.otp_expiry`). Until
+then the member signs in with their current address. Locally both emails land in Mailpit.
+
+- **The form** (`app/(site)/account/email/`) calls `requestEmailChange()` in `lib/auth/actions.ts`.
+  It checks the session again and refuses the address the member already has, compared with
+  `profiles.email`, which follows a change at once (the session's copy can be up to an hour old).
+  Then it calls Supabase Auth's `updateUser({ email })` through `createAuth()`. An address another
+  account has is refused (`email_exists`) and the form says so. The sign-in form never tells who has
+  an account, but this form only answers signed-in members.
+- **The emails** both come from `supabase/templates/email-change.html`
+  (`auth.email.template.email_change`). Supabase sends the same template to both addresses, each
+  with its own token, so it names both. Its link goes to `{site_url}/auth/confirm` with
+  `type=email_change`. Restart the stack after changing the template.
+- **Confirming:** for those links, `/auth/confirm` shows a **Confirm the change** button, which
+  sends the token hash to `confirmEmailChange()`. The button is there for the same reason as on
+  sign-in links: link scanners. Supabase Auth counts the first link. The second changes the address
+  and starts a session for the member on that device. A used or expired link says so.
+- **What follows the change:** the trigger that moves `profiles.email` also records the change in
+  `email_address_changes` (the address before and after; only the service role can read it). After
+  the second link, `followEmailChange()` (`lib/account/email-change.ts`) runs in `after()`. The
+  MailerLite sync gives the member's subscriber the new address. The member's Zeffy contact moves
+  from the old address, read from that record, to the new one: `moveZeffyContact()` in
+  `lib/zeffy/contacts.ts` finds it with `GET /contacts?email=` and changes it with
+  `PATCH /contacts/{id}`, because an upsert by address would make a second contact. Each does
+  nothing while its service is off, and neither can fail the member's answer.
+- **A member who can no longer get email at their old address** can't use the first link. A
+  technical volunteer can change the address with the service role, through Supabase Auth's admin
+  API (`auth.admin.updateUserById(id, { email, email_confirm: true })`, from a script on their own
+  machine). The trigger still moves `profiles.email` and records the change, and the nightly
+  MailerLite sync picks it up. The Zeffy contact has to be changed in Zeffy
+  ([`docs/volunteer-guide/zeffy-contacts.md`](docs/volunteer-guide/zeffy-contacts.md)).
+- **Both links, only with Confirm email on.** Supabase Auth asks for both links only while email
+  confirmations are on (`auth.email.enable_confirmations`, on in `supabase/config.jsonc`). With
+  them off, either link alone changes the address, which the page and the emails don't say.
+  After changing either setting, restart the stack (`supabase stop`, then `supabase start`).
+- **Hosted projects:** leave **Secure email change** on and turn on **Confirm email**
+  (Authentication → Sign In / Providers → Email), and paste the template into the dashboard (see
+  the next section).
+- **End-to-end test:** `e2e/email-change.spec.ts` makes its own member, asks for the change, uses
+  the link from each Mailpit email (the second on a device that isn't signed in), checks the
+  profile, the record and the MailerLite stand-in, then signs in with the new address.
+
 ### Sign-in emails through Resend
 
 Hosted Supabase projects send Auth emails through Resend's SMTP server, because Supabase's
@@ -323,8 +374,10 @@ domain is verified in Resend, after the records in the
 sender has to be `onboarding@resend.dev`, which reaches test addresses only (see Test mode below).
 
 Also on the hosted project: paste the subject and HTML of `supabase/templates/magic-link.html`
-into the Magic link email template, set the site URL to the site's address, and set the email
-rate limit (Authentication → Rate limits) high enough for a busy sign-in day. Past that limit, no
+into the Magic link email template, and those of `supabase/templates/email-change.html` (subject
+in `supabase/config.jsonc`, `auth.email.template.email_change`) into the Change email address
+template. Set the site URL to the site's address, and set the email rate limit
+(Authentication → Rate limits) high enough for a busy sign-in day. Past that limit, no
 more sign-in emails go out that hour, but the form still says "Check your email" (so it never
 shows who is a member). The server logs a warning each time:
 `A sign-in link wasn't sent (Supabase email rate limit)`. Creating hosted projects and Resend
@@ -753,7 +806,9 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
 - **My listings:** the member's classifieds listings and where each one stands, with a link to My
   listings, where they renew and remove them (see [My listings](#my-listings)). It has its own
   loading boundary, so the rest of the page doesn't wait for the listings or fail with them.
-- Links to set a password and to post a classifieds listing, and Sign out.
+- Links to set a password, to change the sign-in address (see
+  [Changing the sign-in address](#changing-the-sign-in-address)) and to post a classifieds listing,
+  and Sign out.
 
 ## Classifieds listings
 

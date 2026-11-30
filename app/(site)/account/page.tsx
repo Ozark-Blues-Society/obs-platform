@@ -8,6 +8,7 @@ import { getMyAccount } from "@/lib/account/my-account";
 import { saveProfile } from "@/lib/account/profile-actions";
 import { profileValues } from "@/lib/account/profile-state";
 import { signOut } from "@/lib/auth/actions";
+import { EMAIL_CHANGE_PATH } from "@/lib/auth/email-change-state";
 import { requireUser } from "@/lib/auth/user";
 import { serverEnv } from "@/lib/env/server";
 import { listMyListings } from "@/lib/listings/my-listings";
@@ -25,9 +26,10 @@ export const metadata: Metadata = {
   title: "My Account · Ozark Blues Society",
 };
 
-// My Account (backlog M-8): the member's membership, their perks and their details, their email
-// switches (decision 0016, while MailerLite is connected), and a summary of their classifieds
-// listings (K-4; they renew and remove them on My listings). Members who paid on Zeffy get a link to
+// My Account (backlog M-8): the member's membership, their perks and their details (with links to
+// change their password and their sign-in address, op-0vy.31), their email switches (decision
+// 0016, while MailerLite is connected), and a summary of their classifieds listings (K-4; they
+// renew and remove them on My listings). Members who paid on Zeffy get a link to
 // manage their card and auto-renew there (M-6). Members-only, like all of /account (the proxy sends
 // visitors to sign in). The heading and intro are part of the static shell; the rest needs the
 // member, so it streams in at request time.
@@ -72,6 +74,9 @@ async function AccountSections() {
           <ProfileForm action={saveProfile} profile={profileValues(account)} />
           <p className="mt-2 border-t border-line pt-4 text-sm">
             <Link href="/account/password">Set or change your password</Link>
+          </p>
+          <p className="mt-2 text-sm">
+            <Link href={EMAIL_CHANGE_PATH}>Change your sign-in email address</Link>
           </p>
         </Card>
         {/* Its own boundary: it waits on MailerLite, and the rest of the page doesn't. */}

@@ -56,3 +56,41 @@ export async function signInLinkFor(request: APIRequestContext, address: string)
   }
   return new URL(href.replaceAll("&amp;", "&"));
 }
+
+/** The subject of the email that confirms a change of sign-in address (supabase/config.jsonc). */
+export const EMAIL_CHANGE_SUBJECT = "Confirm your new Ozark Blues Society sign-in address";
+
+/**
+ * Waits for the email to `address` that confirms a change of sign-in address, and returns the link
+ * in it. Supabase Auth sends one to the current address and one to the new address, each with its
+ * own link.
+ */
+export async function emailChangeLinkFor(
+  request: APIRequestContext,
+  address: string,
+): Promise<URL> {
+  let id = "";
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get(`${MAILPIT_URL}/api/v1/search`, {
+          params: sentTo(address),
+        });
+        const { messages } = (await response.json()) as { messages: MessageSummary[] };
+        id = messages.find(({ Subject }) => Subject === EMAIL_CHANGE_SUBJECT)?.ID ?? "";
+        return id;
+      },
+      { message: `an email-change email to ${address}`, timeout: 15_000 },
+    )
+    .not.toBe("");
+
+  const response = await request.get(`${MAILPIT_URL}/api/v1/message/${id}`);
+  const message = (await response.json()) as { HTML: string };
+  const href = /href="([^"]*\/auth\/confirm\?[^"]*)"/.exec(message.HTML)?.[1];
+  if (!href) {
+    throw new Error(
+      `The email-change email to ${address} has no /auth/confirm link:\n${message.HTML}`,
+    );
+  }
+  return new URL(href.replaceAll("&amp;", "&"));
+}

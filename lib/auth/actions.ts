@@ -1,7 +1,17 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { followEmailChange } from "@/lib/account/email-change";
 import { createAuth } from "@/lib/supabase/server";
+import {
+  EMAIL_CHANGE_MESSAGES,
+  EMAIL_CHANGE_PATH,
+  checkNewEmail,
+  emailChangeProblem,
+  type ConfirmEmailChangeState,
+  type EmailChangeState,
+} from "./email-change-state";
 import { safeNextPath } from "./next-path";
 import {
   PASSWORD_MESSAGES,
@@ -19,7 +29,7 @@ import {
   type EmailLinkState,
   type PasswordState,
 } from "./sign-in-state";
-import { requireUser } from "./user";
+import { getSignInEmail, requireUser } from "./user";
 
 /**
  * Emails a sign-in link (supabase/templates/magic-link.html). It never creates an account: people
@@ -164,6 +174,97 @@ export async function setPassword(
     return { status: "error", field: "password", message: PASSWORD_MESSAGES.unavailable };
   }
   return { status: "saved" };
+}
+
+/**
+ * Asks Supabase Auth to change the signed-in member's sign-in address (op-0vy.31). Auth emails a
+ * confirmation link (supabase/templates/email-change.html) to the address they sign in with now and
+ * another to the new one, and changes the address once both are used (confirmEmailChange). That
+ * takes secure email change and email confirmations both on (double_confirm_changes and
+ * enable_confirmations in supabase/config.jsonc): with confirmations off, either link alone would
+ * do. Until then the member signs in with their current address, and nothing else changes.
+ */
+export async function requestEmailChange(
+  _previous: EmailChangeState,
+  formData: FormData,
+): Promise<EmailChangeState> {
+  // Anyone can call a Server Function, so check the session here, not only on the page.
+  const user = await requireUser(EMAIL_CHANGE_PATH);
+  const typed = formData.get("email");
+
+  let current: string;
+  try {
+    current = await getSignInEmail(user);
+  } catch (cause) {
+    console.error("Asking to change a sign-in address failed:", cause);
+    return {
+      status: "error",
+      email: normalizeEmail(typed),
+      message: EMAIL_CHANGE_MESSAGES.unavailable,
+    };
+  }
+  const check = checkNewEmail(typed, current);
+  if (!check.ok) {
+    return { status: "error", email: check.email, message: check.message };
+  }
+
+  try {
+    const auth = await createAuth();
+    const { error } = await auth.updateUser({ email: check.email });
+    if (error) {
+      const message = emailChangeProblem(error);
+      if (message === EMAIL_CHANGE_MESSAGES.unavailable) {
+        // The code and status only: some of Auth's messages repeat the address.
+        console.error("Asking to change a sign-in address failed:", error.code, error.status);
+      }
+      return { status: "error", email: check.email, message };
+    }
+  } catch (cause) {
+    console.error("Asking to change a sign-in address failed:", cause);
+    return { status: "error", email: check.email, message: EMAIL_CHANGE_MESSAGES.unavailable };
+  }
+  return { status: "sent", current, email: check.email };
+}
+
+/**
+ * Uses one of the two links that confirm a change of sign-in address, when the member presses the
+ * button on the page the link opens (app/(site)/auth/confirm/page.tsx). As with confirmSignIn,
+ * opening the link verifies nothing, so mail systems that open links to scan them can't use it up.
+ * Supabase Auth counts the first link; the second changes the address and starts a session for the
+ * member on this device. Then MailerLite and Zeffy follow the new address (followEmailChange).
+ */
+export async function confirmEmailChange(
+  _previous: ConfirmEmailChangeState,
+  formData: FormData,
+): Promise<ConfirmEmailChangeState> {
+  const tokenHash = formData.get("token_hash");
+  if (typeof tokenHash !== "string" || tokenHash === "") {
+    return { status: "expired" };
+  }
+
+  try {
+    const auth = await createAuth();
+    const { data, error } = await auth.verifyOtp({ type: "email_change", token_hash: tokenHash });
+    if (error) {
+      // "otp_expired" covers links that are used, expired or made up. Anything else is a fault.
+      if (error.code === "otp_expired") {
+        return { status: "expired" };
+      }
+      console.error("Confirming a change of sign-in address failed:", error.code, error.status);
+      return { status: "error", message: EMAIL_CHANGE_MESSAGES.confirmUnavailable };
+    }
+    // The first link answers without a session; the second with the member's, at the new address.
+    const user = data.session?.user;
+    if (!user?.email) {
+      return { status: "confirmed-one" };
+    }
+    const { id, email } = user;
+    after(() => followEmailChange(id, email));
+    return { status: "changed", email };
+  } catch (cause) {
+    console.error("Confirming a change of sign-in address failed:", cause);
+    return { status: "error", message: EMAIL_CHANGE_MESSAGES.confirmUnavailable };
+  }
 }
 
 /** Signs out on this device only (other devices stay signed in) and returns to the home page. */
