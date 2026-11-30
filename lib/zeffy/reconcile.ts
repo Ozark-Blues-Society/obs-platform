@@ -160,6 +160,8 @@ export async function reconcileZeffyPayments(
   summary.events = { processed: events.processed, failed: events.failed };
   events.changedProfiles.forEach((id) => changed.add(id));
   summary.errors.push(...events.errors);
+  // A member it makes gets no Zeffy contact upsert (Z-4), unlike the webhook's: the run has seconds
+  // to spare at most, and Zeffy's checkout filed the contact under the buyer's address already.
 
   // 2. The payments since the last finished run, with the overlap, within the furthest back.
   try {

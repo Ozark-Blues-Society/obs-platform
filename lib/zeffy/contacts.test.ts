@@ -161,6 +161,19 @@ describe("upsertZeffyContact", () => {
     expect(consoleError).not.toHaveBeenCalled();
   });
 
+  it("sends the address exactly as it's given: the webhook passes the buyer's, as Zeffy has it", async () => {
+    const sent = zeffyAnswering(new Error("Zeffy can't be reached at Jesse.Carter@Example.com"));
+
+    expect(await upsertZeffyContact({ ...JESSE, email: "Jesse.Carter@Example.com" })).toBe(
+      "failed",
+    );
+
+    expect((sent[0].body as { email: string }).email).toBe("Jesse.Carter@Example.com");
+    // The log line still leaves it out, whatever its case.
+    expect(loggedLine()).toContain("[address]");
+    expect(loggedLine().toLowerCase()).not.toContain("jesse.carter@example.com");
+  });
+
   it("says when Zeffy had no contact with that email and created one", async () => {
     zeffyAnswering(answer(201, donorContact));
     const sam = {

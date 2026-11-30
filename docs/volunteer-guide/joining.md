@@ -45,7 +45,10 @@ page. A member on yearly auto-renew doesn't need to do anything. The page tells 
 ## Questions members ask
 
 - **"I paid, but My Account doesn't show my membership."** Check which email address they paid
-  with on Zeffy. If it isn't the one they sign in with, the payment can't be matched to them.
+  with on Zeffy. If it isn't the one they sign in with, the website recorded the membership on a
+  new account for the address they paid with, and emailed that address a welcome with a sign-in
+  link: they can sign in with it instead. A payment the website couldn't apply by itself waits on
+  the [Payment review](payment-review.md) screen.
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
   **Band** for a band.
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the

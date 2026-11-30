@@ -1230,8 +1230,12 @@ payments become memberships (M-5).
   just emptied goes as null, which clears it. The address is never sent (profiles hold none). It
   does nothing while `ZEFFY_API_KEY` is unset, gives up on a 429 that asks for more than 10
   seconds, never throws, and logs a failure with the profile id, never the address; the member's
-  next change sends their details again. The webhook (M-5) and recording a check or cash payment
-  (A-1) are to call it for the new members' profiles they create.
+  next change sends their details again (a removal is sent only once). For a member whose account
+  a membership payment made (M-5), the webhook's event run (`lib/zeffy/run-events.ts`) and the
+  review list's Process again call it too, with the buyer's name and their address as Zeffy has it
+  (`onCreated` in `lib/zeffy/payments.ts`); the nightly reconciliation doesn't, to stay in its time,
+  since Zeffy's checkout filed that contact already. Recording a check or cash payment (A-1) is to
+  call it for the new members it makes.
 - **The spec snapshot.** The client is built against
   [`docs/vendor/zeffy-openapi-2026-11-27.json`](docs/vendor/zeffy-openapi-2026-11-27.json), Zeffy's
   spec as fetched, unedited, from <https://api.zeffy.com/api/docs/openapi.json> on 2026-11-27. The
@@ -1275,9 +1279,14 @@ payments become memberships (M-5).
   ([Tests](#tests)).
 - **The level mapping.** A payment names the rate it bought, not a membership level.
   `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
-  campaign and rate to a level: administrators read and change it (M-5 adds the screen, and sends a
-  payment whose rate isn't mapped to its review list), the service role reads it, and nobody else
-  sees a row (`supabase/tests/zeffy_level_mappings_test.sql`). The local seed fills it from
+  campaign and rate to a level: administrators read and change it on the payment review screen
+  (below), where a payment whose rate isn't mapped also goes, the service role reads it, and nobody
+  else sees a row (`supabase/tests/zeffy_level_mappings_test.sql`). A trigger records every change
+  in `zeffy_level_mapping_changes`
+  (`supabase/migrations/20261130052000_zeffy_level_mapping_changes.sql`): who made it (`changed_by`,
+  null for a change from outside the Data API, such as the seed), when, and the level before and
+  after. Administrators read it, and nobody writes it through the Data API
+  (`supabase/tests/zeffy_level_mapping_changes_test.sql`). The local seed fills the mapping from
   `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
   mapping to a stack seeded before it existed:
   `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
@@ -1345,6 +1354,21 @@ payments become memberships (M-5).
   `lib/zeffy/reconcile.test.ts`, `lib/zeffy/reconciliation-store.test.ts`,
   `supabase/tests/zeffy_reconciliations_test.sql`, and `e2e/zeffy-reconciliation.spec.ts`, which
   runs it against the local database with a stand-in for Zeffy's list.
+- **The payment review list** (M-5): `/admin/payments` (`app/admin/payments/`, reads in
+  `lib/zeffy/review.ts`, Server Functions in `lib/zeffy/review-actions.ts`; steps for volunteers in
+  [`docs/volunteer-guide/payment-review.md`](docs/volunteer-guide/payment-review.md)), for
+  administrators and membership managers. It lists the open flags, oldest first, each with its
+  reason, the buyer and amount from the stored Zeffy details, the member, and links to Zeffy's
+  receipt and sign-in page (Zeffy documents no address for one payment). Resolve and Dismiss close
+  a flag as the staff member, through row level security, and only the flag the list showed: one
+  flagged again since is left alone. Process again (an unmapped rate, or an email two accounts
+  share) puts the stored details through the webhook's rules with the service role, after the role
+  check, which may make the account and send the welcome email, and closes the flag as
+  reprocessed. Administrators add an unmapped rate to the mapping from its payment's card (the
+  level named in the rate's title is suggested) and the payment is applied at once; below the list
+  they change, remove and add mapped rates. Tests: `lib/zeffy/review.test.ts`,
+  `lib/zeffy/review-actions.test.ts`, `lib/zeffy/review-state.test.ts`, the components' tests in
+  `app/admin/payments/`, and `e2e/admin-payments.spec.ts`.
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).
