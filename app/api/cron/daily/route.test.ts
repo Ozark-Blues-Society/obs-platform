@@ -142,6 +142,24 @@ describe("POST /api/cron/daily", () => {
     expect(options.mailerLite).toEqual({ client: mailerLite.client, store: mailerLite.store });
   });
 
+  it("talks to the end-to-end tests' MailerLite stand-in when they set one, never to MailerLite", async () => {
+    // Playwright gives every app server the stand-in's key and address (playwright.config.ts).
+    vi.stubEnv("MAILERLITE_API_KEY", "test-api-key");
+    vi.stubEnv("MAILERLITE_API_URL_STAND_IN", "http://127.0.0.1:3999");
+    const actual =
+      await vi.importActual<typeof import("@/lib/mailerlite/client")>("@/lib/mailerlite/client");
+    mailerLite.getMailerLiteClient.mockImplementationOnce(actual.getMailerLiteClient);
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: [] }));
+    vi.stubGlobal("fetch", fetch);
+
+    await POST(cronRequest(`Bearer ${SECRET}`));
+    const [options] = jobs.runDailyJobs.mock.calls[0];
+    await options.mailerLite.client.listGroups();
+
+    expect(new URL(String(fetch.mock.calls[0][0])).origin).toBe("http://127.0.0.1:3999");
+    vi.unstubAllGlobals();
+  });
+
   it.each([
     ["no Authorization header", undefined],
     ["a wrong secret", "Bearer not-the-secret"],

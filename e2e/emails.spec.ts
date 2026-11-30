@@ -5,7 +5,6 @@ import ListingExpiringEmail from "../emails/listing-expiring";
 import ListingRejectedEmail from "../emails/listing-rejected";
 import MembershipLapsedEmail from "../emails/membership-lapsed";
 import MonthlyNewsletter from "../emails/monthly-newsletter";
-import ReceiptEmail from "../emails/receipt";
 import { renderEmail } from "../emails/render";
 import RenewalLastReminderEmail from "../emails/renewal-last-reminder";
 import RenewalReminderEmail from "../emails/renewal-reminder";
@@ -21,7 +20,6 @@ const sample =
 
 const emails = [
   { name: "welcome", button: "Go to My Account", render: sample(WelcomeEmail) },
-  { name: "receipt", button: "Go to My Account", render: sample(ReceiptEmail) },
   {
     name: "renewal reminder",
     button: "Renew your membership",
