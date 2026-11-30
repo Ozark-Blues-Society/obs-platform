@@ -14,6 +14,7 @@ import {
   GIG_REVIEW_TEXT,
   gigPublishAction,
   gigScheduleAction,
+  isMemberGig,
   publishGigActions,
 } from "./gig-review";
 
@@ -106,6 +107,17 @@ beforeEach(() => {
   studio.toast = vi.fn();
   studioPublish.shows = "enabled";
   studioPublish.onHandle = vi.fn<() => void>();
+});
+
+describe("isMemberGig", () => {
+  it("knows a member's gig by the member the website marked on an event", () => {
+    expect(isMemberGig(gig())).toBe(true);
+    expect(isMemberGig(gig({ submissionStatus: "declined" }))).toBe(true);
+    expect(isMemberGig(gig({ submittedBy: undefined }))).toBe(false);
+    expect(isMemberGig(gig({ submittedBy: { profileId: "", name: "Sam Rivers" } }))).toBe(false);
+    expect(isMemberGig(gig({ _type: "post" }))).toBe(false);
+    expect(isMemberGig(null)).toBe(false);
+  });
 });
 
 describe("Publish, on a member's gig waiting for an editor", () => {
