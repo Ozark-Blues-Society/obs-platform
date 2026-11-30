@@ -159,15 +159,26 @@ describe("createMailerLiteClient", () => {
     );
   });
 
-  it("finds a subscriber by address, and says when there's none", async () => {
-    const found = clientAnswering(200, SUBSCRIBER);
+  it("finds a subscriber by address, with their status, and says when there's none", async () => {
+    const found = clientAnswering(200, { data: { ...SUBSCRIBER.data, status: "unconfirmed" } });
     expect(await found.client.findSubscriber("ada+obs@example.com")).toEqual({
       id: "31897397363737859",
+      status: "unconfirmed",
     });
     expect(found.request().url.pathname).toBe("/api/subscribers/ada%2Bobs%40example.com");
 
     const missing = clientAnswering(404, { message: "Resource not found." });
     expect(await missing.client.findSubscriber("nobody@example.com")).toBeNull();
+  });
+
+  it.each([
+    ["without a status", SUBSCRIBER.data],
+    ["with a status it doesn't know", { ...SUBSCRIBER.data, status: "paused" }],
+  ])("throws on a subscriber found %s, rather than guess where they stand", async (_case, data) => {
+    const { client } = clientAnswering(200, { data });
+    await expect(client.findSubscriber("ada.quinn@example.com")).rejects.toThrow(
+      "MailerLite's answer to finding a subscriber had no status it knows",
+    );
   });
 
   it("changes a subscriber's address and name, and their groups one at a time", async () => {
