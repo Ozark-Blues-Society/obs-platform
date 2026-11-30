@@ -14,9 +14,10 @@
 //      the payment and changes the profile together, only once per payment. If the member's expiry
 //      changed in between (another payment), it starts again from step 2.
 // A payment that starts someone's first membership sends the welcome email, with a sign-in link.
-// A payment applied before keeps deciding the member's auto-renew while it's their latest: read
-// again from Zeffy (payment.updated, the reconciliation), it turns auto-renew off once it no longer
-// stands as paid or its subscription stopped, which is how a renewal cancelled in Zeffy shows.
+// A Zeffy payment applied before keeps deciding the member's auto-renew while it's their latest:
+// read again from Zeffy (payment.updated, the reconciliation), it turns auto-renew off once it no
+// longer stands as paid or its subscription stopped, which is how a renewal cancelled in Zeffy
+// shows. A check or cash payment decides nothing: it has no subscription.
 // Nothing here removes access: refunds and lost disputes go to the review list for a person.
 //
 // Errors name payments and profiles by id, never by email.
@@ -84,7 +85,7 @@ export interface FlagPayment {
 /** A payment applied before, read again from Zeffy: what follow_zeffy_renewal records. */
 export interface FollowRenewal {
   zeffyPaymentId: string;
-  /** The member's auto-renew, if this is their latest payment (autoRenews). */
+  /** The member's auto-renew, if this is their latest Zeffy payment (autoRenews). */
   autoRenew: boolean;
   details: MembershipPayment;
 }
@@ -123,8 +124,9 @@ export interface PaymentStore {
   flag(payment: FlagPayment): Promise<"flagged" | "already_flagged" | "already_applied">;
   /**
    * For a payment just read again from Zeffy, whatever its status: when the site applied it and
-   * it's the member's latest payment, their auto-renew follows it. Changes nothing else, and
-   * nothing at all for a payment the site never applied.
+   * it's the member's latest Zeffy payment, their auto-renew follows it (a check or cash payment
+   * decides nothing). Changes nothing else, and nothing at all for a payment the site never
+   * applied.
    */
   followRenewal(payment: FollowRenewal): Promise<FollowedRenewal>;
   /** Flags a recorded payment as deleted in Zeffy; false when the site never recorded it. */
@@ -223,7 +225,7 @@ export async function recordMembershipPayment(
 ): Promise<PaymentResult> {
   const { store, clock = Date.now } = deps;
   /**
-   * A payment the site applied before still decides its member's auto-renew when it's their
+   * A Zeffy payment the site applied before still decides its member's auto-renew when it's their
    * latest, whatever its status: off once it no longer stands as paid or its subscription stopped.
    * That's how the site hears of a renewal cancelled in Zeffy, which marks the subscription's
    * payments Stopped. apply_zeffy_payment does the same for a payment that is still paid.

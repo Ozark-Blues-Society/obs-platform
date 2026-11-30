@@ -7,21 +7,23 @@
 //      through the same rules as the webhook (lib/zeffy/payments.ts). A payment is applied once
 //      whatever path it takes, so the overlap costs nothing; check and cash payments that A-1 wrote
 //      to Zeffy carry the id Zeffy returned, so they aren't counted twice either;
-//   3. reads again from Zeffy the latest applied payment of each member on auto-renew whose
+//   3. counts the check and cash payments still "not in Zeffy yet" (A-1) and, once A-1 provides
+//      its writer, tries each again;
+//   4. reads again from Zeffy the latest applied Zeffy payment of each member on auto-renew whose
 //      membership ends in the next 35 days, the one read longest ago first, and turns the member's
 //      auto-renew off if Zeffy no longer renews it. Zeffy sends no event when a member cancels their
 //      renewal (it marks the subscription's payments Stopped), and those payments are too old for
 //      step 2's list, so this is how a cancellation shows before the first renewal reminder (30
-//      days before);
-//   4. counts the check and cash payments still "not in Zeffy yet" (A-1) and, once A-1 provides
-//      its writer, tries each again;
+//      days before). It comes after step 3: its members come back every night, while a check or
+//      cash payment leaves step 3's list once written, so step 4 can't take all of the run's time
+//      from step 3, and what step 4 doesn't reach keeps its place for the next run;
 //   5. deletes webhook events processed more than 30 days ago (Zeffy retries for 3 days, so their
 //      ids aren't needed after that, and they hold the buyers' details), and those received more
 //      than 30 days ago whose tries ran out, and runs older than 90 days.
 // It stops starting work at its deadline; a run that didn't get through every payment isn't
 // recorded as finished, so the next run asks for the same window again. A payment that fails every
 // time holds the runs up for 30 days at most: then it's older than any run asks for, and the runs
-// finish without it (the error says from when). A renewal step 3 doesn't reach, or fails to read,
+// finish without it (the error says from when). A renewal step 4 doesn't reach, or fails to read,
 // keeps its place at the front for the next run.
 //
 // Errors name payments and events by id, never by email.
@@ -281,7 +283,29 @@ export async function reconcileZeffyPayments(
     );
   }
 
-  // 3. The auto-renewals coming up, each latest payment read again. It goes to follow_zeffy_renewal
+  // 3. Check and cash payments not in Zeffy yet (A-1).
+  try {
+    const waiting = await deps.runs.notInZeffy();
+    for (const payment of waiting) {
+      if (!deps.writeOfflinePayment || clock() > deadline) {
+        summary.notInZeffy.waiting += 1;
+        continue;
+      }
+      try {
+        if (await deps.writeOfflinePayment(payment)) summary.notInZeffy.written += 1;
+        else summary.notInZeffy.waiting += 1;
+      } catch (error) {
+        summary.notInZeffy.waiting += 1;
+        summary.errors.push(
+          `Writing payment ${payment.id} to Zeffy failed: ${describeError(error)}`,
+        );
+      }
+    }
+  } catch (error) {
+    summary.errors.push(`Finding the payments not in Zeffy yet failed: ${describeError(error)}`);
+  }
+
+  // 4. The auto-renewals coming up, each latest payment read again. It goes to follow_zeffy_renewal
   // only, not through all the rules: they find the member by the buyer's email, which may not be
   // the member's address any more a year on, while the payment's row knows its member. A refund or
   // dispute on it comes with Zeffy's payment.updated.
@@ -328,28 +352,6 @@ export async function reconcileZeffyPayments(
     }
   } catch (error) {
     summary.errors.push(`Finding the auto-renewals to check failed: ${describeError(error)}`);
-  }
-
-  // 4. Check and cash payments not in Zeffy yet (A-1).
-  try {
-    const waiting = await deps.runs.notInZeffy();
-    for (const payment of waiting) {
-      if (!deps.writeOfflinePayment || clock() > deadline) {
-        summary.notInZeffy.waiting += 1;
-        continue;
-      }
-      try {
-        if (await deps.writeOfflinePayment(payment)) summary.notInZeffy.written += 1;
-        else summary.notInZeffy.waiting += 1;
-      } catch (error) {
-        summary.notInZeffy.waiting += 1;
-        summary.errors.push(
-          `Writing payment ${payment.id} to Zeffy failed: ${describeError(error)}`,
-        );
-      }
-    }
-  } catch (error) {
-    summary.errors.push(`Finding the payments not in Zeffy yet failed: ${describeError(error)}`);
   }
 
   // 5. What isn't needed any more.

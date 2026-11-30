@@ -425,12 +425,12 @@ describe("reconcileZeffyPayments", () => {
       expect(summary.renewals).toEqual({ checked: 3, stopped: 2, failed: 0, deferred: 0 });
       expect(summary.changedProfiles).toEqual(["profile-2", "profile-3"]);
       expect(summary.errors).toEqual([]);
-      // After the payments' list, before the check and cash payments; the run still finishes.
+      // After the payments' list and the check and cash payments; the run still finishes.
       expect(zeffy.listPaymentRecords.mock.invocationCallOrder[0]).toBeLessThan(
-        zeffy.getPaymentRecord.mock.invocationCallOrder[0],
-      );
-      expect(zeffy.getPaymentRecord.mock.invocationCallOrder[2]).toBeLessThan(
         runs.notInZeffy.mock.invocationCallOrder[0],
+      );
+      expect(runs.notInZeffy.mock.invocationCallOrder[0]).toBeLessThan(
+        zeffy.getPaymentRecord.mock.invocationCallOrder[0],
       );
       expect(summary.complete).toBe(true);
     });
@@ -451,6 +451,45 @@ describe("reconcileZeffyPayments", () => {
       expect(zeffy.getPaymentRecord).toHaveBeenCalledOnce();
       expect(runs.renewalChecked.mock.calls).toEqual([["payment-row-1", NOW]]);
       expect(summary.renewals).toEqual({ checked: 1, stopped: 0, failed: 0, deferred: 2 });
+    });
+
+    it("comes after the check and cash payments, so renewals can't take all of the run's time from them", async () => {
+      let now = NOW.getTime();
+      const { deps, runs, zeffy } = setup([], {
+        renewals: [renewal(1), renewal(2)],
+        clock: () => now,
+      });
+      runs.notInZeffy.mockResolvedValue([
+        {
+          id: "payment-9",
+          kind: "check",
+          profileId: "profile-9",
+          level: "band",
+          amountCents: 5000,
+          paidAt: "2026-11-20T18:00:00+00:00",
+        },
+      ]);
+      // Writing a payment to Zeffy and reading one again each take a while.
+      const writeOfflinePayment = vi.fn(async () => {
+        now += 1_000;
+        return true;
+      });
+      zeffy.getPaymentRecord = vi.fn(async (id: string): Promise<unknown> => {
+        now += 3_000;
+        return { ...renewing, id };
+      });
+
+      const summary = await reconcileZeffyPayments(
+        { ...deps, writeOfflinePayment },
+        { now: NOW, deadline: NOW.getTime() + 3_500 },
+      );
+
+      expect(writeOfflinePayment).toHaveBeenCalledOnce();
+      expect(summary.notInZeffy).toEqual({ written: 1, waiting: 0 });
+      // The renewal the deadline left keeps its place for the next run.
+      expect(zeffy.getPaymentRecord).toHaveBeenCalledOnce();
+      expect(runs.renewalChecked.mock.calls).toEqual([["payment-row-1", NOW]]);
+      expect(summary.renewals).toEqual({ checked: 1, stopped: 0, failed: 0, deferred: 1 });
     });
 
     it("goes on after one it can't read, which isn't recorded as read either", async () => {

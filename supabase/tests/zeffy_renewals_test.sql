@@ -9,7 +9,7 @@
 -- Their memberships end in 2091, so no other member on the stack falls in the windows asked for.
 -- "Now" is 2091-06-01 12:00 UTC throughout.
 begin;
-select plan(39);
+select plan(42);
 
 insert into auth.users (id, email)
 values
@@ -19,10 +19,12 @@ values
   ('00000000-0000-4000-89e0-000000000004', 'test.renewals.dee@example.com'),
   ('00000000-0000-4000-89e0-000000000005', 'test.renewals.eve@example.com'),
   ('00000000-0000-4000-89e0-000000000006', 'test.renewals.fay@example.com'),
-  ('00000000-0000-4000-89e0-000000000007', 'test.renewals.gus@example.com');
+  ('00000000-0000-4000-89e0-000000000007', 'test.renewals.gus@example.com'),
+  ('00000000-0000-4000-89e0-000000000008', 'test.renewals.hal@example.com');
 
--- Ada, Ben, Dee, Eve, Fay and Gus are on auto-renew; Cleo isn't. Ada's membership ends in 20 days,
--- Ben's in 34, Cleo's in 10, Dee's in 40, Fay's in 25 and Gus's in 5; Eve's ended yesterday.
+-- Ada, Ben, Dee, Eve, Fay, Gus and Hal are on auto-renew; Cleo isn't. Ada's membership ends in 20
+-- days, Ben's in 34, Cleo's in 10, Dee's in 40, Fay's in 25 and Gus's in 5; Eve's ended yesterday;
+-- Hal's ends in 2093.
 update public.profiles as p
 set level = 'band', status = 'expiring', auto_renew = m.auto_renew, expires_at = m.expires_at,
   joined_at = '2089-06-21 12:00+00'
@@ -34,7 +36,8 @@ from (
     ('00000000-0000-4000-89e0-000000000004'::uuid, true, '2091-07-11 12:00+00'::timestamptz),
     ('00000000-0000-4000-89e0-000000000005'::uuid, true, '2091-05-31 12:00+00'::timestamptz),
     ('00000000-0000-4000-89e0-000000000006'::uuid, true, '2091-06-26 12:00+00'::timestamptz),
-    ('00000000-0000-4000-89e0-000000000007'::uuid, true, '2091-06-06 12:00+00'::timestamptz)
+    ('00000000-0000-4000-89e0-000000000007'::uuid, true, '2091-06-06 12:00+00'::timestamptz),
+    ('00000000-0000-4000-89e0-000000000008'::uuid, true, '2093-01-15 12:00+00'::timestamptz)
 ) as m (id, auto_renew, expires_at)
 where p.id = m.id;
 
@@ -68,12 +71,23 @@ values
     '2090-06-26 12:00+00', 'band', '2091-06-26 12:00+00', null, null, null, null),
   -- Applied for a member whose profile was deleted since.
   ('test-ren-orphan', null, 'zeffy', 5000,
-    '2090-06-01 12:00+00', 'band', '2091-06-01 12:00+00', null, null, null, null);
+    '2090-06-01 12:00+00', 'band', '2091-06-01 12:00+00', null, null, null, null),
+  -- Hal's Zeffy subscription payment; a check comes after it (below).
+  ('test-ren-hal', '00000000-0000-4000-89e0-000000000008', 'zeffy', 5000,
+    '2091-01-15 12:00+00', 'band', '2092-01-15 12:00+00', null, null, null, null);
 
 insert into public.payments (profile_id, kind, amount_cents, paid_at, level, period_end)
 values
   ('00000000-0000-4000-89e0-000000000006', 'check', 5000, '2090-08-01 12:00+00', 'band',
     '2091-06-26 12:00+00');
+
+-- Hal's check, which the website wrote to Zeffy (A-1): it carries the Zeffy id of that payment.
+insert into public.payments (
+  zeffy_payment_id, profile_id, kind, amount_cents, paid_at, level, period_end, in_zeffy
+)
+values
+  ('test-ren-hal-manual', '00000000-0000-4000-89e0-000000000008', 'check', 5000,
+    '2091-03-01 12:00+00', 'band', '2093-01-15 12:00+00', true);
 
 -- Who can reach them
 
@@ -357,9 +371,39 @@ select is(
 
 select results_eq(
   $$ select * from public.follow_zeffy_renewal('test-ren-fay', false, '{"status": "stopped"}') $$,
-  $$ values ('unchanged'::text, '00000000-0000-4000-89e0-000000000006'::uuid) $$,
-  'a Zeffy payment with a check applied after it isn''t the member''s latest payment either '
-    || '(apply_zeffy_payment''s rule)'
+  $$ values ('changed'::text, '00000000-0000-4000-89e0-000000000006'::uuid) $$,
+  'a Zeffy payment with a check applied after it is still the member''s latest Zeffy payment, '
+    || 'and decides: a check has no subscription (apply_zeffy_payment''s rule)'
+);
+
+select is(
+  (select auto_renew from public.profiles where id = '00000000-0000-4000-89e0-000000000006'),
+  false,
+  'so the renewal Fay cancelled in Zeffy turns her auto-renew off'
+);
+
+select results_eq(
+  $$
+    select * from public.follow_zeffy_renewal(
+      'test-ren-hal-manual', false, '{"type": "manual", "refund_status": "full"}'
+    )
+  $$,
+  $$ values ('unchanged'::text, '00000000-0000-4000-89e0-000000000008'::uuid) $$,
+  'a check the website wrote to Zeffy decides nothing, though it''s the member''s latest payment '
+    || 'and carries the Zeffy id (a refund of it comes here)'
+);
+
+select results_eq(
+  $$
+    select p.auto_renew, pay.zeffy_details
+    from public.profiles as p
+    join public.payments as pay on pay.profile_id = p.id
+    where p.id = '00000000-0000-4000-89e0-000000000008'
+      and pay.zeffy_payment_id = 'test-ren-hal-manual'
+  $$,
+  $$ values (true, '{"type": "manual", "refund_status": "full"}'::jsonb) $$,
+  'so Hal''s auto-renew stays on with his Zeffy subscription, and the check keeps what Zeffy '
+    || 'says about it now'
 );
 
 select results_eq(
@@ -379,8 +423,7 @@ select results_eq(
     from public.profiles
     where id in (
       '00000000-0000-4000-89e0-000000000002', '00000000-0000-4000-89e0-000000000004',
-      '00000000-0000-4000-89e0-000000000005', '00000000-0000-4000-89e0-000000000006',
-      '00000000-0000-4000-89e0-000000000007'
+      '00000000-0000-4000-89e0-000000000005', '00000000-0000-4000-89e0-000000000007'
     )
     order by id
   $$,
@@ -389,7 +432,6 @@ select results_eq(
       ('00000000-0000-4000-89e0-000000000002'::uuid, true, '2091-07-05 12:00+00'::timestamptz),
       ('00000000-0000-4000-89e0-000000000004'::uuid, true, '2091-07-11 12:00+00'::timestamptz),
       ('00000000-0000-4000-89e0-000000000005'::uuid, true, '2091-05-31 12:00+00'::timestamptz),
-      ('00000000-0000-4000-89e0-000000000006'::uuid, true, '2091-06-26 12:00+00'::timestamptz),
       ('00000000-0000-4000-89e0-000000000007'::uuid, true, '2091-06-06 12:00+00'::timestamptz)
   $$,
   'no other member''s auto-renew or expiry changed'

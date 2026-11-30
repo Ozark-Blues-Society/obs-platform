@@ -1321,7 +1321,8 @@ payments become memberships (M-5).
   (`supabase/tests/payments_race_test.sql`). `follow_zeffy_renewal`
   (`supabase/migrations/20261130084000_zeffy_renewal_follow.sql`) sets a member's auto-renew from
   a payment applied before and just read again from Zeffy, whatever its status, when it's their
-  latest payment, and changes nothing else (below). `zeffy_events` is the webhook's store, by
+  latest Zeffy payment (as in `apply_zeffy_payment`, a check or cash payment has no subscription),
+  and changes nothing else (below). `zeffy_events` is the webhook's store, by
   Zeffy's event id, for the service role only. The rules (which payments count, the new expiry,
   auto-renew) are in `lib/zeffy/membership.ts`. Tests: `supabase/tests/payments_test.sql`,
   `supabase/tests/zeffy_renewals_test.sql` and `lib/zeffy/membership.test.ts`.
@@ -1343,7 +1344,7 @@ payments become memberships (M-5).
   the welcome email sends it, since each email's new link ends the one before (while `welcome_due`
   is true, `payments.welcome_sent_at` is when a run took it, and after 2 minutes another run may
   take it). A payment applied before keeps deciding its member's auto-renew while it's their
-  latest payment: on only while it stands as paid (`succeeded`) and its subscription is active.
+  latest Zeffy payment: on only while it stands as paid (`succeeded`) and Zeffy still renews it.
   That's how a renewal the member cancels in Zeffy shows. Zeffy then marks every payment of the
   subscription Stopped, and when a payment's own status changes it sends `payment.updated`, so the
   payment fetched again turns auto-renew off, with no flag and no other change to the membership.
@@ -1381,7 +1382,7 @@ payments become memberships (M-5).
   runs it against the local database with a stand-in for Zeffy's list.
 - **Auto-renew after a renewal cancelled in Zeffy** (op-0vy.54). Zeffy sends no event when only a
   subscription's status changes, and a renewal's payment is a year old, older than any
-  reconciliation lists. So after the payments list, each nightly run reads again
+  reconciliation lists. So each nightly run, after its other Zeffy steps, reads again
   (`GET /api/v1/payments/{id}`) the latest applied Zeffy payment of each member on auto-renew whose
   membership ends in the next 35 days (`zeffy_renewals_to_check`), at most 20 a run, one at a time,
   the one read longest ago first (`payments.renewal_checked_at`). A payment Zeffy no longer renews
@@ -1389,7 +1390,9 @@ payments become memberships (M-5).
   buyer's email may not be the member's address a year on). My Account then says "Auto-renew: Off"
   (and "Expiring soon" in the last 30 days), and the renewal reminders (30 and 7 days before) go
   out. One the run didn't reach, or couldn't read, stays first for the next run; the run's summary
-  counts them under `renewals`. Tests: `lib/zeffy/reconcile.test.ts`,
+  counts them under `renewals`. These reads come after the writes of the check and cash payments
+  not in Zeffy yet, which leave that list once written, so the renewals, which come back every
+  night, can't use up the run's time before those writes. Tests: `lib/zeffy/reconcile.test.ts`,
   `lib/zeffy/reconciliation-store.test.ts`, `supabase/tests/zeffy_renewals_test.sql`, and
   `e2e/zeffy-reconciliation.spec.ts`, whose stand-in for Zeffy has renewals cancelled both ways.
 - **The payment review list** (M-5): `/admin/payments` (`app/admin/payments/`, reads in
