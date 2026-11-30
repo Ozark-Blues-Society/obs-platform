@@ -45,6 +45,7 @@ describe("the process.env rule", () => {
       "lib/env/server.ts",
       "next.config.ts",
       "playwright.config.ts",
+      "playwright.guide.config.ts",
       "scripts/sanity/check-private-dataset.mts",
       "netlify/functions/daily-jobs.mts",
       "e2e/support/mailpit.ts",

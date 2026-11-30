@@ -18,6 +18,8 @@ website (their address stays private) or by phone. Read the listing and look at 
 visitor would: an approved listing appears on the classifieds with this title, text, price and
 photo.
 
+![A listing waiting for review: its category (Musicians wanted), who sent it and when, its title and text, how to contact the poster, and the Approve and Reject buttons](images/classifieds-listing.png)
+
 The board's rules for the classifieds: every member can post, at any membership level, in all five
 categories, and a listing runs for 60 days.
 
@@ -35,6 +37,8 @@ queue.
    for sale go in the Gear category, with a price. Please post it again there." Keep it to 500
    characters.
 3. Select **Reject and email the poster**.
+
+![The same listing with Reject selected: a reason for the poster typed in the box, and the Reject and email the poster and Cancel buttons](images/classifieds-reject.png)
 
 The listing stays off the classifieds and leaves the queue. To change your mind before sending,
 select **Cancel**. The poster can post the listing again with changes, and it comes back to the

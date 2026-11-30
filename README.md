@@ -1773,6 +1773,7 @@ emails come here.
 | `pnpm test`              | Unit tests with Vitest, once                                       |
 | `pnpm test:watch`        | Unit tests in watch mode                                           |
 | `pnpm test:e2e`          | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
+| `pnpm guide:screenshots` | Retake the volunteer guide's screenshots (see Tests)               |
 | `pnpm test:db`           | Database tests (pgTAP) against the local Supabase stack            |
 | `pnpm fixtures:generate` | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
 | `pnpm fixtures:sanity`   | Load the Sanity fixtures into the development dataset              |
@@ -1820,6 +1821,23 @@ emails come here.
   and lists the requests it got. Playwright starts it on `E2E_PORT` + 600 and gives the app
   `ZEFFY_API_URL_STAND_IN` (loopback addresses only); the app sends it a made-up key
   (`lib/zeffy/stand-in.ts`). Nothing reaches Zeffy.
+- **The volunteer guide's screenshots** (`docs/volunteer-guide/images/`) come from
+  `pnpm guide:screenshots`, which runs `e2e/guide-screenshots/` with `playwright.guide.config.ts`;
+  `pnpm test:e2e` never runs them. Retake them when you change a screen the guide shows, and look at
+  every image before committing it: made-up people and content only, and no deployed site's address.
+  - `admin.shots.ts` (the default) shoots the admin screens as the fixture staff, with the e2e
+    stand-ins and the local stack, the way the e2e tests run. What it needs beyond the fixtures (a
+    member with payments, a payment to review, a file, three digest posts) it makes and deletes
+    itself, so the fixture members stay as they are. A private stack keeps other workers' test data
+    out of the pictures: run the command with your `E2E_PORT` and the stack's
+    `NEXT_PUBLIC_SUPABASE_URL`, `MAILPIT_URL` and `SUPABASE_SECRET_KEY`.
+  - `studio.shots.ts` shoots the Content Studio, which can't run on the stand-in. With
+    `GUIDE_STUDIO_TOKEN` set to an Editor token for the Sanity project in `.env.local` (the
+    development project, with `pnpm fixtures:sanity` loaded), it runs the app on port 3000, the
+    project's CORS origin, and signs the Studio in with the token, so no person's account shows. It
+    writes one draft page and deletes it.
+  - Both block every request that would leave the machine (the Studio's: all but Sanity's), hide
+    the Next.js dev tools button, and save 256-colour PNGs with sharp, the copy Next.js installs.
 
 ## Continuous integration
 

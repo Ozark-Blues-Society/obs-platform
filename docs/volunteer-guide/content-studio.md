@@ -16,14 +16,32 @@ under Events, holds the gigs members sent that wait for an editor (see
 short note under it that says what it's for. A field the Studio marks in red needs fixing before
 you can publish.
 
+![The Content Studio with Events open: the list of content on the left, the events in the middle, and an event's form on the right, with its title, web address and date, and the Publish button at the bottom](images/studio-event.png)
+
 ## Signing in
 
-The Studio has its own sign-in, separate from Society membership. An administrator invites you by
-email. Accept the invitation, then sign in to the Studio with the same account you accepted it with
-(Google, GitHub, or an email address and password).
+The Studio has its own sign-in, separate from Society membership. It comes from Sanity, the
+service that keeps the website's content. An administrator of the Society's Sanity project adds
+you to the project, in Sanity's project settings at sanity.io/manage, under **Members**, and Sanity
+emails you an invitation. Accept it, then sign in to the Studio with the same account you accepted
+it with (Google, GitHub, or an email address and password). Always sign in the same way: Sanity
+counts a Google sign-in and an email-and-password sign-in as two different accounts, even with the
+same email address.
 
-*To be written once the Society's Studio account exists: who sends invitations, and what each role
-can do.*
+The administrator picks your role in Sanity when they add you:
+
+- **Editor**: edits and publishes everything in the Studio. Editors get this one.
+- **Administrator**: everything an editor can do, plus Sanity's project settings: adding and
+  removing people, and their roles.
+- **Viewer**: looks, and can leave comments, but can't change anything.
+
+If the Society's Sanity plan is a paid one, every administrator and editor counts as a paid seat;
+viewers don't. To take someone's access away, an administrator removes them under **Members**.
+
+The Studio sign-in only opens the Studio. Editors also need the **Editor** role on the website,
+which an administrator gives on the [Roles](roles.md) screen: it opens the members-only files and
+the monthly digest, lets the Studio list the Zeffy ticket sales, and brings an email for each gig a
+member sends.
 
 ## Drafts save themselves
 
@@ -40,6 +58,8 @@ Pages, events and blog posts each have a **Who can see this?** setting:
 - **Members only, any level**: signed-in members whose membership hasn't expired.
 - **Only some membership levels**: tick the levels that can see it (Individual, Band, Business,
   Sponsor).
+
+![The Who can see this page? setting, with Only some membership levels chosen and Band, Business and Sponsor ticked](images/studio-who-can-see.png)
 
 Visitors who can't see something get a prompt to sign in or join instead. They still see a page's
 title and intro, a post's headline and an event's title and date. Members-only content is kept in
@@ -67,6 +87,8 @@ Open **Presentation** at the top of the Studio to see the website, with your dra
 editing form. The preview updates as you type. Click a piece of text in the preview to jump to the
 field it comes from.
 
+![Presentation: an event's page on the website, on the left, next to the event's form](images/studio-presentation.png)
+
 ## Sharing a preview
 
 To show unpublished changes to someone who doesn't use the Studio, such as a band, a sponsor or a
@@ -77,10 +99,14 @@ board member:
 3. Turn on **Share this preview with anyone who has the link**.
 4. Select **Copy preview link**, then send the link to them.
 
+![The share menu above the preview: the Share this preview switch, still off, and Copy preview link below](images/studio-share-preview.png)
+
 The person who opens the link sees the website with all current drafts, not only that page, under a
 pale gold banner: "You're viewing a preview that includes unpublished changes". The banner's **Exit
 preview** button takes them back to the published website. A preview never unlocks members-only
 pages.
 
-The link keeps working until sharing is turned off. To stop a link you've sent from working, turn
-sharing off; turning it on again creates a new link.
+The link keeps working until sharing is turned off. Turning sharing off stops anyone new from opening
+it, and turning it on again creates a new link. People who already opened the link keep seeing
+drafts until they select **Exit preview** or close their browser, or until the website's next update.
+If someone must stop seeing drafts now, ask them to select **Exit preview**.

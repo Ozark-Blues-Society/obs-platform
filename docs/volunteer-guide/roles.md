@@ -5,6 +5,8 @@ and remove roles, on the **Roles** screen. Open it by adding `/admin/roles` to t
 address, for example `https://<the Society's website>/admin/roles`, and sign in if the website
 asks. Anyone else who opens it is told that only administrators can give and remove roles.
 
+![The Roles screen: what each role is for, the Give someone a role form with an email address and a role to choose, and the four people with roles, each with a Remove link](images/roles.png)
+
 ## What each role is for
 
 - **Administrator**: gives and removes roles, this one included, and keeps the
