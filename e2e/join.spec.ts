@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { BASELINE_KEY } from "../lib/join/thanks";
 import { MEMBERSHIP_FORM_URL } from "./fixtures/sanity-site-settings.mts";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -9,9 +10,9 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // made-up address for the Society's Zeffy membership form (e2e/fixtures/sanity-site-settings.mts).
 //
 // Nothing reaches Zeffy, or any other host: each test refuses every request that would leave this
-// machine, and answers the form's address with a stand-in page. The payment webhook (M-5) isn't
-// built yet, so a test records a payment the way it will: by writing the member's level and end
-// date with the service role.
+// machine, and answers the form's address with a stand-in page. A test records a payment the way
+// the payment webhook (M-5) leaves it: by writing the member's level and end date with the service
+// role.
 //
 // Each test makes the member it needs and deletes them afterwards. The addresses carry the browser
 // project's name, so the desktop and phone runs never share a member.
@@ -70,7 +71,7 @@ async function deleteMembers(admin: SupabaseClient, prefix: string) {
   }
 }
 
-/** Writes a member's level and end date, as the payment webhook (M-5) will. */
+/** Writes a member's level and end date, as the payment webhook (M-5) does. */
 async function recordMembership(admin: SupabaseClient, id: string, membership: Membership) {
   const { error } = await admin
     .from("profiles")
@@ -311,6 +312,84 @@ test.describe("the thank-you page", () => {
       await page.waitForTimeout(500);
       expect(asked).toHaveLength(count);
     });
+  });
+
+  test("keeps the confirmation when Sanity Live refreshes the page", async ({ page }, testInfo) => {
+    await keepOffline(page);
+    await withMember(
+      testInfo,
+      "refreshed",
+      { level: null, expiresAt: null },
+      async ({ id, email }, admin) => {
+        await signIn(page, email, "/join");
+        // The Join page has saved the membership it found, which the thank-you page compares with.
+        await expect
+          .poll(() => page.evaluate((key) => sessionStorage.getItem(key), BASELINE_KEY))
+          .not.toBeNull();
+        await levelCard(page, "Band")
+          .getByRole("link", { name: /^Join as Band/ })
+          .click();
+        await expect(page).toHaveURL(MEMBERSHIP_FORM_URL);
+        const expiresAt = inAYear();
+        await recordMembership(admin, id, { level: "band", expiresAt });
+
+        // The page's Sanity Live connection (the stand-in's event stream) is held until the test
+        // answers it with a "restart", on which <SanityLive> refreshes the page, as it does when
+        // editors publish. Later connections go to the stand-in.
+        let restart!: () => void;
+        const restarted = new Promise<void>((resolve) => {
+          restart = () => resolve();
+        });
+        let held = false;
+        await page.route(/\/data\/live\/events\//, async (route) => {
+          if (held) return route.continue();
+          held = true;
+          await restarted;
+          await route.fulfill({
+            status: 200,
+            headers: {
+              "content-type": "text/event-stream",
+              "access-control-allow-origin": new URL(page.url()).origin,
+              "access-control-allow-credentials": "true",
+            },
+            body: "retry: 600000\n\nevent: welcome\ndata: {}\n\nevent: restart\ndata: {}\n\n",
+          });
+        });
+        await page.clock.install();
+        const asked: string[] = [];
+        page.on("request", (request) => {
+          if (request.url().endsWith(STATUS_PATH)) asked.push(request.url());
+        });
+        await page.goto("/join/thanks");
+        const status = page.getByRole("status");
+        const confirmed = status.getByRole("heading", { name: "Your membership is confirmed" });
+        await expect(confirmed).toBeVisible();
+        await expect.poll(() => held).toBe(true);
+
+        const refresh = page.waitForResponse((response) => {
+          const request = response.request();
+          return (
+            new URL(request.url()).pathname === "/join/thanks" &&
+            request.headers()["rsc"] === "1" &&
+            !request.headers()["next-router-prefetch"]
+          );
+        });
+        restart();
+        await (await refresh).finished();
+        // More than a minute passes, in steps, so most of it comes after the refreshed page has
+        // rendered.
+        for (let step = 0; step < 20; step++) {
+          await page.clock.fastForward("00:05");
+          await page.waitForTimeout(100);
+        }
+        await expect(confirmed).toBeVisible();
+        await expect(status).toContainText(
+          `Your Band membership runs until ${longDate(expiresAt)}.`,
+        );
+        // The payment was recorded before the page opened, so it never had to ask.
+        expect(asked).toEqual([]);
+      },
+    );
   });
 
   test("tells visitors at once that the confirmation will come by email", async ({ page }) => {
