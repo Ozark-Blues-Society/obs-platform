@@ -90,6 +90,10 @@ level it buys.
   id from Zeffy and the level, then select **Add rate**. Usually it's easier to wait for the first
   payment and add the rate from its card, which fills in the ids for you.
 
+The website keeps a record of every change to the level mapping, however it's made (adding a rate
+from a payment's card included): who made it, when, and the level before and after. There's no
+screen for it yet, so ask the website's technical contact if you need to look one up.
+
 ## If something doesn't go through
 
 - **"That payment was flagged again while you were looking at it"**: something new happened to the

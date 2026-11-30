@@ -147,6 +147,21 @@ async function paymentRow(zeffyId: string) {
   return data as Record<string, string | null>;
 }
 
+/**
+ * The recorded changes to the rate's mapping, oldest first. Administrators read the record; the
+ * service role can't.
+ */
+async function mappingChanges(rateId: string) {
+  const administrator = await asAdministrator();
+  const { data, error } = await administrator
+    .from("zeffy_level_mapping_changes")
+    .select("change, old_level, new_level, changed_by")
+    .eq("rate_id", rateId)
+    .order("id", { ascending: true });
+  if (error) throw new Error(`Reading the mapping's changes failed: ${error.message}`);
+  return data;
+}
+
 async function profileId(email: string) {
   const { data } = await admin().from("profiles").select("id").eq("email", email).single();
   return (data as { id: string }).id;
@@ -220,10 +235,18 @@ test("an administrator maps an unmapped rate from its payment, which then applie
     .single();
   expect(member).toEqual({ level: "individual", status: "active" });
   await welcomed(request, flag.email);
-  // The new rate is in the mapping now.
+  // The new rate is in the mapping now, and the change is recorded in the administrator's name.
   await expect(page.getByRole("list", { name: "Mapped rates" })).toContainText(
     `Rate ${flag.rateId}`,
   );
+  expect(await mappingChanges(flag.rateId)).toEqual([
+    {
+      change: "added",
+      old_level: null,
+      new_level: "individual",
+      changed_by: await profileId(ADMIN),
+    },
+  ]);
 
   // The other payment for the rate can be processed now.
   const secondCard = cardOf(page, second.buyer);
@@ -320,4 +343,12 @@ test("an administrator adds a rate to the mapping, changes its level and removes
     `Removed rate ${rateId} from the level mapping. Its next payments go to the review list.`,
   );
   await expect(row).toHaveCount(0);
+
+  // Each change is recorded, in the administrator's name, with the level before and after.
+  const by = await profileId(ADMIN);
+  expect(await mappingChanges(rateId)).toEqual([
+    { change: "added", old_level: null, new_level: "business", changed_by: by },
+    { change: "changed", old_level: "business", new_level: "sponsor", changed_by: by },
+    { change: "removed", old_level: "sponsor", new_level: null, changed_by: by },
+  ]);
 });

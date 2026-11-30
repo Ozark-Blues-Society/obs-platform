@@ -1281,7 +1281,12 @@ payments become memberships (M-5).
   `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
   campaign and rate to a level: administrators read and change it on the payment review screen
   (below), where a payment whose rate isn't mapped also goes, the service role reads it, and nobody
-  else sees a row (`supabase/tests/zeffy_level_mappings_test.sql`). The local seed fills it from
+  else sees a row (`supabase/tests/zeffy_level_mappings_test.sql`). A trigger records every change
+  in `zeffy_level_mapping_changes`
+  (`supabase/migrations/20261130052000_zeffy_level_mapping_changes.sql`): who made it (`changed_by`,
+  null for a change from outside the Data API, such as the seed), when, and the level before and
+  after. Administrators read it, and nobody writes it through the Data API
+  (`supabase/tests/zeffy_level_mapping_changes_test.sql`). The local seed fills the mapping from
   `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
   mapping to a stack seeded before it existed:
   `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.

@@ -41,8 +41,10 @@ import { zeffyEventDeps } from "./run-events";
 // Closing a flag and changing the mapping run as the signed-in staff member, so row level security
 // enforces the same rules: only an open flag, closed in their own name, as resolved or dismissed
 // (supabase/migrations/20261129223846_zeffy_payments.sql); the mapping for administrators only
-// (20261127231530_zeffy_level_mappings.sql). A decision applies only to the flag the list showed:
-// a payment flagged again since (refunded after it was applied, say) is left for a fresh look.
+// (20261127231530_zeffy_level_mappings.sql), and a trigger records every change to it, in the
+// administrator's name (20261130052000_zeffy_level_mapping_changes.sql). A decision applies only
+// to the flag the list showed: a payment flagged again since (refunded after it was applied, say)
+// is left for a fresh look.
 //
 // Processing a payment again puts its stored Zeffy details through the webhook's own rules
 // (lib/zeffy/payments.ts) with the service role, after the role check: it may make the buyer's
