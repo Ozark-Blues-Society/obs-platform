@@ -23,6 +23,14 @@ const SANITY_STAND_IN_ENV = {
   SANITY_API_WRITE_TOKEN: "e2e-stand-in-write-token",
 };
 
+// One clock for the whole run: the e2e fixtures take their dates from E2E_CLOCK_ANCHOR
+// (e2e/fixtures/clock.mts), and they load in more than one process, at different times: in the
+// stand-in and in each test worker. Set here, in the runner, before it starts either: the stand-in
+// gets it below, and the workers inherit it and keep it when they load this file again. Without it,
+// a run that crossed midnight UTC had the two disagree on every event's date (bug op-73f.40). Set
+// it yourself to date the fixtures from another time.
+const CLOCK_ANCHOR = (process.env.E2E_CLOCK_ANCHOR ??= String(Date.now()));
+
 // MailerLite is a local stand-in too (e2e/support/mailerlite-stand-in.mts), never MailerLite: tests
 // must never reach a real account. With its made-up key, the app shows the blog's newsletter signup
 // box and the email switches on My Account, and the server code that syncs member groups after a
@@ -106,7 +114,11 @@ export default defineConfig({
       url: `http://127.0.0.1:${STAND_IN_PORT}/health`,
       reuseExistingServer: !isCI,
       timeout: 20_000,
-      env: { SANITY_STAND_IN_PORT: String(STAND_IN_PORT), ...SANITY_STAND_IN_ENV },
+      env: {
+        SANITY_STAND_IN_PORT: String(STAND_IN_PORT),
+        E2E_CLOCK_ANCHOR: CLOCK_ANCHOR,
+        ...SANITY_STAND_IN_ENV,
+      },
     },
     {
       command:
