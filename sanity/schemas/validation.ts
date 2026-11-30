@@ -1,9 +1,12 @@
 // Custom validation rules for the Content Studio. Each returns true when the value is fine, or a
 // message for the editor that says what to change. Unit tests: validation.test.ts.
 import { getPublishedId, type SlugValue, type ValidationContext } from "sanity";
+import { zeffyForm } from "@/lib/join/zeffy-form";
 import { isFileId } from "@/lib/members/files";
 import { videoEmbed, type VideoProvider } from "@/lib/pages/video";
 import { dateInSocietyTimeZone } from "@/lib/society-time";
+import { isZeffyId } from "@/lib/zeffy/ids";
+import { isOnZeffy, isTicketSaleUrl } from "@/lib/zeffy/ticket-sale-link";
 import { apiVersion } from "@/sanity/env";
 
 export type RuleResult = true | string;
@@ -55,6 +58,33 @@ export function memberFileCodeRule(code: string | undefined): RuleResult {
   // A missing code is reported by rule.required().
   if (!code || isFileId(code.trim())) return true;
   return "Paste the file's code from the website's Members-only files screen. It looks like 3f2b9c1e-8d4a-4e6f-9b2c-7a1d5e8f0c3b.";
+}
+
+/**
+ * An event's Zeffy ticket sale: its web address, a full https address. A ticket sale picked from
+ * the list always has one. A pasted one can be cleared, which leaves no ticket sale.
+ */
+export function ticketSaleUrlRule(url: string | undefined, context: ValidationContext): RuleResult {
+  const campaignId = (context.parent as { campaignId?: string } | undefined)?.campaignId;
+  if (!url) {
+    return campaignId
+      ? "Remove the ticket sale and pick it from the list again, or paste its web address."
+      : true;
+  }
+  if (isTicketSaleUrl(url)) return true;
+  return "Paste the ticket sale's whole web address from Zeffy. It starts with https://.";
+}
+
+/** A warning, not an error: every Zeffy ticket sale's page is on zeffy.com. */
+export function ticketSaleOnZeffyRule(url: string | undefined): RuleResult {
+  if (!url || !isTicketSaleUrl(url) || isOnZeffy(url)) return true;
+  return "This isn't a Zeffy address. Check that you copied the ticket sale's own page on Zeffy: its address starts with https://www.zeffy.com/.";
+}
+
+/** The Zeffy campaign code, which picking a ticket sale from the list fills in. */
+export function zeffyCampaignIdRule(id: string | undefined): RuleResult {
+  if (!id || isZeffyId(id)) return true;
+  return "This isn't a Zeffy campaign code. Remove the ticket sale and pick it from the list again.";
 }
 
 /** Every uploaded image needs alt text. */
@@ -149,6 +179,12 @@ export function videoProvider(link: string): VideoProvider | null {
 export function videoUrlRule(link: string | undefined): RuleResult {
   if (!link || videoProvider(link)) return true;
   return "Paste the link to a YouTube or Vimeo video, or a Bandcamp player link that starts with https://bandcamp.com/EmbeddedPlayer/.";
+}
+
+/** The Society's membership form on Zeffy (Site settings), as the Join page can link to it. */
+export function zeffyFormRule(link: string | undefined): RuleResult {
+  if (!link || zeffyForm(link)) return true;
+  return "Paste the form's address from its Share button in Zeffy. It looks like https://www.zeffy.com/en-US/ticketing/your-form-name.";
 }
 
 /** A featured sponsor needs the spotlight text it shows. */

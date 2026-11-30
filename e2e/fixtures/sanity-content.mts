@@ -276,6 +276,8 @@ const PAGE_DOCUMENTS = [
       { _type: "quoteBlock", _key: "quote", quote: "E2E pull quote", attribution: "E2E player" },
       // Every current sponsor.
       { _type: "sponsorStripBlock", _key: "sponsors", heading: "E2E sponsors" },
+      // The next two of the three events coming up (./sanity-events.mts).
+      { _type: "upcomingEventsBlock", _key: "events", heading: "E2E coming up", count: 2 },
       { _type: "e2eCarouselBlock", _key: "unknown", heading: UNKNOWN_BLOCK_MARKER },
     ],
     { intro: "E2E intro for the standard page." },
@@ -300,6 +302,9 @@ const PAGE_DOCUMENTS = [
         },
       },
       { _type: "quoteBlock", _key: "quote", quote: "E2E spotlight quote" },
+      // Room for four, but only three events are coming up (./sanity-events.mts): each shows
+      // once, the weekly one included, and the members-only one is among them.
+      { _type: "upcomingEventsBlock", _key: "events", heading: "E2E upcoming shows", count: 4 },
       // Two picked sponsors, one of them past its last day.
       {
         _type: "sponsorStripBlock",

@@ -8,10 +8,15 @@ tabs:
   phone number shown at the bottom of every page.
 - **Social links**: the Society's pages on Facebook, Instagram, YouTube and so on, in the order
   the footer shows them. Each link starts with `https://`.
-- **Membership benefits**: the benefits table on the Membership Benefits & Join page. Each row is
-  one benefit, with a tick for every membership level that gets it. It starts out as the table the
-  board approved. Prices aren't set here: they come from the payment system. Members also see the
-  benefits of their own level on My Account.
+- **Membership**: two things for the Membership Benefits & Join page.
+  - **Membership benefits**: the benefits table. Each row is one benefit, with a tick for every
+    membership level that gets it. It starts out as the table the board approved. Prices aren't set
+    here: they come from the payment system. Members also see the benefits of their own level on My
+    Account.
+  - **Zeffy membership form**: the address of the Society's membership form on Zeffy, which the
+    page's Join buttons open. Copy it from the form's **Share** button in Zeffy. Until it's filled
+    in, the page shows a placeholder instead of the Join buttons. See
+    [How members join and renew](joining.md).
 - **Member perks**: the codes members use for their perks, such as the merchandise discount. See
   [Member perk codes](#member-perk-codes) below.
 - **Menus**: menu links to things that aren't pages in the Studio, such as another website. Give

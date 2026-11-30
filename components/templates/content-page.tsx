@@ -6,6 +6,7 @@ import { ImageBlock, QuoteBlock, VideoBlock } from "@/components/blocks/media-bl
 import { Prose } from "@/components/blocks/prose";
 import { RichText } from "@/components/blocks/rich-text";
 import { SanityImage } from "@/components/blocks/sanity-image";
+import { UpcomingEvents } from "@/components/blocks/upcoming-events";
 import { VenueDirectory } from "@/components/blocks/venue-directory";
 import { VideoPlayer } from "@/components/blocks/video-player";
 import { MemberFiles } from "@/components/members/member-files";
@@ -182,9 +183,9 @@ function Block({
       return <CurrentSponsors heading={block.heading} sponsorIds={block.sponsorIds} />;
     case "directory":
       return <VenueDirectory heading={block.heading} returnTo={path} />;
-    // Upcoming events wait for P-2's events loader and the volunteer form for P-5. Until then
-    // they show nothing.
     case "upcomingEvents":
+      return <UpcomingEvents heading={block.heading} count={block.count} />;
+    // The volunteer form waits for P-5. Until then it shows nothing.
     case "form":
       return null;
   }

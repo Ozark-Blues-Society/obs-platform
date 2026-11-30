@@ -8,6 +8,8 @@
 // concert's ticketing campaign with two dates, a donation form; payments for each, among them a
 // membership on yearly auto-renew, a refunded one, a disputed one and one recorded by hand; two
 // contacts; and an error envelope for each failure the spec lists.
+import type { MembershipLevel } from "../../sanity/schemas/options.ts";
+import { LEVEL_DUES } from "../members/levels.ts";
 import {
   MEMBERSHIP_CAMPAIGN_ID,
   syntheticZeffyId as id,
@@ -31,13 +33,13 @@ const ADDRESS: ZeffyAddress = {
   country: "US",
 };
 
-const BOARD_PRICES = { individual: 3000, band: 5000, business: 10000, sponsor: 50000 } as const;
-const LEVEL_TITLES = {
-  individual: "Individual",
-  band: "Band",
-  business: "Business",
-  sponsor: "Sponsor",
-} as const;
+/** Each level's yearly dues in cents and its name: the board's (lib/members/levels.ts). */
+const BOARD_PRICES = Object.fromEntries(
+  LEVEL_DUES.map(({ level, pricePerYear }) => [level, pricePerYear * 100]),
+) as Record<MembershipLevel, number>;
+const LEVEL_TITLES = Object.fromEntries(
+  LEVEL_DUES.map(({ level, title }) => [level, title]),
+) as Record<MembershipLevel, string>;
 
 // --- Campaigns -----------------------------------------------------------------------------------
 
@@ -230,7 +232,7 @@ export function listedCampaign({ questions, rates, ...campaign }: ZeffyCampaign)
 /** A payment on the membership form for one level's rate, paid online by card. */
 function membershipPayment(
   n: number,
-  level: keyof typeof BOARD_PRICES,
+  level: MembershipLevel,
   buyer: { first: string; last: string; email: string },
   created: number,
   changes: Partial<ZeffyPayment> = {},

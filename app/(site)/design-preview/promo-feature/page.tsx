@@ -49,7 +49,10 @@ export default function PromoFeaturePreview() {
         </div>
         <SponsorStripBlock
           heading="Presented with our sponsors"
-          sponsors={SPONSORS.slice(0, 3).map(bandSponsor)}
+          sponsors={SPONSORS.slice(0, 3).map((sponsor) => ({
+            id: sponsor.name,
+            ...bandSponsor(sponsor),
+          }))}
         />
       </PageTemplate>
     </>

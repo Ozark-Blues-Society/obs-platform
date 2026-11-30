@@ -63,10 +63,12 @@ const EMAIL_ENV = {
   ...(SECRET_KEY ? { SUPABASE_SECRET_KEY: SECRET_KEY } : {}),
 };
 
-// The Zeffy webhook (backlog M-5) takes events signed with a made-up secret, the one the tests sign
-// their fixtures with: Zeffy has no test mode, and its real secret never goes on the factory server
-// or in CI (decision 0007). A server-only value, read at request time, so CI's build doesn't need it.
-const ZEFFY_ENV = { ZEFFY_WEBHOOK_SECRET: ZEFFY_TEST_WEBHOOK_SECRET };
+// Zeffy has no test mode, and its API key and real webhook secret never go on the factory server
+// or in CI (decision 0007). The app server runs without a key, whatever .env.local says, so nothing
+// it does reaches Zeffy and the Studio's list of Zeffy ticket sales says Zeffy isn't connected. The
+// webhook (backlog M-5) takes events signed with a made-up secret, the one the tests sign their
+// fixtures with: a server-only value, read at request time, so CI's build doesn't need it.
+const ZEFFY_ENV = { ZEFFY_API_KEY: "", ZEFFY_WEBHOOK_SECRET: ZEFFY_TEST_WEBHOOK_SECRET };
 
 export default defineConfig({
   testDir: "./e2e",

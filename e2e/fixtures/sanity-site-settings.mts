@@ -2,7 +2,8 @@
  * Site settings for the e2e stand-in for Sanity (../support/sanity-stand-in.mts), for My Account
  * (backlog M-8): a few rows of the benefits table and two member perk codes, one for every level
  * and one for Sponsor members only. Each code is a marker, so a test can check that no response
- * reaches someone who may not see it.
+ * reaches someone who may not see it. The Join page (M-4) shows the same benefits, and links to a
+ * made-up Zeffy membership form, which no test ever reaches.
  *
  * Only the membership fields are filled in: no footer text, social links or menu links, so the
  * header and footer stay the built-in ones that other tests expect.
@@ -12,6 +13,9 @@
 export const MEMBER_PERK_CODE = "E2E-MEMBER-PERK-5B1E";
 /** The perk code for Sponsor members: only active Sponsor members may get it. */
 export const SPONSOR_PERK_CODE = "E2E-SPONSOR-PERK-9C4A";
+
+/** The Zeffy membership form's address: made up, and the Join page's tests keep Zeffy offline. */
+export const MEMBERSHIP_FORM_URL = "https://www.zeffy.com/en-US/ticketing/e2e-membership-form";
 
 const ALL_LEVELS = ["individual", "band", "business", "sponsor"];
 
@@ -33,6 +37,7 @@ export const SITE_SETTINGS_DOCUMENTS = [
       benefit: text,
       levels,
     })),
+    membershipFormUrl: MEMBERSHIP_FORM_URL,
     perkCodes: [
       {
         _type: "perkCode",
