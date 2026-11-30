@@ -5,14 +5,17 @@ import { syncMembersToMailerLite } from "@/lib/mailerlite/on-change";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { levelBenefits } from "@/sanity/content/level-benefits";
-import { getZeffyClient } from "./client";
+import { getZeffyClient, type ZeffyClient } from "./client";
 import { createPaymentStore, createSignInLinks, createZeffyEventStore } from "./payment-store";
 import { processZeffyEvents, type EventDeps } from "./payments";
+import { reconcileZeffyPayments, type ReconciliationSummary } from "./reconcile";
+import { createReconciliationStore } from "./reconciliation-store";
 import { createWelcomeSender } from "./welcome";
 
-// Processing the Zeffy webhook's stored events (lib/zeffy/payments.ts) with the real services: the
-// database with the service role, Zeffy's API for the events that carry only a payment's id (once
-// ZEFFY_API_KEY is set), the site's email sender, and Sanity for the welcome email's benefits.
+// Processing the Zeffy webhook's stored events (lib/zeffy/payments.ts) and the nightly
+// reconciliation (lib/zeffy/reconcile.ts) with the real services: the database with the service
+// role, Zeffy's API (once ZEFFY_API_KEY is set), the site's email sender, and Sanity for the welcome
+// email's benefits.
 
 /** How long one run may keep starting events; the next run (or the daily job) does the rest. */
 const RUN_BUDGET_MS = 20_000;
@@ -20,7 +23,7 @@ const RUN_BUDGET_MS = 20_000;
 const EVENTS_PER_RUN = 10;
 
 /** The services processZeffyEvents works with, for this environment. */
-export function zeffyEventDeps(deadline: number): EventDeps {
+export function zeffyEventDeps(deadline: number): EventDeps & { zeffy: ZeffyClient | null } {
   const supabase = createAdminClient();
   const site = siteUrl();
   return {
@@ -64,4 +67,19 @@ export async function processStoredZeffyEvents(): Promise<void> {
   if (summary.errors.length > 0) {
     console.error(`Processing the Zeffy events ran with errors: ${JSON.stringify(summary)}`);
   }
+}
+
+/**
+ * The daily job's Zeffy step (lib/jobs/daily.ts), or undefined while ZEFFY_API_KEY isn't set: the
+ * step is off then, and the summary says so. Zeffy's requests stop waiting at `deadline`.
+ */
+export function zeffyReconciliationJob(
+  deadline: number,
+): ((run: { now: Date; deadline: number }) => Promise<ReconciliationSummary>) | undefined {
+  const deps = zeffyEventDeps(deadline);
+  const zeffy = deps.zeffy;
+  if (zeffy === null) return undefined;
+  const runs = createReconciliationStore(createAdminClient());
+  // A-1 (the members screen) adds writeOfflinePayment for the check and cash payments.
+  return (run) => reconcileZeffyPayments({ ...deps, zeffy, runs }, run);
 }

@@ -173,9 +173,50 @@ describe("runDailyJobs", () => {
       },
       listings: { expired: 0, reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 } },
       mailerLite: "off",
+      zeffy: "off",
       errors: [],
     });
     expect(mailerLite.syncMailerLite).not.toHaveBeenCalled();
+  });
+
+  it("first reconciles the Zeffy payments, within its share of the time, and reports what it did", async () => {
+    const store = memoryStore([REMINDER]);
+    const { send } = recordingSender();
+    const counts = {
+      createdFrom: "2026-11-23T13:00:00.000Z",
+      complete: true,
+      events: { processed: 1, failed: 0 },
+      payments: { seen: 4, applied: 1, flagged: 1, unchanged: 2, unreadable: 0, failed: 0 },
+      notInZeffy: { written: 0, waiting: 0 },
+    };
+    const zeffy = vi.fn(async () => ({
+      ...counts,
+      changedProfiles: ["profile-1"],
+      errors: ["Zeffy payment p9: something"],
+    }));
+
+    const summary = await runDailyJobs(
+      options(store, send, { zeffy, deadline: NOW.getTime() + 15_000 }),
+    );
+
+    expect(zeffy).toHaveBeenCalledExactlyOnceWith({ now: NOW, deadline: NOW.getTime() + 5_000 });
+    expect(zeffy.mock.invocationCallOrder[0]).toBeLessThan(
+      store.refreshStatuses.mock.invocationCallOrder[0],
+    );
+    expect(summary.zeffy).toEqual(counts);
+    expect(summary.errors).toEqual(["Zeffy payment p9: something"]);
+  });
+
+  it("gives the Zeffy step no more time than the run has left", async () => {
+    const zeffy = vi.fn(async () => {
+      throw new Error("unexpected");
+    });
+    const summary = await runDailyJobs(
+      options(memoryStore([]), recordingSender().send, { zeffy, deadline: NOW.getTime() + 2_000 }),
+    );
+    expect(zeffy).toHaveBeenCalledExactlyOnceWith({ now: NOW, deadline: NOW.getTime() + 2_000 });
+    expect(summary.zeffy).toBe("off");
+    expect(summary.errors).toEqual(["Reconciling the Zeffy payments failed: unexpected"]);
   });
 
   it("then takes down the listings whose time is up and reminds posters, in the time left", async () => {
