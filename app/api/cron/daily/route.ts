@@ -9,6 +9,7 @@ import { createMailerLiteStore } from "@/lib/mailerlite/store";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { zeffyReconciliationJob } from "@/lib/zeffy/run-events";
+import { zeffySendsRenewalReminders } from "@/sanity/content/renewal-reminders";
 
 // Runs the daily jobs (lib/jobs/daily.ts). Netlify's scheduled function,
 // netlify/functions/daily-jobs.mts, calls this once a day with the shared secret CRON_SECRET in the
@@ -56,6 +57,8 @@ export async function POST(request: Request): Promise<Response> {
       listings: createListingStore(supabase),
       send: getEmailSender(serverEnv("EMAIL_FROM", "RESEND_API_KEY", "MAILPIT_URL")),
       siteUrl: siteUrl(),
+      // Site settings' switch (decision 0007): on, Zeffy's renewal reminders replace the site's.
+      zeffySendsRenewalReminders,
       mailerLite: mailerLiteClient
         ? { client: mailerLiteClient, store: createMailerLiteStore(supabase) }
         : undefined,

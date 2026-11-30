@@ -584,7 +584,8 @@ the command, not the token.
     `bookingContact` object live on `directoryEntry`. Select `bookingContact` only for Band,
     Business and Sponsor members (M-9), and never fetch directory entries with `...`.
   - Site settings is a singleton (document ID `siteSettings`, registered under
-    `document.singletons` in `sanity.config.ts`). Its benefits table starts as board-decisions §1.
+    `document.singletons` in `sanity.config.ts`). Its benefits table starts as board-decisions §1,
+    and its **Zeffy sends renewal reminders** switch starts off (the daily job reads it).
   - Web addresses: pages at `/<slug>`, events at `/events/<slug>`, posts at `/blog/<slug>`
     (`sanity/paths.ts`, which the Presentation tool uses too). A page can't take a slug from
     `RESERVED_PAGE_SLUGS`, and a test keeps that list in step with the routes in `app/`.
@@ -1036,6 +1037,8 @@ Sign-in emails belong to Supabase Auth (see [Sign-in](#sign-in-supabase-auth)).
 | `welcome.tsx`               | Someone joins                          | Zeffy webhook (M-5)                         |
 | `renewal-reminder.tsx`      | 30 days before a membership ends       | Daily email job (E-2)                       |
 | `renewal-last-reminder.tsx` | 7 days before it ends                  | Daily email job (E-2)                       |
+| `renewal-notice.tsx`        | 30 days before it renews by itself     | Daily email job (E-2)                       |
+| `renewal-last-notice.tsx`   | 7 days before it renews by itself      | Daily email job (E-2)                       |
 | `membership-lapsed.tsx`     | Once, 14 days after it ended           | Daily email job (E-2)                       |
 | `listing-approved.tsx`      | A moderator approves a listing         | Moderation (K-2)                            |
 | `listing-rejected.tsx`      | A moderator rejects one, with a reason | Moderation (K-2)                            |
@@ -1045,13 +1048,15 @@ Sign-in emails belong to Supabase Auth (see [Sign-in](#sign-in-supabase-auth)).
 
 Zeffy emails the receipt for every payment (decision 0007), so the site sends none: for a check
 or cash payment recorded on the members screen (A-1), Zeffy's confirmation goes out once the
-payment is in Zeffy (`send_confirmation_email`). Members on
-yearly auto-renew get no renewal reminders. Each of the site's own emails is about
-the recipient's own membership, payment or listing and promotes nothing, so none has an unsubscribe
-link. The lapsed
-note says that the membership has ended and how to renew, with no offers (Q-20261126-104811-8667
-asks Parker to confirm; a promotional email would also need the Society's postal address and an
-opt-out).
+payment is in Zeffy (`send_confirmation_email`). Members on yearly auto-renew get the two renewal
+notices instead of the reminders: their membership renews by itself, so the notices ask for nothing
+and link to Zeffy, where members update their card or turn auto-renew off (M-6). Site settings'
+**Zeffy sends renewal reminders** turns off both, for everyone, if the Society prefers Zeffy's own
+reminders (decision 0007, [Daily jobs](#daily-jobs)). Each of the site's own emails is about the
+recipient's own membership or listing and promotes nothing, so none has an unsubscribe link. The
+lapsed note says that the membership has ended and how to renew, with no offers
+(Q-20261126-104811-8667 asks Parker to confirm; a promotional email would also need the Society's
+postal address and an opt-out).
 
 ```bash
 pnpm email:preview   # preview server at http://localhost:3030
@@ -1142,12 +1147,20 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
 1. **Updates the statuses.** `refresh_membership_statuses(now)` sets each `profiles.status` from
    `expires_at`: `lapsed` from the moment it passes (there's no grace period, board decisions §4),
    `expiring` when the membership ends within 30 days, `active` otherwise. Members on yearly
-   auto-renew show as expiring too, until Stripe renews them.
-2. **Sends the membership emails due.** `due_membership_emails(now)` lists the first renewal
-   reminder (30 days before a membership ends), the last one (7 days before), both only for members
-   not on yearly auto-renew (Stripe emails those who are), and the lapsed note (14 days after). The
-   job claims each email in `membership_emails`, which holds one email of each kind per member and
-   membership end, then renders it, sends it and records the email service's id.
+   auto-renew show as expiring too, until Zeffy renews them and the renewal payment is recorded.
+2. **Sends the membership emails due.** It reads Site settings' **Zeffy sends renewal reminders**
+   from Sanity (`sanity/content/renewal-reminders.ts`: published, from the API rather than the CDN,
+   3 seconds at most). Then `due_membership_emails(now, renewal_reminders)` lists the first renewal
+   reminder (30 days before a membership ends) and the last one (7 days before), unless the setting
+   is on (decision 0007: Zeffy's reminders replace ours, so members don't get both), and the lapsed
+   note (14 days after) either way. A member on yearly auto-renew gets a notice in place of each
+   reminder (`emails/renewal-notice.tsx`, `emails/renewal-last-notice.tsx`): the membership renews
+   by itself on that date, with My Account's "Manage payment or auto-renew" link to Zeffy, and
+   nothing asks them to pay. If the setting can't be read, the reminders wait for the next run (they
+   stay due for days, see below) while the lapsed notes go. The job claims each email in
+   `membership_emails`, which holds one email of each kind per member and membership end (a notice
+   is claimed under its reminder's kind), then renders it, sends it and records the email service's
+   id.
 3. **Takes down the classifieds listings whose 60 days are over, and reminds posters** (backlog
    K-4, `lib/jobs/listings.ts`). `expire_listings(now)` marks each live listing whose `expires_at`
    has passed as `expired`, keeping its dates. Visitors stop seeing a listing at `expires_at`
@@ -1161,7 +1174,9 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
 
 The membership functions are in `supabase/migrations/20261126143035_membership_emails.sql`, with
 the rules spelled out at the top; `20261126163935_membership_status_from_row.sql` replaced the
-refresh with one that works each status out from the row it updates. The listing functions are in
+refresh with one that works each status out from the row it updates, and
+`20261130165800_renewal_reminders_setting.sql` replaced `due_membership_emails` with one that
+includes members on auto-renew and takes the setting. The listing functions are in
 `supabase/migrations/20261127221430_listing_expiry.sql`. Both kinds of email are claimed, sent and
 recorded the same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's calendar, in
 Central Time. How the job behaves:
@@ -1179,9 +1194,10 @@ Central Time. How the job behaves:
   them for the route's answer. So a run starts no email after 15 seconds (sending one can take 10
   more), membership emails first, then listing reminders; the next run sends the rest.
 - **The answer is a summary**, with counts and no addresses: statuses moved, emails sent of each
-  kind, failed, claimed by another run, left for the next run, listings taken down and their
-  reminders, and the errors (with profile and listing ids). The route answers 500 if anything
-  failed, so it shows in Netlify's log; both functions log the summary.
+  kind, failed, claimed by another run, left for the next run, the renewal reminders setting as the
+  run read it, listings taken down and their reminders, and the errors (with profile and listing
+  ids). The route answers 500 if anything failed, so it shows in Netlify's log; both functions log
+  the summary.
 - **Only server code reaches it.** `membership_emails`, `listing_reminders` and the four functions
   are for the service role: members and visitors can't read the claims, list who is due or call the
   functions.
@@ -1198,7 +1214,10 @@ renewal emails are Launch 2, decision 0002). In Netlify's environment variables:
 | `RESEND_API_KEY`      | A Resend API key with sending access                               |
 | `MAILERLITE_API_KEY`  | Optional: turns on the MailerLite group sync (below)               |
 
-Without `CRON_SECRET`, the function logs "The daily jobs are off" and does nothing.
+Without `CRON_SECRET`, the function logs "The daily jobs are off" and does nothing. Who sends the
+renewal reminders isn't an environment variable: it's Site settings' **Zeffy sends renewal
+reminders**, off unless an editor turns it on, which the route reads with the site's own Sanity
+settings.
 
 **Running it locally.** In `.env.local`, set `SUPABASE_SECRET_KEY` to the local secret key
 (`supabase status` prints it as `SECRET_KEY`) and `CRON_SECRET` to any value, say `local-secret`.
@@ -1217,17 +1236,19 @@ for weekend gigs" ends 4 days after the seed is loaded), so a second try sends n
 `supabase/tests/seed_test.sql` until that reset, so don't run it against a database others are using.
 
 **Tests.** `supabase/tests/membership_emails_test.sql` tests the rules with a fake clock in June 2031
-(each boundary, Central Time's midnight, auto-renew, claims, who can reach what).
+(each boundary, Central Time's midnight, auto-renew, the setting, claims, who can reach what).
 `supabase/tests/membership_status_race_test.sql` runs a renewal and the refresh in two sessions,
 through dblink in a throwaway database, and checks that the renewal keeps its status.
 `supabase/tests/listing_expiry_test.sql` tests the listing rules the same way, with a clock in June
 2001 (each boundary, Central Time's midnight, claims, who can reach what). `lib/jobs/daily.test.ts`
 tests a run (claims, retries, the deadline, failures) with a fake clock and store, and
 `lib/jobs/listings.test.ts` the classifieds step. `e2e/daily-jobs.spec.ts` runs the jobs against
-the local database and Mailpit with clocks in 2001 and 2002, when only the members and listings it
-creates are due, and checks the route refuses requests without the secret.
-`lib/email/send.test.ts`, `lib/jobs/membership-store.test.ts`, `lib/jobs/listing-store.test.ts`,
-`lib/jobs/daily-jobs-function.test.ts` and `app/api/cron/daily/route.test.ts` cover the rest.
+the local database and Mailpit with clocks in 2001, 2002 and 2003, when only the members and
+listings it creates are due (notices to members on auto-renew, the setting on and then off again),
+and checks the route refuses requests without the secret. `lib/email/send.test.ts`,
+`lib/jobs/membership-store.test.ts`, `lib/jobs/listing-store.test.ts`,
+`sanity/content/renewal-reminders.test.ts`, `lib/jobs/daily-jobs-function.test.ts` and
+`app/api/cron/daily/route.test.ts` cover the rest.
 
 ## MailerLite member groups
 

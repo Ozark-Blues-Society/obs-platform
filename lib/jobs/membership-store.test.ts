@@ -15,6 +15,7 @@ const DUE: DueMembershipEmail = {
   email: "bev.grant@example.com",
   firstName: "Bev",
   level: "individual",
+  autoRenew: false,
 };
 
 /** A store whose Data API answers every request with `status` and `body` (none for 204). */
@@ -53,7 +54,7 @@ describe("createMembershipStore", () => {
     expect(sent.body).toEqual({ p_now: "2026-11-26T13:00:00.000Z" });
   });
 
-  it("lists the emails due as of the run's time", async () => {
+  it("lists the emails due as of the run's time, with whether each member is on auto-renew", async () => {
     const { store, request } = storeAnswering(200, [
       {
         profile_id: DUE.profileId,
@@ -62,16 +63,18 @@ describe("createMembershipStore", () => {
         email: DUE.email,
         first_name: DUE.firstName,
         level: DUE.level,
+        auto_renew: false,
       },
       {
         ...{ profile_id: "p2", kind: "membership_lapsed", expires_at: "2026-11-12T18:00:00+00:00" },
         email: "lena.park@example.com",
         first_name: null,
         level: "band",
+        auto_renew: true,
       },
     ]);
 
-    expect(await store.dueEmails(NOW)).toEqual([
+    expect(await store.dueEmails(NOW, true)).toEqual([
       DUE,
       {
         profileId: "p2",
@@ -80,28 +83,45 @@ describe("createMembershipStore", () => {
         email: "lena.park@example.com",
         firstName: null,
         level: "band",
+        autoRenew: true,
       },
     ]);
     const sent = request();
     expect(sent.url.pathname).toBe("/rest/v1/rpc/due_membership_emails");
-    expect(sent.body).toEqual({ p_now: "2026-11-26T13:00:00.000Z" });
+    expect(sent.body).toEqual({ p_now: "2026-11-26T13:00:00.000Z", p_renewal_reminders: true });
+  });
+
+  it("asks for the lapsed notes only while Zeffy sends the renewal reminders", async () => {
+    const { store, request } = storeAnswering(200, []);
+
+    expect(await store.dueEmails(NOW, false)).toEqual([]);
+    expect(request().body).toEqual({
+      p_now: "2026-11-26T13:00:00.000Z",
+      p_renewal_reminders: false,
+    });
   });
 
   it("refuses a due email it couldn't send, rather than guessing", async () => {
-    const { store } = storeAnswering(200, [
-      {
-        profile_id: DUE.profileId,
-        kind: "welcome",
-        expires_at: DUE.expiresAt,
-        email: DUE.email,
-        first_name: null,
-        level: "band",
-      },
-    ]);
+    const row = {
+      profile_id: DUE.profileId,
+      kind: DUE.kind,
+      expires_at: DUE.expiresAt,
+      email: DUE.email,
+      first_name: null,
+      level: "band",
+      auto_renew: false,
+    };
+    // An unknown kind, or no word on auto-renew: a notice or a reminder to pay would be a guess.
+    for (const odd of [
+      { ...row, kind: "welcome" },
+      { ...row, auto_renew: null },
+    ]) {
+      const { store } = storeAnswering(200, [odd]);
 
-    await expect(store.dueEmails(NOW)).rejects.toThrow(
-      `due_membership_emails returned a row it shouldn't: ${DUE.profileId}`,
-    );
+      await expect(store.dueEmails(NOW, true)).rejects.toThrow(
+        `due_membership_emails returned a row it shouldn't: ${DUE.profileId}`,
+      );
+    }
   });
 
   it("claims an email with an insert that skips an existing claim", async () => {
@@ -163,7 +183,7 @@ describe("createMembershipStore", () => {
       message: "permission denied for function due_membership_emails",
     });
 
-    await expect(store.dueEmails(NOW)).rejects.toThrow(
+    await expect(store.dueEmails(NOW, true)).rejects.toThrow(
       "due_membership_emails: 42501 permission denied for function due_membership_emails",
     );
   });

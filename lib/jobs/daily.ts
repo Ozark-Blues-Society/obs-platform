@@ -6,13 +6,16 @@
 //   1. brings every membership's status in line with its expiry date (lapsed at expiry, with no
 //      grace period; expiring in the last 30 days);
 //   2. sends the membership emails due: the renewal reminders 30 and 7 days before a membership
-//      ends, for members not on yearly auto-renew, and the lapsed note 14 days after it ended;
+//      ends, unless Site settings' "Zeffy sends renewal reminders" is on (decision 0007), and the
+//      lapsed note 14 days after it ended. A member on yearly auto-renew gets a notice that the
+//      membership renews by itself instead of a reminder to pay;
 //   3. takes down the classifieds listings whose 60 days are over and reminds posters 5 days before
 //      (backlog K-4, lib/jobs/listings.ts);
 //   4. syncs the member groups in MailerLite (backlog E-3, lib/mailerlite/sync.ts), once the
 //      statuses are up to date, when MAILERLITE_API_KEY is set.
 // Which emails are due, on which day, is decided by the database:
-// supabase/migrations/20261126143035_membership_emails.sql. Running the job again the same day
+// supabase/migrations/20261126143035_membership_emails.sql, and due_membership_emails() as
+// 20261130165800_renewal_reminders_setting.sql replaced it. Running the job again the same day
 // sends nothing twice: each email is claimed in membership_emails before it's sent.
 //
 // Everything that depends on time takes `now`, so tests run it with a fake clock.
@@ -21,7 +24,9 @@ import type { RenewalReminderProps } from "@/emails/_components/renewal";
 import type { EmailTemplate } from "@/emails/_lib/template";
 import MembershipLapsedEmail from "@/emails/membership-lapsed";
 import { renderEmail } from "@/emails/render";
+import RenewalLastNoticeEmail from "@/emails/renewal-last-notice";
 import RenewalLastReminderEmail from "@/emails/renewal-last-reminder";
+import RenewalNoticeEmail from "@/emails/renewal-notice";
 import RenewalReminderEmail from "@/emails/renewal-reminder";
 import type { SendEmail } from "@/lib/email/send";
 import type { MailerLiteClient } from "@/lib/mailerlite/client";
@@ -46,13 +51,6 @@ export const MEMBERSHIP_EMAIL_KINDS = [
 /** public.membership_email_kind: which email it is. */
 export type MembershipEmailKind = (typeof MEMBERSHIP_EMAIL_KINDS)[number];
 
-/** The template for each kind. All three take the member's name, level and expiry date. */
-const TEMPLATES: Record<MembershipEmailKind, EmailTemplate<RenewalReminderProps>> = {
-  renewal_reminder: RenewalReminderEmail,
-  renewal_last_reminder: RenewalLastReminderEmail,
-  membership_lapsed: MembershipLapsedEmail,
-};
-
 /** An email that is due and that no run has claimed yet (public.due_membership_emails). */
 export interface DueMembershipEmail {
   profileId: string;
@@ -62,6 +60,24 @@ export interface DueMembershipEmail {
   email: string;
   firstName: string | null;
   level: MembershipLevel;
+  /** profiles.auto_renew when the email was listed: the membership renews by itself each year. */
+  autoRenew: boolean;
+}
+
+/**
+ * The template for a due email. All of them take the member's name, level and expiry date. A
+ * member on yearly auto-renew gets a notice that the membership renews by itself, never a reminder
+ * to pay (decision 0007); the lapsed note is the same for everyone.
+ */
+function templateFor({ kind, autoRenew }: DueMembershipEmail): EmailTemplate<RenewalReminderProps> {
+  switch (kind) {
+    case "renewal_reminder":
+      return autoRenew ? RenewalNoticeEmail : RenewalReminderEmail;
+    case "renewal_last_reminder":
+      return autoRenew ? RenewalLastNoticeEmail : RenewalLastReminderEmail;
+    case "membership_lapsed":
+      return MembershipLapsedEmail;
+  }
 }
 
 /**
@@ -71,8 +87,11 @@ export interface DueMembershipEmail {
 export interface MembershipStore extends EmailClaims<DueMembershipEmail> {
   /** Sets every membership's status from its expiry date; returns how many moved to each status. */
   refreshStatuses(now: Date): Promise<Partial<Record<MembershipStatus, number>>>;
-  /** The emails due at `now` that no run has claimed. */
-  dueEmails(now: Date): Promise<DueMembershipEmail[]>;
+  /**
+   * The emails due at `now` that no run has claimed: with `renewalReminders` false (while Zeffy
+   * sends the renewal reminders), only the lapsed notes.
+   */
+  dueEmails(now: Date, renewalReminders: boolean): Promise<DueMembershipEmail[]>;
 }
 
 export interface DailyJobsOptions {
@@ -88,6 +107,13 @@ export interface DailyJobsOptions {
   deadline?: number;
   /** The current time in milliseconds, for the deadline and sent_at. Defaults to Date.now. */
   clock?: () => number;
+  /**
+   * Site settings' "Zeffy sends renewal reminders" (decision 0007), read once a run
+   * (sanity/content/renewal-reminders.ts). While it's true, Zeffy's renewal reminders replace the
+   * site's, so the run sends none. When it can't be read, the reminders wait for the next run; the
+   * lapsed notes still go.
+   */
+  zeffySendsRenewalReminders: () => Promise<boolean>;
   /** For the MailerLite group sync. Left out while it's off (no MAILERLITE_API_KEY). */
   mailerLite?: { client: MailerLiteClient; store: MailerLiteStore };
   /**
@@ -115,6 +141,11 @@ export interface DailyJobsSummary {
     claimedElsewhere: number;
     /** Not started before the deadline; the next run sends them. */
     deferred: number;
+    /**
+     * Site settings' "Zeffy sends renewal reminders" as the run read it (true: the site sent no
+     * reminders), or null when it couldn't be read (the errors say why).
+     */
+    zeffySendsRenewalReminders: boolean | null;
   };
   /** The listings taken down, and the reminders to their posters. */
   listings: ListingJobsSummary;
@@ -152,6 +183,7 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
       failed: 0,
       claimedElsewhere: 0,
       deferred: 0,
+      zeffySendsRenewalReminders: null,
     },
     listings: {
       expired: 0,
@@ -224,7 +256,19 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
 
 async function sendMembershipEmails(options: DailyJobsOptions, summary: DailyJobsSummary) {
   const { store, send, siteUrl, deadline = Number.POSITIVE_INFINITY, clock = Date.now } = options;
-  const due = await store.dueEmails(options.now);
+  // Unread, the setting holds the reminders back: a day late (they stay due for days) beats sending
+  // them beside Zeffy's.
+  try {
+    summary.emails.zeffySendsRenewalReminders = await options.zeffySendsRenewalReminders();
+  } catch (error) {
+    summary.errors.push(
+      `Reading Site settings' "Zeffy sends renewal reminders" failed, so the renewal reminders wait for the next run: ${describeError(error)}`,
+    );
+  }
+  const due = await store.dueEmails(
+    options.now,
+    summary.emails.zeffySendsRenewalReminders === false,
+  );
 
   const { sent, errors, ...counts } = await sendClaimedEmails({
     due,
@@ -235,7 +279,7 @@ async function sendMembershipEmails(options: DailyJobsOptions, summary: DailyJob
     label: (email) => `${email.kind} for profile ${email.profileId}`,
     email: async (email) => ({
       to: email.email,
-      ...(await renderEmail(TEMPLATES[email.kind], {
+      ...(await renderEmail(templateFor(email), {
         siteUrl,
         firstName: email.firstName,
         level: email.level,

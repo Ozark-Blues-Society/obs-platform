@@ -12,8 +12,9 @@ export type RenewalLastReminderEmailProps = RenewalReminderProps;
 
 /**
  * The last renewal reminder, 7 days before a membership ends (board decisions §4), for members who
- * aren't on yearly auto-renew. The daily email job (backlog E-2) sends it. There's no grace period,
- * so it says that members-only access ends with the membership.
+ * aren't on yearly auto-renew: those who are get renewal-last-notice.tsx instead. The daily email
+ * job (backlog E-2) sends it. There's no grace period, so it says that members-only access ends
+ * with the membership.
  */
 export default function RenewalLastReminderEmail(props: RenewalLastReminderEmailProps) {
   const { siteUrl, level, expiresAt } = props;

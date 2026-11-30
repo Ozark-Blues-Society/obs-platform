@@ -6,7 +6,9 @@ import ListingRejectedEmail from "../emails/listing-rejected";
 import MembershipLapsedEmail from "../emails/membership-lapsed";
 import MonthlyNewsletter from "../emails/monthly-newsletter";
 import { renderEmail } from "../emails/render";
+import RenewalLastNoticeEmail from "../emails/renewal-last-notice";
 import RenewalLastReminderEmail from "../emails/renewal-last-reminder";
+import RenewalNoticeEmail from "../emails/renewal-notice";
 import RenewalReminderEmail from "../emails/renewal-reminder";
 import WelcomeEmail from "../emails/welcome";
 
@@ -29,6 +31,16 @@ const emails = [
     name: "last renewal reminder",
     button: "Renew your membership",
     render: sample(RenewalLastReminderEmail),
+  },
+  {
+    name: "renewal notice",
+    button: "Manage payment or auto-renew on Zeffy",
+    render: sample(RenewalNoticeEmail),
+  },
+  {
+    name: "last renewal notice",
+    button: "Manage payment or auto-renew on Zeffy",
+    render: sample(RenewalLastNoticeEmail),
   },
   { name: "lapsed", button: "Renew your membership", render: sample(MembershipLapsedEmail) },
   { name: "listing approved", button: "Go to My listings", render: sample(ListingApprovedEmail) },

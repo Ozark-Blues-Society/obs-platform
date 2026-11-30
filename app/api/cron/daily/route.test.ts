@@ -40,6 +40,8 @@ vi.mock("@/lib/zeffy/run-events", () => ({ zeffyReconciliationJob: zeffy.zeffyRe
 vi.mock("@/lib/mailerlite/store", () => ({
   createMailerLiteStore: vi.fn(() => mailerLite.store),
 }));
+const settings = vi.hoisted(() => ({ zeffySendsRenewalReminders: vi.fn() }));
+vi.mock("@/sanity/content/renewal-reminders", () => settings);
 
 const { POST } = await import("./route");
 const { createMembershipStore } = await import("@/lib/jobs/membership-store");
@@ -56,6 +58,7 @@ const SUMMARY: DailyJobsSummary = {
     failed: 0,
     claimedElsewhere: 0,
     deferred: 0,
+    zeffySendsRenewalReminders: false,
   },
   listings: { expired: 2, reminders: { sent: 1, failed: 0, claimedElsewhere: 0, deferred: 0 } },
   mailerLite: "off",
@@ -103,7 +106,10 @@ describe("POST /api/cron/daily", () => {
       listings: store.listings,
       send: email.send,
       siteUrl: "https://ozarkblues.example",
+      // Site settings' "Zeffy sends renewal reminders", which the run reads from Sanity itself.
+      zeffySendsRenewalReminders: settings.zeffySendsRenewalReminders,
     });
+    expect(settings.zeffySendsRenewalReminders).not.toHaveBeenCalled();
     const now = (options.now as Date).getTime();
     expect(now).toBeGreaterThanOrEqual(before);
     expect(now).toBeLessThanOrEqual(Date.now());

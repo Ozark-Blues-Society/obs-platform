@@ -1,18 +1,21 @@
 -- The daily job's membership statuses and emails (backlog E-2): refresh_membership_statuses(),
 -- due_membership_emails() and the membership_emails claims, in
--- supabase/migrations/20261126143035_membership_emails.sql, and the refresh as
--- 20261126163935_membership_status_from_row.sql replaced it, with private.membership_status_at().
--- membership_status_race_test.sql runs the refresh against a renewal in another session.
+-- supabase/migrations/20261126143035_membership_emails.sql; the refresh as
+-- 20261126163935_membership_status_from_row.sql replaced it, with private.membership_status_at();
+-- and due_membership_emails() as 20261130165800_renewal_reminders_setting.sql replaced it (members
+-- on auto-renew get the reminders too, and the setting "Zeffy sends renewal reminders" turns them
+-- off). membership_status_race_test.sql runs the refresh against a renewal in another session.
 --
 -- The functions take the time to work from as a parameter: these tests pass a fake clock in June
 -- 2031, far from the fixture members' dates, so only the test members below are due. 2031-06-15
 -- 13:00 UTC is 8 AM on June 15 in the Ozarks (Central Daylight Time, UTC-5). The job runs as the
--- service role, so the tests do too.
+-- service role, so the tests do too. due_membership_emails' second argument is true while the site
+-- sends the renewal reminders, false while Zeffy sends them.
 --
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-8930-; the last two digits name them below.
 begin;
-select plan(35);
+select plan(41);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values
@@ -68,7 +71,7 @@ from (
     ('11', 'band', '2031-05-25 17:00+00', false, null),
     -- Ended June 2: 13 days ago.
     ('12', 'band', '2031-06-02 17:00+00', false, null),
-    -- Ended 14 days ago, still on auto-renew (Stripe's renewal failed).
+    -- Ended 14 days ago, still on auto-renew (its renewal payment failed).
     ('13', 'individual', '2031-06-01 17:00+00', true, null),
     -- Ended at the very moment the job runs.
     ('14', 'band', '2031-06-15 13:00+00', false, null),
@@ -101,14 +104,20 @@ select table_privs_are(
 );
 
 select function_privs_are(
-  'public', 'due_membership_emails', array['timestamp with time zone'], 'anon', array[]::text[],
+  'public', 'due_membership_emails', array['timestamp with time zone', 'boolean'], 'anon',
+  array[]::text[],
   'visitors can''t call due_membership_emails'
 );
 
 select function_privs_are(
-  'public', 'due_membership_emails', array['timestamp with time zone'], 'authenticated',
-  array[]::text[],
+  'public', 'due_membership_emails', array['timestamp with time zone', 'boolean'],
+  'authenticated', array[]::text[],
   'members can''t call due_membership_emails'
+);
+
+select hasnt_function(
+  'public', 'due_membership_emails', array['timestamp with time zone'],
+  'the old due_membership_emails, which left out members on auto-renew, is gone'
 );
 
 select function_privs_are(
@@ -124,8 +133,8 @@ select function_privs_are(
 );
 
 select function_privs_are(
-  'public', 'due_membership_emails', array['timestamp with time zone'], 'service_role',
-  array['EXECUTE'],
+  'public', 'due_membership_emails', array['timestamp with time zone', 'boolean'],
+  'service_role', array['EXECUTE'],
   'the service role can call due_membership_emails'
 );
 
@@ -208,40 +217,83 @@ select is_empty(
 select bag_eq(
   $$
     select right(profile_id::text, 2), kind::text
-    from public.due_membership_emails('2031-06-15 13:00:00+00')
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
     where profile_id::text like '00000000-0000-4000-8930-%'
   $$,
   $$
     values
       ('01', 'renewal_reminder'), ('02', 'renewal_reminder'), ('04', 'renewal_reminder'),
+      ('07', 'renewal_reminder'),
       ('05', 'renewal_last_reminder'), ('06', 'renewal_last_reminder'),
+      ('08', 'renewal_last_reminder'),
       ('09', 'membership_lapsed'), ('10', 'membership_lapsed'), ('13', 'membership_lapsed')
   $$,
   'due on June 15: the first reminder from 30 to 8 days before, the last reminder from 7 days '
-    || 'before until the membership ends (neither on auto-renew), and the lapsed note from 14 to '
-    || '20 days after; nothing for 31 days before, 13 or 21 days after, or without a level'
+    || 'before until the membership ends (on auto-renew or not), and the lapsed note from 14 to 20 '
+    || 'days after; nothing for 31 days before, 13 or 21 days after, or without a level'
 );
 
 select results_eq(
   $$
-    select email, first_name, level::text, expires_at
-    from public.due_membership_emails('2031-06-15 13:00:00+00')
+    select email, first_name, level::text, expires_at, auto_renew
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
     where profile_id = '00000000-0000-4000-8930-000000000001'
   $$,
-  $$ values ('test.reminder-30@example.com', 'Jordan', 'band', '2031-07-15 23:00+00'::timestamptz) $$,
-  'each due email comes with what its template needs: the address, first name, level and expiry'
+  $$
+    values (
+      'test.reminder-30@example.com', 'Jordan', 'band', '2031-07-15 23:00+00'::timestamptz, false
+    )
+  $$,
+  'each due email comes with what its template needs: the address, first name, level, expiry and '
+    || 'whether the membership renews by itself'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text, auto_renew
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8930-%' and auto_renew
+  $$,
+  $$
+    values
+      ('07', 'renewal_reminder', true), ('08', 'renewal_last_reminder', true),
+      ('13', 'membership_lapsed', true)
+  $$,
+  'a member on auto-renew is marked as such, so the job sends them a notice that the membership '
+    || 'renews by itself instead of a reminder to pay'
 );
 
 select bag_eq(
   $$
     select right(profile_id::text, 2), kind::text
-    from public.due_membership_emails('2031-06-16 04:59:59+00')
+    from public.due_membership_emails('2031-06-15 13:00:00+00', false)
+    where profile_id::text like '00000000-0000-4000-8930-%'
+  $$,
+  $$ values ('09', 'membership_lapsed'), ('10', 'membership_lapsed'), ('13', 'membership_lapsed') $$,
+  'while Zeffy sends the renewal reminders, no reminder is due, for anyone; the lapsed notes are'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text
+    from public.due_membership_emails('2031-06-15 13:00:00+00', null)
+    where profile_id::text like '00000000-0000-4000-8930-%'
+  $$,
+  $$ values ('09', 'membership_lapsed'), ('10', 'membership_lapsed'), ('13', 'membership_lapsed') $$,
+  'a setting nobody passed (null) counts as Zeffy sending the reminders: no reminder is due'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text
+    from public.due_membership_emails('2031-06-16 04:59:59+00', true)
     where profile_id::text like '00000000-0000-4000-8930-%'
   $$,
   $$
     values
       ('01', 'renewal_reminder'), ('02', 'renewal_reminder'), ('04', 'renewal_reminder'),
-      ('05', 'renewal_last_reminder'),
+      ('07', 'renewal_reminder'),
+      ('05', 'renewal_last_reminder'), ('08', 'renewal_last_reminder'),
       ('09', 'membership_lapsed'), ('10', 'membership_lapsed'), ('13', 'membership_lapsed')
   $$,
   'at 11:59 PM it is still June 15 in the Ozarks (June 16 in UTC): the same emails are due, less '
@@ -251,13 +303,15 @@ select bag_eq(
 select bag_eq(
   $$
     select right(profile_id::text, 2), kind::text
-    from public.due_membership_emails('2031-06-16 05:00:00+00')
+    from public.due_membership_emails('2031-06-16 05:00:00+00', true)
     where profile_id::text like '00000000-0000-4000-8930-%'
   $$,
   $$
     values
       ('01', 'renewal_reminder'), ('02', 'renewal_reminder'), ('03', 'renewal_reminder'),
+      ('07', 'renewal_reminder'),
       ('04', 'renewal_last_reminder'), ('05', 'renewal_last_reminder'),
+      ('08', 'renewal_last_reminder'),
       ('09', 'membership_lapsed'), ('12', 'membership_lapsed'), ('13', 'membership_lapsed')
   $$,
   'at midnight in the Ozarks every count moves on a day: 31 days becomes 30, 8 becomes 7, 13 days '
@@ -299,16 +353,48 @@ select throws_ok(
 select bag_eq(
   $$
     select right(profile_id::text, 2), kind::text
-    from public.due_membership_emails('2031-06-15 14:00:00+00')
+    from public.due_membership_emails('2031-06-15 14:00:00+00', true)
     where profile_id::text like '00000000-0000-4000-8930-%'
   $$,
   $$
     values
-      ('02', 'renewal_reminder'), ('04', 'renewal_reminder'),
+      ('02', 'renewal_reminder'), ('04', 'renewal_reminder'), ('07', 'renewal_reminder'),
       ('05', 'renewal_last_reminder'), ('06', 'renewal_last_reminder'),
+      ('08', 'renewal_last_reminder'),
       ('09', 'membership_lapsed'), ('10', 'membership_lapsed'), ('13', 'membership_lapsed')
   $$,
   'a claimed email is no longer due when the job runs again the same day'
+);
+
+-- The job claims the notice it sends a member on auto-renew under the reminder's kind. When the
+-- member then turns auto-renew off, the reminder to pay isn't due as well.
+insert into public.membership_emails (profile_id, kind, expires_at, sent_at, provider_id)
+values (
+  '00000000-0000-4000-8930-000000000007', 'renewal_reminder', '2031-07-15 23:00+00',
+  '2031-06-15 13:00:01+00', 'test-notice-id'
+);
+
+select is_empty(
+  $$
+    select from public.due_membership_emails('2031-06-15 14:00:00+00', true)
+    where profile_id = '00000000-0000-4000-8930-000000000007'
+  $$,
+  'a claimed notice is no longer due either'
+);
+
+reset role;
+update public.profiles
+set auto_renew = false
+where id = '00000000-0000-4000-8930-000000000007';
+set local role service_role;
+
+select is_empty(
+  $$
+    select from public.due_membership_emails('2031-06-15 14:00:00+00', true)
+    where profile_id = '00000000-0000-4000-8930-000000000007'
+  $$,
+  'a member gets one 30-day email: after the notice, turning auto-renew off doesn''t bring the '
+    || 'reminder to pay as well'
 );
 
 insert into public.membership_emails (profile_id, kind, expires_at, sent_at, provider_id)
@@ -320,7 +406,7 @@ values (
 select results_eq(
   $$
     select kind::text
-    from public.due_membership_emails('2031-06-16 05:00:00+00')
+    from public.due_membership_emails('2031-06-16 05:00:00+00', true)
     where profile_id = '00000000-0000-4000-8930-000000000004'
   $$,
   $$ values ('renewal_last_reminder') $$,
@@ -336,7 +422,7 @@ set local role service_role;
 select results_eq(
   $$
     select kind::text
-    from public.due_membership_emails('2031-06-15 13:00:00+00')
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
     where profile_id = '00000000-0000-4000-8930-000000000001'
   $$,
   $$ values ('renewal_reminder') $$,
@@ -367,7 +453,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ select * from public.due_membership_emails('2031-06-15 13:00:00+00') $$,
+  $$ select * from public.due_membership_emails('2031-06-15 13:00:00+00', true) $$,
   '42501', null,
   'a member can''t list the emails due, with other members'' addresses'
 );
@@ -389,7 +475,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ select * from public.due_membership_emails('2031-06-15 13:00:00+00') $$,
+  $$ select * from public.due_membership_emails('2031-06-15 13:00:00+00', true) $$,
   '42501', null,
   'a visitor can''t list the emails due'
 );
