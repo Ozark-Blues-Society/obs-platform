@@ -120,6 +120,15 @@ function numbers<K extends string>(
   return result;
 }
 
+/**
+ * Rich text (sanity/schemas/objects/rich-text.ts) for components/blocks/rich-text.tsx: the list's
+ * blocks, photos and videos, without anything in it that isn't an object. RichText draws nothing
+ * for an object of a type it doesn't know.
+ */
+export function richTextBody(value: unknown): PortableTextBlock[] {
+  return list(value).filter((item): item is PortableTextBlock => !!fields(item));
+}
+
 /** A photo with its alt text, or undefined if it has no image yet (a draft's empty field). */
 export function blockPhoto(value: unknown): BlockPhoto | undefined {
   const image = fields(value);
@@ -175,7 +184,7 @@ function parseBlock(block: Fields): BlockValue | undefined {
       };
     }
     case "textBlock": {
-      const body = list(block.body).filter((item): item is PortableTextBlock => !!fields(item));
+      const body = richTextBody(block.body);
       return body.length > 0 ? { kind: "text", body } : undefined;
     }
     case "imageBlock": {

@@ -119,7 +119,7 @@ export const event = defineType({
       name: "image",
       title: "Photo",
       description:
-        "Shown on the calendar, the event page and the home page. Drag the circle onto the important part so it crops well everywhere.",
+        "Shown at the top of the event page, to everyone, even on a members-only event. Drag the circle onto the important part so it crops well everywhere.",
     }),
     defineField({
       name: "body",

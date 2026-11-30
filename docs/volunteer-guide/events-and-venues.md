@@ -23,7 +23,13 @@ Open **Events** and select **+** (Create).
 - **Members' price**: optional, for example `$10`. Signed-in members see it highlighted.
 - **Who can see this event?**: see [Who can see it](content-studio.md#who-can-see-it). Visitors
   who can't see a members-only event still see its title and date, but not the place or details.
-- **Photo** and **Description**: optional, but they make the event page much better.
+- **Photo**: optional, but it makes the event page much better. It's shown at the top of the
+  event page (the calendar shows dates, not photos). Drag the circle onto the important part of
+  the photo so it crops well on phones and computers. Everyone sees it, even on a members-only
+  event, so pick one that's fine for the public.
+- **Description**: optional. Write it in the Studio, or paste it from Word or Google Docs and the
+  formatting comes along. Add photos and videos between paragraphs, as on a page; each photo
+  needs alt text.
 - **Zeffy ticket sale**: optional, for an event with tickets sold on Zeffy. See
   [Selling tickets on Zeffy](#selling-tickets-on-zeffy).
 
@@ -94,17 +100,18 @@ the venue or the description, even for members.
 
 ## The event page
 
-Every event has its own page at `/events/<web address>`. It shows the date and time, the venue
-with its address and map link, the prices and the description. A member who is signed in sees
-their price highlighted. A repeating event's page says how it repeats and lists its next dates.
+Every event has its own page at `/events/<web address>`. It opens with the event's photo, then
+shows the date and time, the venue with its address and map link, the prices and the description.
+A member who is signed in sees their price highlighted. A repeating event's page says how it
+repeats and lists its next dates.
 
 **Add to calendar** gives a calendar file that Google Calendar, Apple Calendar and Outlook open. A
 repeating event goes in with all its dates, up to the last date. Events have a start time but no
 end time, so calendars show each one as two hours long.
 
-Visitors who can't see a members-only event still see its title, date, time and prices, with
-"Location visible to members" and a sign-in prompt in place of the venue and the description.
-They can't add it to a calendar.
+Visitors who can't see a members-only event still see its title, photo, date, time and prices,
+with "Location visible to members" and a sign-in prompt in place of the venue and the
+description. They can't add it to a calendar.
 
 ## Venues
 

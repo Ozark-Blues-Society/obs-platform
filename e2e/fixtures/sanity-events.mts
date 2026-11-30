@@ -4,9 +4,9 @@
  * 01:00 UTC some days from today (7 or 8 PM the evening before in Central Time): the same all day,
  * in the stand-in and in the tests, which read their expectations from these starts. The
  * members-only event's venue, description and ticket sale hold MEMBERS_ONLY_MARKER, so a test can
- * check that no response reaches a viewer who may not see it.
+ * check that no response reaches a viewer who may not see it. Its photo is public, like its title.
  */
-import { MEMBERS_ONLY_MARKER } from "./sanity-content.mts";
+import { MEMBERS_ONLY_MARKER, photo } from "./sanity-content.mts";
 import { FAILING_CAMPAIGN_ID, ZEFFY_CAMPAIGNS } from "./zeffy-campaigns.mts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -48,6 +48,20 @@ export const EVENTS = {
   },
   /** Over: three weeks ago. */
   past: { slug: "e2e-past-show", title: "E2E past show", start: startIn(-20) },
+} as const;
+
+/**
+ * The events' photos (their alt text), from Sanity's image CDN. The jam and the past show have
+ * none. The concert's description holds a photo with a caption and a video as well.
+ */
+export const EVENT_PHOTOS = {
+  concert: "E2E band on the concert stage",
+  social: "E2E members at the social",
+  concertDescription: {
+    photo: "E2E photo in the concert description",
+    caption: "E2E concert photo caption",
+    video: "E2E concert video",
+  },
 } as const;
 
 /**
@@ -126,7 +140,21 @@ export const EVENT_DOCUMENTS = [
     priceText: "$15",
     memberPrice: "$10",
     venue: venueRef(VENUES.open.id),
-    body: body(`The ${EVENTS.concert.title} in full.`),
+    image: photo("e2eConcertPhoto1", EVENT_PHOTOS.concert),
+    body: [
+      ...body(`The ${EVENTS.concert.title} in full.`),
+      {
+        ...photo("e2eConcertInline1", EVENT_PHOTOS.concertDescription.photo),
+        _key: "img",
+        caption: EVENT_PHOTOS.concertDescription.caption,
+      },
+      {
+        _type: "videoBlock",
+        _key: "video",
+        url: "https://youtu.be/dQw4w9WgXcQ",
+        title: EVENT_PHOTOS.concertDescription.video,
+      },
+    ],
     zeffyCampaign: ticketSale(TICKET_SALES.concert),
   }),
   event(EVENTS.social, {
@@ -134,6 +162,7 @@ export const EVENT_DOCUMENTS = [
     priceText: "Free",
     visibility: { _type: "visibility", audience: "members" },
     venue: venueRef(VENUES.secret.id),
+    image: photo("e2eSocialPhoto1", EVENT_PHOTOS.social),
     body: body(`The ${EVENTS.social.title} in full. ${MEMBERS_ONLY_MARKER}`),
     zeffyCampaign: ticketSale(TICKET_SALES.social),
   }),

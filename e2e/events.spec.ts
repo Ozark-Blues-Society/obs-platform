@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { repeatText } from "../lib/events/describe";
 import { readSchedule, upcomingOccurrences } from "../lib/events/occurrences";
 import {
@@ -7,13 +7,23 @@ import {
   formatSocietyLongDate,
   formatSocietyShortDate,
 } from "../lib/society-time";
-import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
+import { EVENT_PHOTOS, EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { MEMBERS_ONLY_MARKER } from "./fixtures/sanity-content.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 
 // The events calendar (backlog P-2): event pages and "Add to calendar", on events from the e2e
 // stand-in for Sanity (e2e/fixtures/sanity-events.mts), with the synthetic fixture members
 // (scripts/fixtures/members.mts). Every test runs on a desktop and on a 390px phone.
+
+// Nothing leaves the machine: the photos' Sanity CDN addresses and the video player fail at once,
+// as if offline. Loopback stays open for the site and the stand-ins.
+test.beforeEach(async ({ context }) => {
+  await context.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    (route) => route.abort(),
+  );
+});
+
 const MEMBERS = {
   // an active Individual member: sees every members-only event;
   individual: "shannon.oneal@example.com",
@@ -50,6 +60,26 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 const details = (page: Page) => page.getByRole("region", { name: "Event details" });
+
+/** A photo in `scope`, by its alt text: from Sanity's image CDN, sized for the screen. */
+async function expectPhoto(scope: Locator, alt: string, asset: string) {
+  const photo = scope.getByRole("img", { name: alt });
+  await expect(photo).toHaveAttribute(
+    "src",
+    new RegExp(`^https://cdn\\.sanity\\.io/images/e2estandin/[\\w-]+/${asset}-1600x900\\.jpg\\?`),
+  );
+  return photo;
+}
+
+/** Whether the screen is wide enough for the page's two columns (Tailwind's lg, 64rem). */
+const twoColumns = (page: Page) => page.viewportSize()!.width >= 1024;
+
+/** Where a part of the page is drawn. */
+async function box(locator: Locator) {
+  const found = await locator.boundingBox();
+  expect(found, "a part of the page that's drawn").not.toBeNull();
+  return found!;
+}
 
 /** A calendar file's text with its folded lines joined again (RFC 5545), so no value is split. */
 async function calendarText(request: APIRequestContext, slug: string): Promise<string> {
@@ -95,7 +125,64 @@ test.describe("a visitor", () => {
     expect(text).toMatch(/\r\nURL:http:\/\/localhost:\d+\/events\/e2e-open-concert\r\n/);
   });
 
-  test("gets the title, date and a lock for a members-only event, and nothing members-only is sent", async ({
+  test("sees the event's photo first, then the description with its own photo and video", async ({
+    page,
+  }) => {
+    const { slug, title } = EVENTS.concert;
+    await page.goto(eventUrl(slug));
+    const main = page.getByRole("main");
+    const photo = await expectPhoto(main, EVENT_PHOTOS.concert, "e2eConcertPhoto1");
+    const article = main.getByRole("article");
+    await expect(article.getByText(`The ${title} in full.`)).toBeVisible();
+
+    // The page opens with the photo: over the description, and over the details on a phone. On a
+    // computer it's beside the details, and the description follows it, however tall they are.
+    const [picture, facts, text] = [await box(photo), await box(details(page)), await box(article)];
+    const below = text.y - (picture.y + picture.height);
+    expect(below, "space between the photo and the description").toBeGreaterThanOrEqual(0);
+    if (twoColumns(page)) {
+      expect(picture.x + picture.width).toBeLessThanOrEqual(facts.x);
+      expect(Math.abs(picture.y - facts.y)).toBeLessThanOrEqual(1);
+      expect(below).toBeLessThanOrEqual(33); // the grid's 2rem gap
+      // Details taller than the photo and the description together (many dates and prices)
+      // don't push the description down.
+      await details(page).evaluate(
+        (card, height) => {
+          (card as HTMLElement).style.minHeight = `${height}px`;
+        },
+        picture.height + text.height + 400,
+      );
+      expect(Math.abs((await box(article)).y - text.y)).toBeLessThanOrEqual(1);
+    } else {
+      expect(picture.y + picture.height).toBeLessThanOrEqual(facts.y);
+    }
+
+    // The description is rich text: its photo with the caption, and a video player.
+    const { photo: inline, caption, video } = EVENT_PHOTOS.concertDescription;
+    await expectPhoto(article, inline, "e2eConcertInline1");
+    await expect(article.getByText(caption)).toBeVisible();
+    await expect(article.locator(`iframe[title="${video}"]`)).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    );
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("sees an event without a photo open with its description, beside the details", async ({
+    page,
+  }) => {
+    const { slug, title } = EVENTS.past;
+    await page.goto(eventUrl(slug));
+    const main = page.getByRole("main");
+    await expect(main.getByRole("article").getByText(`The ${title} in full.`)).toBeVisible();
+    await expect(main.locator("img")).toHaveCount(0);
+    if (twoColumns(page)) {
+      const [facts, text] = [await box(details(page)), await box(main.getByRole("article"))];
+      expect(Math.abs(text.y - facts.y)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("gets the title, date, photo and a lock for a members-only event, and nothing members-only is sent", async ({
     page,
     request,
   }) => {
@@ -104,6 +191,8 @@ test.describe("a visitor", () => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("main").getByText("Members only", { exact: true })).toBeVisible();
+    // The photo is public, like the title.
+    await expectPhoto(page.getByRole("main"), EVENT_PHOTOS.social, "e2eSocialPhoto1");
     await expect(details(page)).toContainText("Location visible to members");
     await expect(details(page).getByRole("link", { name: "Add to calendar" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "This event is for members" })).toBeVisible();
@@ -154,6 +243,7 @@ test.describe("a member", () => {
     await signIn(page, MEMBERS.individual);
     const { slug, title } = EVENTS.social;
     await page.goto(eventUrl(slug));
+    await expectPhoto(page.getByRole("main"), EVENT_PHOTOS.social, "e2eSocialPhoto1");
     await expect(page.getByText(`The ${title} in full. ${MEMBERS_ONLY_MARKER}`)).toBeVisible();
     await expect(details(page)).toContainText(VENUES.secret.name);
     await expect(page.getByRole("heading", { name: "This event is for members" })).toHaveCount(0);
