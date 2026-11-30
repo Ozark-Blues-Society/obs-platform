@@ -351,6 +351,20 @@ the board created no family memberships (board decisions §2).
   administrators insert and delete `user_roles` rows, and nobody can update one.
   `supabase/tests/user_roles_test.sql` tests them. The local seed gives each role to a fixture
   member (see [Fixtures and seed data](#fixtures-and-seed-data)).
+- **The members screen** (backlog A-1): `/admin/members` (`app/admin/members/`, reads in
+  `lib/admin/members.ts`, rules in `lib/admin/members-state.ts`; steps for volunteers in
+  [`docs/volunteer-guide/members.md`](docs/volunteer-guide/members.md)), for administrators and
+  membership managers. It reads every profile as the staff member, so row level security applies:
+  anyone else would get only their own row, and the page and its CSV export check the role first
+  anyway. It shows the totals by level and status, and lists everyone with a search (name, email or
+  phone, ignoring case and accents) and filters by status and level, all in the page's address
+  (`?q=…&status=…&level=…`), which a plain GET form sends. The status is worked out from
+  `expires_at` when the page opens, by the rule of `private.membership_status_at()`, so it doesn't
+  wait for the daily job. **Export CSV** (`/admin/members/export`, same address query) downloads
+  the members listed; cells a spreadsheet would run as a formula (a name starting with `=`, `+`,
+  `-` or `@`) get a leading apostrophe, and the server logs who exported how many, by profile id.
+  Tests: `lib/admin/members-state.test.ts`, `app/admin/members/*.test.tsx`,
+  `app/admin/members/export/route.test.ts` and `e2e/admin-members.spec.ts`.
 - **There's always an administrator.** A trigger refuses to remove the last one, whoever tries: an
   administrator, server code with the service role, or deleting their account (deleting that user
   in Supabase Auth fails). Its error code, `OB001`, is what the Roles screen explains. Removals take
