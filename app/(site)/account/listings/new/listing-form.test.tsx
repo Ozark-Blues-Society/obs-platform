@@ -66,9 +66,12 @@ describe("ListingForm", () => {
     });
     expect(props.prepare).not.toHaveBeenCalled();
     expect(props.upload).not.toHaveBeenCalled();
-    const status = await screen.findByRole("status");
-    expect(status).toHaveTextContent(
-      "Thanks! “Tweed-style amp” is waiting for a moderator. We’ll email you once it’s been reviewed, and My listings shows where it stands.",
+    // The status region is always in the page, empty until the listing is sent: wait for its text.
+    const status = screen.getByRole("status");
+    await waitFor(() =>
+      expect(status).toHaveTextContent(
+        "Thanks! “Tweed-style amp” is waiting for a moderator. We’ll email you once it’s been reviewed, and My listings shows where it stands.",
+      ),
     );
     expect(within(status).getByRole("link", { name: "My listings" })).toHaveAttribute(
       "href",
