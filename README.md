@@ -343,7 +343,10 @@ then the member signs in with their current address. Locally both emails land in
   from the old address, read from that record, to the new one: `moveZeffyContact()` in
   `lib/zeffy/contacts.ts` finds it with `GET /contacts?email=` and changes it with
   `PATCH /contacts/{id}`, because an upsert by address would make a second contact. Each does
-  nothing while its service is off, and neither can fail the member's answer.
+  nothing while its service is off, and neither can fail the member's answer. A Zeffy payment
+  that still comes under the old address (Zeffy's renewals may keep the address typed at the first
+  checkout) makes no second account: it waits on the payment review list for the member (see
+  [Zeffy](#zeffy-payments), the webhook).
 - **A member who can no longer get email at their old address** can't use the first link. A
   technical volunteer can change the address with the service role, through Supabase Auth's admin
   API (`auth.admin.updateUserById(id, { email, email_confirm: true })`, from a script on their own
@@ -1648,7 +1651,17 @@ payments become memberships (M-5).
   member with the buyer's email, or to a new account made for that address (one Supabase Auth
   refuses goes to the review list instead, see below), which gets the welcome email with a one-time
   sign-in link (`emails/welcome.tsx`, idempotency key `welcome/<payment id>`);
-  then the member's MailerLite groups are synced. Zeffy sends `payment.created` and
+  then the member's MailerLite groups are synced. No account is made for an address that a member
+  signed in with before and changed since (`members_with_former_email`, from the record of address
+  changes: `supabase/migrations/20261130184500_members_with_former_email.sql`, op-0vy.58). Zeffy's
+  renewals may keep the address typed at the first checkout, but by then the address may be
+  someone else's, so the payment goes to the review list as unmatched, recorded for that member
+  (for nobody when more than one member signed in with it), and a payment applied before and read
+  again after the change stays as it is. On the review list (below) its card names that member,
+  and its Process again button reads **Apply to this member**: the flag's member goes to the rules
+  as `formerAddressOf`, and they apply the payment to that member as long as nobody signs in with
+  the address and it was theirs before (a first membership's welcome email goes to the address
+  they sign in with now). Zeffy sends `payment.created` and
   `payment.completed` together, so two runs can apply one payment at once; only the run that takes
   the welcome email sends it, since each email's new link ends the one before (while `welcome_due`
   is true, `payments.welcome_sent_at` is when a run took it, and after 2 minutes another run may

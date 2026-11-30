@@ -55,12 +55,16 @@ const httpsOrNull = (url: string | null | undefined): string | null => {
   }
 };
 
-/** What happened to a flagged payment, and whether processing it again could apply it. */
+/**
+ * What happened to a flagged payment, whether processing it again could apply it, and whether that
+ * applies it to the member the flag names (`hasMember`).
+ */
 function describe(
   reason: ReviewReason,
   payment: MembershipPayment | null,
   applied: boolean,
-): { detail: string; canProcessAgain: boolean } {
+  hasMember: boolean,
+): { detail: string; canProcessAgain: boolean; appliesToMember: boolean } {
   const membership = applied
     ? "The membership it paid for still stands: the website never ends one by itself."
     : "It never changed a membership.";
@@ -70,36 +74,57 @@ function describe(
       return {
         detail: `Its rate${title ? ` (“${title}”)` : ""} isn't in the level mapping, so no membership changed.`,
         canProcessAgain: payment !== null,
+        appliesToMember: false,
       };
     }
     case "unmatched": {
       const decision = payment ? decidePayment(payment) : null;
-      // It would apply now, so the buyer's email matched no single member: two accounts share it,
-      // or Supabase Auth refused to make an account for it (AddressRefusedError in payments.ts).
-      // Processing it again helps only once the accounts are sorted out.
+      // It would apply now, so the buyer's email matched no single member.
       if (decision?.action === "apply") {
+        // Such a flag names a member only when the buyer paid with an address that member signed
+        // in with before (recordMembershipPayment in payments.ts flags it so, and makes no
+        // account). Processing it again, once a person has checked, applies it to them.
+        if (hasMember) {
+          return {
+            detail:
+              "The buyer paid with an email address the member below used to sign in with, before they changed it, so the website made no account for it. No membership changed. If the payment is theirs (a renewal that Zeffy still sends under their old address, say), apply it to their membership.",
+            canProcessAgain: true,
+            appliesToMember: true,
+          };
+        }
+        // Otherwise two accounts share the address, more than one member signed in with it before,
+        // or Supabase Auth refused to make an account for it (AddressRefusedError in payments.ts).
+        // Processing it again helps only once the accounts are sorted out.
         return {
           detail:
-            "The buyer's email address doesn't match exactly one member account: more than one account has it, or it's an address the website can't make an account with (one with an accent, quotes or a dot at the end). No membership changed.",
+            "The buyer's email address doesn't match exactly one member account: more than one account has it (or used to sign in with it), or it's an address the website can't make an account with (one with an accent, quotes or a dot at the end). No membership changed.",
           canProcessAgain: true,
+          appliesToMember: false,
         };
       }
       return {
         detail: `${decision?.action === "flag" ? decision.detail : "It can't be matched to one member."} No membership changed.`,
         canProcessAgain: false,
+        appliesToMember: false,
       };
     }
     case "refunded":
-      return { detail: `Refunded in full in Zeffy. ${membership}`, canProcessAgain: false };
+      return {
+        detail: `Refunded in full in Zeffy. ${membership}`,
+        canProcessAgain: false,
+        appliesToMember: false,
+      };
     case "dispute_lost":
       return {
         detail: `The buyer disputed the payment with their bank, and the dispute was lost. ${membership}`,
         canProcessAgain: false,
+        appliesToMember: false,
       };
     case "deleted":
       return {
         detail: `Deleted in Zeffy (only payments recorded by hand or imported can be). ${membership}`,
         canProcessAgain: false,
+        appliesToMember: false,
       };
   }
 }
@@ -140,7 +165,7 @@ export function flaggedPayment(row: FlaggedPaymentRow): FlaggedPayment | null {
       email: row.member.email,
     },
     receiptUrl: httpsOrNull(payment?.receipt_url),
-    ...describe(row.review_reason, payment, row.period_end !== null),
+    ...describe(row.review_reason, payment, row.period_end !== null, row.member !== null),
   };
 }
 

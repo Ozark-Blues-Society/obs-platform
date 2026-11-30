@@ -105,17 +105,19 @@ async function closeFlag(
 }
 
 /**
- * The payment's Zeffy details, if the list's flag is still open and has one of `reasons`; otherwise
- * what to tell the staff member.
+ * The payment's Zeffy details and the flag's reason and member, if the list's flag is still open and
+ * has one of `reasons`; otherwise what to tell the staff member.
  */
 async function openFlag(
   supabase: SupabaseClient,
   target: ReviewTarget,
   reasons: readonly ReviewReason[],
-): Promise<{ payment: MembershipPayment } | { refused: Done }> {
+): Promise<
+  { payment: MembershipPayment; reason: ReviewReason; profileId: string | null } | { refused: Done }
+> {
   const { data, error } = await supabase
     .from("payments")
-    .select("review_reason, flagged_at, reviewed_at, zeffy_details")
+    .select("review_reason, flagged_at, reviewed_at, zeffy_details, profile_id")
     .eq("id", target.paymentId)
     .maybeSingle();
   if (error) {
@@ -126,6 +128,7 @@ async function openFlag(
     flagged_at: string | null;
     reviewed_at: string | null;
     zeffy_details: unknown;
+    profile_id: string | null;
   } | null;
   const refuse = (message: string) => ({ refused: failed(message) });
   if (!row || row.review_reason === null) return refuse(REVIEW_MESSAGES.gone);
@@ -138,11 +141,19 @@ async function openFlag(
     console.error(`Payment ${target.paymentId}'s Zeffy details can't be read: ${parsed.problem}`);
     return refuse(REVIEW_MESSAGES.unavailable);
   }
-  return { payment: parsed.payment };
+  return { payment: parsed.payment, reason: row.review_reason, profileId: row.profile_id ?? null };
 }
 
-/** Puts the payment through the webhook's rules again, as the staff member `reviewerId`. */
-async function processAgain(payment: MembershipPayment, reviewerId: string): Promise<Done> {
+/**
+ * Puts the payment through the webhook's rules again, as the staff member `reviewerId`. For a
+ * payment flagged unmatched because the buyer paid with a member's former sign-in address, that
+ * member is `formerAddressOf`: the staff member has checked it's theirs (RecordOptions).
+ */
+async function processAgain(
+  payment: MembershipPayment,
+  reviewerId: string,
+  formerAddressOf: string | null = null,
+): Promise<Done> {
   const deps = zeffyEventDeps(Date.now() + PROCESS_BUDGET_MS);
   const changed = new Set<string>();
   const created: NewMember[] = [];
@@ -163,6 +174,7 @@ async function processAgain(payment: MembershipPayment, reviewerId: string): Pro
       },
       {
         reviewedBy: reviewerId,
+        formerAddressOf,
         onChange: (profileId) => changed.add(profileId),
         onCreated: (member) => created.push(member),
       },
@@ -267,7 +279,12 @@ export async function reviewPayment(
         return await mapAndProcess(supabase, user.id, target, formData.get("level"));
       }
       const flag = await openFlag(supabase, target, ["unmapped_rate", "unmatched"]);
-      return "refused" in flag ? flag.refused : await processAgain(flag.payment, user.id);
+      if ("refused" in flag) return flag.refused;
+      // The member an unmatched flag names is one whose former address the buyer paid with: the
+      // card applies the payment to them (payments.ts makes sure the address is still theirs from
+      // before). An unmapped rate's member just had the address then: the rules decide again.
+      const formerAddressOf = flag.reason === "unmatched" ? flag.profileId : null;
+      return await processAgain(flag.payment, user.id, formerAddressOf);
     } finally {
       // The list is out of date whatever happened, so show it afresh.
       refresh();
