@@ -469,7 +469,7 @@ describe("Studio validation", () => {
     const elsewhere = withSale({ url: ticketingCampaign.url });
     expect(await errors(elsewhere)).toEqual([]);
     expect(await warnings(elsewhere)).toEqual([
-      "zeffyCampaign.url: This isn't a Zeffy address. Check that you copied the ticket sale's own page on Zeffy: its address starts with https://www.zeffy.com/.",
+      "zeffyCampaign.url: This isn't a Zeffy address, so the event page won't offer Buy tickets. Check that you copied the ticket sale's own page on Zeffy: its address starts with https://www.zeffy.com/.",
     ]);
   });
 
