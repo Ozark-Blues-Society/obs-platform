@@ -123,6 +123,12 @@ export const DIRECTORY = {
   unfinished: "E2E-UNFINISHED-ENTRY-6a1c",
 } as const;
 
+/** The Juke Joint's venue (its name is DIRECTORY.venues.jukeJoint), which an event is at too. */
+export const JUKE_JOINT = {
+  id: "venue-e2e-juke-joint",
+  address: "1 E2E Street, Springdale",
+} as const;
+
 /** Sponsors: two current ones (one without a logo) and one whose sponsorship has ended. */
 export const SPONSORS = {
   current: {
@@ -400,10 +406,10 @@ function directoryEntry(id: string, venueId: string | null, fields: object) {
 }
 
 const DIRECTORY_DOCUMENTS = [
-  venue("venue-e2e-juke-joint", DIRECTORY.venues.jukeJoint, "1 E2E Street, Springdale"),
+  venue(JUKE_JOINT.id, DIRECTORY.venues.jukeJoint, JUKE_JOINT.address),
   venue("venue-e2e-riverbend", DIRECTORY.venues.riverbend, "2 E2E Avenue, Rogers"),
   venue("venue-e2e-courthouse", DIRECTORY.venues.courthouse, "3 E2E Square, Bentonville"),
-  directoryEntry("directory-entry-e2e-juke-joint", "venue-e2e-juke-joint", {
+  directoryEntry("directory-entry-e2e-juke-joint", JUKE_JOINT.id, {
     capacity: "150",
     pay: `E2E door split ${DIRECTORY_MARKER}`,
     notes: "E2E backline drum kit",

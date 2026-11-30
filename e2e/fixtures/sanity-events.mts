@@ -5,8 +5,9 @@
  * in the stand-in and in the tests, which read their expectations from these starts. The
  * members-only event's venue, description and ticket sale hold MEMBERS_ONLY_MARKER, so a test can
  * check that no response reaches a viewer who may not see it. Its photo is public, like its title.
+ * One event is at a venue from the venue directory, whose entry has a booking contact.
  */
-import { MEMBERS_ONLY_MARKER, photo } from "./sanity-content.mts";
+import { JUKE_JOINT, MEMBERS_ONLY_MARKER, photo } from "./sanity-content.mts";
 import { FAILING_CAMPAIGN_ID, ZEFFY_CAMPAIGNS } from "./zeffy-campaigns.mts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -48,6 +49,12 @@ export const EVENTS = {
   },
   /** Over: three weeks ago. */
   past: { slug: "e2e-past-show", title: "E2E past show", start: startIn(-20) },
+  /**
+   * At the Juke Joint, a venue in the venue directory (./sanity-content.mts). Further ahead than
+   * the upcoming events look (a year), so their lists stay as they are, but in the feed (two years).
+   * The title leaves out the venue's name, so a page that shows the name got it from the venue.
+   */
+  jukeJoint: { slug: "e2e-blues-night", title: "E2E blues night", start: startIn(500) },
 } as const;
 
 /**
@@ -180,5 +187,11 @@ export const EVENT_DOCUMENTS = [
     venue: venueRef(VENUES.open.id),
     body: body(`The ${EVENTS.past.title} in full.`),
     zeffyCampaign: ticketSale(TICKET_SALES.past),
+  }),
+  event(EVENTS.jukeJoint, {
+    category: "concert",
+    priceText: "$12",
+    venue: venueRef(JUKE_JOINT.id),
+    body: body(`The ${EVENTS.jukeJoint.title} in full.`),
   }),
 ];
