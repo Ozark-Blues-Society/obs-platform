@@ -1288,7 +1288,10 @@ payments become memberships (M-5).
   records a payment and changes the member's profile in one transaction (the expiry, the status by
   the daily job's rule, the level and auto-renew from the latest payment, the join date), unless the
   member's expiry changed since the caller read it; `flag_zeffy_payment` records a payment that
-  can't be applied, without touching the membership. `zeffy_events` is the webhook's store, by
+  can't be applied, without touching the membership. Both take the payment's lock before anything
+  else (`supabase/migrations/20261130013856_zeffy_payment_lock.sql`), so two runs on one payment
+  take turns and the later one sees what the earlier one did, whichever member each found
+  (`supabase/tests/payments_race_test.sql`). `zeffy_events` is the webhook's store, by
   Zeffy's event id, for the service role only. The rules (which payments count, the new expiry,
   auto-renew) are in `lib/zeffy/membership.ts`. Tests: `supabase/tests/payments_test.sql` and
   `lib/zeffy/membership.test.ts`.
