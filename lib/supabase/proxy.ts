@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { readSupabaseConfig } from "./config";
+import { readSupabaseConfig, SESSION_COOKIE_OPTIONS } from "./config";
 
 /**
  * Path prefixes that only signed-in members can open. Visitors are sent to sign in first. The
@@ -35,6 +35,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const headerChanges: Record<string, string> = {};
 
   const supabase = createServerClient(config.url, config.publishableKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return request.cookies.getAll();

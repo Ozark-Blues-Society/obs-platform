@@ -388,6 +388,8 @@ test("the proxy refreshes an expired session before the page renders", async ({
   await page.goto("/sign-in");
   await signInWithPassword(page, email, PASSWORD);
   await expectSignedInAs(page, email);
+  // Page scripts can't read the session (lib/supabase/config.ts): signing in wrote these cookies.
+  await expectHttpOnlySession(context);
 
   // Make the stored session look expired, as it will be an hour after signing in.
   const before = await readSession(context);
@@ -399,7 +401,17 @@ test("the proxy refreshes an expired session before the page renders", async ({
   const after = await readSession(context);
   expect(after.refresh_token).not.toBe(before.refresh_token);
   expect(after.expires_at).toBeGreaterThan(Date.now() / 1000);
+  // ...and the proxy's refresh wrote these (a Set-Cookie replaces every attribute).
+  await expectHttpOnlySession(context);
 });
+
+async function expectHttpOnlySession(context: BrowserContext) {
+  const cookies = await sessionCookies(context);
+  expect(cookies.length, "session cookies").toBeGreaterThan(0);
+  for (const cookie of cookies) {
+    expect(cookie.httpOnly, `${cookie.name} is HttpOnly`).toBe(true);
+  }
+}
 
 // The session lives in cookies named sb-<project>-auth-token, split into .0, .1, ... chunks when
 // long, holding "base64-" plus the base64url-encoded session JSON (the @supabase/ssr format).

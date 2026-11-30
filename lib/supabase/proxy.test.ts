@@ -9,6 +9,7 @@ type CookieToSet = { name: string; value: string; options: Record<string, unknow
 const supabase = vi.hoisted(() => ({
   claims: null as Record<string, unknown> | null,
   refresh: null as { cookies: CookieToSet[]; headers: Record<string, string> } | null,
+  cookieOptions: undefined as Record<string, unknown> | undefined,
 }));
 
 vi.mock("@supabase/ssr", () => ({
@@ -16,11 +17,13 @@ vi.mock("@supabase/ssr", () => ({
     _url: string,
     _key: string,
     options: {
+      cookieOptions?: Record<string, unknown>;
       cookies: { setAll: (cookies: CookieToSet[], headers: Record<string, string>) => void };
     },
   ) => ({
     auth: {
       async getClaims() {
+        supabase.cookieOptions = options.cookieOptions;
         if (supabase.refresh) {
           options.cookies.setAll(supabase.refresh.cookies, supabase.refresh.headers);
         }
@@ -49,6 +52,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
   supabase.claims = null;
   supabase.refresh = null;
+  supabase.cookieOptions = undefined;
 });
 
 afterEach(() => {
@@ -108,6 +112,9 @@ describe("updateSession", () => {
     expect(response.headers.get("x-middleware-request-cookie")).toBe(
       "sb-127-auth-token=base64-new",
     );
+    // Supabase writes the session cookies so that page scripts can't read them
+    // (e2e/auth.spec.ts checks the cookies a real refresh writes).
+    expect(supabase.cookieOptions).toEqual({ httpOnly: true });
   });
 
   it("clears a dead session's cookies when it redirects to sign in", async () => {

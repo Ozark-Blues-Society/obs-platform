@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { getSupabaseConfig } from "./config";
+import { getSupabaseConfig, SESSION_COOKIE_OPTIONS } from "./config";
 
 /**
  * A Supabase client for Server Components, Server Functions and Route Handlers. It acts as the
@@ -17,6 +17,7 @@ export async function createClient() {
   const { url, publishableKey } = getSupabaseConfig();
 
   return createServerClient(url, publishableKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return cookieStore.getAll();
