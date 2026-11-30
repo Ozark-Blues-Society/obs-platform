@@ -11,6 +11,8 @@ import {
 import { GIG_MESSAGES } from "../lib/gigs/gig-state";
 import { dateInSocietyTimeZone, societyInstant } from "../lib/society-time";
 import { VENUES } from "./fixtures/sanity-events.mts";
+import { MAILPIT_URL, emailsTo } from "./support/mailpit";
+import { EDITOR } from "./support/member-files";
 import { deleteFromStandIn, queryStandIn } from "./support/sanity";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -282,6 +284,72 @@ test("a gig at a new venue brings the venue as a draft too, which the event poin
       ]);
       // Not published, so no other member gets it on their list of venues.
       expect(await queryStandIn(request, "*[_id == $id]", { id: venueId })).toEqual([]);
+    },
+  );
+});
+
+type Email = { Subject: string; Text: string; HTML: string };
+
+/** The Mailpit search for the emails about the gig called `title`, to `to` or to anyone. */
+const aboutGig = (title: string, to?: string) => ({
+  query: `${to ? `to:"${to}" ` : ""}subject:"${title}"`,
+});
+
+/** Waits for the email to `to` about the gig called `title`, and returns it. */
+async function emailAboutGig(request: APIRequestContext, to: string, title: string) {
+  let id = "";
+  await expect
+    .poll(
+      async () => {
+        const search = await request.get(`${MAILPIT_URL}/api/v1/search`, {
+          params: aboutGig(title, to),
+        });
+        const { messages } = (await search.json()) as { messages: { ID: string }[] };
+        id = messages[0]?.ID ?? "";
+        return messages.length;
+      },
+      { message: `an email to ${to} about "${title}"`, timeout: 15_000 },
+    )
+    .toBe(1);
+  return (await (await request.get(`${MAILPIT_URL}/api/v1/message/${id}`)).json()) as Email;
+}
+
+test("the editors get an email about the gig, with a link to it in the Studio", async ({
+  page,
+  request,
+  baseURL,
+}, testInfo) => {
+  const title = gigTitle(testInfo);
+  await withMember(
+    testInfo,
+    request,
+    "editors",
+    { level: "band", expiresInDays: 90 },
+    async (me) => {
+      try {
+        await signIn(page, me.email, NEW_GIG);
+        await fillInGig(page, title);
+        await page.getByRole("main").getByRole("button", { name: "Submit for review" }).click();
+        await expect(page.getByRole("main").getByRole("status")).toContainText(
+          `Thanks! “${title}” is waiting`,
+        );
+        const [gig] = await gigsOf(request, me.id);
+        const eventId = gig._id.slice("drafts.".length);
+
+        // The fixture editor hears about it: the gig, its venue, who sent it, and where to review it.
+        const email = await emailAboutGig(request, EDITOR, title);
+        expect(email.Subject).toBe(`A gig is waiting for an editor: ${title}`);
+        expect(email.Text).toContain(VENUES.open.name);
+        expect(email.Text).toMatch(/Sent by +Sam Rivers\r?\n/);
+        const review = `${new URL(baseURL!).origin}/studio/structure/memberSubmissions;${eventId}`;
+        expect(email.HTML).toContain(`href="${review}"`);
+        // The link opens the site's Content Studio.
+        expect((await request.get(review)).status()).toBe(200);
+        // The member isn't an editor, so they get nothing.
+        expect(await emailsTo(request, me.email)).toEqual([]);
+      } finally {
+        await request.delete(`${MAILPIT_URL}/api/v1/search`, { params: aboutGig(title) });
+      }
     },
   );
 });

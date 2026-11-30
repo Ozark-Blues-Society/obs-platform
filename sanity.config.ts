@@ -7,6 +7,7 @@ import { presentationTool } from "sanity/presentation";
 import { structureTool } from "sanity/structure";
 import { zeffyImportTool } from "@/sanity/components/zeffy-import-tool";
 import { dataset, projectId, studioBasePath } from "@/sanity/env";
+import { withGigReview } from "@/sanity/gig-review";
 import { resolve } from "@/sanity/presentation";
 import { schemaTypes } from "@/sanity/schemas";
 import { structure } from "@/sanity/structure";
@@ -28,10 +29,15 @@ export default defineConfig({
     // One Site settings document, with the ID "siteSettings". Sanity then hides the type from
     // "create new" menus.
     singletons: ["siteSettings"],
-    actions: (actions, context) =>
-      context.singleton
-        ? actions.filter(({ action }) => !action || !SINGLETON_HIDDEN_ACTIONS.includes(action))
-        : actions,
+    actions: (actions, context) => {
+      if (context.singleton) {
+        return actions.filter(
+          ({ action }) => !action || !SINGLETON_HIDDEN_ACTIONS.includes(action),
+        );
+      }
+      // Members' gigs (backlog N-2): Publish marks them published, and Decline turns them down.
+      return context.schemaType === "event" ? withGigReview(actions) : actions;
+    },
   },
   plugins: [
     structureTool({ structure }),

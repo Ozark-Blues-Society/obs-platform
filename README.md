@@ -872,6 +872,24 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   with its made-up write token: the drafts stay unpublished, an Individual member's and a
   non-member's copy of a Band member's request is refused, and the write token never reaches the
   browser.
+- **The editors' review (N-2):** the Studio's **Member submissions** list, under Events
+  (`sanity/structure.ts`): events whose `submissionStatus` is `pending`, as the Studio sees them
+  (drafts in place of their published copies). `sanity/gig-review.tsx` changes an event's actions
+  (`withGigReview`, in `sanity.config.ts`). On a member's gig, **Publish** keeps the Studio's own
+  checks but sends one Actions API request, an edit setting `submissionStatus: "published"` and the
+  publish, which Sanity applies together or not at all. A new venue must be published first: the
+  Studio's validation says so on the Venue field and keeps Publish off. **Decline** sets
+  `"declined"` on the draft after the editor confirms in a dialog, and **Schedule** is hidden until
+  the gig is published. Both run with the editor's own Studio sign-in.
+- **The editors' email (N-2):** once `submitGig` has saved the drafts, it leaves
+  `emailEditorsAboutGig()` (`lib/gigs/editor-notice.ts`) to `after()`, so the member's answer
+  doesn't wait. Everyone with the Editor role gets `emails/gig-submitted.tsx`, with a link to
+  `/studio/structure/memberSubmissions;<event id>`. The editors' addresses come through the service
+  role; each email has an idempotency key per gig and editor, and a failure is logged without the
+  address. Tests: `sanity/gig-review.test.tsx` (the actions, and the statuses a gig goes through),
+  `sanity/studio-config.test.ts` (the list's filter, run with groq-js),
+  `lib/gigs/editor-notice.test.ts`, `emails/gig-submitted.test.ts`, and an e2e test that the
+  fixture editor's email arrives in Mailpit with the link.
 - **My gigs** (N-3): My Account lists the member's gigs. `listMemberGigs()` in
   `sanity/content/gig-submissions.ts` reads every event whose `submittedBy.profileId` is theirs,
   drafts and published copies alike, with the write token in the `raw` perspective, for that member
@@ -900,7 +918,6 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   `gig_submissions_race_test.sql` (two gigs at once, through two sessions), and
   `e2e/my-gigs.spec.ts`: My Account's list with drafts that stay off the site, the fifth gig
   waiting, the pace, and a member whose membership has ended.
-- Still to come: the editors' list of gigs waiting and their email (N-2).
 
 ## Classifieds listings
 
