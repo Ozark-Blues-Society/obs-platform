@@ -187,6 +187,14 @@ export interface RecordOptions {
    * the site has read since (payment.created, sent while the payment was still processing).
    */
   current?: boolean;
+  /**
+   * Zeffy has stopped the payment's subscription since this copy was taken, so the payment gives
+   * no auto-renew, whatever the copy says. For Process again on the review list
+   * (lib/zeffy/review-actions.ts): once a member cancels a renewal, Zeffy marks every payment of
+   * the subscription Stopped, the one that paid included, and these rules read only "succeeded" as
+   * paid, so it applies the copy from when the payment went through.
+   */
+  renewalStopped?: boolean;
 }
 
 export type PaymentResult =
@@ -224,6 +232,7 @@ export async function recordMembershipPayment(
   options: RecordOptions = {},
 ): Promise<PaymentResult> {
   const { store, clock = Date.now } = deps;
+  const autoRenew = !options.renewalStopped && autoRenews(payment);
   /**
    * A Zeffy payment the site applied before still decides its member's auto-renew when it's their
    * latest, whatever its status: off once it no longer stands as paid or its subscription stopped.
@@ -234,7 +243,7 @@ export async function recordMembershipPayment(
     if (!options.current) return;
     const followed = await store.followRenewal({
       zeffyPaymentId: payment.id,
-      autoRenew: autoRenews(payment),
+      autoRenew,
       details: payment,
     });
     if (followed.outcome === "changed" && followed.profileId !== null) {
@@ -326,7 +335,7 @@ export async function recordMembershipPayment(
         currentPeriodEnd: currentPeriodEnd(payment),
       }),
       level,
-      autoRenew: autoRenews(payment),
+      autoRenew,
       firstName: nameOrNull(payment.buyer.first_name),
       lastName: nameOrNull(payment.buyer.last_name),
       reviewedBy: options.reviewedBy ?? null,
@@ -354,7 +363,7 @@ export async function recordMembershipPayment(
           firstName: nameOrNull(payment.buyer.first_name),
           level,
           expiresAt: result.expiresAt,
-          autoRenew: autoRenews(payment),
+          autoRenew,
         });
       } catch (error) {
         // The next try sends it; if this fails too, the claim runs out by itself.

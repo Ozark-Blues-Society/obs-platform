@@ -1713,11 +1713,18 @@ payments become memberships (M-5).
   receipt and sign-in page (Zeffy documents no address for one payment). Resolve and Dismiss close
   a flag as the staff member, through row level security, and only the flag the list showed: one
   flagged again since is left alone. Process again (an unmapped rate, or an email two accounts
-  share) puts the stored details through the webhook's rules with the service role, after the role
-  check, which may make the account and send the welcome email, and closes the flag as
-  reprocessed. Administrators add an unmapped rate to the mapping from its payment's card (the
-  level named in the rate's title is suggested) and the payment is applied at once; below the list
-  they change, remove and add mapped rates. Tests: `lib/zeffy/review.test.ts`,
+  share) puts the payment through the webhook's rules with the service role, after the role check,
+  which may make the account and send the welcome email, and closes the flag as reprocessed. Where
+  `ZEFFY_API_KEY` is set it reads the payment from Zeffy first and goes by Zeffy's copy, so a
+  refund, lost dispute or deletion the webhook missed (every delivery failed, and the payment is
+  older than the reconciliation reads) flags it for that instead of applying it (a deletion with
+  `flagDeleted`, as the webhook does); if Zeffy can't be read, nothing changes. A payment Zeffy
+  marked Stopped since it went through (as it marks every payment of a cancelled renewal) is
+  applied from the stored copy, without auto-renew (`renewalStopped`). Without the key (locally,
+  in CI and the e2e tests) the stored details go through. Administrators add an unmapped rate to
+  the mapping from its payment's card (the level named in the rate's title is suggested) and the
+  payment is applied at once, Zeffy read before the rate is added; below the list they change,
+  remove and add mapped rates. Tests: `lib/zeffy/review.test.ts`,
   `lib/zeffy/review-actions.test.ts`, `lib/zeffy/review-state.test.ts`, the components' tests in
   `app/admin/payments/`, and `e2e/admin-payments.spec.ts`.
 - **Manage payment or auto-renew on My Account** (M-6). Members update their card and cancel

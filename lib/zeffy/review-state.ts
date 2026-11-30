@@ -155,6 +155,8 @@ export const REVIEW_MESSAGES = {
   closed: "Someone else has already closed that flag.",
   changed:
     "That payment was flagged again while you were looking at it, so nothing was done. Check it again below.",
+  deletedInZeffy:
+    "Zeffy no longer has that payment (someone deleted it there), so it wasn't applied. It's on the list now as Deleted in Zeffy.",
   levelMissing: "Choose a level.",
   campaignMissing: `Enter the campaign id: up to ${ZEFFY_ID_MAX_LENGTH} characters, from Zeffy.`,
   rateMissing: `Enter the rate id: up to ${ZEFFY_ID_MAX_LENGTH} characters, from Zeffy.`,

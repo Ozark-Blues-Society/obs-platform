@@ -83,6 +83,22 @@ leaves the list. Later payments for the rate are applied by themselves.
 Membership managers can't change the level mapping. Ask an administrator to add the rate, then
 select **Process again** on the payment.
 
+## Zeffy is checked first
+
+**Process again** and **Add the rate and apply the payment** look the payment up in Zeffy before
+they apply it, so they go by what Zeffy says now, not by what it said when the payment was flagged:
+
+- If the payment has been refunded in full, or its dispute lost, it isn't applied. It stays on the
+  list, now as **Refunded in full** or **Dispute lost**.
+- If someone has deleted it in Zeffy, it isn't applied. It stays on the list, now as **Deleted in
+  Zeffy**.
+- If Zeffy no longer shows it as paid for another reason, it isn't applied, and the screen says so.
+  Look it up in Zeffy, then close its flag.
+- If the buyer has cancelled the membership's renewal in Zeffy since paying, the membership is
+  still applied, for the year they paid for, but it won't renew by itself.
+- If Zeffy can't be reached, nothing changes, and the rate isn't added to the level mapping either.
+  Try again in a few minutes.
+
 ## The level mapping
 
 Administrators see the whole level mapping below the list: each rate, by its id in Zeffy, with the
@@ -108,8 +124,17 @@ screen for it yet, so ask the website's technical contact if you need to look on
   payment after your screen showed it, so nothing was done. Read its card again, then decide.
 - **"Someone else has already closed that flag"**: another administrator or membership manager got
   there first. Nothing more to do.
-- **"It still can't be applied"**: the reason it's on the list hasn't changed yet, for example its
-  rate still isn't in the level mapping.
+- **"It still can't be applied"**: the payment still can't be applied, for the reason in brackets.
+  Usually the reason it's on the list hasn't changed yet, for example its rate still isn't in the
+  level mapping. It can also be a new one Zeffy shows, such as a full refund: the card then shows
+  that reason.
+- **"Zeffy no longer has that payment"**: someone deleted it in Zeffy, so it wasn't applied. It's
+  on the list now as **Deleted in Zeffy**.
+- **"Zeffy's details say it isn't a paid membership payment"**: Zeffy no longer shows the payment
+  as paid, so it wasn't applied. Look it up in Zeffy, then close its flag.
+- **"That didn't work. Please try again in a few minutes."**: the website couldn't finish, for
+  example because Zeffy couldn't be reached. Select the button again in a few minutes: a payment is
+  never applied twice.
 - **"That rate is already in the level mapping, as …"**: someone added the rate at another level in
   the meantime. If that level is wrong, change it in the level mapping, then select **Process
   again**.

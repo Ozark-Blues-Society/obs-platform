@@ -626,6 +626,17 @@ describe("recordMembershipPayment", () => {
     await recordMembershipPayment(jesse, deps, { reviewedBy: "admin-id" });
     expect(store.applied[0].reviewedBy).toBe("admin-id");
   });
+
+  it("gives no auto-renew when Zeffy has stopped the payment's subscription since (Process again)", async () => {
+    const { store, sent, deps } = setup();
+
+    const result = await recordMembershipPayment(jesse, deps, { renewalStopped: true });
+
+    expect(result).toMatchObject({ outcome: "applied", welcomeSent: true });
+    expect(store.applied[0]).toMatchObject({ autoRenew: false, details: jesse });
+    expect(store.members[0].autoRenew).toBe(false);
+    expect(sent).toEqual([expect.objectContaining({ autoRenew: false })]);
+  });
 });
 
 describe("recordMembershipPayment after a renewal cancelled in Zeffy (op-0vy.54)", () => {

@@ -1,8 +1,16 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { recurringMembershipPayment } from "./fixtures";
-import { parseMembershipPayment } from "./membership";
-import type { PaymentDeps, PaymentResult, RecordOptions } from "./payments";
+import { parseMembershipPayment, type MembershipPayment } from "./membership";
+import type {
+  ApplyPayment,
+  FlagPayment,
+  FollowRenewal,
+  PaymentDeps,
+  PaymentResult,
+  PaymentStore,
+  RecordOptions,
+} from "./payments";
 import { REVIEW_MESSAGES, type AddMappingState, type ReviewState } from "./review-state";
 
 const STAFF_ID = "00000000-0000-4000-8100-000000000001";
@@ -43,6 +51,10 @@ const { db } = vi.hoisted(() => ({
       deps: PaymentDeps,
       options: RecordOptions,
     ) => Promise<unknown>,
+    /** The payment store the services give the rules. */
+    store: {} as object,
+    /** Zeffy's client: null while ZEFFY_API_KEY isn't set, as locally and in CI. */
+    zeffy: null as { getPaymentRecord(id: string): Promise<unknown> } | null,
     calls: [] as unknown[][],
   },
 }));
@@ -69,9 +81,10 @@ vi.mock("./contacts", () => ({
 }));
 vi.mock("./run-events", () => ({
   zeffyEventDeps: () => ({
-    store: "the service role's store",
-    sendWelcome: async () => {
-      db.calls.push(["welcome"]);
+    store: db.store,
+    zeffy: db.zeffy,
+    sendWelcome: async (email: unknown) => {
+      db.calls.push(["welcome", email]);
       if (db.welcomeFails) throw new Error("Resend is down");
     },
   }),
@@ -184,6 +197,60 @@ function recording(result: PaymentResult) {
   });
 }
 
+/** The store the stand-in rules get: flagging a payment deleted in Zeffy is all they use of it. */
+function storeStandIn(flagDeleted = true) {
+  return {
+    name: "the service role's store",
+    flagDeleted: async (zeffyPaymentId: string) => {
+      db.calls.push(["flagDeleted", zeffyPaymentId]);
+      return flagDeleted;
+    },
+  };
+}
+
+/**
+ * The real payment rules (lib/zeffy/payments.ts), with a store that has the buyer as the one
+ * member and the rate mapped at Band. `writes` records what the rules ask the database to change.
+ */
+async function realRules() {
+  const actual = await vi.importActual<typeof import("./payments")>("./payments");
+  const writes: unknown[][] = [];
+  const store: PaymentStore = {
+    levelFor: async () => "band",
+    membersWithEmail: async () => [{ id: MEMBER_ID, expiresAt: null }],
+    createMember: async () => null,
+    apply: async (payment: ApplyPayment) => {
+      writes.push(["apply", payment]);
+      return {
+        outcome: "applied",
+        paymentId: "payment-row-1",
+        expiresAt: "2027-11-15T15:30:00+00:00",
+        welcomeDue: true,
+      };
+    },
+    flag: async (payment: FlagPayment) => {
+      writes.push(["flag", payment]);
+      return "flagged";
+    },
+    followRenewal: async (payment: FollowRenewal) => {
+      writes.push(["followRenewal", payment]);
+      return { outcome: "not_applied", profileId: null };
+    },
+    flagDeleted: async () => true,
+    claimWelcome: async () => true,
+    releaseWelcome: async () => {},
+    welcomeSent: async () => {},
+  };
+  db.store = store;
+  db.record = vi.fn((payment: unknown, deps: PaymentDeps, options: RecordOptions) =>
+    actual.recordMembershipPayment(payment as MembershipPayment, deps, options),
+  );
+  return { writes };
+}
+
+/** The welcome emails sent. */
+const welcomes = () => db.calls.filter((call) => call[0] === "welcome").map((call) => call[1]);
+
 beforeEach(() => {
   db.signedIn = true;
   db.roles = ["admin"];
@@ -194,6 +261,8 @@ beforeEach(() => {
   db.mappingChange = { data: null, error: null };
   db.welcomeFails = false;
   db.record = recording(APPLIED);
+  db.store = storeStandIn();
+  db.zeffy = null;
   db.calls = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -301,7 +370,7 @@ describe("reviewPayment", () => {
   });
 
   describe("processing a payment again", () => {
-    it("puts its stored details through the payment rules as the staff member", async () => {
+    it("puts its stored details through the payment rules as the staff member, without Zeffy's key", async () => {
       const record = recording(APPLIED);
       db.record = record;
       expect(await press("process")).toEqual({
@@ -311,8 +380,8 @@ describe("reviewPayment", () => {
       });
       expect(record).toHaveBeenCalledWith(
         details,
-        expect.objectContaining({ store: "the service role's store" }),
-        expect.objectContaining({ reviewedBy: STAFF_ID }),
+        expect.objectContaining({ store: db.store }),
+        expect.objectContaining({ reviewedBy: STAFF_ID, current: false, renewalStopped: false }),
       );
       // After the answer, the member's MailerLite groups follow, and the new member's Zeffy contact
       // gets their name, under the address as Zeffy has it.
@@ -392,6 +461,194 @@ describe("reviewPayment", () => {
         status: "error",
         message: REVIEW_MESSAGES.unavailable,
       });
+    });
+  });
+
+  describe("reading the payment from Zeffy again, where ZEFFY_API_KEY is set", () => {
+    /** The stored payment as Zeffy's API sends it now, with `changes`. */
+    const zeffyRecord = (changes: Record<string, unknown> = {}) => ({
+      ...recurringMembershipPayment,
+      items: [{ ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Band" }],
+      ...changes,
+    });
+    let answer: () => Promise<unknown>;
+
+    beforeEach(() => {
+      answer = async () => zeffyRecord();
+      db.zeffy = {
+        getPaymentRecord: async (id) => {
+          db.calls.push(["zeffy", id]);
+          return answer();
+        },
+      };
+    });
+
+    it("puts the payment as Zeffy has it now through the rules", async () => {
+      const buyer = { ...recurringMembershipPayment.buyer, first_name: "Jess" };
+      answer = async () => zeffyRecord({ buyer });
+      const record = recording(APPLIED);
+      db.record = record;
+      expect(await press("process")).toMatchObject({
+        status: "done",
+        message: expect.stringMatching(/^Applied Jess Carter's payment\. /),
+      });
+      expect(db.calls).toContainEqual(["zeffy", details.id]);
+      expect(record).toHaveBeenCalledWith(
+        { ...details, buyer: { ...details.buyer, first_name: "Jess" } },
+        expect.objectContaining({ store: db.store }),
+        expect.objectContaining({ reviewedBy: STAFF_ID, current: true, renewalStopped: false }),
+      );
+    });
+
+    it("doesn't apply a payment Zeffy shows as refunded: it's flagged as refunded instead", async () => {
+      const { writes } = await realRules();
+      answer = async () => zeffyRecord({ refund_status: "full" });
+      expect(await press("process")).toEqual({
+        status: "error",
+        message: "It still can't be applied (refunded in full), so it stays on the list.",
+      });
+      expect(writes.map(([write]) => write)).toEqual(["flag", "followRenewal"]);
+      expect(writes[0][1]).toMatchObject({
+        reason: "refunded",
+        details: { id: details.id, refund_status: "full" },
+      });
+      expect(welcomes()).toEqual([]);
+    });
+
+    it("doesn't apply a payment Zeffy says didn't go through", async () => {
+      const { writes } = await realRules();
+      answer = async () => zeffyRecord({ status: "failed" });
+      expect(await press("process")).toEqual({
+        status: "error",
+        message:
+          "Zeffy's details say it isn't a paid membership payment, so there's nothing to apply.",
+      });
+      expect(writes.map(([write]) => write)).toEqual(["followRenewal"]);
+    });
+
+    it("applies a payment Zeffy marked Stopped since (a renewal cancelled) as it was paid, without auto-renew", async () => {
+      const { writes } = await realRules();
+      answer = async () =>
+        zeffyRecord({
+          status: "Stopped",
+          recurring: { ...recurringMembershipPayment.recurring, status: "Stopped" },
+        });
+      expect(await press("process")).toEqual({
+        status: "done",
+        message:
+          "Applied Jesse Carter's payment. The membership runs until November 15, 2027. We emailed them a welcome with a sign-in link.",
+      });
+      expect(writes).toEqual([
+        ["apply", expect.objectContaining({ details, autoRenew: false, reviewedBy: STAFF_ID })],
+      ]);
+      expect(welcomes()).toEqual([expect.objectContaining({ autoRenew: false })]);
+    });
+
+    it("still flags a Stopped payment that Zeffy shows as refunded too", async () => {
+      const { writes } = await realRules();
+      answer = async () => zeffyRecord({ status: "stopped", refund_status: "full" });
+      expect((await press("process")).status).toBe("error");
+      expect(writes.map(([write]) => write)).toEqual(["flag", "followRenewal"]);
+      expect(writes[0][1]).toMatchObject({ reason: "refunded" });
+    });
+
+    it("flags a payment Zeffy no longer has as deleted, as the webhook does, and says so", async () => {
+      answer = async () => null;
+      expect(await press("process")).toEqual({
+        status: "error",
+        message: REVIEW_MESSAGES.deletedInZeffy,
+      });
+      expect(db.calls).toContainEqual(["flagDeleted", details.id]);
+      expect(db.record).not.toHaveBeenCalled();
+      expect(db.calls.at(-1)).toEqual(["refresh"]);
+    });
+
+    it("says the payment is gone when the site has no record of it either", async () => {
+      answer = async () => null;
+      db.store = storeStandIn(false);
+      expect(await press("process")).toEqual({ status: "error", message: REVIEW_MESSAGES.gone });
+    });
+
+    it("changes nothing when Zeffy can't be read, and says to try again", async () => {
+      answer = async () => {
+        throw new Error("Zeffy refused to get a payment (HTTP 503)");
+      };
+      expect(await press("process")).toEqual({
+        status: "error",
+        message: REVIEW_MESSAGES.unavailable,
+      });
+      expect(db.record).not.toHaveBeenCalled();
+      expect(changes()).toEqual([]);
+      expect(console.error).toHaveBeenCalledWith(
+        `Reading payment ${details.id} from Zeffy again failed:`,
+        expect.objectContaining({ message: "Zeffy refused to get a payment (HTTP 503)" }),
+      );
+    });
+
+    it("changes nothing when Zeffy's copy isn't a membership payment it can read, and logs no address", async () => {
+      answer = async () => zeffyRecord({ amount: "35.00" });
+      expect(await press("process")).toEqual({
+        status: "error",
+        message: REVIEW_MESSAGES.unavailable,
+      });
+      expect(db.record).not.toHaveBeenCalled();
+      const logged = vi.mocked(console.error).mock.calls.flat().map(String).join("\n");
+      expect(logged).toContain(`Zeffy's copy of payment ${details.id} can't be read: amount`);
+      expect(logged).not.toContain("jesse.carter");
+    });
+
+    it("doesn't ask Zeffy about a flag that changed or closed meanwhile", async () => {
+      db.payment = openFlag({ reviewed_at: "2026-11-30T01:00:00+00:00" });
+      expect(await press("process")).toEqual({ status: "error", message: REVIEW_MESSAGES.closed });
+      expect(db.calls).not.toContainEqual(["zeffy", details.id]);
+    });
+
+    it("reads Zeffy before adding the rate, then applies Zeffy's copy", async () => {
+      const record = recording(APPLIED);
+      db.record = record;
+      expect((await press("map", { level: "band" })).status).toBe("done");
+      const zeffyAt = db.calls.findIndex((call) => call[0] === "zeffy");
+      const insertAt = db.calls.findIndex((call) => call[1] === "insert");
+      expect(zeffyAt).toBeGreaterThanOrEqual(0);
+      expect(zeffyAt).toBeLessThan(insertAt);
+      expect(record).toHaveBeenCalledWith(
+        details,
+        expect.anything(),
+        expect.objectContaining({ current: true }),
+      );
+    });
+
+    it("doesn't add the rate when Zeffy can't be read, or its copy can't be read", async () => {
+      for (const failing of [
+        async () => {
+          throw new Error("fetch failed");
+        },
+        async () => zeffyRecord({ items: "none" }),
+      ]) {
+        answer = failing;
+        expect(await press("map", { level: "band" })).toEqual({
+          status: "error",
+          message: REVIEW_MESSAGES.unavailable,
+        });
+      }
+      expect(changes()).toEqual([]);
+      expect(db.record).not.toHaveBeenCalled();
+    });
+
+    it("adds the rate, then flags a payment Zeffy no longer has as deleted", async () => {
+      answer = async () => null;
+      expect(await press("map", { level: "band" })).toEqual({
+        status: "error",
+        message: `Added the “Band” rate to the level mapping as Band. ${REVIEW_MESSAGES.deletedInZeffy}`,
+      });
+      expect(changes()).toEqual([
+        [
+          "zeffy_level_mappings",
+          "insert",
+          { campaign_id: details.campaign_id, rate_id: "rate-new", level: "band" },
+        ],
+      ]);
+      expect(db.calls).toContainEqual(["flagDeleted", details.id]);
     });
   });
 
