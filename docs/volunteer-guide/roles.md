@@ -7,16 +7,18 @@ asks. Anyone else who opens it is told that only administrators can give and rem
 
 ## What each role is for
 
-- **Administrator**: gives and removes roles, this one included.
-- **Membership Manager**: looks after member records: the member list, exports, and check or cash
-  payments.
+- **Administrator**: gives and removes roles, this one included, and keeps the
+  [level mapping](payment-review.md#the-level-mapping) for membership payments.
+- **Membership Manager**: looks after member records: the member list, exports, check or cash
+  payments, and the [payment review list](payment-review.md).
 - **Moderator**: reviews [classified listings](classifieds-moderation.md) before they go live.
 - **Editor**: edits the website's content in the Content Studio, manages
   [members-only files](members-only-files.md) and makes the
   [monthly email digest](monthly-digest.md).
 
 Someone can have more than one role. The member list screen is still being built. For now the
-admin screens are Roles, Members-only files, Monthly digest and the Classifieds queue.
+admin screens are Roles, Members-only files, Monthly digest, the Classifieds queue and Payment
+review.
 
 **Editors also need a Content Studio sign-in.** The Studio has its own sign-in, set up in Sanity
 (see [Content Studio](content-studio.md#signing-in)). Giving someone the Editor role on the website

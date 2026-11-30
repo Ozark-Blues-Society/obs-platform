@@ -12,7 +12,7 @@ tabs:
   - **Membership benefits**: the benefits table. Each row is one benefit, with a tick for every
     membership level that gets it. It starts out as the table the board approved. Prices aren't set
     here: see [How members join and renew](joining.md#where-the-settings-are). Members also see the
-    benefits of their own level on My Account.
+    benefits of their own level on My Account, and a new member's welcome email lists them too.
   - **Zeffy membership form**: the address of the Society's membership form on Zeffy, which the
     page's Join buttons open. Copy it from the form's **Share** button in Zeffy. Until it's filled
     in, the page shows a placeholder instead of the Join buttons. See

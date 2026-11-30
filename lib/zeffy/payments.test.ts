@@ -326,8 +326,36 @@ describe("recordMembershipPayment", () => {
   it("uses the account someone else made in the meantime", async () => {
     const { store, deps } = setup();
     store.raceOnCreate = true;
-    const result = await recordMembershipPayment(jesse, deps);
+    const onCreated = vi.fn();
+    const result = await recordMembershipPayment(jesse, deps, { onCreated });
     expect(result).toMatchObject({ outcome: "applied", created: false, welcomeSent: true });
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it("tells the caller about an account it made, with the address as Zeffy has it", async () => {
+    const { store, deps } = setup();
+    const onCreated = vi.fn();
+    const shouting = {
+      ...jesse,
+      buyer: { ...jesse.buyer, email: "Jesse.Carter@Example.com", last_name: " " },
+    };
+
+    await recordMembershipPayment(shouting, deps, { onCreated });
+
+    expect(onCreated.mock.calls).toEqual([
+      [
+        {
+          profileId: store.members[0].id,
+          email: "Jesse.Carter@Example.com",
+          firstName: "Jesse",
+          lastName: null,
+        },
+      ],
+    ]);
+    // A member who has an account already isn't new.
+    onCreated.mockClear();
+    await recordMembershipPayment({ ...jesse, id: "a-second-payment" }, deps, { onCreated });
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
   it("sends a rate missing from the mapping to the review list, changing nothing", async () => {
@@ -615,6 +643,7 @@ describe("processZeffyEvents", () => {
     { clock = () => 0, deadline }: { clock?: () => number; deadline?: number } = {},
   ) {
     const base = setup();
+    const onCreated = vi.fn();
     const finished: { id: string; result: { error?: string; retry?: boolean } }[] = [];
     const events: ZeffyEventStore = {
       save: vi.fn(),
@@ -628,7 +657,8 @@ describe("processZeffyEvents", () => {
       ...base,
       events,
       finished,
-      summary: processZeffyEvents(deps, { limit: 10, deadline }),
+      onCreated,
+      summary: processZeffyEvents(deps, { limit: 10, deadline, onCreated }),
     };
   }
   const stored = (type: string, data: unknown, n: number): StoredEvent => ({
@@ -639,7 +669,7 @@ describe("processZeffyEvents", () => {
   });
 
   it("takes the waiting events, processes them in order and records each result", async () => {
-    const { summary, events, finished, store } = run([
+    const { summary, events, finished, store, onCreated } = run([
       stored("payment.completed", recurringMembershipPayment, 1),
       stored("payment.completed", { ...recurringMembershipPayment, amount: "x" }, 2),
       stored("payment.updated", paymentReference(jesse.id), 3),
@@ -664,6 +694,17 @@ describe("processZeffyEvents", () => {
       ],
     });
     expect(JSON.stringify(result)).not.toContain("@");
+    // The new member's address goes to the caller, for their Zeffy contact, never to the summary.
+    expect(onCreated.mock.calls).toEqual([
+      [
+        {
+          profileId: store.members[0].id,
+          email: "jesse.carter@example.com",
+          firstName: "Jesse",
+          lastName: "Carter",
+        },
+      ],
+    ]);
   });
 
   it("starts no event after the deadline: the rest wait for their lease to run out", async () => {

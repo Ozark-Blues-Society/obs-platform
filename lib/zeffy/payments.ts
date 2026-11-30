@@ -122,11 +122,22 @@ export interface PaymentDeps {
   clock?: () => number;
 }
 
+/** A member whose account a payment made, for their Zeffy contact (Z-4, lib/zeffy/contacts.ts). */
+export interface NewMember {
+  profileId: string;
+  /** The buyer's address exactly as Zeffy has it: Zeffy files its contact under it. */
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+}
+
 export interface RecordOptions {
-  /** The administrator processing a flagged payment again (Part 3's review list). */
+  /** The administrator processing a flagged payment again (the review list, part 4). */
   reviewedBy?: string | null;
   /** Called with each member whose profile the payment changed, for the MailerLite sync. */
   onChange?: (profileId: string) => void;
+  /** Called with the member when the payment made their account, for their Zeffy contact. */
+  onCreated?: (member: NewMember) => void;
 }
 
 export type PaymentResult =
@@ -209,7 +220,16 @@ export async function recordMembershipPayment(
     let members = await store.membersWithEmail(decision.email);
     if (members.length === 0) {
       // null: someone else made the account in the meantime (the reconciliation, say).
-      if ((await store.createMember(decision.email)) !== null) created = true;
+      const profileId = await store.createMember(decision.email);
+      if (profileId !== null) {
+        created = true;
+        options.onCreated?.({
+          profileId,
+          email: payment.buyer.email ?? decision.email,
+          firstName: nameOrNull(payment.buyer.first_name),
+          lastName: nameOrNull(payment.buyer.last_name),
+        });
+      }
       members = await store.membersWithEmail(decision.email);
     }
     if (members.length !== 1) return flag("unmatched", null, level);
@@ -389,11 +409,17 @@ const describeError = (error: unknown) => (error instanceof Error ? error.messag
 
 /**
  * Processes the stored webhook events that haven't been processed, oldest first: up to `limit` of
- * them, starting none after `deadline` (milliseconds since 1970). Never throws.
+ * them, starting none after `deadline` (milliseconds since 1970). `onCreated` hears of each member
+ * whose account a payment made (kept out of the summary, which goes to the logs and holds no
+ * addresses). Never throws.
  */
 export async function processZeffyEvents(
   deps: EventDeps,
-  { limit, deadline = Number.POSITIVE_INFINITY }: { limit: number; deadline?: number },
+  {
+    limit,
+    deadline = Number.POSITIVE_INFINITY,
+    onCreated,
+  }: { limit: number; deadline?: number; onCreated?: (member: NewMember) => void },
 ): Promise<EventRunSummary> {
   const { clock = Date.now } = deps;
   const summary: EventRunSummary = { processed: 0, failed: 0, changedProfiles: [], errors: [] };
@@ -411,7 +437,10 @@ export async function processZeffyEvents(
     // The rest keep their lease until it runs out, then the next run takes them.
     if (clock() > deadline) break;
     try {
-      await processZeffyEvent(event, deps, { onChange: (id) => changed.add(id) });
+      await processZeffyEvent(event, deps, {
+        onChange: (id) => changed.add(id),
+        onCreated,
+      });
       await deps.events.finish(event.id, {});
       summary.processed += 1;
     } catch (error) {
