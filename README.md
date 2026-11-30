@@ -43,8 +43,8 @@ file except `.env.example`), then fill in what you need:
 
 - `SUPABASE_SECRET_KEY`: the local stack's secret key, which `supabase status` prints as
   `SECRET_KEY`. The daily jobs, the classifieds (posters' names, and messages to posters), the
-  emails to posters and the newsletter box's limits need it. Sign-in uses it when it's set (see **Rate limits per visitor** under
-  [Sign-in](#sign-in-supabase-auth)) and works without it.
+  emails to posters and the newsletter box's limits need it. Sign-in uses it when it's set (see
+  **Rate limits per visitor** under [Sign-in](#sign-in-supabase-auth)) and works without it.
 - The Sanity variables, once the Society's Sanity project exists (see
   [Connecting a Sanity project](#connecting-a-sanity-project)).
 - `CRON_SECRET`, to run the daily jobs by hand (see [Daily jobs](#daily-jobs)).
