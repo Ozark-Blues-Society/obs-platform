@@ -18,6 +18,7 @@ recorded training sessions walk through it.
 | [Site settings](site-settings.md): footer, social links, membership benefits, the Zeffy membership form and menu links | Editors | Draft  |
 | [Roles](roles.md): giving and removing volunteers' roles on the website | Administrators | Draft |
 | [Members-only files](members-only-files.md): uploading files only members can download, and adding them to pages | Editors | Draft |
+| [The member list](members.md): finding members by name, status or level, the totals, and downloading the list as a spreadsheet file | Membership manager, administrators | Draft |
 | [Membership statuses and automatic emails](membership-emails.md): what each status means, and the renewal emails members get | Membership manager, administrators | Draft |
 | [How members join and renew](joining.md): the Membership page, paying on Zeffy with the same email, and where the form's address is set | Membership manager, administrators, editors | Draft |
 | [Member groups in MailerLite](mailerlite-groups.md): the groups the website keeps up to date, the two lists people choose, and which group each campaign goes to | Newsletter writer, membership manager, administrators | Draft |
@@ -26,4 +27,4 @@ recorded training sessions walk through it.
 | [Member contacts in Zeffy](zeffy-contacts.md): what the website keeps up to date in Zeffy's contacts, and what it leaves alone | Membership manager, administrators | Draft |
 
 The pages are drafts: the Studio forms and admin screens they describe are built, and screenshots
-come once the Society's accounts are set up. Still to come: the member list and recording payments.
+come once the Society's accounts are set up. Still to come: recording check and cash payments.

@@ -43,11 +43,14 @@ export function Table<Row>({
     cx("px-3 py-2.5", column.numeric ? "text-right tabular-nums" : "text-left");
 
   return (
+    // `relative` makes the region the containing block of absolutely positioned text inside it,
+    // such as sr-only labels in cells: otherwise text in a column scrolled out of view widens the
+    // whole page, and a phone browser then lets the page scroll sideways too.
     <div
       role="region"
       aria-labelledby={captionId}
       tabIndex={0}
-      className={cx("overflow-x-auto", className)}
+      className={cx("relative overflow-x-auto", className)}
     >
       <table className="w-full border-collapse text-sm">
         <caption

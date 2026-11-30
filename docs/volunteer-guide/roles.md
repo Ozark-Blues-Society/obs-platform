@@ -16,9 +16,8 @@ asks. Anyone else who opens it is told that only administrators can give and rem
   [members-only files](members-only-files.md) and makes the
   [monthly email digest](monthly-digest.md).
 
-Someone can have more than one role. The member list screen is still being built. For now the
-admin screens are Roles, Members-only files, Monthly digest, the Classifieds queue and Payment
-review.
+Someone can have more than one role. The admin screens are [Members](members.md), Roles,
+Members-only files, Monthly digest, the Classifieds queue and Payment review.
 
 **Editors also need a Content Studio sign-in.** The Studio has its own sign-in, set up in Sanity
 (see [Content Studio](content-studio.md#signing-in)). Giving someone the Editor role on the website
