@@ -65,6 +65,40 @@ describe("createPaymentStore", () => {
     expect(requests()[0].url.pathname).toBe("/rest/v1/rpc/members_with_email");
   });
 
+  it("finds the members who signed in with an address before through members_with_former_email", async () => {
+    const { payments, requests } = storesAnswering(
+      [
+        200,
+        [
+          {
+            id: "p1",
+            expires_at: "2027-03-14T15:00:00.123456+00:00",
+            email: "jesse.new@example.com",
+          },
+          { id: "p2", expires_at: null, email: "casey.new@example.com" },
+        ],
+      ],
+      [200, [{ id: "p3", expires_at: null, email: null }]],
+      [400, { code: "22P02", message: "invalid input syntax" }],
+    );
+    expect(await payments.membersWithFormerEmail("Jesse.Carter@Example.com")).toEqual([
+      { id: "p1", expiresAt: "2027-03-14T15:00:00.123456+00:00", email: "jesse.new@example.com" },
+      { id: "p2", expiresAt: null, email: "casey.new@example.com" },
+    ]);
+    expect(requests()[0]).toMatchObject({
+      method: "POST",
+      body: { p_email: "Jesse.Carter@Example.com" },
+    });
+    expect(requests()[0].url.pathname).toBe("/rest/v1/rpc/members_with_former_email");
+    // The welcome email may go to the address a row gives, so a row without one is an error.
+    await expect(payments.membersWithFormerEmail("x@example.com")).rejects.toThrow(
+      "members_with_former_email returned no id or email",
+    );
+    await expect(payments.membersWithFormerEmail("x@example.com")).rejects.toThrow(
+      "members_with_former_email: 22P02 invalid input syntax",
+    );
+  });
+
   it("makes a new member's account, confirmed, with nothing from the buyer but the address", async () => {
     const { payments, requests } = storesAnswering(
       [200, { id: "new-user", email: "jesse.carter@example.com" }],

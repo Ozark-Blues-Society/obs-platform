@@ -7,9 +7,12 @@
 // For a payment that can change a membership (lib/zeffy/membership.ts decides from the payment):
 //   1. the level comes from the level mapping; a rate that isn't mapped goes to the review list;
 //   2. the member is the profile with the buyer's email, whatever its case. With none, an account
-//      is made for that address (the member signs in with it, by email link); with two or more, or
-//      when Supabase Auth won't make an account for the address, the payment goes to the review
-//      list;
+//      is made for that address (the member signs in with it, by email link), unless a member
+//      signed in with it before and changed it since: Zeffy's renewals may keep the address typed
+//      at the first checkout, but the address may be someone else's by then, so the payment goes
+//      to the review list, naming that member, for a person to check (an administrator's "process
+//      again" then applies it to them). With two or more, or when Supabase Auth won't make an
+//      account for the address, the payment goes to the review list;
 //   3. the new expiry is worked out from the member's current one, and apply_zeffy_payment records
 //      the payment and changes the profile together, only once per payment. If the member's expiry
 //      changed in between (another payment), it starts again from step 2.
@@ -40,6 +43,12 @@ export interface MemberRecord {
   id: string;
   /** profiles.expires_at exactly as the database sent it: it goes back for the compare-and-set. */
   expiresAt: string | null;
+}
+
+/** A member who signed in with an address before and doesn't now (members_with_former_email). */
+export interface FormerMemberRecord extends MemberRecord {
+  /** The address they sign in with now. */
+  email: string;
 }
 
 /** What apply_zeffy_payment records and changes. */
@@ -116,6 +125,11 @@ export interface PaymentStore {
   /** The members whose profile has this email, whatever its case. */
   membersWithEmail(email: string): Promise<MemberRecord[]>;
   /**
+   * The members who signed in with this email before, whatever its case, and don't now: they
+   * changed their sign-in address (email_address_changes).
+   */
+  membersWithFormerEmail(email: string): Promise<FormerMemberRecord[]>;
+  /**
    * Makes the account and profile of a new member; null when the email already has one. Throws
    * AddressRefusedError when Supabase Auth refuses the address.
    */
@@ -176,6 +190,13 @@ export interface NewMember {
 export interface RecordOptions {
   /** The administrator processing a flagged payment again (the review list, part 4). */
   reviewedBy?: string | null;
+  /**
+   * The member a staff member applies the payment to from the review list: the one its flag names
+   * because the buyer paid with that member's former sign-in address, after the staff member has
+   * checked that it's theirs. It's applied to them only while nobody signs in with the address and
+   * they did before; otherwise the rules go on as usual.
+   */
+  formerAddressOf?: string | null;
   /** Called with each member whose profile the payment changed, for the MailerLite sync. */
   onChange?: (profileId: string) => void;
   /** Called with the member when the payment made their account, for their Zeffy contact. */
@@ -290,28 +311,43 @@ export async function recordMembershipPayment(
 
   let created = false;
   for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
-    let members = await store.membersWithEmail(decision.email);
+    let members: MemberRecord[] = await store.membersWithEmail(decision.email);
+    /** The address the member signs in with, for the welcome email. */
+    let memberEmail = decision.email;
     if (members.length === 0) {
-      let made: string | null;
-      try {
-        made = await store.createMember(decision.email);
-      } catch (error) {
-        // No account can be made for this address, now or on any later try: a person looks at it,
-        // so the webhook's event and the reconciliation's run can finish.
-        if (error instanceof AddressRefusedError) return flag("unmatched", null, level);
-        throw error;
+      // Nobody signs in with the address now. A member who did before changed it, and Zeffy may
+      // still send their payments under it: its renewals keep the address typed at the first
+      // checkout. Most likely theirs, but the address may be someone else's now (a family's, say),
+      // so no account is made for it, and a person checks whose payment it is.
+      const former = await store.membersWithFormerEmail(decision.email);
+      const checked = former.find((each) => each.id === options.formerAddressOf);
+      if (checked) {
+        members = [checked];
+        memberEmail = checked.email;
+      } else if (former.length > 0) {
+        return flag("unmatched", former.length === 1 ? former[0].id : null, level);
+      } else {
+        let made: string | null;
+        try {
+          made = await store.createMember(decision.email);
+        } catch (error) {
+          // No account can be made for this address, now or on any later try: a person looks at
+          // it, so the webhook's event and the reconciliation's run can finish.
+          if (error instanceof AddressRefusedError) return flag("unmatched", null, level);
+          throw error;
+        }
+        // null: someone else made the account in the meantime (the reconciliation, say).
+        if (made !== null) {
+          created = true;
+          options.onCreated?.({
+            profileId: made,
+            email: payment.buyer.email ?? decision.email,
+            firstName: nameOrNull(payment.buyer.first_name),
+            lastName: nameOrNull(payment.buyer.last_name),
+          });
+        }
+        members = await store.membersWithEmail(decision.email);
       }
-      // null: someone else made the account in the meantime (the reconciliation, say).
-      if (made !== null) {
-        created = true;
-        options.onCreated?.({
-          profileId: made,
-          email: payment.buyer.email ?? decision.email,
-          firstName: nameOrNull(payment.buyer.first_name),
-          lastName: nameOrNull(payment.buyer.last_name),
-        });
-      }
-      members = await store.membersWithEmail(decision.email);
     }
     if (members.length !== 1) return flag("unmatched", null, level);
 
@@ -350,7 +386,7 @@ export async function recordMembershipPayment(
       try {
         await deps.sendWelcome({
           zeffyPaymentId: payment.id,
-          email: decision.email,
+          email: memberEmail,
           firstName: nameOrNull(payment.buyer.first_name),
           level,
           expiresAt: result.expiresAt,
