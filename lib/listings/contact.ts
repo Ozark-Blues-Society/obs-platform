@@ -6,6 +6,7 @@ import { renderEmail } from "@/emails/render";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getEmailSender } from "@/lib/email/send";
 import { serverEnv } from "@/lib/env/server";
+import { clientAddress } from "@/lib/site/client-address";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -45,24 +46,6 @@ type ListingRow = { id: string; profile_id: string; title: string; contact_pref:
 type PosterRow = { email: unknown; first_name: unknown; last_name: unknown; phone: unknown };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-
-/**
- * The visitor's network address, as Netlify (x-nf-client-connection-ip) or another host's proxy
- * (x-real-ip) gives it, or null. x-forwarded-for isn't used: its first entry is whatever the
- * visitor sent.
- *
- * Netlify sets x-nf-client-connection-ip itself, to the address the connection came from, in place
- * of any value the visitor sent. A host that doesn't set it (Vercel, CLAUDE.md's fallback, is one)
- * passes on whatever the visitor sends, so one visitor could pass for many networks: on such a
- * host, read its own header here first.
- */
-export function clientAddress(requestHeaders: Headers): string | null {
-  for (const name of ["x-nf-client-connection-ip", "x-real-ip"]) {
-    const value = requestHeaders.get(name)?.trim();
-    if (value) return value;
-  }
-  return null;
-}
 
 /**
  * Emails the message in the form to the poster of the live listing `listingId`, with the sender's

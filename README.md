@@ -42,8 +42,8 @@ work with the local stack. Copy it to `.env.local`, which git ignores (as it doe
 file except `.env.example`), then fill in what you need:
 
 - `SUPABASE_SECRET_KEY`: the local stack's secret key, which `supabase status` prints as
-  `SECRET_KEY`. The daily jobs, the classifieds (posters' names, and messages to posters) and the
-  emails to posters need it. Sign-in uses it when it's set (see **Rate limits per visitor** under
+  `SECRET_KEY`. The daily jobs, the classifieds (posters' names, and messages to posters), the
+  emails to posters and the newsletter box's limits need it. Sign-in uses it when it's set (see **Rate limits per visitor** under
   [Sign-in](#sign-in-supabase-auth)) and works without it.
 - The Sanity variables, once the Society's Sanity project exists (see
   [Connecting a Sanity project](#connecting-a-sanity-project)).
@@ -1216,13 +1216,31 @@ its list's group, which the newsletter writer's guide says
 finds both groups by name and makes one that's missing when it has someone to put in it.
 
 - **The signup box** ("Get the blog in your inbox", `components/blog/newsletter-signup.tsx`) ends
-  the blog list. Its Server Function (`lib/newsletter/signup-actions.ts`) adds the address to
-  `Newsletter` through the site's server: no MailerLite script on the page. A new address gets
-  MailerLite's double opt-in: MailerLite emails a link to confirm, and the newsletter reaches them
-  once they do. An address MailerLite has already joins the group as it is, as with MailerLite's
-  own forms. Anyone can type any address, so the box never brings back someone who unsubscribed,
-  bounced or marked a campaign as spam (MailerLite refuses that, 422). Every address gets the same
-  answer, so the box doesn't tell who's on the list. A hidden field catches form-filling bots.
+  the blog list. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
+  through the site's server: no MailerLite script on the page. A new address gets MailerLite's
+  double opt-in: MailerLite emails a link to confirm, and the newsletter reaches them once they do.
+  An address MailerLite has already joins the group as it is, as with MailerLite's own forms.
+  Anyone can type any address, so the box never brings back someone who unsubscribed, bounced or
+  marked a campaign as spam (MailerLite refuses that, 422). Every address gets the same answer, so
+  the box doesn't tell who's on the list.
+- **Limits against scripts** (security review finding F6). Each new address makes MailerLite email
+  someone in the Society's name, and MailerLite's 120 requests a minute are shared with the member
+  group sync, so the box has the classifieds' checks (decision 0009), with no third party. A
+  signup one of them stops gets the same answer as one that goes on, and goes no further:
+  - a hidden field (`website`) that people never see and scripts fill in;
+  - a signup goes on only 3 seconds or more after the page was made. The box gets its Server
+    Function from `newsletterSignupAction()`, which closes over that moment; Next.js encrypts what
+    a Server Function closes over, so nobody can send a time of their own;
+  - in a day, 1 signup per email address, 5 per network address and 100 for the whole site, so a
+    script spread over many addresses stops too.
+    `supabase/migrations/20261130110000_newsletter_signups.sql` adds `newsletter_signups` (the time
+    and SHA-256 hashes of the two addresses: neither address itself; about a day of rows; service
+    role only) and `record_newsletter_signup()`, which counts and records one signup at a time. A
+    signup MailerLite fails to take is deleted again, so the person can try again. The network
+    address is Netlify's `x-nf-client-connection-ip`, as for the classifieds
+    (`lib/site/client-address.ts`); without one (locally) there's no network limit;
+  - the function log says which check stopped a signup, with the limit, never the address. The
+    site's limit logs a warning: signups past it are lost for the rest of the day.
 - **Members are on both lists to start with.** The first time the member group sync adds a member
   to MailerLite, its upsert puts them in both groups too, unless their membership has already
   lapsed (the box says "Members get it automatically"). It adds members as active subscribers, with
@@ -1281,12 +1299,17 @@ finds both groups by name and makes one that's missing when it has someone to pu
 
 **Tests.** `lib/mailerlite/topics.test.ts` runs the box and the switches against the stand-in API
 (statuses, groups made, the subscriber id first, resubscribes only for members). The Server
-Functions and components have their own tests. In the end-to-end tests, Playwright starts a
-MailerLite stand-in (`e2e/support/mailerlite-stand-in.mts`, the same stand-in API, with double
-opt-in) and gives the app its made-up key and address (`MAILERLITE_API_URL_STAND_IN`, loopback
-only), so the box and the switches show: `e2e/newsletter-signup.spec.ts` and
-`e2e/email-choices.spec.ts` drive them, and a member's first sync after a change of name, and read
-the result from the stand-in. Nothing reaches MailerLite.
+Functions and components have their own tests (`lib/newsletter/signup.test.ts`: the box's checks).
+`supabase/tests/newsletter_signups_test.sql` tests the limits and who can reach the table, and
+`newsletter_signups_race_test.sql` that two signups at once can't both pass the site's limit. In the
+end-to-end tests, Playwright starts a MailerLite stand-in (`e2e/support/mailerlite-stand-in.mts`,
+the same stand-in API, with double opt-in) and gives the app its made-up key and address
+(`MAILERLITE_API_URL_STAND_IN`, loopback only), so the box and the switches show:
+`e2e/newsletter-signup.spec.ts` and `e2e/email-choices.spec.ts` drive them, and a member's first
+sync after a change of name, and read the result from the stand-in. Nothing reaches MailerLite. The
+signup tests wait out the 3 seconds, one signs the same address up twice, and each deletes its own
+`newsletter_signups` rows afterwards, so runs on a long-lived local stack never reach the site's
+limit.
 
 ## Zeffy (payments)
 
