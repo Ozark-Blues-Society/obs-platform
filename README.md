@@ -43,7 +43,8 @@ file except `.env.example`), then fill in what you need:
 
 - `SUPABASE_SECRET_KEY`: the local stack's secret key, which `supabase status` prints as
   `SECRET_KEY`. The daily jobs, the classifieds (posters' names, and messages to posters) and the
-  emails to posters need it.
+  emails to posters need it. Sign-in uses it when it's set (see **Rate limits per visitor** under
+  [Sign-in](#sign-in-supabase-auth)) and works without it.
 - The Sanity variables, once the Society's Sanity project exists (see
   [Connecting a Sanity project](#connecting-a-sanity-project)).
 - `CRON_SECRET`, to run the daily jobs by hand (see [Daily jobs](#daily-jobs)).
@@ -73,7 +74,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | -------------------------------------- | ----------- | ----------------------------------------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`             | Public      | Supabase's address: sign-in, member data and files    |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public      | Supabase's publishable key (set both, or neither)     |
-| `SUPABASE_SECRET_KEY`                  | Secret      | The service role, for the daily jobs and emails       |
+| `SUPABASE_SECRET_KEY`                  | Secret      | The service role (jobs, emails); sign-in rate limits  |
 | `NEXT_PUBLIC_SANITY_PROJECT_ID`        | Public      | The Sanity project (a placeholder until there is one) |
 | `NEXT_PUBLIC_SANITY_DATASET`           | Public      | The Sanity dataset: `development` unless set          |
 | `SANITY_API_READ_TOKEN`                | Secret      | Reads the private datasets (decision 0001)            |
@@ -233,8 +234,26 @@ How it fits together:
 - **Server code** gets the member from `getCurrentUser()` or `requireUser()` in
   `lib/auth/user.ts`, and a Supabase client acting as the member from `createClient()` in
   `lib/supabase/server.ts`. Both read the request, so call them inside a `<Suspense>` boundary
-  (Cache Components). Check the member in every page, Server Function and Route Handler that needs
+  (Cache Components). The sign-in calls in `lib/auth/actions.ts` use `createAuth()` instead (see
+  the next point). Check the member in every page, Server Function and Route Handler that needs
   one; the proxy's redirect is a convenience, not the security check.
+- **Rate limits per visitor.** Hosted Supabase Auth limits requests per network address (sign-in
+  links and finishing them: 30 each per 5 minutes; password sign-ins and session refreshes: 150
+  together), and every Auth call comes from the site's server. So the sign-in calls and the
+  proxy's session refresh get Supabase Auth from `createSessionAuth()` in `lib/supabase/auth.ts`,
+  which uses `SUPABASE_SECRET_KEY` and sends the visitor's address in `Sb-Forwarded-For`, as
+  Supabase's
+  [rate limits guide](https://supabase.com/docs/guides/auth/rate-limits#ip-address-forwarding)
+  says. Without it, a launch-day rush or one script would use up everyone's allowance, and a
+  refused session refresh signs the member out. The address is the one Netlify gives the server
+  function or the proxy's edge function (`Netlify.context.ip`), never a request header: Netlify
+  takes `x-nf-client-connection-ip` off edge function requests, and a visitor can send any other.
+  Locally and in CI there's no address, so no header, but the secret key is still used when set,
+  so the end-to-end tests make the same calls as production. It returns Auth and nothing else:
+  with no session, a table or file request made with the secret key would act as the service role
+  and skip row level security, so data always goes through `createClient()` and the publishable
+  key. One side effect: Supabase Auth skips its CAPTCHA check for secret-key calls, so turning on
+  Supabase's CAPTCHA protection wouldn't cover the site's forms (the site has none).
 - **No sign-ups.** `auth.enable_signup` is `false` in `supabase/config.jsonc`, so Supabase Auth
   refuses every request that would make an account (422 `signup_disabled`). That covers a sign-up
   with an address and a password. It also covers a link request for an address Auth doesn't know,
@@ -249,7 +268,11 @@ How it fits together:
   spec fails on a stack that still allows sign-ups.
 - **Hosted projects:** turn off **Allow new users to sign up** (Authentication → Sign In /
   Providers, under User Signups) and leave **Allow anonymous sign-ins** off. **Confirm email** can
-  stay as it is: accounts made with `email_confirm: true` are confirmed either way.
+  stay as it is: accounts made with `email_confirm: true` are confirmed either way. Turn on **IP
+  Address Forwarding** (Authentication → Rate Limits; new projects have it off), and set
+  `SUPABASE_SECRET_KEY` to a secret key (`sb_secret_…`, Project Settings → API Keys: a legacy
+  `service_role` key can't forward addresses), with Netlify's Functions scope, which edge functions
+  such as the proxy need too.
 
 ### Passwords
 
@@ -705,6 +728,12 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   has passed, and "Expiring soon" within 30 days on the Society's calendar, except for members on
   yearly auto-renew, which renews by itself. A lapsed member gets a Renew button, and someone who never
   paid a Join button (both go to `/join`, M-4).
+- **Manage payment or auto-renew** (M-6): a link to Zeffy on the membership card, for members whose
+  latest membership payment was made online on Zeffy and for members on auto-renew. Zeffy keeps
+  their card, their auto-renew and their receipts (decision 0007). Members who paid by check or cash,
+  or came in with the import, get no link. Instead the card tells them that renewing online with
+  auto-renew on makes their membership renew by itself. See
+  [Zeffy (payments)](#zeffy-payments).
 - **Member perks:** the benefits of the member's level and the perk codes for it, from Site
   settings: the benefits table, and the codes in the Studio's **Member perks** tab
   ([`docs/volunteer-guide/site-settings.md`](docs/volunteer-guide/site-settings.md)). The codes are
@@ -725,8 +754,6 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   listings, where they renew and remove them (see [My listings](#my-listings)). It has its own
   loading boundary, so the rest of the page doesn't wait for the listings or fail with them.
 - Links to set a password and to post a classifieds listing, and Sign out.
-
-Still to come: the "Manage payment or auto-renew" link (M-6).
 
 ## Classifieds listings
 
@@ -1426,6 +1453,20 @@ payments become memberships (M-5).
   they change, remove and add mapped rates. Tests: `lib/zeffy/review.test.ts`,
   `lib/zeffy/review-actions.test.ts`, `lib/zeffy/review-state.test.ts`, the components' tests in
   `app/admin/payments/`, and `e2e/admin-payments.spec.ts`.
+- **Manage payment or auto-renew on My Account** (M-6). Members update their card and cancel
+  auto-renew on Zeffy, in their own Zeffy account, which they sign in to with the address they paid
+  with. Zeffy has no such page for each organization. My Account's membership card links there for
+  members whose latest applied payment (`period_end` set, latest `paid_at`) has `kind` `zeffy` and
+  Zeffy's own type `online`, so not one entered in Zeffy by hand. It also links there for members on
+  auto-renew (`managedOnZeffy()` in `lib/members/membership.ts`). `getMyAccount()` reads that one
+  payment as the member, through row level security, filtered to the member's own because staff
+  read everyone's. The link's address is `ZEFFY_MANAGE_PAYMENT_URL` in
+  `lib/zeffy/manage-payment.ts`. Until the Society's Zeffy account confirms the right one
+  (Q-20261130-064715-22751), it's Zeffy's help article on editing or cancelling a recurring payment.
+  The card's Auto-renew row is `profiles.auto_renew`, which the webhook and the nightly
+  reconciliation set from the latest payment's `recurring.status`. Tests:
+  `app/(site)/account/account-cards.test.tsx`, `lib/account/my-account.test.ts` and
+  `e2e/account.spec.ts`, which keeps Zeffy offline.
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
   production table, and Parker checks the whole flow with one real membership payment on staging,
   refunded afterwards (decision 0007).
@@ -1623,7 +1664,9 @@ every page is a 404, and the build's manifest files are public.
   `debug-x-nf-edge-functions` when the proxy ran.
 - The security headers (HSTS, `nosniff`, the referrer policy, `frame-ancestors`) come from
   `headers()` in `next.config.ts`, not from `netlify.toml`: Netlify adds none of them itself, and
-  its own header rules skip server-rendered pages. `curl -sI <site>/sign-in` shows them on a deploy.
+  its own header rules skip server-rendered pages. `curl -sI <site>/sign-in` shows them on a deploy
+  (on a netlify.app address the HSTS line is Netlify's own, with `includeSubDomains; preload`).
+  Files Netlify's CDN serves itself (`/_next/static/*`) get none of them.
 - To try a Netlify build without an account, use the Netlify CLI (not a project dependency):
   `NETLIFY_TELEMETRY_DISABLED=1 npx netlify-cli build --offline`. `npx netlify-cli serve` builds
   again and serves the result locally, without Netlify's CDN, so a page revalidated with

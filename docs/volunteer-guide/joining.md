@@ -26,6 +26,11 @@ Renewing works the same way: a member whose membership has ended, or ends soon, 
 their level and pays again. The renewal emails and My Account's **Renew** button lead to the same
 page. A member on yearly auto-renew doesn't need to do anything. The page tells them so.
 
+Zeffy keeps the card and the auto-renew of a membership paid online. Members change them on Zeffy,
+not on the website. My Account's membership card shows whether auto-renew is on. For members who
+paid online on Zeffy, or who are on auto-renew, it also has a **Manage payment or auto-renew on
+Zeffy** link.
+
 ## Where the settings are
 
 - **The Zeffy form's address:** in the Studio, **Site settings → Membership → Zeffy membership
@@ -54,3 +59,11 @@ page. A member on yearly auto-renew doesn't need to do anything. The page tells 
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the
   [member list](members.md#recording-a-check-or-cash-payment), and Zeffy emails them its
   confirmation.
+- **"How do I update my card or stop auto-renew?"** On Zeffy. On **My Account**, they press
+  **Manage payment or auto-renew on Zeffy** on the membership card. For now it opens Zeffy's help
+  page about it, which tells them to sign in at zeffy.com/login with the email address they paid
+  with. The first time, Zeffy emails them a link to set a password. Then they open the membership
+  under **My transactions** and choose **Update payment method** or **Cancel Renewal**. The **Manage recurring donation** button at the top of Zeffy's
+  confirmation email leads to the same place. Cancelling the renewal doesn't end the membership: it
+  lasts until its renewal date. A member who paid by check or cash has nothing to manage on Zeffy,
+  so their card has no link. To get auto-renew, they renew online and leave auto-renew on.

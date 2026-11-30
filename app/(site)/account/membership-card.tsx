@@ -1,28 +1,34 @@
 import type { ReactNode } from "react";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tag, type TagTone } from "@/components/ui/tag";
 import {
   formatMembershipDate,
   joinedYear,
   levelTitle,
+  managedOnZeffy,
   statusLabel,
   type MembershipStanding,
 } from "@/lib/members/membership";
 import { JOIN_PATH } from "@/lib/site/navigation";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
 
 /**
  * The member's own membership on My Account (backlog M-8): level, status, renewal date and
- * auto-renew, and what to do when it's ending, has ended or hasn't started. Payments and auto-renew
- * are managed on the payment service's own pages, which M-6 links to from here.
+ * auto-renew, and what to do when it's ending, has ended or hasn't started. Members who paid on Zeffy
+ * manage their card and auto-renew there, through the "Manage payment or auto-renew" link (M-6);
+ * the others are told how to get auto-renew.
  */
 export function MembershipCard({
   membership,
   joinedAt,
+  paidOnline,
 }: {
   membership: MembershipStanding;
   /** profiles.joined_at. */
   joinedAt: string | null;
+  /** Their latest membership payment was made online on Zeffy (getMyAccount's paidOnline). */
+  paidOnline: boolean;
 }) {
   return (
     <Card as="section" aria-labelledby="membership-heading" className="p-5.5">
@@ -30,7 +36,7 @@ export function MembershipCard({
       <h2 id="membership-heading" className="mt-1.5 text-h3">
         {heading(membership)}
       </h2>
-      <MembershipFacts membership={membership} joinedAt={joinedAt} />
+      <MembershipFacts membership={membership} joinedAt={joinedAt} paidOnline={paidOnline} />
     </Card>
   );
 }
@@ -52,7 +58,11 @@ function statusTone(membership: Exclude<MembershipStanding, { kind: "none" }>): 
   return membership.endsSoon ? "accent" : "success";
 }
 
-function MembershipFacts({ membership, joinedAt }: Parameters<typeof MembershipCard>[0]) {
+function MembershipFacts({
+  membership,
+  joinedAt,
+  paidOnline,
+}: Parameters<typeof MembershipCard>[0]) {
   if (membership.kind === "none") {
     return (
       <>
@@ -113,7 +123,39 @@ function MembershipFacts({ membership, joinedAt }: Parameters<typeof MembershipC
           <NextStep href={JOIN_PATH}>Renew now</NextStep>
         </>
       )}
+      {managedOnZeffy(membership, paidOnline) ? (
+        <ManageOnZeffy />
+      ) : (
+        membership.kind === "active" && (
+          // Paid by check or cash, or imported: nothing to manage on Zeffy, and auto-renew comes
+          // only with a payment made online.
+          <p className="mt-4 text-sm">
+            To have your membership renew by itself each year, renew online and leave auto-renew on.
+          </p>
+        )
+      )}
     </>
+  );
+}
+
+/**
+ * The "Manage payment or auto-renew" link (backlog M-6): Zeffy keeps the card, the auto-renew and
+ * the receipts of a membership paid there. The same tab, like the Join page's links to Zeffy: Back
+ * returns here.
+ */
+function ManageOnZeffy() {
+  return (
+    <div className="mt-4">
+      <a
+        href={ZEFFY_MANAGE_PAYMENT_URL}
+        className={buttonClasses({ variant: "ghost", size: "sm" })}
+      >
+        Manage payment or auto-renew on Zeffy
+      </a>
+      <p className="mt-2 text-small text-muted">
+        Sign in to Zeffy, the service that takes our payments, with the email address you paid with.
+      </p>
+    </div>
   );
 }
 

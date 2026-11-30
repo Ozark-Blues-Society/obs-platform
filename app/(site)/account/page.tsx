@@ -27,11 +27,10 @@ export const metadata: Metadata = {
 
 // My Account (backlog M-8): the member's membership, their perks and their details, their email
 // switches (decision 0016, while MailerLite is connected), and a summary of their classifieds
-// listings (K-4; they renew and remove them on My listings). Members-only, like all of /account (the
-// proxy sends visitors to sign in). The heading and intro are part of the static shell; the rest
-// needs the member, so it streams in at request time.
-//
-// The "Manage payment or auto-renew" link is M-6.
+// listings (K-4; they renew and remove them on My listings). Members who paid on Zeffy get a link to
+// manage their card and auto-renew there (M-6). Members-only, like all of /account (the proxy sends
+// visitors to sign in). The heading and intro are part of the static shell; the rest needs the
+// member, so it streams in at request time.
 export default function AccountPage() {
   return (
     <>
@@ -59,7 +58,11 @@ async function AccountSections() {
         You&rsquo;re signed in as <strong>{account.email}</strong>.
       </p>
       <div className="mt-6 grid items-start gap-5 md:grid-cols-2 lg:grid-cols-3">
-        <MembershipCard membership={membership} joinedAt={account.joinedAt} />
+        <MembershipCard
+          membership={membership}
+          joinedAt={account.joinedAt}
+          paidOnline={account.paidOnline}
+        />
         <PerksCard membership={membership} perks={perks} />
         <Card as="section" aria-labelledby="details-heading" className="p-5.5">
           <p className="text-eyebrow text-accent-dark uppercase">Your info</p>

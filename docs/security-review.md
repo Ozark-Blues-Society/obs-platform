@@ -76,6 +76,7 @@ Every Server Function is a public endpoint, so each one checks for itself:
 | `GET /api/membership/status` | the signed-in member | their own row only; never cached |
 | `GET /api/draft-mode/enable` | holders of a Studio preview secret | Sanity checks the secret; only paths on this site |
 | `GET /files/<id>` | members whose level allows it | session, level rules, RLS, then a 60-second signed link |
+| Members-only posts and events, the venue directory's booking contacts | members, by level | `lib/members/access.ts` (`activeLevel`, `checkAccess`, `seesBookingContacts`) on the viewer's own profile, applied by each loader; the content comes from the private dataset with the server-only token; `e2e/events.spec.ts` proves event pages, calendar files and the feed never carry a booking contact (PR #101) |
 
 - `proxy.ts` sends visitors away from `/account` and `/admin` early, but it is not the check.
 - Server Functions refuse a request whose `Origin` isn't this site (Next.js), and the session
@@ -98,10 +99,17 @@ Every Server Function is a public endpoint, so each one checks for itself:
   the email went out for a member's, so the timing showed who is a member. It now takes at least
   2 seconds whatever happens (`SIGN_IN_LINK_MIN_MS`). Password sign-in still differs slightly
   (Supabase checks a password only for a real account); accepted, as rate limits slow guessing.
-- **Filed (op-3ad.1):** hosted Supabase rate-limits Auth by the caller's IP, and the caller is the
-  site's server, so every member shares one set of limits (sign-in links: 30 per 5 minutes per
-  address). A launch-day rush or a small script can lock everyone out of email sign-in.
-  Supabase's fix is forwarding the visitor's address (`Sb-Forwarded-For`, secret key only).
+- **Fixed (op-3ad.1):** hosted Supabase rate-limits Auth by the caller's IP, and the caller is the
+  site's server, so every member shared one set of limits (sign-in links: 30 per 5 minutes per
+  address). A launch-day rush or a small script could lock everyone out of email sign-in, and a
+  refused session refresh signs a member out. The sign-in calls and the proxy's session refresh
+  now go through `createSessionAuth()` (`lib/supabase/auth.ts`): the secret key, plus the visitor's
+  address in `Sb-Forwarded-For` (Supabase's fix). The address is Netlify's `context.ip`, never a
+  header a visitor could send (Netlify's edge runtime removes `x-nf-client-connection-ip` from the
+  proxy's requests). It hands out only Auth, so the secret key never makes a data request, which
+  would skip RLS; data stays on the publishable key. Production must turn on IP address
+  forwarding (runbook op-rla). Side effect: Supabase skips CAPTCHA for secret-key calls (the site
+  has no CAPTCHA).
 - Accepted, as documented in the README (Passwords): a password change doesn't ask for the
   current password (members who sign in by link may have none). Supabase ends the member's other
   sessions on a change.
@@ -120,7 +128,9 @@ Every Server Function is a public endpoint, so each one checks for itself:
   `nosniff`, a referrer policy and, everywhere except `/studio`, `frame-ancestors 'self'` with
   `X-Frame-Options: SAMEORIGIN`, so no other site can frame a sign-in or admin page; `X-Powered-By`
   is gone. They live there because Netlify adds none of them and its own header rules skip
-  server-rendered pages. `e2e/security-headers.spec.ts` checks them.
+  server-rendered pages; on a netlify.app address Netlify sends its own HSTS in place of ours, and
+  files its CDN serves itself (`/_next/static/*`) get none. `e2e/security-headers.spec.ts` checks
+  them.
 - No `dangerouslySetInnerHTML` anywhere; editors' links pass `safeHref()` (http, https, mailto,
   tel and site paths only); listing text is shown as text.
 - Accepted: no script Content Security Policy. A useful one needs a nonce per response, which would
@@ -140,10 +150,12 @@ Every Server Function is a public endpoint, so each one checks for itself:
 
 ## Dependencies
 
-`pnpm audit` (2026-11-30, 1,376 packages): no critical, 4 high, 5 moderate. All nine are
-denial-of-service bugs in `js-yaml` 3.13.1 and `smol-toml` (via `@vercel/frameworks`) and in
-`minimatch` (via `@oclif/core`), which only the Sanity command-line tool (`@sanity/cli`, a
-dependency of `sanity`) uses, on the project's own files; none is in the site's built files.
+`pnpm audit` (2026-11-30, 1,376 packages): no critical, 4 high, 5 moderate. Eight are
+denial-of-service bugs and one is a prototype pollution in `js-yaml`'s merge keys
+(GHSA-mh29-5h37-fv8m), all in `js-yaml` 3.13.1 and `smol-toml` 1.5.2 (via `@vercel/frameworks`)
+and in `minimatch` 10.2.6 (via `@oclif/core`), which only the Sanity command-line tool
+(`@sanity/cli`, a dependency of `sanity`) uses, on the project's own files; none is in the site's
+built files.
 `sanity` 6.25.0 and `next-sanity` 13.5.1 are the latest releases, so there's no upgrade yet.
 **Exception:** accepted until a Sanity release updates them; re-run `pnpm audit` after each Sanity
 update and before launch. GitHub's Dependabot alerts are on for the repository.
@@ -156,7 +168,7 @@ update and before launch. GitHub's Dependabot alerts are on for the repository.
 | F2 | No security headers: framing, HSTS | Medium | Fixed here |
 | F3 | Sign-in link timing shows who is a member | Low | Fixed here |
 | F4 | Nothing stops a new table or grant without tests | Low | Fixed here: tests 6 and 7 |
-| F5 | Auth rate limits shared by every member | Medium | op-3ad.1, runbook op-rla |
+| F5 | Auth rate limits shared by every member | Medium | Fixed by op-3ad.1; production setting on runbook op-rla |
 | F6 | Newsletter box can be scripted | Medium once switched on | op-3ad.2, runbook op-rla |
 | F7 | Advisories in the Sanity CLI's dependencies | Low | Exception above |
 

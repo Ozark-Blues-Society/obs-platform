@@ -80,6 +80,23 @@ export function membershipStanding(facts: MembershipFacts, now: Date): Membershi
   };
 }
 
+/**
+ * Whether My Account links the member to Zeffy to manage their payment or auto-renew (backlog M-6):
+ * their latest membership payment was made online on Zeffy, which keeps the card and any auto-renew,
+ * or their membership renews by itself, which only a Zeffy payment sets up. A member who paid by
+ * check or cash, or came in with the import, has nothing to manage on Zeffy, so they get no link.
+ */
+export function managedOnZeffy(standing: MembershipStanding, paidOnline: boolean): boolean {
+  switch (standing.kind) {
+    case "none":
+      return false;
+    case "lapsed":
+      return paidOnline;
+    case "active":
+      return paidOnline || standing.autoRenew;
+  }
+}
+
 /** The status as the member reads it, in the Status row and its tag. */
 export function statusLabel(standing: MembershipStanding): string {
   switch (standing.kind) {

@@ -3,12 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const MEMBER_ID = "00000000-0000-4000-8100-000000000036";
 
-// A stand-in for Supabase: the session (getClaims) and the caller's profile row.
+// A stand-in for Supabase: the session (getClaims), the caller's profile row and their latest
+// membership payment.
 const db = vi.hoisted(() => ({
   configured: true,
   signedIn: true,
   profile: null as object | null,
   error: null as { code: string; message: string } | null,
+  payment: null as object | null,
+  paymentError: null as { code: string; message: string } | null,
   calls: [] as [string, ...unknown[]][],
 }));
 
@@ -42,7 +45,22 @@ vi.mock("@/lib/supabase/server", () => ({
           db.calls.push(["eq", column, value]);
           return builder;
         },
-        maybeSingle: async () => ({ data: db.profile, error: db.error }),
+        not: (column: string, operator: string, value: unknown) => {
+          db.calls.push(["not", column, operator, value]);
+          return builder;
+        },
+        order: (column: string, options: unknown) => {
+          db.calls.push(["order", column, options]);
+          return builder;
+        },
+        limit: (count: number) => {
+          db.calls.push(["limit", count]);
+          return builder;
+        },
+        maybeSingle: async () =>
+          table === "payments"
+            ? { data: db.payment, error: db.paymentError }
+            : { data: db.profile, error: db.error },
       };
       return builder;
     },
@@ -52,8 +70,26 @@ vi.mock("@/lib/supabase/server", () => ({
 const { findMyMembership, getMyAccount } = await import("./my-account");
 
 beforeEach(() => {
-  Object.assign(db, { configured: true, signedIn: true, profile: null, error: null, calls: [] });
+  Object.assign(db, {
+    configured: true,
+    signedIn: true,
+    profile: null,
+    error: null,
+    payment: null,
+    paymentError: null,
+    calls: [],
+  });
 });
+
+const PAYMENT_QUERY = [
+  ["from", "payments"],
+  ["select", "kind, zeffy_type:zeffy_details->>type"],
+  ["eq", "profile_id", MEMBER_ID],
+  ["not", "period_end", "is", null],
+  ["order", "paid_at", { ascending: false }],
+  ["order", "created_at", { ascending: false }],
+  ["limit", 1],
+];
 
 describe("getMyAccount", () => {
   it("reads the signed-in member's own row, without the staff notes", async () => {
@@ -77,12 +113,46 @@ describe("getMyAccount", () => {
       expiresAt: "2027-05-06T17:00:00+00:00",
       autoRenew: false,
       joinedAt: "2024-05-06T17:00:00+00:00",
+      paidOnline: false,
     });
     expect(db.calls).toEqual([
       ["from", "profiles"],
       ["select", "email, first_name, last_name, phone, level, expires_at, auto_renew, joined_at"],
       ["eq", "id", MEMBER_ID],
+      // Their own latest payment that changed the membership: staff may read everyone's.
+      ...PAYMENT_QUERY,
     ]);
+  });
+
+  it("knows when the latest membership payment was made online on Zeffy", async () => {
+    db.profile = { email: "curtis.bell@example.com", level: "band", auto_renew: true };
+    db.payment = { kind: "zeffy", zeffy_type: "online" };
+    expect(await getMyAccount()).toMatchObject({ autoRenew: true, paidOnline: true });
+  });
+
+  it("doesn't count a check, cash or imported payment as paid online, nor one entered in Zeffy", async () => {
+    db.profile = { email: "curtis.bell@example.com", level: "band" };
+    for (const payment of [
+      { kind: "check", zeffy_type: null },
+      { kind: "cash", zeffy_type: null },
+      { kind: "import", zeffy_type: null },
+      // Recorded by hand or imported in Zeffy's dashboard: a check or cash payment too.
+      { kind: "zeffy", zeffy_type: "manual" },
+      { kind: "zeffy", zeffy_type: "imported" },
+      { kind: "zeffy", zeffy_type: null },
+      // A check payment once Zeffy has it (A-1) keeps its kind.
+      { kind: "check", zeffy_type: "manual" },
+    ]) {
+      db.payment = payment;
+      expect(await getMyAccount(), JSON.stringify(payment)).toMatchObject({ paidOnline: false });
+    }
+  });
+
+  it("throws when the payments can't be read", async () => {
+    db.paymentError = { code: "42501", message: "permission denied for table payments" };
+    await expect(getMyAccount()).rejects.toThrow(
+      "Reading the member's payments failed: 42501 permission denied for table payments",
+    );
   });
 
   it("has no membership before the first payment, and no blanks for empty fields", async () => {
@@ -105,6 +175,7 @@ describe("getMyAccount", () => {
       expiresAt: null,
       autoRenew: false,
       joinedAt: null,
+      paidOnline: false,
     });
   });
 
