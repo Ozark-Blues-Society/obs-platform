@@ -4,8 +4,9 @@
 // contacts have no tags, lists or external ids: the email is the only link between the two.
 //
 // Who calls it: saveProfile (lib/account/profile-actions.ts) when a member changes their name or
-// phone on My Account. Whatever creates a new member's profile (the Zeffy webhook, M-5; recording
-// a check or cash payment, A-1) is to call it too.
+// phone on My Account; for a member whose account a membership payment made (M-5), the webhook's
+// event run (lib/zeffy/run-events.ts) and the payment review list's Process again. Recording a
+// check or cash payment (A-1) is to call it too.
 import "server-only";
 import { getZeffyClient } from "./client";
 import type { ZeffyUpsertContactRequest } from "./schemas";

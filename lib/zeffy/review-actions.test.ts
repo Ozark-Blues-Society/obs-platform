@@ -64,6 +64,9 @@ vi.mock("@/lib/auth/user", () => ({
 vi.mock("@/lib/mailerlite/on-change", () => ({
   syncMembersToMailerLite: async (ids: string[]) => db.calls.push(["sync", ids]),
 }));
+vi.mock("./contacts", () => ({
+  upsertZeffyContact: async (member: unknown) => db.calls.push(["contact", member]),
+}));
 vi.mock("./run-events", () => ({
   zeffyEventDeps: () => ({
     store: "the service role's store",
@@ -157,6 +160,14 @@ const APPLIED: PaymentResult = {
 function recording(result: PaymentResult) {
   return vi.fn(async (_payment: unknown, deps: PaymentDeps, options: RecordOptions) => {
     if (result.outcome === "applied") {
+      if (result.created) {
+        options.onCreated?.({
+          profileId: MEMBER_ID,
+          email: "Jesse.Carter@Example.com",
+          firstName: "Jesse",
+          lastName: "Carter",
+        });
+      }
       options.onChange?.(MEMBER_ID);
       if (result.welcomeSent) {
         await deps.sendWelcome({
@@ -303,8 +314,19 @@ describe("reviewPayment", () => {
         expect.objectContaining({ store: "the service role's store" }),
         expect.objectContaining({ reviewedBy: STAFF_ID }),
       );
-      // The member's MailerLite groups follow, after the answer.
+      // After the answer, the member's MailerLite groups follow, and the new member's Zeffy contact
+      // gets their name, under the address as Zeffy has it.
       expect(db.calls).toContainEqual(["sync", [MEMBER_ID]]);
+      expect(db.calls).toContainEqual([
+        "contact",
+        {
+          profileId: MEMBER_ID,
+          email: "Jesse.Carter@Example.com",
+          firstName: "Jesse",
+          lastName: "Carter",
+          phone: null,
+        },
+      ]);
       expect(changes()).toEqual([]);
     });
 

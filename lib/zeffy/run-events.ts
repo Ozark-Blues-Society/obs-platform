@@ -6,8 +6,9 @@ import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { levelBenefits } from "@/sanity/content/level-benefits";
 import { getZeffyClient, type ZeffyClient } from "./client";
+import { upsertZeffyContact } from "./contacts";
 import { createPaymentStore, createSignInLinks, createZeffyEventStore } from "./payment-store";
-import { processZeffyEvents, type EventDeps } from "./payments";
+import { processZeffyEvents, type EventDeps, type NewMember } from "./payments";
 import { reconcileZeffyPayments, type ReconciliationSummary } from "./reconcile";
 import { createReconciliationStore } from "./reconciliation-store";
 import { createWelcomeSender } from "./welcome";
@@ -44,8 +45,9 @@ export function zeffyEventDeps(deadline: number): EventDeps & { zeffy: ZeffyClie
 
 /**
  * Processes the stored events that haven't been processed, then syncs the changed members'
- * MailerLite groups. The webhook runs it after each answer (in next/server's after()). Never throws:
- * it logs what failed, and the event is tried again by the next run.
+ * MailerLite groups and gives each new member's Zeffy contact their name (Z-4). The webhook runs it
+ * after each answer (in next/server's after()). Never throws: it logs what failed, and the event is
+ * tried again by the next run.
  */
 export async function processStoredZeffyEvents(): Promise<void> {
   const deadline = Date.now() + RUN_BUDGET_MS;
@@ -60,10 +62,17 @@ export async function processStoredZeffyEvents(): Promise<void> {
     );
     return;
   }
-  const summary = await processZeffyEvents(deps, { limit: EVENTS_PER_RUN, deadline });
+  const newMembers: NewMember[] = [];
+  const summary = await processZeffyEvents(deps, {
+    limit: EVENTS_PER_RUN,
+    deadline,
+    onCreated: (member) => newMembers.push(member),
+  });
   if (summary.changedProfiles.length > 0) {
     await syncMembersToMailerLite(summary.changedProfiles);
   }
+  // Each upsert does nothing while ZEFFY_API_KEY is unset, and never throws.
+  await Promise.all(newMembers.map((member) => upsertZeffyContact({ ...member, phone: null })));
   if (summary.errors.length > 0) {
     console.error(`Processing the Zeffy events ran with errors: ${JSON.stringify(summary)}`);
   }

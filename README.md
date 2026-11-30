@@ -1191,8 +1191,12 @@ payments become memberships (M-5).
   just emptied goes as null, which clears it. The address is never sent (profiles hold none). It
   does nothing while `ZEFFY_API_KEY` is unset, gives up on a 429 that asks for more than 10
   seconds, never throws, and logs a failure with the profile id, never the address; the member's
-  next change sends their details again. The webhook (M-5) and recording a check or cash payment
-  (A-1) are to call it for the new members' profiles they create.
+  next change sends their details again (a removal is sent only once). For a member whose account
+  a membership payment made (M-5), the webhook's event run (`lib/zeffy/run-events.ts`) and the
+  review list's Process again call it too, with the buyer's name and their address as Zeffy has it
+  (`onCreated` in `lib/zeffy/payments.ts`); the nightly reconciliation doesn't, to stay in its time,
+  since Zeffy's checkout filed that contact already. Recording a check or cash payment (A-1) is to
+  call it for the new members it makes.
 - **The spec snapshot.** The client is built against
   [`docs/vendor/zeffy-openapi-2026-11-27.json`](docs/vendor/zeffy-openapi-2026-11-27.json), Zeffy's
   spec as fetched, unedited, from <https://api.zeffy.com/api/docs/openapi.json> on 2026-11-27. The

@@ -8,8 +8,9 @@ import { syncMembersToMailerLite } from "@/lib/mailerlite/on-change";
 import { isMembershipLevel } from "@/lib/members/access";
 import { createClient } from "@/lib/supabase/server";
 import type { MembershipLevel } from "@/sanity/schemas/options";
+import { upsertZeffyContact } from "./contacts";
 import { parseMembershipPayment, type MembershipPayment } from "./membership";
-import { recordMembershipPayment, type ReviewReason } from "./payments";
+import { recordMembershipPayment, type NewMember, type ReviewReason } from "./payments";
 import { membershipRate, reviewAccess } from "./review";
 import {
   PAYMENT_REVIEW_PATH,
@@ -142,6 +143,7 @@ async function openFlag(
 async function processAgain(payment: MembershipPayment, reviewerId: string): Promise<Done> {
   const deps = zeffyEventDeps(Date.now() + PROCESS_BUDGET_MS);
   const changed = new Set<string>();
+  const created: NewMember[] = [];
   let welcomeFailed = false;
   try {
     const result = await recordMembershipPayment(
@@ -157,7 +159,11 @@ async function processAgain(payment: MembershipPayment, reviewerId: string): Pro
           }
         },
       },
-      { reviewedBy: reviewerId, onChange: (profileId) => changed.add(profileId) },
+      {
+        reviewedBy: reviewerId,
+        onChange: (profileId) => changed.add(profileId),
+        onCreated: (member) => created.push(member),
+      },
     );
     return processedMessage(payment, result);
   } catch (cause) {
@@ -166,8 +172,10 @@ async function processAgain(payment: MembershipPayment, reviewerId: string): Pro
     console.error(`The welcome email for payment ${payment.id} failed:`, cause);
     return { status: "done", message: REVIEW_MESSAGES.welcomeFailed };
   } finally {
-    // The member's MailerLite groups follow the new membership (E-3), after the answer.
+    // After the answer: the member's MailerLite groups follow the new membership (E-3), and a new
+    // member's Zeffy contact gets their name (Z-4).
     if (changed.size > 0) after(() => syncMembersToMailerLite([...changed]));
+    for (const member of created) after(() => upsertZeffyContact({ ...member, phone: null }));
   }
 }
 
