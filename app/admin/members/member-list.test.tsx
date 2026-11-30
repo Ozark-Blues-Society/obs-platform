@@ -138,6 +138,18 @@ describe("MemberTable", () => {
     expect(within(account).getAllByText("none")).toHaveLength(3);
   });
 
+  it("links each name to the member's page", () => {
+    render(<MemberTable members={MEMBERS} filters={NO_FILTERS} />);
+    expect(screen.getByRole("link", { name: "Marcus Lane" })).toHaveAttribute(
+      "href",
+      "/admin/members/1",
+    );
+    expect(screen.getByRole("link", { name: "new.account@example.com" })).toHaveAttribute(
+      "href",
+      "/admin/members/3",
+    );
+  });
+
   it("says why the list is empty", () => {
     const { rerender } = render(<MemberTable members={[]} filters={NO_FILTERS} />);
     expect(screen.getByText("Nobody has an account yet.")).toBeVisible();

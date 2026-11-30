@@ -7,8 +7,13 @@
 --     change;
 --   - a deadlock between apply_zeffy_payment, which locks the member's row and then the payment's,
 --     and flag_zeffy_payment, which locks the payment's row and then, recording the member, the
---     member's: each function waits for the payment's lock before it locks either row, so neither
---     can hold one of them while it waits for the other.
+--     member's (for a new payment, its insert locks the member's row at once): each function waits
+--     for the payment's lock before it locks either row, so neither can hold one of them while it
+--     waits for the other;
+--   - a check or cash payment from the members screen (A-1) whose Zeffy id the website stores
+--     (record_offline_payment_in_zeffy, supabase/migrations/20261130073500_offline_payments.sql)
+--     while the webhook applies the same Zeffy payment: whichever runs second finds the payment
+--     linked, so one check gives one year.
 --
 -- pgTAP runs in one session, and the races need more, so this test runs them through dblink in
 -- other sessions, in a throwaway database on the same server, as listing_messages_race_test.sql
@@ -20,7 +25,7 @@
 -- never touch this database's members or payments, and other test runs on the same stack don't
 -- see them. It's dropped at the end; one left by an aborted run is dropped by the next run.
 begin;
-select plan(10);
+select plan(19);
 
 create extension if not exists dblink with schema extensions;
 
@@ -129,7 +134,9 @@ begin
       reviewed_at timestamptz,
       reviewed_by uuid references public.profiles (id),
       review_outcome public.payment_review_outcome,
-      welcome_due boolean not null default false
+      welcome_due boolean not null default false,
+      in_zeffy boolean not null default true,
+      zeffy_error text
     )
   $sql$);
   perform extensions.dblink_exec('race_setup', pg_get_functiondef(
@@ -142,6 +149,9 @@ begin
   perform extensions.dblink_exec('race_setup', pg_get_functiondef(
     'public.flag_zeffy_payment(text, public.payment_review_reason, uuid, '
       'public.membership_level, integer, text, timestamptz, jsonb)'::regprocedure
+  ));
+  perform extensions.dblink_exec('race_setup', pg_get_functiondef(
+    'public.record_offline_payment_in_zeffy(uuid, text, jsonb)'::regprocedure
   ));
   -- Members 1 to 3, with no membership yet, and a payment recorded before that nobody could be
   -- matched to.
@@ -158,12 +168,38 @@ begin
     )
     values ('zeffy', 3000, 'usd', '2026-06-01 15:00+00', 'race-pay-3', 'unmatched', now())
   $sql$);
+  -- Members 4 and 5, each with a year from a check or cash payment recorded on the members screen
+  -- that isn't in Zeffy yet (as record_offline_payment leaves it).
+  perform extensions.dblink_exec('race_setup', $sql$
+    insert into public.profiles (id, level, expires_at, joined_at)
+    values
+      ('00000000-0000-4000-89b1-000000000004', 'individual', '2027-06-01 15:00+00',
+        '2026-06-01 15:00+00'),
+      ('00000000-0000-4000-89b1-000000000005', 'band', '2027-06-01 15:00+00',
+        '2026-06-01 15:00+00')
+  $sql$);
+  perform extensions.dblink_exec('race_setup', $sql$
+    insert into public.payments (
+      id, profile_id, kind, amount_cents, currency, paid_at, level, period_end, in_zeffy
+    )
+    values
+      ('00000000-0000-4000-89b1-0000000000a4', '00000000-0000-4000-89b1-000000000004', 'check',
+        3000, 'usd', '2026-06-01 15:00+00', 'individual', '2027-06-01 15:00+00', false),
+      ('00000000-0000-4000-89b1-0000000000a5', '00000000-0000-4000-89b1-000000000005', 'cash',
+        5000, 'usd', '2026-06-01 15:00+00', 'band', '2027-06-01 15:00+00', false)
+  $sql$);
 
   perform extensions.dblink_connect(name, pg_temp.connection(pg_temp.race_database()))
-  from unnest(array['race_first', 'race_second', 'race_holder', 'race_apply', 'race_flag']) as name;
+  from unnest(array[
+    'race_first', 'race_second', 'race_holder', 'race_apply', 'race_flag', 'race_flag_new',
+    'race_site', 'race_webhook', 'race_webhook_first', 'race_site_second'
+  ]) as name;
   insert into race_sessions (name, pid)
   select name, t.pid
-  from unnest(array['race_first', 'race_second', 'race_holder', 'race_apply', 'race_flag']) as name,
+  from unnest(array[
+      'race_first', 'race_second', 'race_holder', 'race_apply', 'race_flag', 'race_flag_new',
+      'race_site', 'race_webhook', 'race_webhook_first', 'race_site_second'
+    ]) as name,
     extensions.dblink(name, 'select pg_backend_pid()') as t (pid integer);
 end
 $$;
@@ -373,6 +409,242 @@ select is(
   (select outcome from extensions.dblink_get_result('race_flag', false) as t (outcome text)),
   'flagged',
   'then flags the payment once the lock is free'
+);
+
+-- And before it records a new payment: recording the member locks the member's row (the foreign
+-- key check), which a run of apply_zeffy_payment holding the lock needs. A payment nobody has
+-- recorded yet, flagged for member 2.
+
+do $$
+begin
+  perform 1
+  from extensions.dblink(
+    'race_holder', format('select pg_advisory_lock(%s)', pg_temp.payment_lock('race-pay-4'))
+  ) as t (locked text);
+  perform extensions.dblink_send_query('race_flag_new', $sql$
+    select outcome
+    from public.flag_zeffy_payment(
+      'race-pay-4', 'unmapped_rate', '00000000-0000-4000-89b1-000000000002', null, 3000, 'usd',
+      '2026-06-01 15:00+00', '{}'
+    )
+  $sql$);
+end
+$$;
+
+select ok(
+  pg_temp.waits_for_a_lock('race_flag_new'),
+  'flag_zeffy_payment waits while another run holds a new payment''s lock'
+);
+
+select is(
+  (
+    select unlocked
+    from extensions.dblink('race_setup', $sql$
+      select count(*)::integer
+      from (
+        select
+        from public.profiles
+        where id = '00000000-0000-4000-89b1-000000000002'
+        for update skip locked
+      ) as free
+    $sql$) as t (unlocked integer)
+  ),
+  1,
+  'and hasn''t recorded it for the member meanwhile, which would hold the member''s row'
+);
+
+do $$
+begin
+  perform 1
+  from extensions.dblink(
+    'race_holder', format('select pg_advisory_unlock(%s)', pg_temp.payment_lock('race-pay-4'))
+  ) as t (unlocked boolean);
+end
+$$;
+
+select is(
+  (select outcome from extensions.dblink_get_result('race_flag_new', false) as t (outcome text)),
+  'flagged',
+  'then records and flags the new payment once the lock is free'
+);
+
+-- A check from the members screen, and Zeffy's webhook for the payment the website wrote for it.
+-- The website stores the payment's Zeffy id (record_offline_payment_in_zeffy) in one transaction:
+-- it takes a lock of its own to show it has, waits until the webhook's run is waiting for a lock
+-- (giving up after 10 seconds), and commits. The webhook's run starts once the website has stored
+-- the id, before it commits. Without the payment's lock, the webhook wouldn't see the id yet, and
+-- would apply the payment as a new one: a second year for one check.
+
+do $$
+declare
+  site_pid constant integer := (select pid from race_sessions where name = 'race_site');
+  webhook_pid constant integer := (select pid from race_sessions where name = 'race_webhook');
+begin
+  perform extensions.dblink_send_query('race_site', format($sql$
+    do $site$
+    begin
+      if public.record_offline_payment_in_zeffy(
+        '00000000-0000-4000-89b1-0000000000a4', 'race-pay-5', '{"type": "manual"}'
+      ) <> 'recorded' then
+        raise exception 'the website didn''t record the Zeffy id';
+      end if;
+      perform pg_advisory_xact_lock(3);
+      for attempt in 1..1000 loop
+        exit when exists (select from pg_locks where pid = %1$s and not granted);
+        perform pg_sleep(0.01);
+      end loop;
+      if not exists (select from pg_locks where pid = %1$s and not granted) then
+        raise exception 'the webhook''s run never waited for the website';
+      end if;
+    end
+    $site$
+  $sql$, webhook_pid));
+
+  for attempt in 1..1000 loop
+    exit when exists (
+      select
+      from pg_locks
+      where pid = site_pid
+        and locktype = 'advisory'
+        and granted
+        and classid = 0
+        and objid = 3
+        and objsubid = 1
+    );
+    perform pg_sleep(0.01);
+  end loop;
+  perform extensions.dblink_send_query('race_webhook', $sql$
+    select outcome
+    from public.apply_zeffy_payment(
+      'race-pay-5', '00000000-0000-4000-89b1-000000000004', '2027-06-01 15:00+00',
+      '2028-06-01 15:00+00', 'individual', false, 3000, 'usd', '2026-06-01 15:00+00', null, null,
+      '{"type": "manual"}'
+    )
+  $sql$);
+end
+$$;
+
+select is(
+  (select status from extensions.dblink_get_result('race_site', false) as t (status text)),
+  'DO',
+  'the website stores the Zeffy id of the check it wrote and commits while the webhook waits'
+);
+
+select is(
+  (select outcome from extensions.dblink_get_result('race_webhook', false) as t (outcome text)),
+  'already_applied',
+  'the webhook''s run for that payment, started before the website committed, then finds it '
+    || 'recorded'
+);
+
+select results_eq(
+  $$
+    select id, kind, zeffy_payment_id, period_end, expires_at
+    from extensions.dblink('race_setup', $sql$
+      select pay.id::text, pay.kind::text, pay.zeffy_payment_id, pay.period_end, p.expires_at
+      from public.payments as pay
+      join public.profiles as p on p.id = pay.profile_id
+      where pay.profile_id = '00000000-0000-4000-89b1-000000000004'
+    $sql$) as t (id text, kind text, zeffy_payment_id text, period_end timestamptz,
+      expires_at timestamptz)
+  $$,
+  $$
+    values (
+      '00000000-0000-4000-89b1-0000000000a4', 'check', 'race-pay-5',
+      '2027-06-01 15:00+00'::timestamptz, '2027-06-01 15:00+00'::timestamptz
+    )
+  $$,
+  'member 4 keeps one payment, the check, with its Zeffy id, and one year from it'
+);
+
+-- The other way round: the webhook's run links a cash payment first (apply_zeffy_payment's link
+-- step) and commits once the website's run is waiting for a lock; the website then stores the
+-- same Zeffy id.
+
+do $$
+declare
+  webhook_pid constant integer := (select pid from race_sessions where name = 'race_webhook_first');
+  site_pid constant integer := (select pid from race_sessions where name = 'race_site_second');
+begin
+  perform extensions.dblink_send_query('race_webhook_first', format($sql$
+    do $webhook$
+    begin
+      if (
+        select outcome
+        from public.apply_zeffy_payment(
+          'race-pay-6', '00000000-0000-4000-89b1-000000000005', '2027-06-01 15:00+00',
+          '2028-06-01 15:00+00', 'band', false, 5000, 'usd', '2026-06-01 15:00+00', null, null,
+          '{"type": "manual"}'
+        )
+      ) <> 'already_applied' then
+        raise exception 'the webhook didn''t link the cash payment';
+      end if;
+      perform pg_advisory_xact_lock(4);
+      for attempt in 1..1000 loop
+        exit when exists (select from pg_locks where pid = %1$s and not granted);
+        perform pg_sleep(0.01);
+      end loop;
+      if not exists (select from pg_locks where pid = %1$s and not granted) then
+        raise exception 'the website''s run never waited for the webhook';
+      end if;
+    end
+    $webhook$
+  $sql$, site_pid));
+
+  for attempt in 1..1000 loop
+    exit when exists (
+      select
+      from pg_locks
+      where pid = webhook_pid
+        and locktype = 'advisory'
+        and granted
+        and classid = 0
+        and objid = 4
+        and objsubid = 1
+    );
+    perform pg_sleep(0.01);
+  end loop;
+  perform extensions.dblink_send_query('race_site_second', $sql$
+    select public.record_offline_payment_in_zeffy(
+      '00000000-0000-4000-89b1-0000000000a5', 'race-pay-6', '{"type": "manual"}'
+    )
+  $sql$);
+end
+$$;
+
+select is(
+  (select status from extensions.dblink_get_result('race_webhook_first', false) as t (status text)),
+  'DO',
+  'the webhook links the cash payment to its Zeffy payment and commits while the website waits'
+);
+
+select is(
+  (
+    select outcome
+    from extensions.dblink_get_result('race_site_second', false) as t (outcome text)
+  ),
+  'already_recorded',
+  'the website, storing the same Zeffy id, then finds it stored'
+);
+
+select results_eq(
+  $$
+    select id, zeffy_payment_id, in_zeffy, period_end, expires_at
+    from extensions.dblink('race_setup', $sql$
+      select pay.id::text, pay.zeffy_payment_id, pay.in_zeffy, pay.period_end, p.expires_at
+      from public.payments as pay
+      join public.profiles as p on p.id = pay.profile_id
+      where pay.profile_id = '00000000-0000-4000-89b1-000000000005'
+    $sql$) as t (id text, zeffy_payment_id text, in_zeffy boolean, period_end timestamptz,
+      expires_at timestamptz)
+  $$,
+  $$
+    values (
+      '00000000-0000-4000-89b1-0000000000a5', 'race-pay-6', true,
+      '2027-06-01 15:00+00'::timestamptz, '2027-06-01 15:00+00'::timestamptz
+    )
+  $$,
+  'member 5 keeps one payment, in Zeffy, and one year from it'
 );
 
 do $$

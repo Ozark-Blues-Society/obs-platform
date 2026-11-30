@@ -1,7 +1,8 @@
 # The member list
 
-The **Members** screen lists everyone with an account on the website, with their membership. It's
-for administrators and membership managers. Open it from the admin menu (it's the first entry), or
+The **Members** screen lists everyone with an account on the website, with their membership, and
+records payments made by check or in cash. It's for administrators and membership managers. Open
+it from the admin menu (it's the first entry), or
 by adding `/admin/members` to the website's address, for example
 `https://<the Society's website>/admin/members`, and sign in if the website asks. Anyone else who
 opens it is told that only administrators and membership managers can see the member list. An
@@ -49,12 +50,80 @@ last name, email address, phone, level, status, end date, whether it renews by i
 they joined. The file is named with the day you downloaded it, for example
 `obs-members-2026-11-30.csv`.
 
-A name that starts with `=`, `+`, `-` or `@` gets an apostrophe in front of it in the file, so a
-spreadsheet shows it as text rather than running it as a formula.
+A name or phone number that starts with `=`, `+`, `-` or `@`, such as +1 479 555 0100, gets an
+apostrophe in front of it in the file, so a spreadsheet shows it as text rather than running it as
+a formula.
 
 The file holds members' personal details: keep it somewhere only you can open, and delete it when
 you no longer need it.
 
-## Still to come
+## A member's page
 
-Recording a check or cash payment from this screen.
+Select a member's name in the list to open their page. It shows their email address, phone, level,
+status, the day the membership ends (and whether it renews by itself) and the year they joined.
+Below that are their payments, newest first: the day each was paid, how (Zeffy, check, cash, or
+imported from the old system), the amount, the level, the day that payment made the membership run
+until, whether Zeffy has it, and who recorded a check or cash payment. **Back to the member list**
+at the top goes back to the list.
+
+## Recording a check or cash payment
+
+When a member pays by check or in cash:
+
+1. Find them in the list and open their page.
+2. Under **Record a check or cash payment**, choose **Check** or **Cash**.
+3. Check **Level it pays for**. It starts at the member's level, and each level shows its yearly
+   dues, which is the amount recorded.
+4. Check **Day it was paid**. It starts at today, and it can't be in the future or more than a year
+   ago.
+5. Select **Record payment**.
+
+The website records the payment and extends the membership at once: by a year from the day it
+ends, or, if it has ended already, by a year from the day they paid. The message under the button
+says until when. Then the website adds the payment to Zeffy, the Society's record of every payment,
+and Zeffy emails the member its confirmation. The website sends no email of its own.
+
+Good to know:
+
+- The amount is always the level's yearly dues. If someone gave more, such as a donation on top,
+  record the extra in Zeffy.
+- Before recording a payment again because you aren't sure it went through, look at the member's
+  payments: if it's listed, it's recorded.
+- Recording a payment doesn't change whether the membership renews by itself: a member on yearly
+  auto-renew keeps renewing on Zeffy.
+- To fix a payment recorded by mistake, ask the website's technical contact. There's no screen for
+  changing or removing one.
+
+## Payments not in Zeffy yet
+
+Sometimes the website can't add a payment to Zeffy straight away. The payment still counts: the
+membership is extended either way. The payment shows **Not in Zeffy yet** on the member's page,
+and at the top of the member list under **Not in Zeffy yet**, with the reason. The website tries
+again every night, and Zeffy sends the member its confirmation once it has the payment. The
+reasons:
+
+- **The website isn't connected to Zeffy yet**: the connection is set up at launch.
+- **Zeffy takes payments from the website only once the Society finishes Zeffy's verification**:
+  an administrator of the Society's Zeffy account needs to finish it.
+- **The level mapping has no Zeffy rate for the level**, or **more than one**: an administrator
+  fixes the [level mapping](payment-review.md#the-level-mapping).
+- **Zeffy has no membership form with the id in the level mapping**: the mapping needs the
+  membership form's current id.
+- **Zeffy was busy**, or **couldn't be reached**: nothing to do; it goes through on a later night.
+- **Zeffy didn't confirm it**: the website sent it, but no answer came back, so Zeffy may have it.
+  The website looks for it in Zeffy before it sends it again, so it isn't recorded twice.
+- **Zeffy refused it**, with Zeffy's reason: tell the website's technical contact.
+- **Zeffy has it, but the website has two records of it**: tell the website's technical contact.
+- **The member's account is gone**: the account was deleted after the payment was recorded. The
+  payment stays in the records, and Zeffy doesn't get it.
+
+You can also record the payment in Zeffy yourself (a payment recorded by hand on the membership
+form, at the member's level and with their email address): the website notices it and marks its
+own record as in Zeffy, without extending the membership a second time.
+
+## Someone without an account
+
+A payment can be recorded here only for someone who has an account. For someone new, record the
+payment in Zeffy (by hand, on the membership form, with their email address). The website then
+makes their account, records the membership and sends them the welcome email, as it does for a
+payment made online.
