@@ -71,6 +71,19 @@ imported from the old system), the amount, the level, the day that payment made 
 until, whether Zeffy has it, and who recorded a check or cash payment. **Back to the member list**
 at the top goes back to the list.
 
+### A member's email address
+
+Members change the address they sign in with themselves: **Change your sign-in email address** in
+My Account. If they last signed in more than 10 minutes ago, the website asks them to sign in again
+first. It emails a confirmation link to their current address and another to the new one, and the
+address changes once both links are used, within an hour. Then the old address gets an email saying
+the address has changed. Their Zeffy contact and MailerLite follow by themselves.
+
+A member who can no longer get email at their old address can't use the first link. A technical
+volunteer can change the address for them in Supabase (see "Changing the sign-in address" in the
+README); then change it on the member's Zeffy contact too
+([Member contacts in Zeffy](zeffy-contacts.md)).
+
 ## Recording a check or cash payment
 
 When a member pays by check or in cash:

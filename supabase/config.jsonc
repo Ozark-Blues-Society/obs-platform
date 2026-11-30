@@ -261,9 +261,15 @@
       "enabled": true,
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
+      // My Account's change of sign-in address says both links are needed (README, "Changing the
+      // sign-in address"), so keep it on, and on in hosted projects ("Secure email change").
       "double_confirm_changes": true,
       // If enabled, users need to confirm their email address before signing in.
-      "enable_confirmations": false,
+      // On: every account the site makes is confirmed when it's made (auth.admin.createUser with
+      // email_confirm: true, and the seed), so nobody waits for a confirmation email. While it's on,
+      // a change of address needs both links (double_confirm_changes, above); with it off, either
+      // link alone changes the address. Hosted projects: turn on "Confirm email" (README, Sign-in).
+      "enable_confirmations": true,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": false,
       // If enabled, users will need to provide their current password to change their password, unless
@@ -292,24 +298,34 @@
         "sender_name": "Ozark Blues Society"
       },
 
-      // The sign-in email (backlog M-1). Hosted projects need the same subject and HTML pasted
-      // into the dashboard (Authentication > Emails > Magic link); see the README. Restart the
-      // stack (`supabase stop && supabase start`) after adding or renaming a template.
+      // The sign-in email (backlog M-1) and the email that confirms a change of sign-in address
+      // (op-0vy.31), which Auth sends to both the current and the new address. Hosted projects
+      // need the same subjects and HTML pasted into the dashboard (Authentication > Emails >
+      // Magic link, and Change email address); see the README. Restart the stack
+      // (`supabase stop && supabase start`) after adding or renaming a template.
       "template": {
         "magic_link": {
           "subject": "Your Ozark Blues Society sign-in link",
           "content_path": "./supabase/templates/magic-link.html"
+        },
+        "email_change": {
+          "subject": "Confirm your new Ozark Blues Society sign-in address",
+          "content_path": "./supabase/templates/email-change.html"
         }
       },
 
-      // Uncomment to customize notification email template
-      // "notification": {
-      //   "password_changed": {
-      //     "enabled": true,
-      //     "subject": "Your password has been changed",
-      //     "content_path": "./supabase/templates/password_changed_notification.html"
-      //   }
-      // },
+      // Security notifications. "email_changed" tells the address a member signed in with that it
+      // was changed, once both confirmation links are used (op-0vy.31). Supabase Auth sends it to
+      // the old address. Hosted projects: turn it on and paste the same subject and HTML
+      // (Authentication > Emails > Email address changed); see the README. Restart the stack after
+      // changing it.
+      "notification": {
+        "email_changed": {
+          "enabled": true,
+          "subject": "Your Ozark Blues Society sign-in address has changed",
+          "content_path": "./supabase/templates/email-changed.html"
+        }
+      },
     },
 
     "sms": {

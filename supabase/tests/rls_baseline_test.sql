@@ -114,6 +114,7 @@ select set_eq(
     where n.nspname = 'public' and c.relkind in ('r', 'p')
   $$,
   array[
+    'email_address_changes', -- email_address_changes_test.sql
     'listing_messages', -- listing_messages_test.sql
     'listing_reminders', -- listing_expiry_test.sql
     'listings', -- listings_test.sql

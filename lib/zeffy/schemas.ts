@@ -410,6 +410,18 @@ export const upsertContactRequestSchema = z.object({
   address: addressSchema.nullable().optional(),
 });
 
+/**
+ * PATCH /api/v1/contacts/{id}: changes the fields given, and only those; null clears a field. The
+ * only way to change a contact's email, since PUT /contacts finds contacts by it.
+ */
+export const updateContactRequestSchema = z.object({
+  email: z.string().nullable().optional(),
+  first_name: z.string().max(255).nullable().optional(),
+  last_name: z.string().max(255).nullable().optional(),
+  phone_number: z.string().max(50).nullable().optional(),
+  address: addressSchema.nullable().optional(),
+});
+
 // --- Types ---------------------------------------------------------------------------------------
 
 export type ZeffyAddress = z.infer<typeof addressSchema>;
@@ -433,3 +445,4 @@ export type ZeffyListCampaignsQuery = z.input<typeof listCampaignsQuerySchema>;
 export type ZeffyListContactsQuery = z.input<typeof listContactsQuerySchema>;
 export type ZeffyCreatePaymentRequest = z.input<typeof createPaymentRequestSchema>;
 export type ZeffyUpsertContactRequest = z.input<typeof upsertContactRequestSchema>;
+export type ZeffyUpdateContactRequest = z.input<typeof updateContactRequestSchema>;

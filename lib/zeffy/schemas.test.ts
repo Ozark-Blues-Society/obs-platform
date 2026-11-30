@@ -18,6 +18,7 @@ import {
   listPaymentsQuerySchema,
   listSchema,
   paymentSchema,
+  updateContactRequestSchema,
   upsertContactRequestSchema,
   ZEFFY_SPEC_SNAPSHOT,
 } from "./schemas";
@@ -151,6 +152,7 @@ describe("the schemas follow the spec snapshot", () => {
   it.each([
     ["CreatePaymentRequest", createPaymentRequestSchema],
     ["UpsertContactRequest", upsertContactRequestSchema],
+    ["UpdateContactRequest", updateContactRequestSchema],
   ])("requests: %s", (name, schema) => {
     expect(request(schema)).toEqual(component(name));
   });
