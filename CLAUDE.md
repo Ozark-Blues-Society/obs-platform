@@ -87,6 +87,7 @@ one-line reason, and what it blocks. Parker answers from his phone.
 - `pnpm test:db` (pgTAP tests in `supabase/tests/`) · `pnpm fixtures:generate` (rebuilds `supabase/seed.sql`
   from `scripts/fixtures/`; local sign-in for every fixture member: password `obs-local-dev`)
 - `pnpm email:preview` (React Email preview of the templates in `emails/`, with their sample props, at localhost:3030)
+- `pnpm guide:screenshots` (retakes `docs/volunteer-guide/images/` from synthetic data; README, "Tests")
 - Zeffy webhook (`POST /api/zeffy/webhook`): Zeffy has no test mode, so test it with signed fixtures:
   payloads from the API spec snapshot (`docs/vendor/`, from M-3), signed with a dummy `whsec_` secret
   the way Zeffy signs (`Zeffy-Signature: t=<unix>,v1=<hex>`, HMAC-SHA256 over `{t}.{rawBody}`), never

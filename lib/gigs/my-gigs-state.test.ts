@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { gigStatusLabel, gigsToList, myGigs, waitingCount, type MyGig } from "./my-gigs-state";
+
+// 8 PM Central on December 4, 2026.
+const DEC_4 = "2026-12-05T02:00:00.000Z";
+
+/** An event row as MEMBER_GIGS_QUERY gives it. */
+const row = (id: string, changes: Record<string, unknown> = {}) => ({
+  _id: id,
+  title: `Gig ${id}`,
+  start: DEC_4,
+  submissionStatus: "pending",
+  slug: `gig-${id.replace(/\W/g, "-")}`,
+  ...changes,
+});
+
+describe("myGigs", () => {
+  it("has a gig wait for an editor while it's a draft", () => {
+    expect(myGigs([row("drafts.a1")])).toEqual([
+      { id: "a1", title: "Gig drafts.a1", start: DEC_4, status: "pending", path: null },
+    ]);
+  });
+
+  it("has it declined once an editor declines the draft", () => {
+    expect(myGigs([row("drafts.a1", { submissionStatus: "declined" })])).toMatchObject([
+      { id: "a1", status: "declined", path: null },
+    ]);
+  });
+
+  it("has it published once there's a published copy, whose status still says pending", () => {
+    // The Studio's Publish copies the draft as it is, "pending" included, and removes the draft.
+    expect(myGigs([row("a1", { slug: "the-band-2026-12-04" })])).toEqual([
+      {
+        id: "a1",
+        title: "Gig a1",
+        start: DEC_4,
+        status: "published",
+        path: "/events/the-band-2026-12-04",
+      },
+    ]);
+  });
+
+  it("makes one gig of a published copy and an editor's newer draft, as the published copy says", () => {
+    const gigs = myGigs([
+      row("drafts.a1", { title: "Edited, not yet published", start: "2026-12-12T02:00:00.000Z" }),
+      row("a1", { title: "On the calendar", slug: "on-the-calendar" }),
+    ]);
+    expect(gigs).toEqual([
+      {
+        id: "a1",
+        title: "On the calendar",
+        start: DEC_4,
+        status: "published",
+        path: "/events/on-the-calendar",
+      },
+    ]);
+  });
+
+  it("goes by the documents, not a status the draft can't have yet", () => {
+    // An editor unpublished it: back to a draft, which waits for an editor again.
+    expect(myGigs([row("drafts.a1", { submissionStatus: "published" })])).toMatchObject([
+      { status: "pending" },
+    ]);
+    expect(myGigs([row("drafts.a1", { submissionStatus: undefined })])).toMatchObject([
+      { status: "pending" },
+    ]);
+  });
+
+  it("leaves out what isn't a draft or a published copy, and rows without an ID", () => {
+    expect(
+      myGigs([
+        row("versions.r1.a1"),
+        row("drafts.a.b"),
+        row("drafts."),
+        { title: "No ID" },
+        null,
+        "nonsense",
+      ]),
+    ).toEqual([]);
+    expect(myGigs(null)).toEqual([]);
+    expect(myGigs({ _id: "a1" })).toEqual([]);
+  });
+
+  it("copes with a draft an editor half cleared", () => {
+    expect(myGigs([row("drafts.a1", { title: "  ", start: "soon", slug: null })])).toEqual([
+      { id: "a1", title: "Untitled gig", start: null, status: "pending", path: null },
+    ]);
+    // A published copy without a web address has no page to link to.
+    expect(myGigs([row("a1", { slug: undefined })])).toMatchObject([
+      { status: "published", path: null },
+    ]);
+  });
+});
+
+describe("waitingCount", () => {
+  it("counts the gigs waiting for an editor, whatever their date", () => {
+    const gig = (id: string, status: MyGig["status"], start: string | null = DEC_4): MyGig => ({
+      id,
+      title: id,
+      start,
+      status,
+      path: null,
+    });
+    expect(
+      waitingCount([
+        gig("a", "pending"),
+        gig("b", "pending", "2020-01-01T02:00:00.000Z"),
+        gig("c", "pending", null),
+        gig("d", "published"),
+        gig("e", "declined"),
+      ]),
+    ).toBe(3);
+    expect(waitingCount([])).toBe(0);
+  });
+});
+
+describe("gigsToList", () => {
+  const gig = (id: string, start: string | null, status: MyGig["status"] = "published"): MyGig => ({
+    id,
+    title: id,
+    start,
+    status,
+    path: null,
+  });
+  // 1 AM on December 2 in UTC: still the evening of December 1 in Central Time.
+  const NOW = new Date("2026-12-02T01:00:00Z");
+
+  it("keeps gigs from today on, in Central Time, and any still waiting", () => {
+    const listed = gigsToList(
+      [
+        gig("late-last-night", "2026-12-01T05:30:00.000Z"), // 11:30 PM Central, November 30
+        gig("this-morning", "2026-12-01T15:00:00.000Z"),
+        gig("next-week", "2026-12-09T02:00:00.000Z"),
+        gig("waiting-but-over", "2026-11-20T02:00:00.000Z", "pending"),
+        gig("declined-and-over", "2026-11-20T02:00:00.000Z", "declined"),
+        gig("declined-soon", "2026-12-03T02:00:00.000Z", "declined"),
+      ],
+      NOW,
+    );
+    expect(listed.map((each) => each.id)).toEqual([
+      "waiting-but-over",
+      "this-morning",
+      "declined-soon",
+      "next-week",
+    ]);
+  });
+
+  it("puts gigs without a start time last, in a steady order", () => {
+    const listed = gigsToList(
+      [gig("z", null), gig("b", null), gig("a", "2026-12-09T02:00:00.000Z")],
+      NOW,
+    );
+    expect(listed.map((each) => each.id)).toEqual(["a", "b", "z"]);
+  });
+});
+
+describe("gigStatusLabel", () => {
+  it("names each status as the Studio does", () => {
+    expect(["pending", "published", "declined"].map((s) => gigStatusLabel(s as never))).toEqual([
+      "Waiting for an editor",
+      "Published",
+      "Declined",
+    ]);
+  });
+});

@@ -18,6 +18,8 @@ why it's there, when it was flagged, who paid and how much, the date it was paid
 address, the membership rate it bought, the member it's recorded for (if any), and Zeffy's id for
 the payment. A sentence under the heading says what happened and whether it changed a membership.
 
+![A payment waiting for review: Rate not in the level mapping, flagged today, Sam Ortega for $50.00. Its rate ("Band") isn't in the level mapping, so no membership changed. The card shows the payment's details, links to Zeffy, the level to add the rate at with an Add the rate and apply the payment button, and Mark resolved and Dismiss](images/payment-review.png)
+
 To look at the payment in Zeffy, use **The receipt in Zeffy** link when there is one, or sign in to
 Zeffy and find the payment under Payments by the buyer's name or email. Refunds are made in Zeffy,
 not on the website.
@@ -85,6 +87,8 @@ select **Process again** on the payment.
 
 Administrators see the whole level mapping below the list: each rate, by its id in Zeffy, with the
 level it buys.
+
+![The level mapping: four rates, each with its rate id and campaign id, the level it buys, and Save level and Remove buttons, then the Add a rate form](images/level-mapping.png)
 
 - **To change a rate's level**, choose the new level beside it and select **Save level**. The change
   applies to the next payments for that rate. Memberships already recorded keep their level.

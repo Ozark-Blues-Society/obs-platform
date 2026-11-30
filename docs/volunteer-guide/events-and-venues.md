@@ -7,11 +7,13 @@ Business and Sponsor members can send their gigs too: see [Gigs members send](#g
 
 Open **Events** and select **+** (Create).
 
+![An event's form in the Content Studio, next to the list of events: its title, web address and date and start time, with the Publish button at the bottom](images/studio-event.png)
+
 - **Title**: the event's name as the calendar shows it.
 - **Web address**: press **Generate**. The event page lives at `/events/<web address>`.
 - **Date and start time**: always in Central Time, whatever time zone your computer is in.
-- **Repeats**: choose **Every week** or **Every month** for a regular event such as a jam, then
-  set its **Last date**. Weekly events repeat on the same weekday. Monthly events keep the first
+- **Repeats**: choose **Every week, on the same weekday** or **Every month, on the same weekday**
+  for a regular event such as a jam, then set its **Last date**. Weekly events repeat on the same weekday. Monthly events keep the first
   date's weekday and its place in the month: if the first date is the first Friday, it repeats on
   every first Friday. A first date on the 29th, 30th or 31st repeats on the last such weekday of
   each month (the last Friday, say), since most months have no fifth one. The calendar shows every
@@ -193,6 +195,12 @@ the rest, so the draft is ready to publish: category **Concert**, **Does not rep
 of your own, change anything that needs it (another category, a members' price, a better photo
 crop), then publish it.
 
+Each member sees their gigs on My Account, under **My gigs**, with where each one stands:
+**Waiting for an editor**, **Published** or **Declined**. A member can have up to five gigs
+waiting at one time, and can send another only once an editor has dealt with one of them, so
+don't leave a gig waiting that you won't publish. The website also keeps each member's gigs at
+least 30 seconds apart, and takes at most ten from them in a day.
+
 If the member's venue wasn't on the list, they typed in its name, address and, perhaps, a map
 link, and the website made the venue as a draft too. Open it from the event's **Venue** field,
 check it, and publish it first: the Studio publishes the event only once its venue is published.
@@ -222,8 +230,6 @@ Use **Publish** itself, not a schedule or a release: only **Publish** marks the 
 is why **Schedule** isn't offered on a gig still waiting. If a member's gig was published another
 way, it stays in **Member submissions** saying **Waiting for an editor**: change anything in it,
 then select **Publish**.
-
-Still to come: each member's list of the gigs they sent, and where each one stands, in My Account.
 
 ## The venue directory
 

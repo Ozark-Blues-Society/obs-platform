@@ -815,13 +815,15 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   saves them as the member, so row level security and the column privileges apply: members never
   change their level, status or `expires_at` (`supabase/tests/profiles_test.sql`). A new name goes
   to MailerLite after the answer is sent (see [MailerLite member groups](#mailerlite-member-groups)).
-- **Post your gigs:** for Band, Business and Sponsor members whose membership is active, a link to
-  submit a gig (see [Member gig submissions](#member-gig-submissions)). Nobody else sees it, and it
-  stays off until the website can write to Sanity.
 - **Newsletter and announcements:** the two email switches, Monthly newsletter and Event
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
   MailerLite is connected, with their own loading boundary.
+- **My gigs:** the gigs the member sent and where each one stands, with the way in to submit a gig
+  for Band, Business and Sponsor members whose membership is active (see
+  [Member gig submissions](#member-gig-submissions)). Anyone else sees it only for gigs they sent
+  before, without the way in. It has its own loading boundary, and it stays off until the website
+  can write to Sanity.
 - **My listings:** the member's classifieds listings and where each one stands, with a link to My
   listings, where they renew and remove them (see [My listings](#my-listings)). It has its own
   loading boundary, so the rest of the page doesn't wait for the listings or fail with them.
@@ -889,7 +891,34 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   `sanity/studio-config.test.ts` (the list's filter, run with groq-js),
   `lib/gigs/editor-notice.test.ts`, `emails/gig-submitted.test.ts`, and an e2e test that the
   fixture editor's email arrives in Mailpit with the link.
-- Still to come: the member's list of their gigs with limits (N-3).
+- **My gigs** (N-3): My Account lists the member's gigs. `listMemberGigs()` in
+  `sanity/content/gig-submissions.ts` reads every event whose `submittedBy.profileId` is theirs,
+  drafts and published copies alike, with the write token in the `raw` perspective, for that member
+  alone. `myGigs()` in `lib/gigs/my-gigs-state.ts` says where each one stands: **Published** once
+  it has a published copy, whatever that copy's `submissionStatus` says; **Declined** when an editor
+  has declined the draft (`submissionStatus: "declined"` on the draft, which stays); otherwise
+  **Waiting for an editor**. A published gig links to its page. Gigs drop off the list once their
+  date has passed, except those still waiting, which count against the limit below. Members who
+  can no longer post gigs (when their membership has ended, say) still see the ones they sent,
+  without the form.
+- **Limits** (N-3, decision 0003): at most 5 gigs waiting for an editor at one time
+  (`PENDING_GIGS_MAX`), counted in Sanity by the form's page, My Account and the Server Function;
+  and a basic rate limit, a member's gigs at least 30 seconds apart and at most 10 a day
+  (`SECONDS_BETWEEN_GIGS` and `GIGS_PER_DAY` in `lib/gigs/gig-state.ts`). The database keeps the
+  pace: `record_gig_submission()`
+  (`supabase/migrations/20261130160000_gig_submissions.sql`) records each gig, who and when, one at
+  a time under a lock, or refuses it with OB401 (too soon) or OB402 (the day's limit). The record is
+  for the service role only, and a gig that then fails to save is taken back
+  (`lib/gigs/gig-limits.ts`). The spacing also keeps two gigs sent at once from both passing the
+  count of gigs waiting. The limits come after every other check, so a refused gig uploads nothing.
+  The photo's limits are the ones above. Since N-3, gig submissions also need
+  `SUPABASE_SECRET_KEY`, as the classifieds do.
+- **Tests (N-3):** `lib/gigs/my-gigs-state.test.ts`, `lib/gigs/gig-limits.test.ts`, the limits in
+  `lib/gigs/gig-actions.test.ts`, `app/(site)/account/gigs-card.test.tsx`,
+  `supabase/tests/gig_submissions_test.sql` (privileges and the limits) and
+  `gig_submissions_race_test.sql` (two gigs at once, through two sessions), and
+  `e2e/my-gigs.spec.ts`: My Account's list with drafts that stay off the site, the fifth gig
+  waiting, the pace, and a member whose membership has ended.
 
 ## Classifieds listings
 
@@ -1768,6 +1797,7 @@ emails come here.
 | `pnpm test`              | Unit tests with Vitest, once                                       |
 | `pnpm test:watch`        | Unit tests in watch mode                                           |
 | `pnpm test:e2e`          | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
+| `pnpm guide:screenshots` | Retake the volunteer guide's screenshots (see Tests)               |
 | `pnpm test:db`           | Database tests (pgTAP) against the local Supabase stack            |
 | `pnpm fixtures:generate` | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
 | `pnpm fixtures:sanity`   | Load the Sanity fixtures into the development dataset              |
@@ -1815,6 +1845,23 @@ emails come here.
   and lists the requests it got. Playwright starts it on `E2E_PORT` + 600 and gives the app
   `ZEFFY_API_URL_STAND_IN` (loopback addresses only); the app sends it a made-up key
   (`lib/zeffy/stand-in.ts`). Nothing reaches Zeffy.
+- **The volunteer guide's screenshots** (`docs/volunteer-guide/images/`) come from
+  `pnpm guide:screenshots`, which runs `e2e/guide-screenshots/` with `playwright.guide.config.ts`;
+  `pnpm test:e2e` never runs them. Retake them when you change a screen the guide shows, and look at
+  every image before committing it: made-up people and content only, and no deployed site's address.
+  - `admin.shots.ts` (the default) shoots the admin screens as the fixture staff, with the e2e
+    stand-ins and the local stack, the way the e2e tests run. What it needs beyond the fixtures (a
+    member with payments, a payment to review, a file, three digest posts) it makes and deletes
+    itself, so the fixture members stay as they are. A private stack keeps other workers' test data
+    out of the pictures: run the command with your `E2E_PORT` and the stack's
+    `NEXT_PUBLIC_SUPABASE_URL`, `MAILPIT_URL` and `SUPABASE_SECRET_KEY`.
+  - `studio.shots.ts` shoots the Content Studio, which can't run on the stand-in. With
+    `GUIDE_STUDIO_TOKEN` set to an Editor token for the Sanity project in `.env.local` (the
+    development project, with `pnpm fixtures:sanity` loaded), it runs the app on port 3000, the
+    project's CORS origin, and signs the Studio in with the token, so no person's account shows. It
+    writes one draft page and deletes it.
+  - Both block every request that would leave the machine (the Studio's: all but Sanity's), hide
+    the Next.js dev tools button, and save 256-colour PNGs with sharp, the copy Next.js installs.
 
 ## Continuous integration
 

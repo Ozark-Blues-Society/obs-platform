@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "guide:screenshots": "playwright test -c playwright.guide.config.ts",
     "test:db": "supabase test db",
     "fixtures:generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fixtures/generate.mts",
     "check:dataset": "node --env-file-if-exists=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/sanity/check-private-dataset.mts",

@@ -14,8 +14,10 @@ vi.mock("next-sanity", () => ({
   createClient: (config: Record<string, unknown>) => {
     sanity.configs.push(config);
     return {
-      fetch: async (query: string, params?: unknown) => {
-        sanity.calls.push(["fetch", query, params]);
+      fetch: async (query: string, params?: unknown, options?: unknown) => {
+        sanity.calls.push(
+          options === undefined ? ["fetch", query, params] : ["fetch", query, params, options],
+        );
         return sanity.rows;
       },
       assets: {
@@ -159,6 +161,86 @@ describe("listVenueChoices and findVenue", () => {
     for (const id of ["drafts.member-venue", "versions.r1.venue-x", "venue-unnamed", "event-1"]) {
       expect(await run(VENUE_BY_ID_QUERY, { id }), id).toBeNull();
     }
+  });
+});
+
+describe("listMemberGigs", () => {
+  const ME = "00000000-0000-4000-8100-000000000019";
+  const OTHER = "00000000-0000-4000-8100-000000000018";
+
+  it("asks for the member's events, drafts included, and says where each gig stands", async () => {
+    const gigs = await load({ SANITY_API_WRITE_TOKEN: "skWrite" });
+    sanity.rows = [
+      {
+        _id: "drafts.g1",
+        title: "Waiting",
+        start: "2026-12-05T02:00:00.000Z",
+        submissionStatus: "pending",
+        slug: "waiting-2026-12-04",
+      },
+      {
+        _id: "g2",
+        title: "On the calendar",
+        start: "2026-12-12T02:00:00.000Z",
+        submissionStatus: "pending",
+        slug: "on-the-calendar-2026-12-11",
+      },
+    ];
+    expect(await gigs.listMemberGigs(ME)).toEqual([
+      {
+        id: "g1",
+        title: "Waiting",
+        start: "2026-12-05T02:00:00.000Z",
+        status: "pending",
+        path: null,
+      },
+      {
+        id: "g2",
+        title: "On the calendar",
+        start: "2026-12-12T02:00:00.000Z",
+        status: "published",
+        path: "/events/on-the-calendar-2026-12-11",
+      },
+    ]);
+    // Drafts and published documents side by side: the client's own perspective is "published".
+    expect(sanity.calls).toEqual([
+      ["fetch", gigs.MEMBER_GIGS_QUERY, { profileId: ME }, { perspective: "raw" }],
+    ]);
+  });
+
+  it("finds the member's own events only: drafts and published copies, not a release's", async () => {
+    const { MEMBER_GIGS_QUERY } = await load({});
+    const mine = { profileId: ME, name: "Sam Rivers" };
+    const dataset = [
+      {
+        _id: "drafts.g1",
+        _type: "event",
+        submittedBy: mine,
+        submissionStatus: "pending",
+        title: "Mine, waiting",
+        slug: { _type: "slug", current: "mine-waiting" },
+        start: "2026-12-05T02:00:00.000Z",
+        body: [{ _type: "block", _key: "p0" }],
+      },
+      { _id: "g2", _type: "event", submittedBy: mine, title: "Mine, published" },
+      { _id: "drafts.g2", _type: "event", submittedBy: mine, title: "Mine, edited" },
+      { _id: "versions.r1.g3", _type: "event", submittedBy: mine, title: "In a release" },
+      { _id: "drafts.theirs", _type: "event", submittedBy: { profileId: OTHER }, title: "Theirs" },
+      { _id: "society-event", _type: "event", title: "The Society's own" },
+      { _id: "drafts.venue", _type: "venue", submittedBy: mine, name: "Not an event" },
+    ];
+    const rows = (await (
+      await evaluate(parse(MEMBER_GIGS_QUERY), { dataset, params: { profileId: ME } })
+    ).get()) as { _id: string }[];
+    expect(rows.map((each) => each._id).sort()).toEqual(["drafts.g1", "drafts.g2", "g2"]);
+    // Only what My Account shows: not the description, nor who sent it.
+    expect(rows.find((each) => each._id === "drafts.g1")).toEqual({
+      _id: "drafts.g1",
+      title: "Mine, waiting",
+      start: "2026-12-05T02:00:00.000Z",
+      submissionStatus: "pending",
+      slug: "mine-waiting",
+    });
   });
 });
 

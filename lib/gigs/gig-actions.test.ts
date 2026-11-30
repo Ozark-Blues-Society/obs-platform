@@ -3,20 +3,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GigNotice } from "./editor-notice";
 import type { GigEventDraft, GigVenueDraft } from "./gig-documents";
 import { GIG_MESSAGES, MAX_PHOTO_BYTES } from "./gig-state";
+import type { MyGig } from "./my-gigs-state";
 
 const MEMBER_ID = "00000000-0000-4000-8100-000000000019";
 const OTHER_ID = "00000000-0000-4000-8100-000000000018";
 const DAY = 24 * 60 * 60 * 1000;
 
 // A stand-in for Supabase as the signed-in member (their own profile, as row level security
-// allows) and for Sanity (sanity/content/gig-submissions.ts). Every call is recorded in `calls`.
+// allows), for Sanity (sanity/content/gig-submissions.ts) and for the pace's record in the database
+// (./gig-limits). Every call is recorded in `calls`.
 const world = vi.hoisted(() => ({
   signedIn: true,
   open: true,
   profile: null as object | null,
   profileError: null as { code: string; message: string } | null,
   venues: ["venue-old-mill"] as string[],
+  /** The member's gigs in Sanity. */
+  gigs: [] as MyGig[],
   sanityDown: false,
+  uploadFails: false,
+  saveFails: false,
+  /** What the pace's record says: recorded, or the limit that refused the gig. */
+  pace: "recorded" as "recorded" | "too-soon" | "day-full",
+  paceDown: false,
   calls: [] as unknown[][],
   saved: [] as { event: GigEventDraft; venue: GigVenueDraft | null }[],
   // What submitGig left for after the answer (next/server's after()), and the emails to the
@@ -71,14 +80,30 @@ vi.mock("@/sanity/content/gig-submissions", () => ({
     if (world.sanityDown) throw new Error("Sanity can't be reached");
     return world.venues.includes(id) ? { id, name: "Old Mill Music Hall" } : null;
   },
+  listMemberGigs: async (profileId: string) => {
+    world.calls.push(["gigs", profileId]);
+    if (world.sanityDown) throw new Error("Sanity can't be reached");
+    return world.gigs;
+  },
   uploadGigPhoto: async (bytes: Uint8Array, type: string) => {
     world.calls.push(["upload", bytes.length, type]);
+    if (world.uploadFails) throw new Error("Sanity refused the photo");
     return "image-0a1b2c3d-1x1-png";
   },
   saveGigDrafts: async (drafts: { event: GigEventDraft; venue: GigVenueDraft | null }) => {
     world.calls.push(["save"]);
-    if (world.sanityDown) throw new Error("Sanity can't be reached");
+    if (world.sanityDown || world.saveFails) throw new Error("Sanity can't be reached");
     world.saved.push(drafts);
+  },
+}));
+vi.mock("./gig-limits", () => ({
+  recordGigSubmission: async (profileId: string) => {
+    world.calls.push(["record", profileId]);
+    if (world.paceDown) throw new Error("The database can't be reached");
+    return world.pace === "recorded" ? { recorded: 7 } : { refused: world.pace };
+  },
+  forgetGigSubmission: async (id: number) => {
+    world.calls.push(["forget", id]);
   },
 }));
 
@@ -124,7 +149,17 @@ function gigForm(changes: Record<string, string | File | null> = {}): FormData {
 }
 
 const sanityCalls = () =>
-  world.calls.filter((call) => ["findVenue", "upload", "save"].includes(String(call[0])));
+  world.calls.filter((call) => ["findVenue", "gigs", "upload", "save"].includes(String(call[0])));
+const paceCalls = () =>
+  world.calls.filter((call) => ["record", "forget"].includes(String(call[0])));
+
+const gig = (id: string, status: MyGig["status"]): MyGig => ({
+  id,
+  title: `Gig ${id}`,
+  start: new Date(Date.now() + 3 * DAY).toISOString(),
+  status,
+  path: null,
+});
 
 beforeEach(() => {
   Object.assign(world, {
@@ -133,7 +168,12 @@ beforeEach(() => {
     profile: membership("band", 120),
     profileError: null,
     venues: ["venue-old-mill"],
+    gigs: [],
     sanityDown: false,
+    uploadFails: false,
+    saveFails: false,
+    pace: "recorded",
+    paceDown: false,
     calls: [],
     saved: [],
     afterTasks: [],
@@ -167,6 +207,7 @@ describe("submitGig", () => {
     world.profile = profile;
     expect(await submitGig(gigForm())).toEqual({ status: "error", field: null, message });
     expect(sanityCalls()).toEqual([]);
+    expect(paceCalls()).toEqual([]);
   });
 
   it.each(["band", "business", "sponsor"])(
@@ -190,8 +231,13 @@ describe("submitGig", () => {
         priceText: "$10 at the door",
       });
       expect(event).not.toHaveProperty("image");
-      // The venue was checked with Sanity first, as published.
-      expect(sanityCalls()).toEqual([["findVenue", "venue-old-mill"], ["save"]]);
+      // The venue was checked with Sanity first, as published, then the member's limits.
+      expect(sanityCalls()).toEqual([
+        ["findVenue", "venue-old-mill"],
+        ["gigs", MEMBER_ID],
+        ["save"],
+      ]);
+      expect(paceCalls()).toEqual([["record", MEMBER_ID]]);
     },
   );
 
@@ -233,7 +279,7 @@ describe("submitGig", () => {
       _weak: true,
       _strengthenOnPublish: { type: "venue" },
     });
-    expect(sanityCalls()).toEqual([["save"]]);
+    expect(sanityCalls()).toEqual([["gigs", MEMBER_ID], ["save"]]);
   });
 
   it("refuses a venue that isn't on the list, such as one an editor removed", async () => {
@@ -244,6 +290,8 @@ describe("submitGig", () => {
       message: GIG_MESSAGES.venueUnknown,
     });
     expect(world.saved).toEqual([]);
+    // Nothing counts against the member's pace: they can choose another venue and send it.
+    expect(paceCalls()).toEqual([]);
   });
 
   it("checks every field on the server, and saves nothing when one is wrong", async () => {
@@ -271,6 +319,7 @@ describe("submitGig", () => {
       expect(result.status).toBe("submitted");
       expect(sanityCalls()).toEqual([
         ["findVenue", "venue-old-mill"],
+        ["gigs", MEMBER_ID],
         ["upload", PNG.length, "image/png"],
         ["save"],
       ]);
@@ -322,6 +371,107 @@ describe("submitGig", () => {
       const empty = new File([], "", { type: "application/octet-stream" });
       expect((await submitGig(gigForm({ photo: empty }))).status).toBe("submitted");
       expect(world.saved[0].event).not.toHaveProperty("image");
+    });
+  });
+
+  describe("the limits (N-3)", () => {
+    const photoForm = () =>
+      gigForm({
+        photo: new File([new Uint8Array(PNG)], "IMG_0042.png", { type: "image/png" }),
+        photoAlt: "The band on stage",
+      });
+
+    it("refuses a sixth gig while five wait for an editor, before recording or uploading anything", async () => {
+      world.gigs = ["1", "2", "3", "4", "5"].map((id) => gig(id, "pending"));
+      expect(await submitGig(photoForm())).toEqual({
+        status: "error",
+        field: null,
+        message: GIG_MESSAGES.pendingFull,
+      });
+      expect(sanityCalls()).toEqual([
+        ["findVenue", "venue-old-mill"],
+        ["gigs", MEMBER_ID],
+      ]);
+      expect(paceCalls()).toEqual([]);
+    });
+
+    it("counts only gigs waiting: published and declined ones leave room", async () => {
+      world.gigs = [
+        ...["1", "2", "3", "4"].map((id) => gig(id, "pending")),
+        gig("5", "published"),
+        gig("6", "declined"),
+      ];
+      expect(await submitGig(gigForm())).toEqual({
+        status: "submitted",
+        title: "The Mavis Crane Band",
+      });
+      expect(world.saved).toHaveLength(1);
+    });
+
+    it.each([
+      ["too-soon", GIG_MESSAGES.tooSoon],
+      ["day-full", GIG_MESSAGES.dayFull],
+    ] as const)(
+      "refuses a gig the pace refuses (%s), uploading nothing",
+      async (refusal, message) => {
+        world.pace = refusal;
+        expect(await submitGig(photoForm())).toEqual({ status: "error", field: null, message });
+        expect(paceCalls()).toEqual([["record", MEMBER_ID]]);
+        expect(sanityCalls()).toEqual([
+          ["findVenue", "venue-old-mill"],
+          ["gigs", MEMBER_ID],
+        ]);
+      },
+    );
+
+    it.each([
+      ["the photo's upload", "uploadFails"],
+      ["saving the drafts", "saveFails"],
+    ] as const)(
+      "takes the pace's record back when %s fails, so the member can send the gig again",
+      async (_step, failure) => {
+        world[failure] = true;
+        expect(await submitGig(photoForm())).toEqual({
+          status: "error",
+          field: null,
+          message: GIG_MESSAGES.unavailable,
+        });
+        expect(paceCalls()).toEqual([
+          ["record", MEMBER_ID],
+          ["forget", 7],
+        ]);
+        expect(world.saved).toEqual([]);
+      },
+    );
+
+    it("asks the member to try again when the pace can't be recorded, and saves nothing", async () => {
+      world.paceDown = true;
+      expect(await submitGig(photoForm())).toEqual({
+        status: "error",
+        field: null,
+        message: GIG_MESSAGES.unavailable,
+      });
+      expect(paceCalls()).toEqual([["record", MEMBER_ID]]);
+      expect(sanityCalls()).toEqual([
+        ["findVenue", "venue-old-mill"],
+        ["gigs", MEMBER_ID],
+      ]);
+    });
+
+    it("checks the fields before the limits, so a gig with a mistake costs the member nothing", async () => {
+      world.gigs = ["1", "2", "3", "4", "5"].map((id) => gig(id, "pending"));
+      expect(await submitGig(gigForm({ title: "" }))).toMatchObject({ field: "title" });
+      expect(sanityCalls()).toEqual([]);
+      expect(paceCalls()).toEqual([]);
+    });
+
+    it("counts the member's own gigs, from the session", async () => {
+      const form = gigForm();
+      form.append("profileId", OTHER_ID);
+      await submitGig(form);
+      expect(world.calls).toContainEqual(["gigs", MEMBER_ID]);
+      expect(world.calls).toContainEqual(["record", MEMBER_ID]);
+      expect(JSON.stringify(world.calls)).not.toContain(OTHER_ID);
     });
   });
 

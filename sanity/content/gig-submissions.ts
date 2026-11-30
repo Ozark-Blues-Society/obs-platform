@@ -1,16 +1,19 @@
-// Member gig submissions in Sanity (decision 0003, backlog N-1): the venues a member can pick, and
-// saving a gig as drafts for an editor to review. It writes with SANITY_API_WRITE_TOKEN, a
-// server-only secret: this module never runs in the browser (server-only), and the token is never
-// handed to anything that does. Members never publish: everything written here is a draft.
+// Member gig submissions in Sanity (decision 0003, backlogs N-1 and N-3): the venues a member can
+// pick, saving a gig as drafts for an editor to review, and the member's own gigs with where each
+// stands. It writes with SANITY_API_WRITE_TOKEN, a server-only secret: this module never runs in
+// the browser (server-only), and the token is never handed to anything that does. Members never
+// publish: everything written here is a draft.
 //
 // Venues are public (sanity/schemas/documents/venue.ts), so the list needs no gate. Reads ask for
 // published documents only, twice over (the perspective, and IDs without a dot), so a venue another
 // member sent, still a draft, is never offered. They skip the CDN, so a venue an editor just
-// removed isn't offered or accepted.
+// removed isn't offered or accepted. The one exception is the member's own gigs, drafts included,
+// for the member alone.
 import "server-only";
 import { createClient, type SanityClient } from "next-sanity";
 import type { GigEventDraft, GigVenueDraft } from "@/lib/gigs/gig-documents";
 import { photoExtension, type PhotoType, type VenueChoice } from "@/lib/gigs/gig-state";
+import { myGigs, type MyGig } from "@/lib/gigs/my-gigs-state";
 import { serverEnv } from "@/lib/env/server";
 import { apiVersion, dataset, isConfigured, projectId } from "../env";
 
@@ -71,6 +74,27 @@ export async function listVenueChoices(): Promise<VenueChoice[]> {
 /** The published venue with this ID, or null. Throws if Sanity can't be reached. */
 export async function findVenue(id: string): Promise<VenueChoice | null> {
   return venueChoice(await writeClient().fetch<unknown>(VENUE_BY_ID_QUERY, { id }));
+}
+
+/**
+ * Every event the member $profileId sent: drafts (`drafts.` and an ID without a dot) and published
+ * copies (IDs without a dot) alike, with what My Account shows of each. Not a release's versions.
+ * Run in the "raw" perspective, which has drafts and published documents side by side.
+ */
+export const MEMBER_GIGS_QUERY = `*[_type == "event" && submittedBy.profileId == $profileId && (_id in path("*") || _id in path("drafts.*"))]{ _id, title, start, submissionStatus, "slug": slug.current }`;
+
+/**
+ * The gigs the member `profileId` sent, and where each stands (lib/gigs/my-gigs-state.ts). The ID
+ * is the signed-in member's, from their session: the drafts are theirs alone. Throws if Sanity
+ * can't be reached.
+ */
+export async function listMemberGigs(profileId: string): Promise<MyGig[]> {
+  const rows = await writeClient().fetch<unknown>(
+    MEMBER_GIGS_QUERY,
+    { profileId },
+    { perspective: "raw" },
+  );
+  return myGigs(rows);
 }
 
 /**

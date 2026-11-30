@@ -46,6 +46,19 @@ export function photoExtension(type: PhotoType): string {
   return PHOTO_EXTENSIONS[type];
 }
 
+// The limits on a member's gigs (decision 0003, backlog N-3), so the editors' list stays theirs to
+// work through: so many waiting for an editor at once, counted in Sanity; and a basic rate limit,
+// recorded in the database (supabase/migrations/20261130160000_gig_submissions.sql).
+
+/** The most gigs a member may have waiting for an editor at one time. */
+export const PENDING_GIGS_MAX = 5;
+
+/** How far apart a member's gigs must be, in seconds: no double clicks, no scripts. */
+export const SECONDS_BETWEEN_GIGS = 30;
+
+/** The most gigs a member may send in a day (the last 24 hours). */
+export const GIGS_PER_DAY = 10;
+
 export const GIG_MESSAGES = {
   unavailable: "That didn't work. Please try again in a few minutes.",
   closed: "Gig submissions aren't open yet. Please check back soon.",
@@ -54,6 +67,9 @@ export const GIG_MESSAGES = {
   level: "Posting gigs is a benefit of Band, Business and Sponsor memberships.",
   nameMissing:
     "Add your name under Your details on My Account first, so the editors know who sent the gig.",
+  pendingFull: `You have ${PENDING_GIGS_MAX} gigs waiting for an editor, the most at one time. You can send another once an editor has looked at one of them.`,
+  tooSoon: `You sent a gig a moment ago. Wait ${SECONDS_BETWEEN_GIGS} seconds, then send this one.`,
+  dayFull: `You've sent ${GIGS_PER_DAY} gigs today, the most for one day. Please send this one tomorrow.`,
   titleMissing: "Give your gig a title.",
   titleTooLong: `Keep the title to ${TITLE_MAX_LENGTH} characters.`,
   dateMissing: "Enter the date of the gig.",
