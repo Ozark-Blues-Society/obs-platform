@@ -49,7 +49,14 @@ export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
       // Supabase's sign-up trigger makes the profile.
       const { data, error } = await supabase.auth.admin.createUser({ email, email_confirm: true });
       if (error?.code === "email_exists") return null;
-      if (error) throw failure("Making the new member's account", error);
+      if (error) {
+        // Two runs making the same account at once (payment.created and payment.completed): Auth
+        // answers the slower one with "Database error creating new user" (HTTP 500), not
+        // email_exists. The account is there by then: the caller reads it again and uses it.
+        const { data: members } = await supabase.rpc("members_with_email", { p_email: email });
+        if (Array.isArray(members) && members.length > 0) return null;
+        throw failure("Making the new member's account", error);
+      }
       return data.user.id;
     },
 
@@ -124,6 +131,33 @@ export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
         .eq("id", row.id);
       if (updateError) throw failure(`Flagging payment ${zeffyPaymentId} as deleted`, updateError);
       return true;
+    },
+
+    async claimWelcome(paymentId, at, leaseSeconds) {
+      // One UPDATE takes it: of two runs at once, the second waits for the first's row lock, then
+      // finds welcome_sent_at set and takes nothing. While welcome_due is still true,
+      // welcome_sent_at is when a run took the email; a claim older than the lease has run out (the
+      // run stopped halfway), so another run may send the email instead.
+      const ranOut = new Date(at.getTime() - leaseSeconds * 1000).toISOString();
+      const { data, error } = await supabase
+        .from("payments")
+        .update({ welcome_sent_at: at.toISOString() })
+        .eq("id", paymentId)
+        .eq("welcome_due", true)
+        .or(`welcome_sent_at.is.null,welcome_sent_at.lt."${ranOut}"`)
+        .select("id");
+      if (error) throw failure(`Taking the welcome email of payment ${paymentId}`, error);
+      return ((data as unknown[] | null) ?? []).length > 0;
+    },
+
+    async releaseWelcome(paymentId, claimedAt) {
+      const { error } = await supabase
+        .from("payments")
+        .update({ welcome_sent_at: null })
+        .eq("id", paymentId)
+        .eq("welcome_due", true)
+        .eq("welcome_sent_at", claimedAt.toISOString());
+      if (error) throw failure(`Giving back the welcome email of payment ${paymentId}`, error);
     },
 
     async welcomeSent(paymentId, at) {

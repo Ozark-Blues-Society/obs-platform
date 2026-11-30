@@ -21,6 +21,7 @@ import {
   processZeffyEvents,
   recordMembershipPayment,
   UnprocessableEventError,
+  WELCOME_LEASE_SECONDS,
   type ApplyPayment,
   type EventDeps,
   type FlagPayment,
@@ -47,6 +48,8 @@ type Recorded = {
   profileId: string | null;
   level: MembershipLevel | null;
   welcomeDue: boolean;
+  /** When a run took the welcome email (welcome_sent_at while it's still due), in milliseconds. */
+  welcomeClaimedAt: number | null;
 };
 
 /** A database stand-in with the functions' rules: once per payment, compare-and-set, one flag. */
@@ -121,6 +124,7 @@ class FakeStore implements PaymentStore {
       profileId: member.id,
       level: payment.level,
       welcomeDue: first,
+      welcomeClaimedAt: null,
     });
     return {
       outcome: "applied" as const,
@@ -141,6 +145,7 @@ class FakeStore implements PaymentStore {
         profileId: payment.profileId,
         level: payment.level,
         welcomeDue: false,
+        welcomeClaimedAt: null,
       });
       return "flagged" as const;
     }
@@ -160,6 +165,27 @@ class FakeStore implements PaymentStore {
     if (!recorded) return false;
     recorded.reason = "deleted";
     return true;
+  }
+  /** The payment row with this id. */
+  row(paymentId: string) {
+    return [...this.payments.values()].find((recorded) => recorded.id === paymentId);
+  }
+  /** Like claimWelcome's UPDATE: due, and no claim newer than the lease. */
+  async claimWelcome(paymentId: string, at: Date, leaseSeconds: number) {
+    this.calls.push("claimWelcome");
+    const recorded = this.row(paymentId);
+    if (!recorded?.welcomeDue) return false;
+    const held = recorded.welcomeClaimedAt;
+    if (held !== null && held >= at.getTime() - leaseSeconds * 1000) return false;
+    recorded.welcomeClaimedAt = at.getTime();
+    return true;
+  }
+  async releaseWelcome(paymentId: string, claimedAt: Date) {
+    this.calls.push("releaseWelcome");
+    const recorded = this.row(paymentId);
+    if (recorded?.welcomeDue && recorded.welcomeClaimedAt === claimedAt.getTime()) {
+      recorded.welcomeClaimedAt = null;
+    }
   }
   async welcomeSent(paymentId: string) {
     this.calls.push("welcomeSent");
@@ -428,6 +454,61 @@ describe("recordMembershipPayment", () => {
     expect(retry).toMatchObject({ outcome: "already_applied", welcomeSent: true });
     expect(store.welcomes).toEqual(["payment-row-1"]);
     expect(deps.sendWelcome).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the welcome email once when two runs apply one payment at the same time", async () => {
+    // payment.created and payment.completed, taken by two runs: the second applies the payment
+    // while the first is still sending the email.
+    const { store, deps } = setup();
+    let finishSending = () => {};
+    deps.sendWelcome.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishSending = resolve)),
+    );
+
+    const first = recordMembershipPayment(jesse, deps);
+    await vi.waitFor(() => expect(deps.sendWelcome).toHaveBeenCalledTimes(1));
+    const second = await recordMembershipPayment(jesse, deps);
+    expect(second).toMatchObject({ outcome: "already_applied", welcomeSent: false });
+    finishSending();
+    expect(await first).toMatchObject({ outcome: "applied", welcomeSent: true });
+
+    expect(deps.sendWelcome).toHaveBeenCalledTimes(1);
+    expect(store.welcomes).toEqual(["payment-row-1"]);
+    // Later tries find it sent.
+    expect(await recordMembershipPayment(jesse, deps)).toMatchObject({ welcomeSent: false });
+    expect(deps.sendWelcome).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a welcome email that failed back, so the next try sends it at once", async () => {
+    const { store, deps } = setup();
+    deps.sendWelcome.mockRejectedValueOnce(new Error("Resend refused the email (HTTP 429)"));
+
+    await expect(recordMembershipPayment(jesse, deps)).rejects.toThrow("HTTP 429");
+    expect(store.calls).toContain("releaseWelcome");
+    expect(store.payments.get(jesse.id)).toMatchObject({
+      welcomeDue: true,
+      welcomeClaimedAt: null,
+    });
+
+    expect(await recordMembershipPayment(jesse, deps)).toMatchObject({ welcomeSent: true });
+    expect(store.welcomes).toEqual(["payment-row-1"]);
+  });
+
+  it("leaves a welcome email another run took to it, until that run's claim runs out", async () => {
+    // A run took the email and stopped halfway (its function timed out, say).
+    const { store, deps } = setup();
+    let now = 1_795_990_851_000;
+    const clocked = { ...deps, clock: () => now };
+    deps.sendWelcome.mockImplementationOnce(() => new Promise<void>(() => {}));
+    void recordMembershipPayment(jesse, clocked);
+    await vi.waitFor(() => expect(deps.sendWelcome).toHaveBeenCalledTimes(1));
+
+    now += (WELCOME_LEASE_SECONDS - 1) * 1000;
+    expect(await recordMembershipPayment(jesse, clocked)).toMatchObject({ welcomeSent: false });
+    now += 2_000;
+    expect(await recordMembershipPayment(jesse, clocked)).toMatchObject({ welcomeSent: true });
+    expect(deps.sendWelcome).toHaveBeenCalledTimes(2);
+    expect(store.welcomes).toEqual(["payment-row-1"]);
   });
 
   it("passes on the administrator who processes a flagged payment again", async () => {

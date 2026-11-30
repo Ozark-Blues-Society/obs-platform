@@ -1287,8 +1287,12 @@ payments become memberships (M-5).
   means deleted, which flags a payment the site recorded). A membership payment is applied to the
   member with the buyer's email, or to a new account made for that address, which gets the welcome
   email with a one-time sign-in link (`emails/welcome.tsx`, idempotency key `welcome/<payment id>`);
-  then the member's MailerLite groups are synced. An event that fails is tried again after each
-  later delivery, up to 12 times; one whose payment can't be read is set aside with its error
+  then the member's MailerLite groups are synced. Zeffy sends `payment.created` and
+  `payment.completed` together, so two runs can apply one payment at once; only the run that takes
+  the welcome email sends it, since each email's new link ends the one before (while `welcome_due`
+  is true, `payments.welcome_sent_at` is when a run took it, and after 2 minutes another run may
+  take it). An event that fails is tried again after each later delivery, up to 12 times; one whose
+  payment can't be read is set aside with its error
   (`zeffy_events.last_error`). In Zeffy, the webhook is set up under **Settings → Integrations**
   with the site's `/api/zeffy/webhook` address and the four `payment.*` events (a human step at
   launch). Tests: `lib/zeffy/webhook.test.ts`, `lib/zeffy/webhook-signature.test.ts`,
