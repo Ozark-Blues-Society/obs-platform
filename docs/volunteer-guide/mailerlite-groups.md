@@ -40,7 +40,10 @@ membership, such as a payment, shows in the groups by the next morning at the la
 | Event announcements | Shows and events, as they're announced  | Members                                              |
 
 - **Visitors** sign up for the newsletter in the box at the end of the blog page. MailerLite emails
-  them a link to confirm their address, and they're on the list once they do.
+  them a link to confirm their address, and they're on the list once they do. So that no script can
+  make the Society email strangers, the box passes on one signup per address a day, five per
+  internet connection and 100 in all, and says the same to everyone. Someone who signed up but got
+  no email can try again the next day, or ask you to add them.
 - **Members** are on both lists from the day the website first adds them to MailerLite, unless
   their membership had already ended. They aren't asked to confirm their address: they gave it to
   the Society when they joined. They switch each list off or on in My Account, under
