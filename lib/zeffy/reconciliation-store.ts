@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMembershipLevel } from "@/lib/members/access";
 import { MAX_EVENT_ATTEMPTS } from "./payments";
-import type { OfflinePayment, ReconciliationStore } from "./reconcile";
+import type { OfflinePayment, ReconciliationStore, RenewalToCheck } from "./reconcile";
 
 function failure(what: string, error: { code?: string; message: string }): Error {
   return new Error(`${what}: ${error.code ? `${error.code} ` : ""}${error.message}`);
@@ -40,6 +40,34 @@ export function createReconciliationStore(supabase: SupabaseClient): Reconciliat
         .update({ finished_at: new Date().toISOString(), payments_seen: paymentsSeen })
         .eq("id", id);
       if (error) throw failure("Recording the end of the reconciliation", error);
+    },
+
+    async renewalsToCheck(now, until, limit) {
+      // supabase/migrations/20261130084000_zeffy_renewal_follow.sql.
+      const { data, error } = await supabase.rpc("zeffy_renewals_to_check", {
+        p_now: now.toISOString(),
+        p_until: until.toISOString(),
+        p_limit: limit,
+      });
+      if (error) throw failure("zeffy_renewals_to_check", error);
+      return ((data ?? []) as Record<string, unknown>[]).map((row): RenewalToCheck => {
+        if (typeof row.payment_id !== "string" || typeof row.zeffy_payment_id !== "string") {
+          throw new Error("zeffy_renewals_to_check returned a row without its payment");
+        }
+        return {
+          paymentId: row.payment_id,
+          zeffyPaymentId: row.zeffy_payment_id,
+          profileId: String(row.profile_id),
+        };
+      });
+    },
+
+    async renewalChecked(paymentId, at) {
+      const { error } = await supabase
+        .from("payments")
+        .update({ renewal_checked_at: at.toISOString() })
+        .eq("id", paymentId);
+      if (error) throw failure(`Recording that payment ${paymentId} was read again`, error);
     },
 
     async notInZeffy() {

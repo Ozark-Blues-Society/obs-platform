@@ -213,6 +213,38 @@ describe("createPaymentStore", () => {
     ).rejects.toThrow("flag_zeffy_payment answered maybe");
   });
 
+  it("follows a payment read again through follow_zeffy_renewal", async () => {
+    const { payments, requests } = storesAnswering(
+      [200, [{ outcome: "changed", profile_id: "profile-1" }]],
+      [200, [{ outcome: "not_applied", profile_id: null }]],
+      [200, [{ outcome: "later" }]],
+      [400, { code: "22P02", message: "invalid input syntax" }],
+    );
+    const stopped = { ...details, status: "stopped" };
+    expect(
+      await payments.followRenewal({
+        zeffyPaymentId: details.id,
+        autoRenew: false,
+        details: stopped,
+      }),
+    ).toEqual({ outcome: "changed", profileId: "profile-1" });
+    expect(requests()[0].url.pathname).toBe("/rest/v1/rpc/follow_zeffy_renewal");
+    expect(requests()[0].body).toEqual({
+      p_zeffy_payment_id: details.id,
+      p_auto_renew: false,
+      p_zeffy_details: stopped,
+    });
+    expect(
+      await payments.followRenewal({ zeffyPaymentId: "p2", autoRenew: true, details }),
+    ).toEqual({ outcome: "not_applied", profileId: null });
+    await expect(
+      payments.followRenewal({ zeffyPaymentId: "p3", autoRenew: true, details }),
+    ).rejects.toThrow("follow_zeffy_renewal answered later");
+    await expect(
+      payments.followRenewal({ zeffyPaymentId: "p4", autoRenew: true, details }),
+    ).rejects.toThrow("follow_zeffy_renewal for payment p4: 22P02 invalid input syntax");
+  });
+
   it("flags a recorded payment as deleted, once; one it never recorded isn't its business", async () => {
     const { payments, requests } = storesAnswering(
       [200, null],

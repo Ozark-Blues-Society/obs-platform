@@ -23,6 +23,11 @@ many there are.
 - **Lapsed**: it has ended. There's no grace period: members-only access stops then.
 - **Never paid**: an account with no membership yet.
 
+When a member stops their auto-renew in Zeffy, "Renews by itself" goes away, and their My Account
+says "Auto-renew: Off", once the website hears of it: as soon as Zeffy reports the change, or at
+the latest at the morning check in the five weeks before their renewal date, before the first
+renewal reminder goes out. Until then the website still shows auto-renew as on.
+
 This screen works the status out from the end date each time it opens, so it's right to the
 minute, even before the website's morning update (see
 [Membership statuses and automatic emails](membership-emails.md)).

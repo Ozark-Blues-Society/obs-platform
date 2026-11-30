@@ -87,6 +87,41 @@ describe("createReconciliationStore", () => {
     expect(sent.url.searchParams.get("order")).toBe("paid_at.asc");
   });
 
+  it("lists the auto-renewals to read again through zeffy_renewals_to_check", async () => {
+    const { store, requests } = storeAnswering(
+      [200, [{ payment_id: "pay-7", zeffy_payment_id: "zeffy-7", profile_id: "profile-7" }]],
+      [200, [{ payment_id: "pay-8", zeffy_payment_id: null, profile_id: "profile-8" }]],
+    );
+    const now = new Date("2026-11-29T13:00:00Z");
+    const until = new Date("2027-01-03T13:00:00Z");
+    expect(await store.renewalsToCheck(now, until, 20)).toEqual([
+      { paymentId: "pay-7", zeffyPaymentId: "zeffy-7", profileId: "profile-7" },
+    ]);
+    const [sent] = requests();
+    expect(sent.url.pathname).toBe("/rest/v1/rpc/zeffy_renewals_to_check");
+    expect(sent.body).toEqual({
+      p_now: "2026-11-29T13:00:00.000Z",
+      p_until: "2027-01-03T13:00:00.000Z",
+      p_limit: 20,
+    });
+    await expect(store.renewalsToCheck(now, until, 20)).rejects.toThrow(
+      "zeffy_renewals_to_check returned a row without its payment",
+    );
+  });
+
+  it("records when a payment was read again for its renewal", async () => {
+    const { store, requests } = storeAnswering([204, null], [400, { message: "bad" }]);
+    await store.renewalChecked("pay-7", new Date("2026-11-29T13:00:00Z"));
+    const [sent] = requests();
+    expect(sent.method).toBe("PATCH");
+    expect(sent.url.pathname).toBe("/rest/v1/payments");
+    expect(sent.url.searchParams.get("id")).toBe("eq.pay-7");
+    expect(sent.body).toEqual({ renewal_checked_at: "2026-11-29T13:00:00.000Z" });
+    await expect(store.renewalChecked("pay-8", new Date())).rejects.toThrow(
+      "Recording that payment pay-8 was read again: bad",
+    );
+  });
+
   it("deletes processed events, dead ones and runs older than it's told", async () => {
     const { store, requests } = storeAnswering([204, null], [204, null], [204, null]);
     await store.prune({

@@ -7,6 +7,7 @@ import { ACCOUNT_PATH } from "@/lib/site/navigation";
 import {
   AddressRefusedError,
   type ApplyResult,
+  type FollowedRenewal,
   type MemberRecord,
   type PaymentStore,
   type StoredEvent,
@@ -122,6 +123,24 @@ export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
         throw new Error(`flag_zeffy_payment answered ${String(outcome)}`);
       }
       return outcome;
+    },
+
+    async followRenewal(payment) {
+      // supabase/migrations/20261130084000_zeffy_renewal_follow.sql.
+      const { data, error } = await supabase.rpc("follow_zeffy_renewal", {
+        p_zeffy_payment_id: payment.zeffyPaymentId,
+        p_auto_renew: payment.autoRenew,
+        p_zeffy_details: payment.details,
+      });
+      if (error) {
+        throw failure(`follow_zeffy_renewal for payment ${payment.zeffyPaymentId}`, error);
+      }
+      const row = (data as Record<string, unknown>[] | null)?.[0];
+      const outcome = row?.outcome;
+      if (outcome !== "changed" && outcome !== "unchanged" && outcome !== "not_applied") {
+        throw new Error(`follow_zeffy_renewal answered ${String(outcome)}`);
+      }
+      return { outcome, profileId: stringOrNull(row?.profile_id) } satisfies FollowedRenewal;
     },
 
     async flagDeleted(zeffyPaymentId) {
