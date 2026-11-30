@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth/user";
 import { syncMembersToMailerLite } from "@/lib/mailerlite/on-change";
 import { ACCOUNT_PATH } from "@/lib/site/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { upsertZeffyContact } from "@/lib/zeffy/contacts";
 import {
   PROFILE_MESSAGES,
   checkProfile,
@@ -13,6 +14,8 @@ import {
   readProfileForm,
   type ProfileState,
 } from "./profile-state";
+
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 /**
  * Saves the "Your details" form on My Account (backlog M-8): the member's own name and phone. It
@@ -42,7 +45,7 @@ export async function saveProfile(
     const supabase = await createClient();
     const { data: before, error: readError } = await supabase
       .from("profiles")
-      .select("first_name, last_name")
+      .select("email, first_name, last_name, phone")
       .eq("id", user.id)
       .maybeSingle();
     if (readError || !before) {
@@ -58,11 +61,23 @@ export async function saveProfile(
       console.error("Saving a profile failed:", error?.code, error?.message);
       return unavailable;
     }
-    // MailerLite has each member's name (lib/mailerlite/sync.ts), so it follows a new one. After
-    // the answer is sent; it does nothing while the sync is off and never throws.
-    const name = before as { first_name: unknown; last_name: unknown };
-    if (name.first_name !== firstName || name.last_name !== lastName) {
+    // Two services keep a copy: MailerLite has the name (lib/mailerlite/sync.ts), Zeffy's contact
+    // the name and phone (lib/zeffy/contacts.ts). Each follows a change after the answer is sent;
+    // neither does anything while it's off, and neither throws.
+    const row = before as Record<"email" | "first_name" | "last_name" | "phone", unknown>;
+    const previous = {
+      firstName: text(row.first_name),
+      lastName: text(row.last_name),
+      phone: text(row.phone),
+    };
+    const nameChanged = previous.firstName !== firstName || previous.lastName !== lastName;
+    if (nameChanged) {
       after(() => syncMembersToMailerLite([user.id]));
+    }
+    const email = text(row.email);
+    if ((nameChanged || previous.phone !== phone) && email) {
+      const member = { profileId: user.id, email, firstName, lastName, phone };
+      after(() => upsertZeffyContact(member, previous));
     }
   } catch (cause) {
     console.error("Saving a profile failed:", cause);

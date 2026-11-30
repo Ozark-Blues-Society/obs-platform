@@ -1184,6 +1184,15 @@ payments become memberships (M-5).
   and `param`. Writes fail with 403 `organization_not_verified` until the Society finishes Zeffy's
   Stripe verification. The error's message leaves out Zeffy's own, which can repeat an address:
   `zeffyMessage` has that, for an administrator's screen, not for logs.
+- **Contacts** (Z-4, `lib/zeffy/contacts.ts`). When a member changes their name or phone on My
+  Account, `saveProfile` calls `upsertZeffyContact()` inside `after()`: one `PUT /api/v1/contacts`,
+  found by `profiles.email`, with the first and last name and the phone. A field the profile
+  doesn't have is left out, so Zeffy keeps what it got from a ticket or a donation; one the member
+  just emptied goes as null, which clears it. The address is never sent (profiles hold none). It
+  does nothing while `ZEFFY_API_KEY` is unset, gives up on a 429 that asks for more than 10
+  seconds, never throws, and logs a failure with the profile id, never the address; the member's
+  next change sends their details again. The webhook (M-5) and recording a check or cash payment
+  (A-1) are to call it for the new members' profiles they create.
 - **The spec snapshot.** The client is built against
   [`docs/vendor/zeffy-openapi-2026-11-27.json`](docs/vendor/zeffy-openapi-2026-11-27.json), Zeffy's
   spec as fetched, unedited, from <https://api.zeffy.com/api/docs/openapi.json> on 2026-11-27. The
