@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { EventDetails, type EventVenue } from "@/components/events/event-details";
+import { TicketPrices } from "@/components/events/ticket-prices";
 import { PageHeader } from "@/components/layout/page-header";
 import { MemberFiles, type MemberFileLink } from "@/components/members/member-files";
 import { MembersOnlyLock } from "@/components/members/members-only-lock";
@@ -12,28 +13,31 @@ import { repeatText } from "@/lib/events/describe";
 import { readSchedule, upcomingOccurrences } from "@/lib/events/occurrences";
 import { activeLevel } from "@/lib/members/access";
 import { getViewer } from "@/lib/members/viewer";
+import { eventTicketSale } from "@/lib/zeffy/ticket-sale-link";
 import { getGatedItem } from "@/sanity/content";
 import { EVENTS_PATH, eventPath } from "@/sanity/paths";
 import { EVENT_CATEGORIES, optionTitle } from "@/sanity/schemas/options";
 
 // An event's page (backlog P-2): what, when, where and what it costs, the description and
-// "Add to calendar". A members-only event shows a viewer who may not see it the title, the date
-// and the prices, as the approved concept does, with a lock instead of the place and the
-// description.
+// "Add to calendar", plus "Buy tickets" and the ticket prices when the event links a ticket sale on
+// Zeffy (Z-3). A members-only event shows a viewer who may not see it the title, the date and the
+// prices the editor wrote, as the approved concept does, with a lock instead of the place, the
+// description and the ticket sale.
 //
-// The event is read through sanity/content, which leaves the venue, the description and the files
-// out of Sanity's answer for a viewer who may not see them, so they never reach this page, its
-// HTML or its RSC payload. It reads the session, so everything below the layout renders at
-// request time.
+// The event is read through sanity/content, which leaves the venue, the description, the files and
+// the ticket sale out of Sanity's answer for a viewer who may not see them, so they never reach
+// this page, its HTML or its RSC payload, and Zeffy is never asked for their prices. It reads the
+// session, so everything below the layout renders at request time.
 
 /** The members-only fields. Venues can be dereferenced freely (sanity/content). */
 const EVENT_CONTENT =
-  '{ body, "venue": venue->{ name, address, mapUrl }, memberFiles[]{ title, fileId } }';
+  '{ body, "venue": venue->{ name, address, mapUrl }, memberFiles[]{ title, fileId }, zeffyCampaign{ url, campaignId } }';
 
 type EventContent = {
   body?: PortableTextBlock[];
   venue?: { name?: string; address?: string; mapUrl?: string } | null;
   memberFiles?: MemberFileLink[];
+  zeffyCampaign?: { url?: string; campaignId?: string } | null;
 };
 
 /** Web addresses as the Studio makes them (sanity/schemas/validation.ts slugRule). */
@@ -82,6 +86,9 @@ async function Event({ params }: Pick<PageProps<"/events/[slug]">, "params">) {
   const { access, content } = event;
   const allowed = access.allowed && content !== null;
   const category = optionTitle(EVENT_CATEGORIES, clean(event.category) as string);
+  const ticketSale = allowed
+    ? eventTicketSale(clean(content.zeffyCampaign?.url), clean(content.zeffyCampaign?.campaignId))
+    : null;
 
   return (
     <>
@@ -106,6 +113,14 @@ async function Event({ params }: Pick<PageProps<"/events/[slug]">, "params">) {
             memberPrice={event.memberPrice}
             member={activeLevel(viewer, now) !== null}
             calendarHref={allowed ? `${eventPath(slug)}/calendar.ics` : null}
+            ticketsHref={ticketSale?.url ?? null}
+            ticketPrices={
+              ticketSale?.campaignId && (
+                <Suspense fallback={null}>
+                  <TicketPrices campaignId={ticketSale.campaignId} now={now} />
+                </Suspense>
+              )
+            }
           />
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">

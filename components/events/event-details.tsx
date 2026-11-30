@@ -27,9 +27,16 @@ type EventDetailsProps = {
   member?: boolean;
   /** The event's calendar file ("Add to calendar"), for viewers who may see it. */
   calendarHref?: string | null;
+  /** The event's ticket sale on Zeffy ("Buy tickets"), for viewers who may see it. */
+  ticketsHref?: string | null;
+  /**
+   * The ticket sale's prices from Zeffy: a Tickets row (components/events/ticket-prices.tsx) in a
+   * <Suspense> boundary, so the page doesn't wait for Zeffy.
+   */
+  ticketPrices?: ReactNode;
 };
 
-/** The event page's facts: when, where and what it costs, and "Add to calendar". */
+/** The event page's facts: when, where and what it costs, "Buy tickets" and "Add to calendar". */
 export function EventDetails({
   startsAt,
   repeats,
@@ -40,6 +47,8 @@ export function EventDetails({
   memberPrice,
   member = false,
   calendarHref,
+  ticketsHref,
+  ticketPrices,
 }: EventDetailsProps) {
   const { iso, time } = eventDateParts(startsAt);
   const priceLine = [price, memberPrice && `Members ${memberPrice}`].filter(Boolean).join(" · ");
@@ -108,7 +117,21 @@ export function EventDetails({
             )}
           </Detail>
         )}
+
+        {ticketsHref && !over && ticketPrices}
       </dl>
+
+      {ticketsHref && !over && (
+        <div className="grid gap-2">
+          {/* The same tab, like the Join page's buttons to Zeffy: Back returns here. */}
+          <a href={ticketsHref} className={buttonClasses({ size: "sm" })}>
+            Buy tickets <span className="sr-only">(opens Zeffy)</span>
+          </a>
+          <p className="text-small text-muted">
+            Tickets are sold on Zeffy, the service that takes our payments.
+          </p>
+        </div>
+      )}
 
       {calendarHref && !over && (
         // A plain link: a calendar file isn't a page to prefetch. The response downloads it, and
@@ -121,7 +144,8 @@ export function EventDetails({
   );
 }
 
-function Detail({ term, children }: { term: string; children: ReactNode }) {
+/** One of the facts: a term and its description, in the details' list. */
+export function Detail({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-tag text-muted uppercase">{term}</dt>

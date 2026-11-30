@@ -136,9 +136,9 @@ const BARE_ADDRESS = /^[^\s<>@]+@[^\s<>@]+$/;
 const SANITY_DATASET = /^~?[a-z0-9][-\w]{0,63}$/;
 const SANITY_PROJECT_ID = /^[a-z0-9][-a-z0-9]{0,31}$/;
 
-// Only end-to-end tests point the app at a stand-in for Sanity's or MailerLite's API, and the
-// stand-in gets the read token or the API key, so it must be on this machine. Exactly this form: no
-// path, no trailing slash.
+// Only end-to-end tests point the app at a stand-in for Sanity's, MailerLite's or Zeffy's API, and
+// the stand-in gets the read token or an API key, so it must be on this machine. Exactly this form:
+// no path, no trailing slash.
 const STAND_IN_HOST = /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}$/;
 
 // --- The variables -------------------------------------------------------------------------------
@@ -212,6 +212,11 @@ export const SERVER_VARS = {
   ZEFFY_WEBHOOK_SECRET: optional([
     (value) => value.startsWith("whsec_"),
     "must be Zeffy's webhook signing secret (Settings > Integrations), which starts with whsec_.",
+  ]),
+  ZEFFY_API_URL_STAND_IN: optional([
+    (value) => STAND_IN_HOST.test(value),
+    "must be http://127.0.0.1:<port>: only end-to-end tests set it, for their stand-in for " +
+      "Zeffy, and nothing the tests do may reach Zeffy.",
   ]),
 };
 

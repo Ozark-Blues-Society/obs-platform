@@ -85,6 +85,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | `MAILERLITE_API_URL_STAND_IN`          | Server-only | End-to-end tests only: the stand-in for MailerLite    |
 | `ZEFFY_API_KEY`                        | Secret      | Zeffy's API (decision 0007); never locally or in CI   |
 | `ZEFFY_WEBHOOK_SECRET`                 | Secret      | Checks Zeffy's webhook signatures (`whsec_...`)       |
+| `ZEFFY_API_URL_STAND_IN`               | Server-only | End-to-end tests only: the stand-in for Zeffy's API   |
 
 Secrets are server-only. In CI, every variable is a test or made-up value (see
 [Continuous integration](#continuous-integration)). Production's are set in the hosting
@@ -1256,6 +1257,20 @@ payments become memberships (M-5).
   title, web address and dates, never the key. Without `ZEFFY_API_KEY` it answers 503
   `not-connected`, and the input says Zeffy isn't connected and lets editors paste the web address.
   The e2e app server runs with `ZEFFY_API_KEY` empty (`playwright.config.ts`).
+- **Buy tickets on event pages** (Z-3). An event page whose event links a ticket sale on zeffy.com
+  shows **Buy tickets**, a link to it marked as opening Zeffy, and a **Tickets** row with the prices
+  from the campaign's `rates[]` (`components/events/ticket-prices.tsx`), never `seats`, which is the
+  capacity, not the tickets left. `loadTicketPrices()` (`lib/zeffy/ticket-prices.ts`) reads them on
+  the server with `getCampaign`, the only call that returns rates, in a `"use cache"` function
+  revalidated every 5 minutes; a failure is kept for a minute, and each server instance also keeps
+  each answer for a minute, since draft mode runs cached functions on every request. The prices
+  stream in their own `<Suspense>` boundary, and a visitor's request waits out Zeffy's 429s for 5
+  seconds at most. Without `ZEFFY_API_KEY`, for a pasted address (no campaign code), or when Zeffy
+  fails, the page has no prices but still shows Buy tickets. A members-only event's ticket sale is
+  members-only like its venue (`EVENT_CONTENT` in `app/(site)/events/[slug]/page.tsx`): a viewer who
+  can't see the event gets neither the link nor the prices, and Zeffy isn't asked. An event that's
+  over offers neither. In the e2e tests the prices come from a stand-in for Zeffy's API
+  ([Tests](#tests)).
 - **The level mapping.** A payment names the rate it bought, not a membership level.
   `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
   campaign and rate to a level: administrators read and change it (M-5 adds the screen, and sends a
@@ -1289,8 +1304,12 @@ payments become memberships (M-5).
   means deleted, which flags a payment the site recorded). A membership payment is applied to the
   member with the buyer's email, or to a new account made for that address, which gets the welcome
   email with a one-time sign-in link (`emails/welcome.tsx`, idempotency key `welcome/<payment id>`);
-  then the member's MailerLite groups are synced. An event that fails is tried again after each
-  later delivery, up to 12 times; one whose payment can't be read is set aside with its error
+  then the member's MailerLite groups are synced. Zeffy sends `payment.created` and
+  `payment.completed` together, so two runs can apply one payment at once; only the run that takes
+  the welcome email sends it, since each email's new link ends the one before (while `welcome_due`
+  is true, `payments.welcome_sent_at` is when a run took it, and after 2 minutes another run may
+  take it). An event that fails is tried again after each later delivery, up to 12 times; one whose
+  payment can't be read is set aside with its error
   (`zeffy_events.last_error`). In Zeffy, the webhook is set up under **Settings → Integrations**
   with the site's `/api/zeffy/webhook` address and the four `payment.*` events (a human step at
   launch). Tests: `lib/zeffy/webhook.test.ts`, `lib/zeffy/webhook-signature.test.ts`,
@@ -1411,6 +1430,12 @@ emails come here.
   gives the app server `EMAIL_FROM`, `MAILPIT_URL` and an empty `RESEND_API_KEY`, which wins over
   `.env.local`. It also gives it the local service role key (`SUPABASE_SECRET_KEY`, or what
   `supabase status` prints), which the classifieds queue needs to email posters.
+- **Zeffy in end-to-end tests:** the app server runs with an empty `ZEFFY_API_KEY`, so the site's
+  Zeffy features stay off, except the event pages' ticket prices: they ask a stand-in for Zeffy's
+  API, `e2e/support/zeffy-stand-in.mts`, which serves the campaigns in
+  `e2e/fixtures/zeffy-campaigns.mts` and lists the requests it got. Playwright starts it on
+  `E2E_PORT` + 600 and gives the app `ZEFFY_API_URL_STAND_IN` (loopback addresses only); the app
+  sends it a made-up key (`lib/zeffy/stand-in.ts`). Nothing reaches Zeffy.
 
 ## Continuous integration
 
