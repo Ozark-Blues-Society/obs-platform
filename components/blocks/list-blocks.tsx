@@ -77,7 +77,13 @@ export function UpcomingEventsBlock({
   );
 }
 
-export type BlockSponsor = { name: string; href?: string; logo?: ReactNode };
+export type BlockSponsor = {
+  /** Tells sponsors apart in the list: two may share a name. */
+  id: string;
+  name: string;
+  href?: string;
+  logo?: ReactNode;
+};
 
 /** The sponsor logos block: a heading and the sponsors' logos (the Promo Feature's credits). */
 export function SponsorStripBlock({
@@ -93,7 +99,7 @@ export function SponsorStripBlock({
       <h2 className="text-h3">{heading}</h2>
       <ul className="mt-4 flex flex-wrap justify-center gap-3">
         {sponsors.map((sponsor) => (
-          <li key={sponsor.name}>
+          <li key={sponsor.id}>
             <SponsorLogo name={sponsor.name} href={sponsor.href} logo={sponsor.logo} />
           </li>
         ))}

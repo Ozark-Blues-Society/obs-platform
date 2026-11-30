@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { readSchedule, upcomingOccurrences } from "../lib/events/occurrences";
 import {
   MEMBERS_ONLY_MARKER,
   PAGES,
@@ -7,12 +8,14 @@ import {
   SPONSORS,
   UNKNOWN_BLOCK_MARKER,
 } from "./fixtures/sanity-content.mts";
+import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 
 // Pages built in the Studio (backlog C-2), from the e2e stand-in for Sanity
-// (e2e/fixtures/sanity-content.mts), in the desktop and phone (390px) projects: each template, the
-// blocks, and members-only pages for a visitor, a member, and members at other levels, with the
-// synthetic fixture members (scripts/fixtures/members.mts).
+// (e2e/fixtures/sanity-content.mts, with the events in e2e/fixtures/sanity-events.mts), in the
+// desktop and phone (390px) projects: each template, the blocks, and members-only pages for a
+// visitor, a member, and members at other levels, with the synthetic fixture members
+// (scripts/fixtures/members.mts).
 const MEMBERS = {
   // an active Individual member;
   individual: "shannon.oneal@example.com",
@@ -47,6 +50,16 @@ async function everythingSent(request: APIRequestContext, path: string): Promise
   expect(html.status()).toBe(200);
   expect(rsc.status()).toBe(200);
   return `${await html.text()}\n${await rsc.text()}`;
+}
+
+/** The event cards on a page: its upcoming events block's (one per page in these fixtures). */
+const eventCards = (page: Page) => page.getByRole("main").getByRole("article");
+
+/** The weekly jam's next date, which the upcoming events show instead of its first. */
+function nextJamDate(): string {
+  const { start, until } = EVENTS.jam;
+  const schedule = readSchedule(start, { frequency: "weekly", until })!;
+  return upcomingOccurrences(schedule, new Date(), 1)[0].toISOString();
 }
 
 /** The page fits the screen: nothing makes it scroll sideways (the phone project is 390px). */
@@ -102,6 +115,16 @@ test.describe("a visitor", () => {
     );
     await expect(main.getByText(SPONSORS.noLogo.name)).toBeVisible();
     await expect(page.getByText(SPONSORS.ended.name)).toHaveCount(0);
+    // The next two events from the calendar, soonest first, of the three coming up.
+    await expect(main.getByRole("heading", { level: 2, name: "E2E coming up" })).toBeVisible();
+    await expect(eventCards(page).getByRole("heading", { level: 3 })).toHaveText([
+      EVENTS.jam.title,
+      EVENTS.concert.title,
+    ]);
+    await expect(main.getByRole("link", { name: /Full calendar/ })).toHaveAttribute(
+      "href",
+      "/events",
+    );
     await expect(page.getByText(UNKNOWN_BLOCK_MARKER)).toHaveCount(0);
     await expectNoSidewaysScroll(page);
   });
@@ -129,6 +152,46 @@ test.describe("a visitor", () => {
     await expect(main.getByRole("link", { name: SPONSORS.current.logoAlt })).toHaveCount(0);
     await expect(page.getByText(SPONSORS.ended.name)).toHaveCount(0);
     await expectNoSidewaysScroll(page);
+  });
+
+  test("sees a page's upcoming events once each, a members-only one without its place", async ({
+    page,
+    request,
+  }) => {
+    const path = `/${PAGES.spotlight.slug}`;
+    await page.goto(path);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 2, name: "E2E upcoming shows" })).toBeVisible();
+
+    // Soonest first, each event once: the block has room for four, and the weekly jam's later
+    // dates would fill it.
+    const cards = eventCards(page);
+    await expect(cards.getByRole("heading", { level: 3 })).toHaveText([
+      EVENTS.jam.title,
+      EVENTS.concert.title,
+      EVENTS.social.title,
+    ]);
+    const starts = await cards
+      .locator("time")
+      .evaluateAll((times) => times.map((time) => time.getAttribute("datetime")));
+    expect(starts).toEqual([nextJamDate(), EVENTS.concert.start, EVENTS.social.start]);
+    await expect(cards.first()).toContainText("Weekly");
+    await expect(cards.first()).toContainText(VENUES.open.name);
+    await expect(main.getByText(EVENTS.past.title)).toHaveCount(0);
+
+    const social = cards.filter({ hasText: EVENTS.social.title });
+    await expect(social).toContainText("Members only");
+    await expect(social).toContainText("Location visible to members");
+    await expect(social.getByRole("link", { name: EVENTS.social.title })).toHaveAttribute(
+      "href",
+      `/events/${EVENTS.social.slug}`,
+    );
+    await expectNoSidewaysScroll(page);
+
+    const sent = await everythingSent(request, path);
+    expect(sent).toContain(EVENTS.social.title);
+    expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
+    expect(sent).not.toContain("E2E secret hall");
   });
 
   test("gets a members-only page's header and a lock, and nothing members-only is sent", async ({
@@ -245,5 +308,14 @@ test.describe("a member", () => {
     await expect(main.getByText("Band Spotlight", { exact: true })).toBeVisible();
     await expect(main.getByText(`E2E band quote. ${MEMBERS_ONLY_MARKER}`)).toBeVisible();
     await expectNoSidewaysScroll(page);
+  });
+
+  test("sees where a members-only event is, in a page's upcoming events", async ({ page }) => {
+    await signIn(page, MEMBERS.individual);
+    await page.goto(`/${PAGES.spotlight.slug}`);
+    const social = eventCards(page).filter({ hasText: EVENTS.social.title });
+    await expect(social).toContainText("Members only");
+    await expect(social).toContainText(VENUES.secret.name);
+    await expect(social).not.toContainText("Location visible to members");
   });
 });
