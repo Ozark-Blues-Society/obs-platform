@@ -49,7 +49,10 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
  * published copies alike. A gig is
  * - published once it has a published copy, whatever that copy's submissionStatus says (the
  *   Studio's Publish copies the draft's "pending" as it is), with what the published copy says;
- * - declined when an editor has declined the draft;
+ * - declined when an editor has declined the draft, or has taken the published gig off the site:
+ *   the Studio's Unpublish turns the published copy back into a draft that still says
+ *   "published", which the editors' Member submissions list doesn't show and Decline doesn't
+ *   apply to, so it isn't waiting for anyone (backlog N-2);
  * - otherwise waiting for an editor.
  * Documents of other kinds of ID (a release's versions) aren't the member's gig, and are left out.
  */
@@ -71,7 +74,7 @@ export function myGigs(rows: unknown): MyGig[] {
     const row = published ?? draft ?? {};
     const status: SubmissionStatus = published
       ? "published"
-      : row.submissionStatus === "declined"
+      : row.submissionStatus === "declined" || row.submissionStatus === "published"
         ? "declined"
         : "pending";
     const slug = text(row.slug);

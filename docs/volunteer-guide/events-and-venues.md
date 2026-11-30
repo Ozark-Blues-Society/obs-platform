@@ -231,6 +231,10 @@ is why **Schedule** isn't offered on a gig still waiting. If a member's gig was 
 way, it stays in **Member submissions** saying **Waiting for an editor**: change anything in it,
 then select **Publish**.
 
+If you take a member's gig off the calendar later with **Unpublish** (the show is off, say), My
+Account shows it to the member as **Declined**, and it no longer counts toward their five gigs
+waiting. To put it back, select **Publish** again.
+
 ## The venue directory
 
 The venue directory is a members-only list of venues that book blues, with who to contact. Each

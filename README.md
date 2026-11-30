@@ -899,11 +899,12 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   drafts and published copies alike, with the write token in the `raw` perspective, for that member
   alone. `myGigs()` in `lib/gigs/my-gigs-state.ts` says where each one stands: **Published** once
   it has a published copy, whatever that copy's `submissionStatus` says; **Declined** when an editor
-  has declined the draft (`submissionStatus: "declined"` on the draft, which stays); otherwise
-  **Waiting for an editor**. A published gig links to its page. Gigs drop off the list once their
-  date has passed, except those still waiting, which count against the limit below. Members who
-  can no longer post gigs (when their membership has ended, say) still see the ones they sent,
-  without the form.
+  has declined the draft (`submissionStatus: "declined"` on the draft, which stays), or unpublished
+  the gig (the Studio's Unpublish leaves a draft that still says `"published"`, which no editor is
+  asked to review); otherwise **Waiting for an editor**. A published gig links to its page. Gigs
+  drop off the list once their date has passed, except those still waiting, which count against
+  the limit below. Members who can no longer post gigs (when their membership has ended, say)
+  still see the ones they sent, without the form.
 - **Limits** (N-3, decision 0003): at most 5 gigs waiting for an editor at one time
   (`PENDING_GIGS_MAX`), counted in Sanity by the form's page, My Account and the Server Function;
   and a basic rate limit, a member's gigs at least 30 seconds apart and at most 10 a day
