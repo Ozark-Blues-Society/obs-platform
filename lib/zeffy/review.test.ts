@@ -128,13 +128,23 @@ describe("flaggedPayment", () => {
     );
   });
 
-  it("offers to process an unmatched payment again only when an account mix-up is why", () => {
-    // One membership and a buyer email: two accounts must share the address.
+  it("offers to process an unmatched payment again only when an account mix-up may be why", () => {
+    // One membership and a buyer email: two accounts share the address, or Supabase Auth refused
+    // to make an account for it. The card names both, for a person to tell from the address.
+    const either =
+      "The buyer's email address doesn't match exactly one member account: more than one account has it, or it's an address the website can't make an account with (one with an accent, quotes or a dot at the end). No membership changed.";
     const shared = flaggedPayment(
       row({ review_reason: "unmatched", zeffy_details: details(recurringMembershipPayment) }),
     );
-    expect(shared?.detail).toMatch(/^More than one member account has the buyer's email address/);
+    expect(shared?.detail).toBe(either);
     expect(shared?.canProcessAgain).toBe(true);
+    const refusedAddress = details({
+      ...recurringMembershipPayment,
+      buyer: { ...recurringMembershipPayment.buyer, email: "josé.carter@example.com" },
+    });
+    expect(
+      flaggedPayment(row({ review_reason: "unmatched", zeffy_details: refusedAddress })),
+    ).toMatchObject({ detail: either, buyer: { email: "josé.carter@example.com" } });
 
     const twoMemberships = details({
       ...recurringMembershipPayment,

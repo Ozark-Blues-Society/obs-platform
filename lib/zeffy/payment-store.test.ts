@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { recurringMembershipPayment } from "./fixtures";
 import { parseMembershipPayment, type MembershipPayment } from "./membership";
 import { createPaymentStore, createSignInLinks, createZeffyEventStore } from "./payment-store";
+import { AddressRefusedError } from "./payments";
 
 const details = (
   parseMembershipPayment(recurringMembershipPayment) as { payment: MembershipPayment }
@@ -97,6 +98,30 @@ describe("createPaymentStore", () => {
     expect(reread.url.pathname).toBe("/rest/v1/rpc/members_with_email");
     expect(reread.body).toEqual({ p_email: "jesse.carter@example.com" });
     expect(requests()).toHaveLength(4);
+  });
+
+  it("says Supabase Auth refused an address it won't make an account for, without the address", async () => {
+    const refused = (error_code: string, msg: string): [number, unknown] => [
+      400,
+      { code: 400, error_code, msg },
+    ];
+    const { payments, requests } = storesAnswering(
+      refused("validation_failed", "Unable to validate email address: invalid format"),
+      [200, []],
+      refused("email_address_invalid", 'Email address "jose@example.com." is invalid'),
+      [200, []],
+      // An account made another way (an import, say) has the address after all: that one is used.
+      refused("validation_failed", "Unable to validate email address: invalid format"),
+      [200, [{ id: "imported", expires_at: null, joined_at: null }]],
+    );
+    for (const code of ["validation_failed", "email_address_invalid"]) {
+      const error = await payments.createMember("jose@example.com.").catch((caught) => caught);
+      expect(error).toBeInstanceOf(AddressRefusedError);
+      expect((error as Error).message).toBe(`Supabase Auth refused the buyer's address (${code})`);
+    }
+    expect(await payments.createMember("jose@example.com.")).toBeNull();
+    expect(requests()[1].url.pathname).toBe("/rest/v1/rpc/members_with_email");
+    expect(requests()).toHaveLength(6);
   });
 
   it("applies a payment through apply_zeffy_payment", async () => {

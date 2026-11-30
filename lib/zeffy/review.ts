@@ -74,11 +74,13 @@ function describe(
     }
     case "unmatched": {
       const decision = payment ? decidePayment(payment) : null;
-      // It would apply now, so the buyer's email matched no single member: two accounts share it.
+      // It would apply now, so the buyer's email matched no single member: two accounts share it,
+      // or Supabase Auth refused to make an account for it (AddressRefusedError in payments.ts).
+      // Processing it again helps only once the accounts are sorted out.
       if (decision?.action === "apply") {
         return {
           detail:
-            "More than one member account has the buyer's email address, so the website can't tell which one it's for. No membership changed.",
+            "The buyer's email address doesn't match exactly one member account: more than one account has it, or it's an address the website can't make an account with (one with an accent, quotes or a dot at the end). No membership changed.",
           canProcessAgain: true,
         };
       }

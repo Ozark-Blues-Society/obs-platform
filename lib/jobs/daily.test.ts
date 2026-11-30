@@ -186,7 +186,15 @@ describe("runDailyJobs", () => {
       createdFrom: "2026-11-23T13:00:00.000Z",
       complete: true,
       events: { processed: 1, failed: 0 },
-      payments: { seen: 4, applied: 1, flagged: 1, unchanged: 2, unreadable: 0, failed: 0 },
+      payments: {
+        seen: 4,
+        applied: 1,
+        flagged: 1,
+        unchanged: 2,
+        unreadable: 0,
+        failed: 0,
+        deferred: 0,
+      },
       notInZeffy: { written: 0, waiting: 0 },
     };
     const zeffy = vi.fn(async () => ({
@@ -207,7 +215,7 @@ describe("runDailyJobs", () => {
     expect(summary.errors).toEqual(["Zeffy payment p9: something"]);
   });
 
-  it("gives the Zeffy step no more time than the run has left", async () => {
+  it("gives the Zeffy step no more time than the run has left, and reports one that threw as failed", async () => {
     const zeffy = vi.fn(async () => {
       throw new Error("unexpected");
     });
@@ -215,7 +223,7 @@ describe("runDailyJobs", () => {
       options(memoryStore([]), recordingSender().send, { zeffy, deadline: NOW.getTime() + 2_000 }),
     );
     expect(zeffy).toHaveBeenCalledExactlyOnceWith({ now: NOW, deadline: NOW.getTime() + 2_000 });
-    expect(summary.zeffy).toBe("off");
+    expect(summary.zeffy).toBe("failed");
     expect(summary.errors).toEqual(["Reconciling the Zeffy payments failed: unexpected"]);
   });
 

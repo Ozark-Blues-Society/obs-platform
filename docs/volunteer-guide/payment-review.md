@@ -29,8 +29,12 @@ not on the website.
   [Adding a new rate](#adding-a-new-rate).
 - **No single member to match**: the website couldn't tell whose membership the payment is for. No
   membership changed. The sentence on the card says why:
-  - more than one member account has the buyer's email address: someone has two accounts. Once
-    that's sorted out, select **Process again**;
+  - the buyer's email address doesn't match exactly one member account. Look at the address on the
+    card. If it has an accent, quotes or a dot at the end, the website can't make an account with it
+    (its sign-in system refuses such addresses), and **Process again** won't change that: ask the
+    buyer for another address, then ask the website's technical contact to set up the membership.
+    Otherwise more than one member account has the address: someone has two accounts. Once that's
+    sorted out, select **Process again**;
   - the payment has no buyer email, or it's for more than one membership (someone bought two in one
     go): the website can't record these by itself.
 - **Refunded in full**: the payment was refunded in Zeffy.

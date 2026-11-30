@@ -19,6 +19,7 @@ const {
   EVENTS_PER_RUN,
   FIRST_RUN_WINDOW_MS,
   MAX_PAGES,
+  MAX_WINDOW_MS,
   RECONCILIATION_OVERLAP_MS,
   RUN_RETENTION_MS,
   reconcileZeffyPayments,
@@ -109,7 +110,15 @@ describe("reconcileZeffyPayments", () => {
       createdFrom: createdFrom.toISOString(),
       complete: true,
       events: { processed: 0, failed: 0 },
-      payments: { seen: 3, applied: 1, flagged: 1, unchanged: 1, unreadable: 0, failed: 0 },
+      payments: {
+        seen: 3,
+        applied: 1,
+        flagged: 1,
+        unchanged: 1,
+        unreadable: 0,
+        failed: 0,
+        deferred: 0,
+      },
       notInZeffy: { written: 0, waiting: 0 },
       changedProfiles: ["profile-jesse"],
       errors: [],
@@ -122,6 +131,42 @@ describe("reconcileZeffyPayments", () => {
     await reconcileZeffyPayments(deps, { now: NOW, deadline: Infinity });
     expect(RECONCILIATION_OVERLAP_MS).toBe(2 * DAY);
     expect(runs.startRun).toHaveBeenCalledWith(NOW, new Date(last.getTime() - 2 * DAY));
+  });
+
+  it("asks from no more than 30 days back, says from when, and finishes the run", async () => {
+    // No run has finished since October 20: a payment that failed every night, say.
+    const { deps, runs, zeffy } = setup([], { last: new Date(NOW.getTime() - 40 * DAY) });
+    const summary = await reconcileZeffyPayments(deps, { now: NOW, deadline: Infinity });
+
+    const furthestBack = new Date(NOW.getTime() - 30 * DAY);
+    expect(MAX_WINDOW_MS).toBe(30 * DAY);
+    expect(runs.startRun).toHaveBeenCalledExactlyOnceWith(NOW, furthestBack);
+    expect(zeffy.listPaymentRecords).toHaveBeenCalledExactlyOnceWith(
+      { created: { gte: furthestBack } },
+      { maxPages: MAX_PAGES },
+    );
+    expect(summary.createdFrom).toBe("2026-10-30T13:00:00.000Z");
+    expect(summary.errors).toEqual([
+      "The last finished Zeffy reconciliation started 2026-10-20T13:00:00.000Z: payments created before 2026-10-30T13:00:00.000Z aren't asked for again",
+    ]);
+    // Gone through, so the next run asks from this one again.
+    expect(runs.finishRun).toHaveBeenCalledOnce();
+    expect(summary.complete).toBe(true);
+  });
+
+  it("keeps the usual rule up to 30 days back", async () => {
+    const edge = new Date(NOW.getTime() - 28 * DAY);
+    const atEdge = setup([], { last: edge });
+    const summary = await reconcileZeffyPayments(atEdge.deps, { now: NOW, deadline: Infinity });
+    expect(atEdge.runs.startRun).toHaveBeenCalledWith(NOW, new Date(edge.getTime() - 2 * DAY));
+    expect(summary.errors).toEqual([]);
+
+    const beyond = setup([], { last: new Date(edge.getTime() - 1) });
+    const cut = await reconcileZeffyPayments(beyond.deps, { now: NOW, deadline: Infinity });
+    expect(beyond.runs.startRun).toHaveBeenCalledWith(NOW, new Date(NOW.getTime() - 30 * DAY));
+    expect(cut.errors).toEqual([
+      expect.stringMatching(/^The last finished Zeffy reconciliation started .*Z: payments/),
+    ]);
   });
 
   it("never asks from later than now, whatever the last run says", async () => {
@@ -201,11 +246,12 @@ describe("reconcileZeffyPayments", () => {
     expect(summary.complete).toBe(false);
   });
 
-  it("starts no payment after the deadline, and leaves the run unfinished for the next one", async () => {
+  it("starts no payment after the deadline, counts those it left, and leaves the run unfinished", async () => {
     let now = NOW.getTime();
-    const { deps, runs } = setup([recurringMembershipPayment, disputedMembershipPayment], {
-      clock: () => (now += 3_000),
-    });
+    const { deps, runs } = setup(
+      [recurringMembershipPayment, disputedMembershipPayment, ticketPayment],
+      { clock: () => (now += 3_000) },
+    );
     mocks.record.mockResolvedValue(applied("p"));
 
     const summary = await reconcileZeffyPayments(deps, {
@@ -214,7 +260,15 @@ describe("reconcileZeffyPayments", () => {
     });
 
     expect(mocks.record).toHaveBeenCalledOnce();
-    expect(summary.payments.seen).toBe(1);
+    expect(summary.payments).toEqual({
+      seen: 1,
+      applied: 1,
+      flagged: 0,
+      unchanged: 0,
+      unreadable: 0,
+      failed: 0,
+      deferred: 2,
+    });
     expect(runs.finishRun).not.toHaveBeenCalled();
     expect(summary.complete).toBe(false);
   });

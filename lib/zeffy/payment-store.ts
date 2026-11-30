@@ -4,12 +4,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMembershipLevel } from "@/lib/members/access";
 import { ACCOUNT_PATH } from "@/lib/site/navigation";
-import type {
-  ApplyResult,
-  MemberRecord,
-  PaymentStore,
-  StoredEvent,
-  ZeffyEventStore,
+import {
+  AddressRefusedError,
+  type ApplyResult,
+  type MemberRecord,
+  type PaymentStore,
+  type StoredEvent,
+  type ZeffyEventStore,
 } from "./payments";
 
 function failure(what: string, error: { code?: string; message: string }): Error {
@@ -20,6 +21,13 @@ const stringOrNull = (value: unknown) => (typeof value === "string" ? value : nu
 
 /** The longest last_error zeffy_events keeps. */
 const ERROR_LENGTH = 1000;
+
+/**
+ * Supabase Auth's codes for an address it won't make an account for: validation_failed ("Unable to
+ * validate email address: invalid format"; of what createMember sends, Auth checks only the
+ * address) and email_address_invalid (domains it doesn't take, such as example and test ones).
+ */
+const REFUSED_ADDRESS_CODES = new Set(["validation_failed", "email_address_invalid"]);
 
 export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
   return {
@@ -55,6 +63,13 @@ export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
         // email_exists. The account is there by then: the caller reads it again and uses it.
         const { data: members } = await supabase.rpc("members_with_email", { p_email: email });
         if (Array.isArray(members) && members.length > 0) return null;
+        // An address Auth refuses (400: accents, quotes or a trailing dot fail its format check).
+        // Its message may quote the address, so only the code goes on.
+        if (error.code !== undefined && REFUSED_ADDRESS_CODES.has(error.code)) {
+          throw new AddressRefusedError(
+            `Supabase Auth refused the buyer's address (${error.code})`,
+          );
+        }
         throw failure("Making the new member's account", error);
       }
       return data.user.id;

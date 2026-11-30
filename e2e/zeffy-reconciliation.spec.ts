@@ -28,11 +28,14 @@ const admin = (): SupabaseClient =>
 
 const email = `zeffy-reconciliation.${randomUUID().slice(0, 8)}@example.com`;
 const paymentId = randomUUID();
+// An address Supabase Auth won't make an account for (it refuses accents).
+const refusedEmail = `zeffy-reconciliation.josé.${randomUUID().slice(0, 8)}@example.com`;
+const refusedPaymentId = randomUUID();
 const runIds: number[] = [];
 
 test.afterAll(async () => {
   const db = admin();
-  await db.from("payments").delete().eq("zeffy_payment_id", paymentId);
+  await db.from("payments").delete().in("zeffy_payment_id", [paymentId, refusedPaymentId]);
   if (runIds.length > 0) await db.from("zeffy_reconciliations").delete().in("id", runIds);
   const { data } = await db.from("profiles").select("id").eq("email", email);
   for (const { id } of data ?? []) await db.auth.admin.deleteUser(id);
@@ -51,6 +54,11 @@ test("a payment whose webhook never came is applied by the reconciliation, once"
     buyer: { ...recurringMembershipPayment.buyer, email, first_name: "Rhea", last_name: "Conn" },
     recurring: null,
   };
+  const refused = {
+    ...payment,
+    id: refusedPaymentId,
+    buyer: { ...payment.buyer, email: refusedEmail },
+  };
   const asked: unknown[] = [];
   const runs = createReconciliationStore(db);
   const events = createZeffyEventStore(db);
@@ -67,8 +75,9 @@ test("a payment whose webhook never came is applied by the reconciliation, once"
     zeffy: {
       listPaymentRecords: async (filters) => {
         asked.push(filters);
-        // The second record is one the rules can't read: it mustn't hold up the first.
-        return [payment, { id: "unreadable" }];
+        // The second record is one the rules can't read, and the third one's buyer address is one
+        // Supabase Auth refuses: neither may hold up the others, or keep the run from finishing.
+        return [payment, { id: "unreadable" }, refused];
       },
       getPaymentRecord: async () => null,
     },
@@ -85,9 +94,33 @@ test("a payment whose webhook never came is applied by the reconciliation, once"
   const now = new Date();
   const first = await reconcileZeffyPayments(deps, { now, deadline: Date.now() + 20_000 });
 
-  expect(first.payments).toMatchObject({ seen: 2, applied: 1, unreadable: 1, failed: 0 });
+  expect(first.payments).toMatchObject({
+    seen: 3,
+    applied: 1,
+    flagged: 1,
+    unreadable: 1,
+    failed: 0,
+    deferred: 0,
+  });
   expect(first.complete).toBe(true);
   expect(first.errors).toEqual([expect.stringContaining("Zeffy payment unreadable can't be read")]);
+  // The refused address's payment waits on the review list as unmatched, with no account made and
+  // so no welcome email.
+  const { data: flagged } = await db
+    .from("payments")
+    .select("review_reason, profile_id, level, period_end, welcome_due")
+    .eq("zeffy_payment_id", refusedPaymentId);
+  expect(flagged).toEqual([
+    {
+      review_reason: "unmatched",
+      profile_id: null,
+      level: "individual",
+      period_end: null,
+      welcome_due: false,
+    },
+  ]);
+  const { data: noAccount } = await db.from("profiles").select("id").eq("email", refusedEmail);
+  expect(noAccount).toEqual([]);
   const { data: profile } = await db
     .from("profiles")
     .select("level, status, expires_at, joined_at, first_name")
@@ -105,7 +138,7 @@ test("a payment whose webhook never came is applied by the reconciliation, once"
     .select("started_at, finished_at, payments_seen")
     .in("id", runIds);
   expect(recorded).toEqual([
-    expect.objectContaining({ finished_at: expect.any(String), payments_seen: 2 }),
+    expect.objectContaining({ finished_at: expect.any(String), payments_seen: 3 }),
   ]);
   const second = await reconcileZeffyPayments(deps, {
     now: new Date(now.getTime() + 1_000),
@@ -115,7 +148,8 @@ test("a payment whose webhook never came is applied by the reconciliation, once"
     created: { gte: new Date(new Date(recorded![0].started_at).getTime() - 2 * 86_400_000) },
   });
   // Seen again in the overlap: nothing changes, and no second welcome email.
-  expect(second.payments).toMatchObject({ applied: 0, unchanged: 1 });
+  expect(second.payments).toMatchObject({ applied: 0, flagged: 0, unchanged: 2, failed: 0 });
+  expect(second.complete).toBe(true);
   const { data: again } = await db
     .from("profiles")
     .select("expires_at")

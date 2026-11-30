@@ -120,8 +120,11 @@ export interface DailyJobsSummary {
   listings: ListingJobsSummary;
   /** What the MailerLite group sync did, or "off" without MAILERLITE_API_KEY. */
   mailerLite: MailerLiteSyncCounts | "off";
-  /** What the Zeffy reconciliation did, or "off" without ZEFFY_API_KEY. */
-  zeffy: ReconciliationCounts | "off";
+  /**
+   * What the Zeffy reconciliation did, "off" without ZEFFY_API_KEY, or "failed" when the step
+   * itself threw (the error says why).
+   */
+  zeffy: ReconciliationCounts | "off" | "failed";
   /** What went wrong, for the logs. Profile and listing ids, never addresses. */
   errors: string[];
 }
@@ -175,6 +178,7 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
       summary.zeffy = counts;
       summary.errors.push(...errors);
     } catch (error) {
+      summary.zeffy = "failed";
       summary.errors.push(`Reconciling the Zeffy payments failed: ${describeError(error)}`);
     }
   }
