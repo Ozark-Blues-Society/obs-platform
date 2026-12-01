@@ -72,11 +72,11 @@ export function FlaggedPayments({
           email address, which wraps on a phone. */}
       <div role="status">
         {!pending && state.status === "done" && (
-          <SuccessBox className="mt-4 wrap-break-word">{state.message}</SuccessBox>
+          <SuccessBox className="mt-4">{state.message}</SuccessBox>
         )}
       </div>
       {!pending && state.status === "error" && (
-        <FormError className="mt-4 wrap-break-word">{state.message}</FormError>
+        <FormError className="mt-4">{state.message}</FormError>
       )}
       {payments.length === 0 ? (
         <p className="mt-4">
