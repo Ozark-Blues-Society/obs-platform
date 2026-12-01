@@ -45,7 +45,7 @@ export function ListingView({ listing, contact }: ListingViewProps) {
             />
           )}
           <p className="mt-4 max-w-prose whitespace-pre-line wrap-break-word">{listing.body}</p>
-          <p className="mt-4 text-small text-muted">
+          <p className="mt-4 text-small wrap-break-word text-muted">
             Posted by {poster ?? "a member"} on{" "}
             <time dateTime={listing.postedAt}>{formatSocietyDate(listing.postedAt)}</time>
           </p>
@@ -53,11 +53,13 @@ export function ListingView({ listing, contact }: ListingViewProps) {
             <Link href={CLASSIFIEDS_PATH}>See all listings</Link>
           </p>
         </article>
+        {/* Its text names the poster, whose first name can be one long word. On a phone it's a grid
+            item in an auto column, so only wrap-anywhere lets it shrink to fit. */}
         <Card
           as="section"
           id="contact"
           aria-labelledby="contact-heading"
-          className="scroll-mt-6 p-5 lg:col-start-2"
+          className="scroll-mt-6 p-5 wrap-anywhere lg:col-start-2"
         >
           <h2 id="contact-heading" className="text-h3">
             Contact the poster

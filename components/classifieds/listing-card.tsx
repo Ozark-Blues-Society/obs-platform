@@ -12,7 +12,8 @@ import { categoryTone, listingPath, type PublicListing } from "@/lib/listings/pu
  * listing's page; Contact goes straight to the form there.
  *
  * Members write titles and details, and a long web address is common in classifieds, so both wrap
- * anywhere rather than widen the page.
+ * anywhere rather than widen the page. So does the poster's name, since a first name can be one
+ * long word.
  */
 export function ListingCard({ listing }: { listing: PublicListing }) {
   const { id, title, price, poster } = listing;
@@ -30,7 +31,9 @@ export function ListingCard({ listing }: { listing: PublicListing }) {
       </h2>
       <p className="mt-2 line-clamp-3 text-small wrap-break-word">{listing.body}</p>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-4">
-        <span className="text-small text-muted">Posted by {poster ?? "a member"}</span>
+        <span className="text-small wrap-anywhere text-muted">
+          Posted by {poster ?? "a member"}
+        </span>
         {/* Above the card's link, which covers the rest of the card. */}
         <ButtonLink
           href={`${href}#contact`}
