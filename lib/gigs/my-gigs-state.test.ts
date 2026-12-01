@@ -67,6 +67,17 @@ describe("myGigs", () => {
     expect(gigsToList(gigs, new Date("2026-12-06T12:00:00Z"))).toEqual([]);
   });
 
+  it("keeps a gig published while an editor edits it, though the draft says published too", () => {
+    // N-2's Publish marks the gig "published", and an editor's newer draft copies it as it is.
+    const gigs = myGigs([
+      row("drafts.a1", { submissionStatus: "published", title: "Edited, not yet published" }),
+      row("a1", { submissionStatus: "published", slug: "on-the-calendar" }),
+    ]);
+    expect(gigs).toMatchObject([
+      { id: "a1", title: "Gig a1", status: "published", path: "/events/on-the-calendar" },
+    ]);
+  });
+
   it("goes by the documents, not a status the draft can't have yet", () => {
     expect(myGigs([row("drafts.a1", { submissionStatus: undefined })])).toMatchObject([
       { status: "pending" },
