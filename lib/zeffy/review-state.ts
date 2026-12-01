@@ -226,6 +226,17 @@ export function processedMessage(
       };
     case "already_applied":
       return { status: "done", message: "That payment was already applied. Nothing changed." };
+    case "linked": {
+      // Recorded in Zeffy by hand for a check or cash payment the member's page was waiting to
+      // write there (apply_zeffy_payment).
+      const until = result.expiresAt
+        ? ` The membership runs until ${formatMembershipDate(result.expiresAt)}.`
+        : "";
+      return {
+        status: "done",
+        message: `That payment is the check or cash payment recorded on the member's page that wasn't in Zeffy yet: the website has marked it as in Zeffy, without extending the membership a second time.${until}`,
+      };
+    }
     case "flagged":
     case "already_flagged":
       return {

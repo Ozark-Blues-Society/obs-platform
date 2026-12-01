@@ -103,6 +103,12 @@ export interface OfflinePaymentStore {
   ratesFor(level: MembershipLevel): Promise<{ campaignId: string; rateId: string }[]>;
   /** Whether a payment with this Zeffy id is recorded already. */
   isRecorded(zeffyPaymentId: string): Promise<boolean>;
+  /**
+   * Whether the member has a payment recorded by hand in Zeffy that's on the review list without
+   * having changed a membership, because of its rate or its address, at this level or with no level
+   * yet: it may be their check or cash payment, recorded in Zeffy by hand.
+   */
+  handRecordedOnReview(profileId: string, level: MembershipLevel): Promise<boolean>;
   /** Stores Zeffy's id for the payment (record_offline_payment_in_zeffy). */
   inZeffy(
     paymentId: string,
@@ -334,6 +340,14 @@ export async function writeOfflinePaymentToZeffy(
     return wait(problem, detail);
   }
   if (!campaign) return wait("no_campaign");
+
+  // Someone may have recorded this payment in Zeffy by hand, and it went to the review list (a rate
+  // the level mapping doesn't have, or the member's former address). Processed there, it's linked
+  // to this one (apply_zeffy_payment). Written now, Zeffy would have it twice, and the one on the
+  // list would then be applied as a second year. So this one waits until that one is processed.
+  if (payment.level && (await store.handRecordedOnReview(member.id, payment.level))) {
+    return wait("hand_recorded");
+  }
 
   // From here on, Zeffy may record the payment even if its answer never arrives.
   await store.notInZeffy(paymentId, "unconfirmed");

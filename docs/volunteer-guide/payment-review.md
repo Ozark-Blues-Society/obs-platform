@@ -27,7 +27,8 @@ not on the website.
 ## Why a payment is on the list
 
 - **Rate not in the level mapping**: the payment bought a rate the website doesn't know, so it
-  can't tell which membership level it is. No membership changed. See
+  can't tell which membership level it is. No membership changed. **Member** shows the member who
+  signs in with the buyer's email address or, when nobody does, the one who used to. See
   [Adding a new rate](#adding-a-new-rate).
 - **No single member to match**: the website couldn't tell whose membership the payment is for. No
   membership changed. The sentence on the card says why:
@@ -109,10 +110,27 @@ Administrators:
 The rate goes into the level mapping, and the website applies the payment straight away, as it
 would have done by itself: it records the membership, makes the account if the buyer doesn't have
 one, and sends the welcome email to a new member. The screen says what it did, and the payment
-leaves the list. Later payments for the rate are applied by themselves.
+leaves the list. Later payments for the rate are applied by themselves. If nobody signs in with the
+buyer's address now but a member used to, the payment stays on the list instead: see [A payment
+under a member's old address](#a-payment-under-a-members-old-address).
 
 Membership managers can't change the level mapping. Ask an administrator to add the rate, then
 select **Process again** on the payment.
+
+## A check or cash payment recorded in Zeffy by hand
+
+A payment on the list can be one that's already on the member's page as a check or cash payment
+marked **Not in Zeffy yet**: someone recorded it in Zeffy by hand ([Payments not in Zeffy
+yet](members.md#payments-not-in-zeffy-yet)), at a rate the level mapping didn't have yet, say.
+**Process again**, **Add the rate and apply the payment** and **Apply to this member** don't extend
+the membership again for it. The website marks the check or cash payment as in Zeffy instead, the
+screen says so, and the payment leaves the list. This happens only for a payment recorded by hand
+in Zeffy, for the same member, at the level of the check or cash payment.
+
+While such a payment is on the list, the website doesn't add the member's check or cash payment to
+Zeffy itself, so Zeffy doesn't get it twice: the member's page gives that as the reason it isn't in
+Zeffy yet. If the member's page already shows that check or cash payment as **In Zeffy**, Zeffy may
+have it twice: look in Zeffy before you process the payment again.
 
 ## Zeffy is checked first
 

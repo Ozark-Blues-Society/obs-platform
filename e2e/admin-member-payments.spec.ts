@@ -2,7 +2,10 @@ import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { formatSocietyDate, formatSocietyLongDate } from "../lib/society-time";
-import { oneYearAfter } from "../lib/zeffy/membership";
+import { offlineMembershipPayment } from "../lib/zeffy/fixtures";
+import { ZEFFY_LEVEL_MAPPING } from "../lib/zeffy/level-mapping";
+import { oneYearAfter, parseMembershipPayment } from "../lib/zeffy/membership";
+import { SOCIETY_TIME_ZONE } from "../sanity/schemas/options";
 import { deleteMailerLiteRecords } from "./support/mailerlite";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { SUPABASE_URL, secretKey } from "./support/supabase-auth";
@@ -241,4 +244,106 @@ test("a membership manager records a cash payment: the year is added at once, an
   await expect(twoRecordsRow).toContainText("Band");
   await expect(waiting.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("a payment recorded in Zeffy by hand for a check waiting there, flagged first, is linked to the check", async ({
+  page,
+}, testInfo) => {
+  const lastName = lastNameOf(testInfo);
+  const hal = await makeMember(testInfo, "Hal", lastName);
+  const name = `Hal ${lastName}`;
+  const newExpiry = oneYearAfter(hal.expiresAt);
+
+  // The check, recorded on the member's page, waits for Zeffy.
+  await signIn(page, MANAGER, `${LIST}/${hal.id}`);
+  const record = page.getByRole("region", { name: "Record a check or cash payment" });
+  await record.getByRole("radio", { name: "Check" }).check();
+  await record.getByRole("button", { name: "Record payment" }).click();
+  await expect(record.getByRole("status")).toContainText(
+    `Their membership now runs until ${formatSocietyLongDate(newExpiry)}.`,
+  );
+
+  // A volunteer records it in Zeffy by hand. It reached the website while its rate wasn't in the
+  // level mapping, so it went to the review list, as the webhook flags it; the rate is mapped now.
+  const zeffyId = `e2e-by-hand-${randomBytes(6).toString("hex")}`;
+  const paid = Math.floor(Date.now() / 1000) - 60;
+  const band = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "band")!;
+  const parsed = parseMembershipPayment({
+    ...offlineMembershipPayment,
+    id: zeffyId,
+    created: paid,
+    amount: 5000,
+    buyer: {
+      ...offlineMembershipPayment.buyer,
+      email: hal.email,
+      first_name: "Hal",
+      last_name: lastName,
+    },
+    items: [
+      {
+        ...offlineMembershipPayment.items[0],
+        amount: 5000,
+        rate_id: band.rateId,
+        rate_title: "Band",
+      },
+    ],
+  });
+  if (!parsed.ok) throw new Error(`The test payment can't be read: ${parsed.problem}`);
+  const db = admin();
+  const { data: flagged, error } = await db.rpc("flag_zeffy_payment", {
+    p_zeffy_payment_id: zeffyId,
+    p_reason: "unmapped_rate",
+    p_profile_id: hal.id,
+    p_level: null,
+    p_amount_cents: 5000,
+    p_currency: "usd",
+    p_paid_at: new Date(paid * 1000).toISOString(),
+    p_zeffy_details: parsed.payment,
+  });
+  expect(error, `flagging the payment: ${error?.message}`).toBeNull();
+  expect((flagged as { outcome: string }[])[0].outcome).toBe("flagged");
+  const payments = page.getByRole("table", { name: "Payments, newest first" });
+  await page.reload();
+  await expect(payments).toContainText("Waiting for review");
+  await expect(payments).toContainText("Not in Zeffy yet");
+
+  await page.goto("/admin/payments");
+  const card = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: new RegExp(`^${name} — `) }) });
+  await card.getByRole("button", { name: "Process again" }).click();
+  const until = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "long",
+    timeZone: SOCIETY_TIME_ZONE,
+  });
+  await expect(page.getByRole("status").filter({ hasText: "check or cash payment" })).toHaveText(
+    "That payment is the check or cash payment recorded on the member's page that wasn't in " +
+      "Zeffy yet: the website has marked it as in Zeffy, without extending the membership a " +
+      `second time. The membership runs until ${until.format(newExpiry)}.`,
+  );
+  await expect(card).toHaveCount(0);
+
+  // The member's page: one payment, the check, in Zeffy now, and the year it added.
+  await page.goto(`${LIST}/${hal.id}`);
+  await expect(payments.getByRole("row")).toHaveCount(2);
+  await expect(payments.getByRole("row").nth(1)).toContainText(
+    `Check$50.00Band${formatSocietyDate(newExpiry)}In ZeffyJordan Ellis`,
+  );
+  await expect(page.locator("dt:text-is('Membership until') + dd")).toHaveText(
+    formatSocietyDate(newExpiry),
+  );
+  const { data: rows } = await db
+    .from("payments")
+    .select("kind, zeffy_payment_id, in_zeffy, period_end, review_reason, review_outcome")
+    .eq("profile_id", hal.id);
+  expect(rows).toHaveLength(1);
+  expect(rows![0]).toMatchObject({
+    kind: "check",
+    zeffy_payment_id: zeffyId,
+    in_zeffy: true,
+    review_reason: "unmapped_rate",
+    review_outcome: "reprocessed",
+  });
+  expect(Date.parse(rows![0].period_end)).toBe(newExpiry.getTime());
 });

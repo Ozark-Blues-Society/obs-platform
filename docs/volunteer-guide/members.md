@@ -141,6 +141,10 @@ The reasons:
 - **Zeffy didn't confirm it**: the website sent it, but no answer came back, so Zeffy may have it.
   The website looks for it in Zeffy before it sends it again, so it isn't recorded twice.
 - **Zeffy refused it**, with Zeffy's reason: tell the website's technical contact.
+- **A payment recorded in Zeffy by hand for this member is on the Payment review list**, and it may
+  be this one: process it again there first ([A check or cash payment recorded in Zeffy by
+  hand](payment-review.md#a-check-or-cash-payment-recorded-in-zeffy-by-hand)). Until then the
+  website doesn't add this one to Zeffy, so Zeffy doesn't get it twice.
 - **The member's account is gone**: the account was deleted after the payment was recorded. The
   payment stays in the records, and Zeffy doesn't get it.
 
@@ -150,7 +154,10 @@ the payments not in Zeffy yet. Tell the website's technical contact.
 
 You can also record the payment in Zeffy yourself (a payment recorded by hand on the membership
 form, at the member's level and with their email address): the website notices it and marks its
-own record as in Zeffy, without extending the membership a second time.
+own record as in Zeffy, without extending the membership a second time. If the payment goes to the
+[Payment review](payment-review.md#a-check-or-cash-payment-recorded-in-zeffy-by-hand) list instead
+(recorded at a rate the level mapping doesn't have, say), processing it again there does the same.
+Until then, the website doesn't add its own record to Zeffy.
 
 ## Someone without an account
 

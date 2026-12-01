@@ -122,6 +122,10 @@ describe("zeffyErrorMessage", () => {
       "conflict",
       "Zeffy has it, but the website has two records of it. Please tell the website's technical contact.",
     ],
+    [
+      "hand_recorded",
+      "A payment recorded in Zeffy by hand for this member is on the Payment review list, and it may be this one. Process it again there first: if it's this one, the website marks this one as in Zeffy.",
+    ],
   ])("explains %s to staff", (stored, message) => {
     expect(zeffyErrorMessage(stored, "band")).toBe(message);
   });

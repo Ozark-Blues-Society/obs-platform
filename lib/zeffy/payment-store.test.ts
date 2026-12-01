@@ -210,6 +210,42 @@ describe("createPaymentStore", () => {
     });
   });
 
+  it("passes on a flagged payment linked to the member's waiting check or cash payment", async () => {
+    const { payments } = storesAnswering([
+      200,
+      [
+        {
+          outcome: "linked",
+          payment_id: "check-row",
+          expires_at: "2028-06-01T15:00:00+00:00",
+          first_membership: false,
+          welcome_due: false,
+        },
+      ],
+    ]);
+    const result = await payments.apply({
+      zeffyPaymentId: details.id,
+      profileId: "p1",
+      expiresAtWas: "2028-06-01T15:00:00+00:00",
+      periodEnd: new Date("2029-06-01T15:00:00Z"),
+      level: "band",
+      autoRenew: false,
+      amountCents: 5000,
+      currency: "usd",
+      paidAt: new Date("2026-11-29T18:00:00Z"),
+      firstName: null,
+      lastName: null,
+      details,
+      reviewedBy: "staff-1",
+    });
+    expect(result).toEqual({
+      outcome: "linked",
+      paymentId: "check-row",
+      expiresAt: "2028-06-01T15:00:00+00:00",
+      welcomeDue: false,
+    });
+  });
+
   it("flags a payment through flag_zeffy_payment", async () => {
     const { payments, requests } = storesAnswering([
       200,

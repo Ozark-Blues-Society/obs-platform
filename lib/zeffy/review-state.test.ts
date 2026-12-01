@@ -236,6 +236,22 @@ describe("processedMessage", () => {
     ).toBe("It still can't be applied (no single member to match), so it stays on the list.");
   });
 
+  it("says when the payment was a check or cash payment waiting for Zeffy, linked to it", () => {
+    expect(
+      processedMessage(payment, {
+        outcome: "linked",
+        profileId: "p",
+        expiresAt: "2028-06-01T15:00:00+00:00",
+        created: false,
+        welcomeSent: false,
+      }),
+    ).toEqual({
+      status: "done",
+      message:
+        "That payment is the check or cash payment recorded on the member's page that wasn't in Zeffy yet: the website has marked it as in Zeffy, without extending the membership a second time. The membership runs until June 1, 2028.",
+    });
+  });
+
   it("says when there was nothing to apply", () => {
     expect(
       processedMessage(payment, {

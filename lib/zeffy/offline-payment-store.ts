@@ -125,6 +125,25 @@ export function createOfflinePaymentStore(supabase: SupabaseClient): OfflinePaym
       return data !== null;
     },
 
+    async handRecordedOnReview(profileId, level) {
+      // A 'zeffy' row with no period_end changed no membership: flag_zeffy_payment put it on the
+      // review list. An open flag for its rate or its address is one that processing it again would
+      // link to the member's check or cash payment at its level (apply_zeffy_payment).
+      const { data, error } = await supabase
+        .from("payments")
+        .select("id")
+        .eq("profile_id", profileId)
+        .eq("kind", "zeffy")
+        .is("period_end", null)
+        .in("review_reason", ["unmapped_rate", "unmatched"])
+        .is("reviewed_at", null)
+        .eq("zeffy_details->>type", "manual")
+        .or(`level.is.null,level.eq.${level}`)
+        .limit(1);
+      if (error) throw failure(`Reading the review list for profile ${profileId}`, error);
+      return ((data as unknown[] | null) ?? []).length > 0;
+    },
+
     async inZeffy(paymentId, zeffyPaymentId, details) {
       const { data, error } = await supabase.rpc("record_offline_payment_in_zeffy", {
         p_payment_id: paymentId,

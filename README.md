@@ -487,10 +487,20 @@ the board created no family memberships (board decisions §2).
   try at a time: each takes the payment's write first (`payments.zeffy_write_claimed_at`, held two
   minutes), so the website's write and the nightly retry, or two runs, never both send it. The
   webhook can see the payment first: `apply_zeffy_payment` then links a manual Zeffy payment to the
-  member's waiting check or cash payment at the same level instead of adding a second year. Only
-  existing members: a payment from someone without an account goes into Zeffy's dashboard, and the
-  webhook makes the account. Tests: `lib/zeffy/offline-payments.test.ts` (the real client against
-  a stand-in for Zeffy), `lib/admin/member-payment*.test.ts`, `app/admin/members/[id]/*.test.tsx`,
+  member's waiting check or cash payment at the same level instead of adding a second year. It does
+  the same for a manual payment recorded without changing a membership (one that went to the review
+  list first, its rate not mapped yet, say) when it's processed again: the flag's row goes, the
+  check takes over its flag (an open unmapped or unmatched one closes as reprocessed, as applying
+  it would), and the answer is `linked`, which the review list reports
+  (`supabase/migrations/20261201000546_link_flagged_manual_payment.sql`, op-19k.9). While such a
+  payment is on the review list (an open unmapped or unmatched flag for the member, at the level
+  or with none), the website doesn't write the member's check or cash payment to Zeffy
+  (`hand_recorded`): Zeffy would have it twice, and the flag would then be applied as a second
+  year. Only existing members: a payment from someone without an account goes into Zeffy's
+  dashboard, and the webhook makes the account. Tests: `lib/zeffy/offline-payments.test.ts` (the
+  real client against a stand-in for Zeffy), `lib/zeffy/offline-payment-store.test.ts` (the write
+  claim's and the review list look-up's requests),
+  `lib/admin/member-payment*.test.ts`, `app/admin/members/[id]/*.test.tsx`,
   `supabase/tests/offline_payments_test.sql`, `supabase/tests/payments_race_test.sql` (the website
   and the webhook storing one Zeffy payment at once) and `e2e/admin-member-payments.spec.ts`.
 

@@ -50,3 +50,33 @@ describe("claimWrite", () => {
     );
   });
 });
+
+describe("handRecordedOnReview", () => {
+  it("looks for the member's open flag for a rate or an address on a manual payment that changed no membership", async () => {
+    const { store, requests } = storeAnswering([200, [{ id: "flag-1" }]], [200, []]);
+    expect(await store.handRecordedOnReview("member-1", "band")).toBe(true);
+    expect(await store.handRecordedOnReview("member-1", "band")).toBe(false);
+    const [look] = requests();
+    expect(look.method).toBe("GET");
+    expect(look.url.pathname).toBe("/rest/v1/payments");
+    expect(Object.fromEntries(look.url.searchParams)).toEqual({
+      select: "id",
+      profile_id: "eq.member-1",
+      kind: "eq.zeffy",
+      period_end: "is.null",
+      review_reason: "in.(unmapped_rate,unmatched)",
+      reviewed_at: "is.null",
+      "zeffy_details->>type": "eq.manual",
+      // At the check's level, or a rate not mapped to any level yet.
+      or: "(level.is.null,level.eq.band)",
+      limit: "1",
+    });
+  });
+
+  it("throws when the database fails, naming the profile", async () => {
+    const { store } = storeAnswering([500, { code: "XX000", message: "the database is down" }]);
+    await expect(store.handRecordedOnReview("member-1", "band")).rejects.toThrow(
+      "Reading the review list for profile member-1: XX000 the database is down",
+    );
+  });
+});

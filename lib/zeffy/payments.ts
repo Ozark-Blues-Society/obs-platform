@@ -72,7 +72,12 @@ export interface ApplyPayment {
 }
 
 export interface ApplyResult {
-  outcome: "applied" | "already_applied" | "stale";
+  /**
+   * linked: the payment was on the review list without having changed a membership, and it's the
+   * member's check or cash payment waiting for Zeffy (recorded in Zeffy by hand): the two are
+   * linked now, and the membership is as it was.
+   */
+  outcome: "applied" | "already_applied" | "linked" | "stale";
   /** payments.id. */
   paymentId: string | null;
   /** The member's expires_at afterwards, as the database sent it. */
@@ -231,7 +236,7 @@ export type PaymentResult =
    */
   | { outcome: "address_taken" }
   | {
-      outcome: "applied" | "already_applied";
+      outcome: "applied" | "already_applied" | "linked";
       profileId: string;
       expiresAt: string | null;
       /** A new account was made for the buyer. */
@@ -314,6 +319,19 @@ export async function recordMembershipPayment(
     const members = await store.membersWithEmail(address);
     return members.length === 1 ? members[0].id : null;
   };
+  /**
+   * The member an unmapped rate's flag names: the one with this email or, when nobody signs in with
+   * it now, the one who signed in with it before, as an unmatched flag names them. A payment
+   * recorded in Zeffy by hand under that member's former address then keeps their check or cash
+   * payment from going to Zeffy as well until it's processed (handRecordedOnReview), so Zeffy
+   * doesn't get it twice and processing it links the two.
+   */
+  const unmappedRateMember = async (email: string) => {
+    const members = await store.membersWithEmail(email);
+    if (members.length > 0) return members.length === 1 ? members[0].id : null;
+    const former = await store.membersWithFormerEmail(email);
+    return former.length === 1 ? former[0].id : null;
+  };
 
   if (decision.action === "flag") {
     const item = payment.items.find((each) => each.type === "ticket" && each.rate_id);
@@ -342,7 +360,9 @@ export async function recordMembershipPayment(
   }
 
   const level = await store.levelFor(decision.campaignId, decision.rateId);
-  if (level === null) return flag("unmapped_rate", await onlyMember(decision.email), null);
+  if (level === null) {
+    return flag("unmapped_rate", await unmappedRateMember(decision.email), null);
+  }
 
   let created = false;
   for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
