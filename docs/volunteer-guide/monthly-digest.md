@@ -37,8 +37,8 @@ that date has come, so a scheduled post joins when it's published.
 - A post everyone can read goes in with its headline, category, date, short summary and a link to
   read it on the website.
 - A members-only post goes in with its headline, category and date, marked "Members only", and a
-  link to sign in and read it. Its summary stays on the website: the newsletter also reaches
-  people who aren't members.
+  link to sign in or join to read it. Its summary stays on the website: the newsletter also
+  reaches people who aren't members.
 
 Posts come newest first. Unpublished changes (drafts) never go in.
 

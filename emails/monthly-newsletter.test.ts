@@ -55,7 +55,7 @@ describe("monthly newsletter", () => {
     expect(text).toContain("Read more on the blog https://example.org/blog");
   });
 
-  it("gives a members-only post its headline and a link to sign in, never its summary", async () => {
+  it("gives a members-only post its headline and a link to sign in or join, never its summary", async () => {
     const { html, text } = await render({
       posts: [
         post({
@@ -71,7 +71,7 @@ describe("monthly newsletter", () => {
     expect(text).toContain("Society News · November 20, 2026 · Members only");
     expect(text).toContain("Board notes https://example.org/blog/board-notes");
     expect(text).toContain(
-      "This post is for members. Sign in to read it https://example.org/blog/board-notes",
+      "This post is for members. Sign in or join to read it https://example.org/blog/board-notes",
     );
     expect(html).not.toContain("MEMBERS-ONLY SUMMARY");
   });

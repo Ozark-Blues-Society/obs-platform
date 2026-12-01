@@ -11,8 +11,8 @@ import { requireUser } from "@/lib/auth/user";
 import { loadDigestPosts, makesDigest } from "@/lib/newsletter/digest";
 import { siteUrl } from "@/lib/site/site-url";
 import { addMonths, formatSocietyDate, isMonth, monthName, societyMonth } from "@/lib/society-time";
+import { loadMailingAddress } from "@/sanity/content/mailing-address";
 import { postPath } from "@/sanity/paths";
-import { getSiteChrome } from "@/sanity/site-chrome";
 import { CopyNewsletter } from "./copy-newsletter";
 
 export const metadata: Metadata = {
@@ -112,8 +112,8 @@ async function Digest({ searchParams }: Pick<PageProps<"/admin/digest">, "search
                       Members only
                     </Tag>
                     <p className="mt-2 text-muted">
-                      The newsletter gives its headline and a link to sign in, without its summary:
-                      the newsletter also reaches people who aren&rsquo;t members.
+                      The newsletter gives its headline and a link to sign in or join, without its
+                      summary: the newsletter also reaches people who aren&rsquo;t members.
                     </p>
                   </>
                 ) : (
@@ -136,8 +136,8 @@ async function Digest({ searchParams }: Pick<PageProps<"/admin/digest">, "search
             <p className="mt-4 rounded-lg border border-accent bg-accent-soft p-4 text-sm text-ink">
               The Society&rsquo;s mailing address isn&rsquo;t in Site settings yet, so the
               newsletter&rsquo;s footer has a placeholder where it goes. MailerLite asks for the
-              address in every newsletter: add it in the Content Studio under Site settings, then
-              come back to this page.
+              address in every newsletter: add it in the Content Studio under Site settings and
+              press Publish, then come back to this page.
             </p>
           )}
           <CopyNewsletter html={html} />
@@ -161,11 +161,11 @@ async function load(
 ): Promise<Loaded | "not-editor" | "unavailable"> {
   try {
     if (!(await makesDigest(userId))) return "not-editor";
-    const [posts, chrome] = await Promise.all([
+    // The address isn't cached, so it shows as soon as an editor publishes it.
+    const [posts, mailingAddress] = await Promise.all([
       loadDigestPosts(month, now),
-      getSiteChrome({ perspective: "published", stega: false }),
+      loadMailingAddress(),
     ]);
-    const mailingAddress = chrome.footer.mailingAddress?.trim() || null;
     const props = { siteUrl: siteUrl(), month, posts, mailingAddress };
     const { html, subject } = await renderEmail(MonthlyNewsletter, props);
     return { posts, html, subject, hasAddress: mailingAddress !== null };
