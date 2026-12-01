@@ -170,7 +170,9 @@ function PendingListingCard({
     <Card as="li" className="p-4 sm:p-5">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted">
         <Tag>{categoryTitle(listing.category)}</Tag>
-        <span>
+        {/* A first name is member text too, and can be one long word. The span is a flex item, so
+            only wrap-anywhere lets it shrink to fit. */}
+        <span className="wrap-anywhere">
           by {listing.poster ?? "a member"} · sent{" "}
           <time dateTime={listing.submittedAt}>{formatSocietyDate(listing.submittedAt)}</time>
         </span>

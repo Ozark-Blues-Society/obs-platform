@@ -431,4 +431,46 @@ test.describe("a listing's page", () => {
       await expectNoSidewaysScroll(page);
     });
   });
+
+  test("a poster's name that is one long word wraps on the list, the page and the queue", async ({
+    page,
+  }, testInfo) => {
+    await withMembers(testInfo, "long-name", async ({ admin, poster, sender }) => {
+      // A first name can be 100 characters, with no space to break at.
+      const name = `Maximilian${"o".repeat(50)}`;
+      const named = await admin.from("profiles").update({ first_name: name }).eq("id", poster.id);
+      expect(named.error).toBeNull();
+      const listing = await addLiveListing(admin, poster, {
+        category: "gear",
+        title: `E2E long name ${testInfo.project.name}`,
+        body: "Details.",
+      });
+      await page.goto("/classifieds?category=gear");
+      await expect(
+        page.getByRole("main").getByRole("article").filter({ hasText: listing.title }),
+      ).toContainText(`Posted by ${name} T.`);
+      await expectNoSidewaysScroll(page);
+      await page.goto(listing.path);
+      await expect(page.getByRole("main")).toContainText(`Posted by ${name} T.`);
+      await expectNoSidewaysScroll(page);
+
+      // The moderators' queue names the poster of a listing waiting for review. The sender, a
+      // member of this test's own, is the moderator.
+      const waiting = await admin.from("listings").insert({
+        profile_id: poster.id,
+        category: "gear",
+        title: `E2E long name, waiting ${testInfo.project.name}`,
+        body: "Details.",
+        contact_pref: "email",
+      });
+      expect(waiting.error).toBeNull();
+      const role = await admin
+        .from("user_roles")
+        .insert({ profile_id: sender.id, role: "moderator" });
+      expect(role.error).toBeNull();
+      await signIn(page, sender.email, "/admin/classifieds");
+      await expect(page.getByRole("main")).toContainText(`by ${name} T.`);
+      await expectNoSidewaysScroll(page);
+    });
+  });
 });
