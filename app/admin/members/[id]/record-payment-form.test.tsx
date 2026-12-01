@@ -111,10 +111,13 @@ describe("RecordPaymentForm", () => {
     renderForm(action);
 
     fireEvent.click(screen.getByLabelText("Cash"));
+    // Read before the click: the message must land in the region that was already in the page.
+    // Screen readers don't announce a region that mounts with its message already in it.
+    const status = screen.getByRole("status");
     fireEvent.click(recordButton());
 
     expect(await screen.findByText("Recorded: a cash payment.")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Recorded: a cash payment.");
+    expect(status).toHaveTextContent("Recorded: a cash payment.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Cash")).not.toBeChecked();
     expect(screen.getByLabelText("Level it pays for")).toHaveValue("band");
