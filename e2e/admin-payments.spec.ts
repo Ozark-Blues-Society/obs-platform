@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type Page, type TestInfo } from "
 import { recurringMembershipPayment, refundedMembershipPayment } from "../lib/zeffy/fixtures";
 import { MEMBERSHIP_CAMPAIGN_ID } from "../lib/zeffy/level-mapping";
 import { oneYearAfter, parseMembershipPayment } from "../lib/zeffy/membership";
+import { deleteMailerLiteRecords } from "./support/mailerlite";
 import { emailsTo } from "./support/mailpit";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { PUBLISHABLE_KEY, secretKey, SUPABASE_URL } from "./support/supabase-auth";
@@ -57,10 +58,16 @@ test.afterAll(async () => {
       if (error) throw new Error(`Removing rate ${rate.rate_id} failed: ${error.message}`);
     }
   }
+  const members: string[] = [];
   if (made.emails.length > 0) {
     const { data } = await db.from("profiles").select("id").in("email", made.emails);
-    for (const { id } of data ?? []) await db.auth.admin.deleteUser(id);
+    for (const { id } of data ?? []) {
+      members.push(id);
+      await db.auth.admin.deleteUser(id);
+    }
   }
+  // Each payment applied synced the member's MailerLite groups (to the stand-in).
+  await deleteMailerLiteRecords(db, { profileIds: members, addressPrefix: ADDRESS_PREFIX });
 });
 
 /** "$45.00" for 4500 cents. */

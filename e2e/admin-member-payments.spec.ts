@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { formatSocietyDate, formatSocietyLongDate } from "../lib/society-time";
 import { oneYearAfter } from "../lib/zeffy/membership";
+import { deleteMailerLiteRecords } from "./support/mailerlite";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { SUPABASE_URL, secretKey } from "./support/supabase-auth";
 
@@ -34,6 +35,8 @@ test.afterAll(async () => {
     if (error) throw new Error(`Deleting the test payments failed: ${error.message}`);
   }
   for (const id of made) await db.auth.admin.deleteUser(id);
+  // Recording a payment synced the member's MailerLite groups (to the stand-in).
+  await deleteMailerLiteRecords(db, { profileIds: made, addressPrefix: ADDRESS_PREFIX });
 });
 
 /** A last name of this test's own: letters only, so the search finds it as one word. */

@@ -547,6 +547,9 @@ describe("syncMailerLite", () => {
     expect(api.membersOf(LAPSED)).toEqual(["cy.okafor@example.com"]);
     // Bo's first sync stopped before MailerLite had him, so there was nothing to tidy up.
     expect(requestsSince(api, before).filter((r) => r.startsWith("DELETE"))).toEqual([]);
+    // Retried, his first sync still put him on the lists.
+    expect(api.membersOf(NEWSLETTER)).toContain("bo.reyes@example.com");
+    expect(api.membersOf(EVENTS)).toContain("bo.reyes@example.com");
   });
 
   it("takes a member out of the groups a first sync that stopped partway left them in", async () => {
