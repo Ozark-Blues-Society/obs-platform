@@ -6,6 +6,7 @@ import { syntheticZeffyId } from "../lib/zeffy/level-mapping";
 import { oneYearAfter } from "../lib/zeffy/membership";
 import { zeffyEvent, ZEFFY_TEST_WEBHOOK_SECRET } from "../lib/zeffy/webhook-fixtures";
 import { zeffySignatureHeader } from "../lib/zeffy/webhook-signature";
+import { deleteMailerLiteRecords } from "./support/mailerlite";
 import { clearInbox, emailsTo, MAILPIT_URL } from "./support/mailpit";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -35,10 +36,16 @@ test.afterAll(async () => {
     await db.from("payments").delete().in("zeffy_payment_id", made.payments);
   }
   if (made.events.length > 0) await db.from("zeffy_events").delete().in("id", made.events);
+  const members: string[] = [];
   if (made.emails.length > 0) {
     const { data } = await db.from("profiles").select("id").in("email", made.emails);
-    for (const { id } of data ?? []) await db.auth.admin.deleteUser(id);
+    for (const { id } of data ?? []) {
+      members.push(id);
+      await db.auth.admin.deleteUser(id);
+    }
   }
+  // Each payment applied synced the member's MailerLite groups (to the stand-in).
+  await deleteMailerLiteRecords(db, { profileIds: members, addressPrefix: ADDRESS_PREFIX });
 });
 
 /** A test's own address. */
