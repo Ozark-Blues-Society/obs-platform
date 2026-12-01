@@ -10,7 +10,7 @@
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-89d0- (the other test files use 8900- to 89c0-, the fixtures 8100- to 8300-).
 begin;
-select plan(76);
+select plan(77);
 
 insert into auth.users (id, email)
 values
@@ -898,7 +898,8 @@ set level = 'individual', expires_at = '2028-05-01 15:00+00', joined_at = '2026-
 where id = '00000000-0000-4000-89d0-00000000000c';
 
 -- Kit's payment, flagged for its rate, was applied as a payment of its own once the rate was mapped
--- (no check was waiting then). His check, paid later, is waiting for Zeffy.
+-- (no check was waiting then). His check, paid later, is waiting for Zeffy, and so is a payment he
+-- made online, flagged for its rate too.
 update public.profiles
 set level = 'band', expires_at = '2029-07-01 15:00+00', joined_at = '2026-07-01 15:00+00'
 where id = '00000000-0000-4000-89d0-00000000000d';
@@ -929,7 +930,10 @@ values
   ('00000000-0000-4000-89d0-00000000000d', 'zeffy', 5000, '2026-11-20 18:00+00', 'band',
     '2028-07-01 15:00+00', 'test-offline-flag-kit',
     '{"id": "test-offline-flag-kit", "type": "manual"}', 'unmapped_rate', '2026-11-20 19:00+00',
-    '2026-11-21 08:00+00', null, 'reprocessed');
+    '2026-11-21 08:00+00', null, 'reprocessed'),
+  ('00000000-0000-4000-89d0-00000000000d', 'zeffy', 5000, '2026-11-29 18:00+00', null, null,
+    'test-offline-flag-kit-online', '{"id": "test-offline-flag-kit-online", "type": "online"}',
+    'unmapped_rate', '2026-11-29 19:00+00', null, null, null);
 
 set local role service_role;
 
@@ -1163,6 +1167,19 @@ select results_eq(
 
 select results_eq(
   $$
+    select outcome
+    from public.apply_zeffy_payment(
+      'test-offline-flag-kit-online', '00000000-0000-4000-89d0-00000000000d',
+      '2029-07-01 15:00+00', '2030-07-01 15:00+00', 'band', false, 5000, 'usd',
+      '2026-11-29 18:00+00', 'Kit', null, '{"id": "test-offline-flag-kit-online", "type": "online"}'
+    )
+  $$,
+  array['applied'],
+  'and a flagged payment made online is a payment of its own, whatever check is waiting'
+);
+
+select results_eq(
+  $$
     select kind, zeffy_payment_id, period_end, in_zeffy
     from public.payments
     where profile_id = '00000000-0000-4000-89d0-00000000000d'
@@ -1172,9 +1189,11 @@ select results_eq(
     values
       ('zeffy'::public.payment_kind, 'test-offline-flag-kit', '2028-07-01 15:00+00'::timestamptz,
         true),
-      ('check'::public.payment_kind, null, '2029-07-01 15:00+00'::timestamptz, false)
+      ('check'::public.payment_kind, null, '2029-07-01 15:00+00'::timestamptz, false),
+      ('zeffy'::public.payment_kind, 'test-offline-flag-kit-online',
+        '2030-07-01 15:00+00'::timestamptz, true)
   $$,
-  'both stay as they were: the check still waits for Zeffy'
+  'the check still waits for Zeffy, beside the two Zeffy payments'
 );
 
 reset role;
