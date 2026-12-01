@@ -596,18 +596,122 @@ describe("recordMembershipPayment", () => {
       expect(store.calls).not.toContain("createMember");
     });
 
-    it("applies the payment to whoever signs in with the address now, as before", async () => {
-      const { store, deps } = setup();
-      store.members.push(pat(), {
+    it("applies nothing, and leaves the flag as it is, once someone else signs in with the address", async () => {
+      // Flagged for Pat while nobody signed in with the address. Jesse has started to since (a
+      // family's shared address, say), so the payment may be Jesse's now, and the staff member
+      // checked it against Pat alone.
+      const { store, sent, deps } = setup();
+      store.members.push(pat());
+      await recordMembershipPayment(renewal, deps);
+      store.members.push({
         id: JESSE_ID,
         email: "jesse.carter@example.com",
         expiresAt: null,
         joinedAt: "2025-12-14T16:00:00+00:00",
       });
+      const members = structuredClone(store.members);
+      const payments = structuredClone([...store.payments]);
+      store.calls.length = 0;
+      const onChange = vi.fn();
+      const onCreated = vi.fn();
+
+      expect(
+        await recordMembershipPayment(renewal, deps, {
+          reviewedBy: STAFF_ID,
+          formerAddressOf: PAT_ID,
+          onChange,
+          onCreated,
+          // Read from Zeffy just now, as Process again does where ZEFFY_API_KEY is set.
+          current: true,
+        }),
+      ).toEqual({ outcome: "address_taken" });
+      // Nothing written: no membership for either of them, no account, the flag still naming Pat.
+      expect(store.calls).toEqual(["levelFor", "membersWithEmail"]);
+      expect(store.members).toEqual(members);
+      expect([...store.payments]).toEqual(payments);
+      expect(store.payments.get(renewal.id)).toMatchObject({
+        reason: "unmatched",
+        profileId: PAT_ID,
+      });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onCreated).not.toHaveBeenCalled();
+      expect(sent).toEqual([]);
+
+      // The same when Pat signs in with it again as well: two accounts have it.
+      store.members[0].email = "jesse.carter@example.com";
+      expect(await recordMembershipPayment(renewal, deps, { formerAddressOf: PAT_ID })).toEqual({
+        outcome: "address_taken",
+      });
+      expect(store.applied).toEqual([]);
+      // Once Jesse has moved on to another address, Pat signs in with it alone: it's applied to Pat.
+      store.members[1].email = "jesse.next@example.com";
       expect(
         await recordMembershipPayment(renewal, deps, { formerAddressOf: PAT_ID }),
-      ).toMatchObject({ outcome: "applied", profileId: JESSE_ID, created: false });
-      expect(store.calls).not.toContain("membersWithFormerEmail");
+      ).toMatchObject({ outcome: "applied", profileId: PAT_ID });
+    });
+
+    it("applies it to that member alone, or to nobody, whoever else has the address now or had it", async () => {
+      // Pat, Jesse and Quinn each sign in with the buyer's address now or don't, and signed in with
+      // it before or didn't: all 64 ways, each with the staff member applying it to Pat.
+      const QUINN_ID = "00000000-0000-4000-8100-000000000005";
+      const address = "jesse.carter@example.com";
+      const ways = [
+        { now: true, before: true },
+        { now: true, before: false },
+        { now: false, before: true },
+        { now: false, before: false },
+      ];
+      const member = (id: string, own: string, way: { now: boolean; before: boolean }) => ({
+        id,
+        email: way.now ? address : own,
+        formerEmails: way.before ? [address.toUpperCase()] : [],
+        expiresAt: "2026-12-14T16:00:00+00:00",
+        joinedAt: "2025-12-14T16:00:00+00:00",
+      });
+      let tried = 0;
+      for (const patWay of ways) {
+        for (const jesseWay of ways) {
+          for (const quinnWay of ways) {
+            const { store, sent, deps } = setup();
+            store.members.push(
+              member(PAT_ID, "pat.new@example.com", patWay),
+              member(JESSE_ID, "jesse.elsewhere@example.com", jesseWay),
+              member(QUINN_ID, "quinn@example.com", quinnWay),
+            );
+            const way = JSON.stringify({ pat: patWay, jesse: jesseWay, quinn: quinnWay });
+
+            const result = await recordMembershipPayment(renewal, deps, {
+              reviewedBy: STAFF_ID,
+              formerAddressOf: PAT_ID,
+            });
+
+            // Only ever to Pat, and never to an account made for the address.
+            expect(
+              store.applied.map(({ profileId }) => profileId),
+              way,
+            ).not.toContain(JESSE_ID);
+            expect(
+              store.applied.map(({ profileId }) => profileId),
+              way,
+            ).not.toContain(QUINN_ID);
+            expect(store.calls, way).not.toContain("createMember");
+            expect(store.members, way).toHaveLength(3);
+            expect(sent, way).toEqual([]);
+            if (jesseWay.now || quinnWay.now) {
+              expect(result, way).toEqual({ outcome: "address_taken" });
+              expect(store.calls, way).toEqual(["levelFor", "membersWithEmail"]);
+            } else if (patWay.now || patWay.before) {
+              expect(result, way).toMatchObject({ outcome: "applied", profileId: PAT_ID });
+              expect(store.applied, way).toHaveLength(1);
+            } else {
+              expect(result, way).toMatchObject({ outcome: "flagged", reason: "unmatched" });
+              expect(store.applied, way).toEqual([]);
+            }
+            tried += 1;
+          }
+        }
+      }
+      expect(tried).toBe(64);
     });
 
     it("leaves a payment it applied before alone when Zeffy sends it again after the change", async () => {
@@ -674,7 +778,7 @@ describe("recordMembershipPayment", () => {
       expect(sent.map(({ email }) => email)).toEqual(["pat.new@example.com"]);
     });
 
-    it("goes by the rules when the member named didn't sign in with the address before", async () => {
+    it("puts it back on the list as the rules find it when the member named didn't sign in with the address before", async () => {
       const { store, deps } = setup();
       store.members.push(pat());
       expect(await recordMembershipPayment(jesse, deps, { formerAddressOf: JESSE_ID })).toEqual({
@@ -682,15 +786,15 @@ describe("recordMembershipPayment", () => {
         reason: "unmatched",
         profileId: PAT_ID,
       });
-      // With nobody who did, an account is made for the address, as for any new buyer.
+      // With nobody who did, still no account for the address: a staff member chose a member.
       store.members[0].formerEmails = [];
       expect(
         await recordMembershipPayment({ ...jesse, id: "another-payment" }, deps, {
           formerAddressOf: PAT_ID,
         }),
-      ).toMatchObject({ outcome: "applied", created: true });
-      expect(store.created).toEqual(["jesse.carter@example.com"]);
-      expect(store.applied.map(({ profileId }) => profileId)).not.toContain(PAT_ID);
+      ).toEqual({ outcome: "flagged", reason: "unmatched", profileId: null });
+      expect(store.calls).not.toContain("createMember");
+      expect(store.applied).toEqual([]);
     });
   });
 

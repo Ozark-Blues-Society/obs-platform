@@ -11,12 +11,20 @@ import type {
   PaymentStore,
   RecordOptions,
 } from "./payments";
-import { REVIEW_MESSAGES, type AddMappingState, type ReviewState } from "./review-state";
+import {
+  REVIEW_MESSAGES,
+  welcomeFailedMessage,
+  type AddMappingState,
+  type ReviewState,
+} from "./review-state";
 
 const STAFF_ID = "00000000-0000-4000-8100-000000000001";
 const PAYMENT_ID = "6f1f8d0e-3c1a-4c55-9d0b-2a4f6c7e8a90";
 const FLAGGED_AT = "2026-11-29T23:41:07.123456+00:00";
 const MEMBER_ID = "00000000-0000-4000-8100-000000000099";
+/** A member who signed in with the buyer's address before, and the flag's member as the list reads it. */
+const FORMER_ID = "00000000-0000-4000-8100-000000000098";
+const FORMER = { first_name: "Pat", last_name: "Doe", email: "pat.new@example.com" };
 
 const details = (() => {
   const parsed = parseMembershipPayment({
@@ -413,15 +421,22 @@ describe("reviewPayment", () => {
     it("applies an unmatched payment to the member its flag names: the buyer paid with their former address", async () => {
       const record = recording({ ...APPLIED, created: false, welcomeSent: false });
       db.record = record;
-      db.payment = openFlag({ review_reason: "unmatched", profile_id: MEMBER_ID });
+      db.payment = openFlag({
+        review_reason: "unmatched",
+        profile_id: MEMBER_ID,
+        member: { first_name: "Jesse", last_name: "Carter", email: "jesse.new@example.com" },
+      });
+      // The answer names the member it went to, as the card does: Zeffy's buyer may be someone
+      // else.
       expect(await press("process")).toEqual({
         status: "done",
-        message: "Applied Jesse Carter's payment. The membership runs until November 15, 2027.",
+        message:
+          "Applied Jesse Carter's payment to the membership of Jesse Carter (jesse.new@example.com). The membership runs until November 15, 2027.",
       });
       expect(db.calls).toContainEqual([
         "payments",
         "select",
-        "review_reason, flagged_at, reviewed_at, zeffy_details, profile_id",
+        "review_reason, flagged_at, reviewed_at, zeffy_details, profile_id, member:profiles!payments_profile_id_fkey(first_name, last_name, email)",
       ]);
       expect(record).toHaveBeenCalledWith(
         details,
@@ -432,19 +447,84 @@ describe("reviewPayment", () => {
       // Any other flag's member just had the buyer's address when it was flagged: the rules decide
       // again, on Process again and on adding the rate alike.
       for (const [intent, flag] of [
-        ["process", { review_reason: "unmapped_rate", profile_id: MEMBER_ID }],
-        ["map", { review_reason: "unmapped_rate", profile_id: MEMBER_ID }],
-        ["process", { review_reason: "unmatched", profile_id: null }],
+        ["process", { review_reason: "unmapped_rate", profile_id: MEMBER_ID, member: FORMER }],
+        ["map", { review_reason: "unmapped_rate", profile_id: MEMBER_ID, member: FORMER }],
+        ["process", { review_reason: "unmatched", profile_id: null, member: null }],
       ] as const) {
         record.mockClear();
         db.payment = openFlag(flag);
-        await press(intent, { level: "band" });
+        const answer = await press(intent, { level: "band" });
         expect(record, `${intent} on ${JSON.stringify(flag)}`).toHaveBeenCalledWith(
           details,
           expect.anything(),
           expect.objectContaining({ formerAddressOf: null }),
         );
+        // Only Apply to this member names the member in its answer.
+        expect(answer, `${intent} on ${JSON.stringify(flag)}`).toMatchObject({
+          message: expect.not.stringContaining("to the membership of"),
+        });
       }
+    });
+
+    it("applies nothing to anyone once another member signs in with the address the flag's member had", async () => {
+      // Through the real rules: the flag names a member who signed in with the buyer's address
+      // before (FORMER_ID), and another member (MEMBER_ID) signs in with it now.
+      const { writes } = await realRules();
+      db.payment = openFlag({ review_reason: "unmatched", profile_id: FORMER_ID, member: FORMER });
+      const refusal = {
+        status: "error",
+        message:
+          "Jesse Carter's payment wasn't applied: another member signs in with the email address it was paid with now, so it may be theirs. It stays on the list. Ask the website's technical contact.",
+      };
+      expect(await press("process")).toEqual(refusal);
+      expect(db.record).toHaveBeenCalledWith(
+        details,
+        expect.anything(),
+        expect.objectContaining({ formerAddressOf: FORMER_ID }),
+      );
+      // Nothing applied, flagged or followed, no account, no email, the flag left open as it is.
+      expect(writes).toEqual([]);
+      expect(welcomes()).toEqual([]);
+      expect(changes()).toEqual([]);
+      expect(db.calls).not.toContainEqual(["after"]);
+
+      // The same where ZEFFY_API_KEY is set: Zeffy's copy goes through the same rules.
+      db.zeffy = {
+        getPaymentRecord: async (id) => {
+          db.calls.push(["zeffy", id]);
+          return {
+            ...recurringMembershipPayment,
+            items: [
+              { ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Band" },
+            ],
+          };
+        },
+      };
+      expect(await press("process")).toEqual(refusal);
+      expect(db.calls).toContainEqual(["zeffy", details.id]);
+      expect(writes).toEqual([]);
+    });
+
+    it("says where a former address's member signs in when only their welcome email failed", async () => {
+      // A first membership applied to the member a flag names goes to the address they sign in
+      // with now, not the one the buyer paid with.
+      const { writes } = await realRules();
+      Object.assign(db.store, {
+        membersWithEmail: async () => [],
+        membersWithFormerEmail: async () => [
+          { id: FORMER_ID, expiresAt: null, email: FORMER.email },
+        ],
+      });
+      db.welcomeFails = true;
+      db.payment = openFlag({ review_reason: "unmatched", profile_id: FORMER_ID, member: FORMER });
+      expect(await press("process")).toEqual({
+        status: "done",
+        message: welcomeFailedMessage("pat.new@example.com"),
+      });
+      expect(writes).toEqual([
+        ["apply", expect.objectContaining({ profileId: FORMER_ID, reviewedBy: STAFF_ID })],
+      ]);
+      expect(welcomes()).toEqual([expect.objectContaining({ email: "pat.new@example.com" })]);
     });
 
     it("leaves a flag alone that changed or closed meanwhile, or that it can't process", async () => {
@@ -486,7 +566,7 @@ describe("reviewPayment", () => {
       });
       expect(await press("process")).toEqual({
         status: "done",
-        message: REVIEW_MESSAGES.welcomeFailed,
+        message: welcomeFailedMessage("jesse.carter@example.com"),
       });
       expect(db.calls).toContainEqual(["sync", [MEMBER_ID]]);
     });

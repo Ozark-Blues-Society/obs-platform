@@ -78,10 +78,16 @@ When the buyer paid with an address a member used to sign in with, the card says
 1. Check that the payment is theirs: the buyer's name on the card, the amount and the date, or ask
    the member. Most often it's their own renewal.
 2. If it is, select **Apply to this member**. The website records the membership for them, as it
-   would have by itself, and the payment leaves the list. The screen says until when the membership
-   runs.
+   would have by itself, and the payment leaves the list. The screen says whose membership it went
+   to, with the address they sign in with, and until when it runs.
 3. If it's someone else's payment (another person now uses that address), don't apply it. Ask the
    website's technical contact to set up that person's membership, then select **Mark resolved**.
+
+If another member has started to sign in with the address the buyer paid with since the payment
+was flagged, **Apply to this member** doesn't apply it, neither to the member on the card nor to
+anyone else: by now the payment may be the other member's. The screen says so, and the payment
+stays on the list as it was. Find out whose payment it is, ask the website's technical contact to
+set up that person's membership, then select **Mark resolved**.
 
 Later renewals may come under the old address too, even though the website moved the member's
 Zeffy contact to their new address ([Zeffy contacts](zeffy-contacts.md)). Each one waits here for
@@ -157,12 +163,16 @@ screen for it yet, so ask the website's technical contact if you need to look on
   on the list now as **Deleted in Zeffy**.
 - **"Zeffy's details say it isn't a paid membership payment"**: Zeffy no longer shows the payment
   as paid, so it wasn't applied. Look it up in Zeffy, then close its flag.
+- **"… payment wasn't applied: another member signs in with the email address it was paid with
+  now"**: since the payment was flagged, another member has started to sign in with the address
+  the buyer paid with, so the payment may be theirs. Nothing was applied, and the payment stays on
+  the list. See [A payment under a member's old address](#a-payment-under-a-members-old-address).
 - **"That didn't work. Please try again in a few minutes."**: the website couldn't finish, for
   example because Zeffy couldn't be reached. Select the button again in a few minutes: a payment is
   never applied twice.
 - **"That rate is already in the level mapping, as …"**: someone added the rate at another level in
   the meantime. If that level is wrong, change it in the level mapping, then select **Process
   again**.
-- **"The payment is applied, but the welcome email didn't go out"**: the membership is recorded.
-  The new member can still sign in from the website's sign-in page with the email address they paid
-  with.
+- **"The payment is applied, but the welcome email to … didn't go out"**: the membership is
+  recorded. The new member can still sign in from the website's sign-in page with the email address
+  the message names: the one they sign in with.
