@@ -136,11 +136,15 @@ const shortDate = (date: Date) =>
     timeZone: "America/Chicago",
   }).format(date);
 
-async function expectNoSidewaysScrolling(page: Page) {
+/** `step`, when given, says in a failure what the page was showing. */
+async function expectNoSidewaysScrolling(page: Page, step?: string) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  expect(overflow, "no sideways scrolling").toBeLessThanOrEqual(0);
+  expect(
+    overflow,
+    step ? `no sideways scrolling ${step}` : "no sideways scrolling",
+  ).toBeLessThanOrEqual(0);
 }
 
 test("a visitor is sent to sign in first, and comes back to the listing the email named", async ({
@@ -220,6 +224,43 @@ test("a member removes a listing after confirming it", async ({ page }, testInfo
       .eq("id", member.listingIds.refused);
     expect(error).toBeNull();
     expect(data).toEqual([]);
+  });
+});
+
+test("a long word in a listing's title wraps in the confirmation and the messages that quote it", async ({
+  page,
+}, testInfo) => {
+  await withMember(testInfo, "long-title", 200, async (member) => {
+    // One word wider than a phone, as a pasted link can be. The listing came down 5 days ago, so
+    // it can be renewed.
+    const title = `Supercalifragilisticexpialidocious${"x".repeat(30)}`;
+    const at = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+    const { error } = await adminClient()
+      .from("listings")
+      .insert({
+        profile_id: member.id,
+        category: "gear",
+        title,
+        body: "Details.",
+        status: "expired",
+        approved_at: at(-65),
+        expires_at: at(-5),
+      });
+    expect(error).toBeNull();
+    await signIn(page, member.email, "/account/listings");
+    const main = page.getByRole("main");
+    const long = card(page, title);
+    await expect(long.getByRole("button", { name: "Renew" })).toBeVisible();
+    await expectNoSidewaysScrolling(page, "with the list");
+
+    await long.getByRole("button", { name: "Remove" }).click();
+    await expect(long.getByRole("button", { name: "Remove the listing" })).toBeFocused();
+    await expectNoSidewaysScrolling(page, "with the confirmation, which quotes the title");
+
+    await long.getByRole("button", { name: "Keep it" }).click();
+    await long.getByRole("button", { name: "Renew" }).click();
+    await expect(main.getByRole("status")).toContainText(`“${title}” is renewed`);
+    await expectNoSidewaysScrolling(page, "with the message, which quotes the title");
   });
 });
 

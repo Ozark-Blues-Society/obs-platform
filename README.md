@@ -989,9 +989,9 @@ and the page counts a live listing past its `expires_at` as come down even befor
   membership is current (as for posting). The listing stays up, as it is, for 60 days from the
   renewal: `status` `live`, `approved_at` now and `expires_at` 60 days later, as approving does.
   A renewal gets no new review, since the listing is exactly what a moderator approved; any change
-  a poster makes still goes back to the moderators. That's option A of Parker's question
-  Q-20261127-221243-29891, built while the answer is pending. Never a pending or rejected listing,
-  nor one a moderator took down.
+  a poster makes still goes back to the moderators. That's
+  [decision 0018](docs/decisions/0018-classifieds-renewal.md) (option A of Parker's question
+  Q-20261127-221243-29891). Never a pending or rejected listing, nor one a moderator took down.
 - **Members can't write the status or the dates**, so `renewListing` calls `renew_listing()`
   (`supabase/migrations/20261127223233_listing_renewal.sql`) with the service role, passing the
   member's id from their session. The function checks whose listing it is, the membership and the

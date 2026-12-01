@@ -198,7 +198,7 @@ function ListingCard({
         </Button>
       </div>
       <div id={confirmId} hidden={!confirming} className="mt-4 rounded-lg bg-canvas p-4">
-        <p>
+        <p className="wrap-anywhere">
           Remove &ldquo;{listing.title}&rdquo; for good? It comes off the classifieds, and it
           can&rsquo;t be brought back.
         </p>
