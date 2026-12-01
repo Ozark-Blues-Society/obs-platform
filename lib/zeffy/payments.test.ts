@@ -626,7 +626,7 @@ describe("recordMembershipPayment", () => {
         }),
       ).toEqual({ outcome: "address_taken" });
       // Nothing written: no membership for either of them, no account, the flag still naming Pat.
-      expect(store.calls).toEqual(["levelFor", "membersWithEmail"]);
+      expect(store.calls).toEqual(["membersWithEmail"]);
       expect(store.members).toEqual(members);
       expect([...store.payments]).toEqual(payments);
       expect(store.payments.get(renewal.id)).toMatchObject({
@@ -699,7 +699,7 @@ describe("recordMembershipPayment", () => {
             expect(sent, way).toEqual([]);
             if (jesseWay.now || quinnWay.now) {
               expect(result, way).toEqual({ outcome: "address_taken" });
-              expect(store.calls, way).toEqual(["levelFor", "membersWithEmail"]);
+              expect(store.calls, way).toEqual(["membersWithEmail"]);
             } else if (patWay.now || patWay.before) {
               expect(result, way).toMatchObject({ outcome: "applied", profileId: PAT_ID });
               expect(store.applied, way).toHaveLength(1);
@@ -712,6 +712,74 @@ describe("recordMembershipPayment", () => {
         }
       }
       expect(tried).toBe(64);
+    });
+
+    it("applies nothing either when the rate isn't in the level mapping any more", async () => {
+      // An unmapped rate's flag names whoever signs in with the address, and adding the rate back
+      // would apply the payment to them, so the address is checked before the level.
+      const { store, sent, deps } = setup();
+      store.members.push(pat());
+      await recordMembershipPayment(renewal, deps);
+      store.members.push({
+        id: JESSE_ID,
+        email: "jesse.carter@example.com",
+        expiresAt: null,
+        joinedAt: "2025-12-14T16:00:00+00:00",
+      });
+      store.levels.clear();
+      store.calls.length = 0;
+
+      expect(
+        await recordMembershipPayment(renewal, deps, {
+          reviewedBy: STAFF_ID,
+          formerAddressOf: PAT_ID,
+        }),
+      ).toEqual({ outcome: "address_taken" });
+      expect(store.calls).toEqual(["membersWithEmail"]);
+      expect(store.flagged).toHaveLength(1);
+      expect(store.payments.get(renewal.id)).toMatchObject({
+        applied: false,
+        reason: "unmatched",
+        profileId: PAT_ID,
+      });
+      expect(sent).toEqual([]);
+    });
+
+    it("applies nothing when someone starts to sign in with the address while it's being applied", async () => {
+      // Another payment moves Pat's expiry on just before the apply, so it's tried again, and Jesse
+      // has started to sign in with the address in the meantime.
+      const { store, sent, deps } = setup();
+      store.members.push(pat());
+      await recordMembershipPayment(renewal, deps);
+      store.interferences = 1;
+      const apply = store.apply.bind(store);
+      store.apply = async (payment) => {
+        const result = await apply(payment);
+        if (result.outcome === "stale") {
+          store.members.push({
+            id: JESSE_ID,
+            email: "jesse.carter@example.com",
+            expiresAt: null,
+            joinedAt: "2025-12-14T16:00:00+00:00",
+          });
+        }
+        return result;
+      };
+
+      expect(
+        await recordMembershipPayment(renewal, deps, {
+          reviewedBy: STAFF_ID,
+          formerAddressOf: PAT_ID,
+        }),
+      ).toEqual({ outcome: "address_taken" });
+      // Only the try that found Pat's expiry changed: nothing applied to anyone.
+      expect(store.applied.map(({ profileId }) => profileId)).toEqual([PAT_ID]);
+      expect(store.payments.get(renewal.id)).toMatchObject({
+        applied: false,
+        reason: "unmatched",
+        profileId: PAT_ID,
+      });
+      expect(sent).toEqual([]);
     });
 
     it("leaves a payment it applied before alone when Zeffy sends it again after the change", async () => {
