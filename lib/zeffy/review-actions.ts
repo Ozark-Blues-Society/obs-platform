@@ -24,6 +24,7 @@ import {
   checkZeffyId,
   closedMessage,
   formatAmount,
+  fullName,
   isReviewIntent,
   mappedMessage,
   mappingAddedMessage,
@@ -31,7 +32,9 @@ import {
   mappingRemovedMessage,
   parseReviewTarget,
   processedMessage,
+  welcomeFailedMessage,
   type AddMappingState,
+  type FlagMember,
   type MappingField,
   type ReviewState,
   type ReviewTarget,
@@ -114,19 +117,28 @@ async function closeFlag(
 }
 
 /**
- * The payment's Zeffy details and the flag's reason and member, if the list's flag is still open and
- * has one of `reasons`; otherwise what to tell the staff member.
+ * The payment's Zeffy details and the flag's reason and member (with their name and address, as the
+ * list shows them, when row level security lets the staff member read them), if the list's flag is
+ * still open and has one of `reasons`; otherwise what to tell the staff member.
  */
 async function openFlag(
   supabase: SupabaseClient,
   target: ReviewTarget,
   reasons: readonly ReviewReason[],
 ): Promise<
-  { payment: MembershipPayment; reason: ReviewReason; profileId: string | null } | { refused: Done }
+  | {
+      payment: MembershipPayment;
+      reason: ReviewReason;
+      profileId: string | null;
+      member: FlagMember | null;
+    }
+  | { refused: Done }
 > {
   const { data, error } = await supabase
     .from("payments")
-    .select("review_reason, flagged_at, reviewed_at, zeffy_details, profile_id")
+    .select(
+      "review_reason, flagged_at, reviewed_at, zeffy_details, profile_id, member:profiles!payments_profile_id_fkey(first_name, last_name, email)",
+    )
     .eq("id", target.paymentId)
     .maybeSingle();
   if (error) {
@@ -138,6 +150,7 @@ async function openFlag(
     reviewed_at: string | null;
     zeffy_details: unknown;
     profile_id: string | null;
+    member: { first_name: string | null; last_name: string | null; email: string } | null;
   } | null;
   const refuse = (message: string) => ({ refused: failed(message) });
   if (!row || row.review_reason === null) return refuse(REVIEW_MESSAGES.gone);
@@ -150,7 +163,20 @@ async function openFlag(
     console.error(`Payment ${target.paymentId}'s Zeffy details can't be read: ${parsed.problem}`);
     return refuse(REVIEW_MESSAGES.unavailable);
   }
-  return { payment: parsed.payment, reason: row.review_reason, profileId: row.profile_id ?? null };
+  const profileId = row.profile_id ?? null;
+  return {
+    payment: parsed.payment,
+    reason: row.review_reason,
+    profileId,
+    member:
+      profileId && row.member
+        ? {
+            id: profileId,
+            name: fullName(row.member.first_name, row.member.last_name),
+            email: row.member.email,
+          }
+        : null,
+  };
 }
 
 /**
@@ -199,13 +225,15 @@ function onlyRenewalStopped(copy: MembershipPayment): boolean {
  * Puts the payment through the webhook's rules again, as the staff member `reviewerId`: as Zeffy has
  * it now (`copy`), or as stored (`stored`) without the key. For a payment flagged unmatched because
  * the buyer paid with a member's former sign-in address, that member is `formerAddressOf`: the
- * staff member has checked it's theirs (RecordOptions).
+ * staff member has checked it's theirs, and the rules apply it to them or to nobody
+ * (RecordOptions). `member` is that member as the list showed them, to name in the answer.
  */
 async function processAgain(
   stored: MembershipPayment,
   { deps, copy }: ReadAgain,
   reviewerId: string,
   formerAddressOf: string | null = null,
+  member: FlagMember | null = null,
 ): Promise<Done> {
   if (copy === null) {
     // Zeffy deletes only payments recorded by hand or imported: to the review list as deleted, as
@@ -219,7 +247,8 @@ async function processAgain(
   const payment = copy === undefined || renewalStopped ? stored : copy;
   const changed = new Set<string>();
   const created: NewMember[] = [];
-  let welcomeFailed = false;
+  /** The address of a welcome email that didn't go out. */
+  let welcomeFailedTo: string | null = null;
   try {
     const result = await recordMembershipPayment(
       payment,
@@ -229,7 +258,7 @@ async function processAgain(
           try {
             await deps.sendWelcome(email);
           } catch (cause) {
-            welcomeFailed = true;
+            welcomeFailedTo = email.email;
             throw cause;
           }
         },
@@ -244,12 +273,12 @@ async function processAgain(
         renewalStopped,
       },
     );
-    return processedMessage(payment, result);
+    return processedMessage(payment, result, member);
   } catch (cause) {
     // The payment was applied (and its flag closed) before the email failed.
-    if (!welcomeFailed) throw cause;
+    if (welcomeFailedTo === null) throw cause;
     console.error(`The welcome email for payment ${payment.id} failed:`, cause);
-    return { status: "done", message: REVIEW_MESSAGES.welcomeFailed };
+    return { status: "done", message: welcomeFailedMessage(welcomeFailedTo) };
   } finally {
     // After the answer: the member's MailerLite groups follow the new membership (E-3), and a new
     // member's Zeffy contact gets their name (Z-4).
@@ -349,13 +378,20 @@ export async function reviewPayment(
       const flag = await openFlag(supabase, target, ["unmapped_rate", "unmatched"]);
       if ("refused" in flag) return flag.refused;
       // The member an unmatched flag names is one whose former address the buyer paid with: the
-      // card applies the payment to them (payments.ts makes sure the address is still theirs from
-      // before). An unmapped rate's member just had the address then: the rules decide again.
+      // card applies the payment to them, and payments.ts applies it to them or to nobody (not to
+      // someone who signs in with the address by now). An unmapped rate's member just had the
+      // address then: the rules decide again.
       const formerAddressOf = flag.reason === "unmatched" ? flag.profileId : null;
       const read = await readAgain(flag.payment);
       return "refused" in read
         ? read.refused
-        : await processAgain(flag.payment, read, user.id, formerAddressOf);
+        : await processAgain(
+            flag.payment,
+            read,
+            user.id,
+            formerAddressOf,
+            formerAddressOf === null ? null : flag.member,
+          );
     } finally {
       // The list is out of date whatever happened, so show it afresh.
       refresh();

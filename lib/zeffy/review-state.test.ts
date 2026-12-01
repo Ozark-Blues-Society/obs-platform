@@ -11,6 +11,7 @@ import {
   parseReviewTarget,
   processedMessage,
   suggestedLevel,
+  welcomeFailedMessage,
 } from "./review-state";
 
 const PAYMENT_ID = "6f1f8d0e-3c1a-4c55-9d0b-2a4f6c7e8a90";
@@ -158,6 +159,65 @@ describe("processedMessage", () => {
     ).toBe("Applied the buyer's payment.");
   });
 
+  it("names the member a staff member applied it to, as the list shows them", () => {
+    const pat = { id: "p", name: "Pat Doe", email: "pat.new@example.com" };
+    const toPat = (changes: Partial<Extract<PaymentResult, { created: boolean }>> = {}) =>
+      processedMessage(
+        payment,
+        {
+          outcome: "applied",
+          profileId: "p",
+          expiresAt: "2027-11-15T15:30:00+00:00",
+          created: false,
+          welcomeSent: false,
+          ...changes,
+        },
+        pat,
+      );
+    expect(toPat()).toEqual({
+      status: "done",
+      message:
+        "Applied Jesse Carter's payment to the membership of Pat Doe (pat.new@example.com). The membership runs until November 15, 2027.",
+    });
+    expect(toPat({ welcomeSent: true }).message).toBe(
+      "Applied Jesse Carter's payment to the membership of Pat Doe (pat.new@example.com). The membership runs until November 15, 2027. We emailed them a welcome with a sign-in link.",
+    );
+    expect(
+      processedMessage(
+        payment,
+        {
+          outcome: "applied",
+          profileId: "p",
+          expiresAt: null,
+          created: false,
+          welcomeSent: false,
+        },
+        { ...pat, name: null },
+      ).message,
+    ).toBe(
+      "Applied Jesse Carter's payment to the membership of the member who signs in with pat.new@example.com.",
+    );
+    // Only the member it went to.
+    expect(toPat({ profileId: "someone-else" }).message).toBe(
+      "Applied Jesse Carter's payment. The membership runs until November 15, 2027.",
+    );
+  });
+
+  it("says why a payment applied to a member wasn't, once someone else signs in with its address", () => {
+    expect(processedMessage(payment, { outcome: "address_taken" })).toEqual({
+      status: "error",
+      message:
+        "Jesse Carter's payment wasn't applied: another member signs in with the email address it was paid with now, so it may be theirs. It stays on the list. Ask the website's technical contact.",
+    });
+    const nameless: MembershipPayment = {
+      ...payment,
+      buyer: { ...payment.buyer, first_name: " ", last_name: null },
+    };
+    expect(processedMessage(nameless, { outcome: "address_taken" }).message).toMatch(
+      /^The buyer's payment wasn't applied: /,
+    );
+  });
+
   it("explains a payment that still can't be applied", () => {
     expect(
       processedMessage(payment, {
@@ -191,6 +251,14 @@ describe("processedMessage", () => {
     );
     expect(processedMessage(payment, { outcome: "ignored", why: "not paid" }).message).toBe(
       "Zeffy's details say it isn't a paid membership payment, so there's nothing to apply.",
+    );
+  });
+});
+
+describe("welcomeFailedMessage", () => {
+  it("names the address the welcome email was for: the one the new member signs in with", () => {
+    expect(welcomeFailedMessage("pat.new@example.com")).toBe(
+      "The payment is applied, but the welcome email to pat.new@example.com didn't go out. The new member can still sign in from the website's sign-in page, with that email address.",
     );
   });
 });
