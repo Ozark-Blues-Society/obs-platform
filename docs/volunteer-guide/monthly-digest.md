@@ -52,11 +52,11 @@ Posts come newest first. Unpublished changes (drafts) never go in.
 4. Select **Copy the newsletter**. The page says "Copied." If your browser won't copy, open **Show
    the HTML**, select everything in the box and copy it.
 
-![The Monthly digest screen for September 2026: the month to choose, the three posts in that month's digest (one marked Members only), and the Copy the newsletter button. A yellow box warns that the mailing address isn't in Site settings yet](images/digest.png)
+![The Monthly digest screen for October 2026: the month to choose, the three posts in that month's digest (one marked Members only), and the Copy the newsletter button. A yellow box warns that the mailing address isn't in Site settings yet](images/digest.png)
 
 Below the button, the page shows the newsletter as subscribers will see it:
 
-![The newsletter's preview: the header with the Society's logo and name, "September 2026 at the Ozark Blues Society", and each post with its category, date, summary and a link to read it, the members-only one with a link to sign in instead](images/digest-newsletter.png)
+![The newsletter's preview: the header with the Society's logo and name, "October 2026 at the Ozark Blues Society", and each post with its category, date, summary and a link to read it, the members-only one with a link to sign in or join instead](images/digest-newsletter.png)
 
 The page also suggests a subject, such as "November 2026 at the Ozark Blues Society".
 
