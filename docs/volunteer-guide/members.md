@@ -150,7 +150,9 @@ the payments not in Zeffy yet. Tell the website's technical contact.
 
 You can also record the payment in Zeffy yourself (a payment recorded by hand on the membership
 form, at the member's level and with their email address): the website notices it and marks its
-own record as in Zeffy, without extending the membership a second time.
+own record as in Zeffy, without extending the membership a second time. If the payment goes to the
+[Payment review](payment-review.md#a-check-or-cash-payment-recorded-in-zeffy-by-hand) list instead
+(recorded at a rate the level mapping doesn't have, say), processing it again there does the same.
 
 ## Someone without an account
 

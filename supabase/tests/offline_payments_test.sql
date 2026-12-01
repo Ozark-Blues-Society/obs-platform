@@ -2,14 +2,15 @@
 -- supabase/migrations/20261130073500_offline_payments.sql. record_offline_payment and
 -- record_offline_payment_in_zeffy are for server code with the service role only; then what they
 -- do, and apply_zeffy_payment's step that links a payment recorded by hand in Zeffy to a check or
--- cash payment that isn't in Zeffy yet. payments_test.sql covers who reads payments (the new
--- columns are read like the rest), payments_race_test.sql the website and the webhook storing the
--- same Zeffy payment at once.
+-- cash payment that isn't in Zeffy yet, whether it went to the review list first or not
+-- (20261201000546_link_flagged_manual_payment.sql). payments_test.sql covers who reads payments
+-- (the new columns are read like the rest), payments_race_test.sql the website and the webhook
+-- storing the same Zeffy payment at once.
 --
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-89d0- (the other test files use 8900- to 89c0-, the fixtures 8100- to 8300-).
 begin;
-select plan(60);
+select plan(76);
 
 insert into auth.users (id, email)
 values
@@ -858,6 +859,322 @@ select results_eq(
   $$,
   $$ values (true, 'band'::public.membership_level, '2029-06-01 15:00+00'::timestamptz) $$,
   'auto-renew follows that Zeffy payment, and the level stays the later check''s'
+);
+
+reset role;
+
+-- A payment recorded by hand in Zeffy that went to the review list first, so it changed no
+-- membership (20261201000546_link_flagged_manual_payment.sql): its rate wasn't in the level mapping
+-- yet, or the buyer's address was the member's former one. Processed again, it's the member's
+-- waiting check or cash payment, as one that wasn't flagged is: it's linked to it, the flag's row
+-- goes, and the check carries the flag's review. Hal (a Band member until 1 June 2027) and Ivy go
+-- through the functions; Jo, Lou and Kit start from rows as the functions would have left them.
+insert into auth.users (id, email)
+values
+  ('00000000-0000-4000-89d0-000000000009', 'test.offline.hal@example.com'),
+  ('00000000-0000-4000-89d0-00000000000a', 'test.offline.ivy@example.com'),
+  ('00000000-0000-4000-89d0-00000000000b', 'test.offline.jo@example.com'),
+  ('00000000-0000-4000-89d0-00000000000c', 'test.offline.lou@example.com'),
+  ('00000000-0000-4000-89d0-00000000000d', 'test.offline.kit@example.com');
+
+update public.profiles
+set level = 'band', expires_at = '2027-06-01 15:00+00', joined_at = '2026-06-01 15:00+00'
+where id = '00000000-0000-4000-89d0-000000000009';
+
+update public.profiles
+set level = 'individual', expires_at = '2027-02-15 15:00+00', joined_at = '2026-02-15 15:00+00'
+where id = '00000000-0000-4000-89d0-00000000000a';
+
+-- Jo's check is waiting for Zeffy. Its payment, recorded by hand on a rate the level mapping didn't
+-- have, was dismissed from the review list (it's the check) before anyone mapped the rate.
+update public.profiles
+set level = 'band', expires_at = '2028-04-01 15:00+00', joined_at = '2026-04-01 15:00+00'
+where id = '00000000-0000-4000-89d0-00000000000b';
+
+-- Lou's check is waiting for Zeffy too. Its payment was flagged refunded in full before it changed
+-- a membership; Zeffy shows it as paid again now.
+update public.profiles
+set level = 'individual', expires_at = '2028-05-01 15:00+00', joined_at = '2026-05-01 15:00+00'
+where id = '00000000-0000-4000-89d0-00000000000c';
+
+-- Kit's payment, flagged for its rate, was applied as a payment of its own once the rate was mapped
+-- (no check was waiting then). His check, paid later, is waiting for Zeffy.
+update public.profiles
+set level = 'band', expires_at = '2029-07-01 15:00+00', joined_at = '2026-07-01 15:00+00'
+where id = '00000000-0000-4000-89d0-00000000000d';
+
+insert into public.payments (
+  profile_id, kind, amount_cents, paid_at, level, period_end, in_zeffy, request_id
+)
+values
+  ('00000000-0000-4000-89d0-00000000000b', 'check', 5000, '2026-11-28 18:00+00', 'band',
+    '2028-04-01 15:00+00', false, '00000000-0000-4000-89d0-0000000000d3'),
+  ('00000000-0000-4000-89d0-00000000000c', 'check', 3000, '2026-11-28 18:00+00', 'individual',
+    '2028-05-01 15:00+00', false, '00000000-0000-4000-89d0-0000000000d4'),
+  ('00000000-0000-4000-89d0-00000000000d', 'check', 5000, '2026-11-28 18:00+00', 'band',
+    '2029-07-01 15:00+00', false, '00000000-0000-4000-89d0-0000000000d5');
+
+insert into public.payments (
+  profile_id, kind, amount_cents, paid_at, level, period_end, zeffy_payment_id, zeffy_details,
+  review_reason, flagged_at, reviewed_at, reviewed_by, review_outcome
+)
+values
+  ('00000000-0000-4000-89d0-00000000000b', 'zeffy', 5000, '2026-11-28 18:00+00', null, null,
+    'test-offline-flag-jo', '{"id": "test-offline-flag-jo", "type": "manual"}', 'unmapped_rate',
+    '2026-11-28 19:00+00', '2026-11-28 20:00+00', '00000000-0000-4000-89d0-000000000005',
+    'dismissed'),
+  ('00000000-0000-4000-89d0-00000000000c', 'zeffy', 3000, '2026-11-28 18:00+00', 'individual',
+    null, 'test-offline-flag-lou', '{"id": "test-offline-flag-lou", "type": "manual"}',
+    'refunded', '2026-11-28 19:00+00', null, null, null),
+  ('00000000-0000-4000-89d0-00000000000d', 'zeffy', 5000, '2026-11-20 18:00+00', 'band',
+    '2028-07-01 15:00+00', 'test-offline-flag-kit',
+    '{"id": "test-offline-flag-kit", "type": "manual"}', 'unmapped_rate', '2026-11-20 19:00+00',
+    '2026-11-21 08:00+00', null, 'reprocessed');
+
+set local role service_role;
+
+select results_eq(
+  $$
+    select outcome
+    from public.record_offline_payment(
+      '00000000-0000-4000-89d0-0000000000d1', '00000000-0000-4000-89d0-000000000009', 'check',
+      'band', 5000, '2026-11-29 18:00+00', '2027-06-01 15:00+00', '2028-06-01 15:00+00',
+      '00000000-0000-4000-89d0-000000000005'
+    )
+  $$,
+  array['recorded'],
+  'Hal''s check is recorded'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.flag_zeffy_payment(
+      'test-offline-flag-hal', 'unmapped_rate', '00000000-0000-4000-89d0-000000000009', null,
+      5000, 'usd', '2026-11-29 18:00+00', '{"id": "test-offline-flag-hal", "type": "manual"}'
+    )
+  $$,
+  array['flagged'],
+  'a volunteer records it in Zeffy by hand, on a rate the level mapping doesn''t have: flagged'
+);
+
+select results_eq(
+  $$
+    select outcome, payment_id, expires_at, first_membership, welcome_due
+    from public.apply_zeffy_payment(
+      'test-offline-flag-hal', '00000000-0000-4000-89d0-000000000009', '2028-06-01 15:00+00',
+      '2029-06-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-29 18:00+00', 'Hal', 'Brook',
+      '{"id": "test-offline-flag-hal", "type": "manual"}'
+    )
+  $$,
+  $$
+    select 'linked'::text, id, '2028-06-01 15:00+00'::timestamptz, false, false
+    from public.payments
+    where request_id = '00000000-0000-4000-89d0-0000000000d1'
+  $$,
+  'processed again once the rate is mapped, it''s Hal''s check: linked, not a second year'
+);
+
+select results_eq(
+  $$
+    select zeffy_payment_id, in_zeffy, zeffy_error, zeffy_details, review_reason, reviewed_at,
+      reviewed_by, review_outcome
+    from public.payments
+    where request_id = '00000000-0000-4000-89d0-0000000000d1'
+  $$,
+  $$
+    values (
+      'test-offline-flag-hal', true, null::text,
+      '{"id": "test-offline-flag-hal", "type": "manual"}'::jsonb,
+      'unmapped_rate'::public.payment_review_reason, now(), null::uuid,
+      'reprocessed'::public.payment_review_outcome
+    )
+  $$,
+  'the check gets the Zeffy id and details, is in Zeffy, and carries the flag, closed by the site'
+);
+
+select results_eq(
+  $$
+    select count(*)::integer, max(p.expires_at)
+    from public.payments as pay
+    join public.profiles as p on p.id = pay.profile_id
+    where pay.profile_id = '00000000-0000-4000-89d0-000000000009'
+  $$,
+  $$ values (1, '2028-06-01 15:00+00'::timestamptz) $$,
+  'the flag''s row is gone: one payment, one year'
+);
+
+select results_eq(
+  $$
+    select outcome, payment_id
+    from public.apply_zeffy_payment(
+      'test-offline-flag-hal', '00000000-0000-4000-89d0-000000000009', '2028-06-01 15:00+00',
+      '2029-06-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-29 18:00+00', 'Hal', 'Brook',
+      '{"id": "test-offline-flag-hal", "type": "manual"}'
+    )
+  $$,
+  $$
+    select 'already_applied'::text, id
+    from public.payments
+    where request_id = '00000000-0000-4000-89d0-0000000000d1'
+  $$,
+  'read again later (payment.updated), the payment is found applied, as the check'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.flag_zeffy_payment(
+      'test-offline-flag-ivy', 'unmatched', '00000000-0000-4000-89d0-00000000000a', 'individual',
+      3000, 'usd', '2026-11-29 18:00+00', '{"id": "test-offline-flag-ivy", "type": "manual"}'
+    )
+  $$,
+  array['flagged'],
+  'a payment recorded by hand under Ivy''s former address is flagged unmatched'
+);
+
+select results_eq(
+  $$
+    select outcome
+    from public.record_offline_payment(
+      '00000000-0000-4000-89d0-0000000000d2', '00000000-0000-4000-89d0-00000000000a', 'cash',
+      'individual', 3000, '2026-11-29 18:00+00', '2027-02-15 15:00+00', '2028-02-15 15:00+00',
+      '00000000-0000-4000-89d0-000000000005'
+    )
+  $$,
+  array['recorded'],
+  'then her cash payment is recorded'
+);
+
+select results_eq(
+  $$
+    select outcome, payment_id, expires_at
+    from public.apply_zeffy_payment(
+      'test-offline-flag-ivy', '00000000-0000-4000-89d0-00000000000a', '2028-02-15 15:00+00',
+      '2029-02-15 15:00+00', 'individual', false, 3000, 'usd', '2026-11-29 18:00+00', 'Ivy',
+      null, '{"id": "test-offline-flag-ivy", "type": "manual"}',
+      '00000000-0000-4000-89d0-000000000005'
+    )
+  $$,
+  $$
+    select 'linked'::text, id, '2028-02-15 15:00+00'::timestamptz
+    from public.payments
+    where request_id = '00000000-0000-4000-89d0-0000000000d2'
+  $$,
+  'applied to her from the review list, it''s linked to the cash payment recorded after it'
+);
+
+select results_eq(
+  $$
+    select zeffy_payment_id, in_zeffy, review_reason, reviewed_at, reviewed_by, review_outcome
+    from public.payments
+    where profile_id = '00000000-0000-4000-89d0-00000000000a'
+  $$,
+  $$
+    values (
+      'test-offline-flag-ivy', true, 'unmatched'::public.payment_review_reason, now(),
+      '00000000-0000-4000-89d0-000000000005'::uuid, 'reprocessed'::public.payment_review_outcome
+    )
+  $$,
+  'Ivy has one payment, in Zeffy, with the flag closed by the membership manager'
+);
+
+select results_eq(
+  $$
+    select outcome, payment_id
+    from public.apply_zeffy_payment(
+      'test-offline-flag-jo', '00000000-0000-4000-89d0-00000000000b', '2028-04-01 15:00+00',
+      '2029-04-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', 'Jo', null,
+      '{"id": "test-offline-flag-jo", "type": "manual"}'
+    )
+  $$,
+  $$
+    select 'linked'::text, id
+    from public.payments
+    where request_id = '00000000-0000-4000-89d0-0000000000d3'
+  $$,
+  'a flag dismissed before doesn''t stop the link, when the payment is read again'
+);
+
+select results_eq(
+  $$
+    select zeffy_payment_id, review_reason, flagged_at, reviewed_at, reviewed_by, review_outcome
+    from public.payments
+    where profile_id = '00000000-0000-4000-89d0-00000000000b'
+  $$,
+  $$
+    values (
+      'test-offline-flag-jo', 'unmapped_rate'::public.payment_review_reason,
+      '2026-11-28 19:00+00'::timestamptz, '2026-11-28 20:00+00'::timestamptz,
+      '00000000-0000-4000-89d0-000000000005'::uuid, 'dismissed'::public.payment_review_outcome
+    )
+  $$,
+  'Jo has one payment, the check, with the Zeffy id and the review as it was'
+);
+
+select results_eq(
+  $$
+    select outcome, payment_id
+    from public.apply_zeffy_payment(
+      'test-offline-flag-lou', '00000000-0000-4000-89d0-00000000000c', '2028-05-01 15:00+00',
+      '2029-05-01 15:00+00', 'individual', false, 3000, 'usd', '2026-11-28 18:00+00', 'Lou',
+      null, '{"id": "test-offline-flag-lou", "type": "manual"}'
+    )
+  $$,
+  $$
+    select 'linked'::text, id
+    from public.payments
+    where request_id = '00000000-0000-4000-89d0-0000000000d4'
+  $$,
+  'one flagged refunded in full, then paid again in Zeffy, is linked too'
+);
+
+select results_eq(
+  $$
+    select zeffy_payment_id, in_zeffy, review_reason, flagged_at, reviewed_at
+    from public.payments
+    where profile_id = '00000000-0000-4000-89d0-00000000000c'
+  $$,
+  $$
+    values (
+      'test-offline-flag-lou', true, 'refunded'::public.payment_review_reason,
+      '2026-11-28 19:00+00'::timestamptz, null::timestamptz
+    )
+  $$,
+  'and its refund stays on the review list, on the check, for a person to look at'
+);
+
+select results_eq(
+  $$
+    select outcome, payment_id
+    from public.apply_zeffy_payment(
+      'test-offline-flag-kit', '00000000-0000-4000-89d0-00000000000d', '2029-07-01 15:00+00',
+      '2030-07-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-20 18:00+00', 'Kit', null,
+      '{"id": "test-offline-flag-kit", "type": "manual"}'
+    )
+  $$,
+  $$
+    select 'already_applied'::text, id
+    from public.payments
+    where zeffy_payment_id = 'test-offline-flag-kit'
+  $$,
+  'a flagged payment applied before is read again as applied: never linked to a later check'
+);
+
+select results_eq(
+  $$
+    select kind, zeffy_payment_id, period_end, in_zeffy
+    from public.payments
+    where profile_id = '00000000-0000-4000-89d0-00000000000d'
+    order by paid_at
+  $$,
+  $$
+    values
+      ('zeffy'::public.payment_kind, 'test-offline-flag-kit', '2028-07-01 15:00+00'::timestamptz,
+        true),
+      ('check'::public.payment_kind, null, '2029-07-01 15:00+00'::timestamptz, false)
+  $$,
+  'both stay as they were: the check still waits for Zeffy'
 );
 
 reset role;

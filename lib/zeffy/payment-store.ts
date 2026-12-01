@@ -110,7 +110,12 @@ export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
       if (error) throw failure(`apply_zeffy_payment for payment ${payment.zeffyPaymentId}`, error);
       const row = (data as Record<string, unknown>[] | null)?.[0];
       const outcome = row?.outcome;
-      if (outcome !== "applied" && outcome !== "already_applied" && outcome !== "stale") {
+      if (
+        outcome !== "applied" &&
+        outcome !== "already_applied" &&
+        outcome !== "linked" &&
+        outcome !== "stale"
+      ) {
         throw new Error(`apply_zeffy_payment answered ${String(outcome)}`);
       }
       return {

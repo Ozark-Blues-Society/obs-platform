@@ -24,6 +24,7 @@ import {
   UnprocessableEventError,
   WELCOME_LEASE_SECONDS,
   type ApplyPayment,
+  type ApplyResult,
   type EventDeps,
   type FlagPayment,
   type FollowRenewal,
@@ -124,7 +125,7 @@ class FakeStore implements PaymentStore {
     this.created.push(email);
     return id;
   }
-  async apply(payment: ApplyPayment) {
+  async apply(payment: ApplyPayment): Promise<ApplyResult> {
     this.calls.push("apply");
     this.applied.push(payment);
     const member = this.members.find((each) => each.id === payment.profileId)!;
@@ -353,6 +354,36 @@ describe("recordMembershipPayment", () => {
     expect(again).toMatchObject({ outcome: "already_applied", welcomeSent: false, created: false });
     expect(store.created).toHaveLength(1);
     expect(sent).toHaveLength(1);
+  });
+
+  it("says so when apply_zeffy_payment linked the payment to the member's waiting check", async () => {
+    const { store, sent, deps } = setup();
+    const expiresAt = "2028-06-01T15:00:00+00:00";
+    store.members.push({
+      id: JESSE_ID,
+      email: "jesse.carter@example.com",
+      expiresAt,
+      joinedAt: "2025-06-01T15:00:00+00:00",
+    });
+    // A payment on the review list, recorded in Zeffy by hand for a check the member's page was
+    // waiting to write there (supabase/tests/offline_payments_test.sql).
+    vi.spyOn(store, "apply").mockResolvedValueOnce({
+      outcome: "linked",
+      paymentId: "check-row",
+      expiresAt,
+      welcomeDue: false,
+    });
+
+    const result = await recordMembershipPayment(jesse, deps, { reviewedBy: "staff-1" });
+
+    expect(result).toEqual({
+      outcome: "linked",
+      profileId: JESSE_ID,
+      expiresAt,
+      created: false,
+      welcomeSent: false,
+    });
+    expect(sent).toEqual([]);
   });
 
   it("works the expiry out again when another payment moved it in the meantime", async () => {

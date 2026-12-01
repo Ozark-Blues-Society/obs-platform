@@ -108,6 +108,19 @@ leaves the list. Later payments for the rate are applied by themselves.
 Membership managers can't change the level mapping. Ask an administrator to add the rate, then
 select **Process again** on the payment.
 
+## A check or cash payment recorded in Zeffy by hand
+
+A payment on the list can be one that's already on the member's page as a check or cash payment
+marked **Not in Zeffy yet**: someone recorded it in Zeffy by hand ([Payments not in Zeffy
+yet](members.md#payments-not-in-zeffy-yet)), at a rate the level mapping didn't have yet, say.
+**Process again**, **Add the rate and apply the payment** and **Apply to this member** don't extend
+the membership again for it. The website marks the check or cash payment as in Zeffy instead, the
+screen says so, and the payment leaves the list. This happens only for a payment recorded by hand
+in Zeffy, for the same member, at the level of the check or cash payment.
+
+If the member's page already shows that check or cash payment as **In Zeffy**, Zeffy may have it
+twice: look in Zeffy before you process the payment again.
+
 ## Zeffy is checked first
 
 **Process again** and **Add the rate and apply the payment** look the payment up in Zeffy before
