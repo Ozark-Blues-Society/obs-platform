@@ -29,7 +29,13 @@ export type ZeffyWriteProblem =
   /** Another try (the website's or the daily job's) is writing it to Zeffy now. Never stored. */
   | "writing"
   /** Zeffy has the payment, and the website has two records of it. */
-  | "conflict";
+  | "conflict"
+  /**
+   * A payment recorded by hand in Zeffy for the member is on the review list without having changed
+   * a membership, and it may be this one: this one waits until it's processed (apply_zeffy_payment
+   * then links the two), so Zeffy doesn't get it twice.
+   */
+  | "hand_recorded";
 
 const PROBLEMS: readonly ZeffyWriteProblem[] = [
   "not_connected",
@@ -44,6 +50,7 @@ const PROBLEMS: readonly ZeffyWriteProblem[] = [
   "unconfirmed",
   "writing",
   "conflict",
+  "hand_recorded",
 ];
 
 /** payments.zeffy_error read back: the problem and Zeffy's code, if any. */

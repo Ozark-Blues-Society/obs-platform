@@ -118,8 +118,10 @@ the membership again for it. The website marks the check or cash payment as in Z
 screen says so, and the payment leaves the list. This happens only for a payment recorded by hand
 in Zeffy, for the same member, at the level of the check or cash payment.
 
-If the member's page already shows that check or cash payment as **In Zeffy**, Zeffy may have it
-twice: look in Zeffy before you process the payment again.
+While such a payment is on the list, the website doesn't add the member's check or cash payment to
+Zeffy itself, so Zeffy doesn't get it twice: the member's page gives that as the reason it isn't in
+Zeffy yet. If the member's page already shows that check or cash payment as **In Zeffy**, Zeffy may
+have it twice: look in Zeffy before you process the payment again.
 
 ## Zeffy is checked first
 

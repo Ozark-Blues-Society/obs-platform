@@ -73,6 +73,8 @@ export function zeffyProblemMessage(
       return "Another try is adding it to Zeffy right now.";
     case "conflict":
       return "Zeffy has it, but the website has two records of it. Please tell the website's technical contact.";
+    case "hand_recorded":
+      return "A payment recorded in Zeffy by hand for this member is on the Payment review list, and it may be this one. Process it again there first: if it's this one, the website marks this one as in Zeffy.";
   }
 }
 

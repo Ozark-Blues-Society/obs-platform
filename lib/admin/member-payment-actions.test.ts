@@ -76,6 +76,7 @@ vi.mock("@/lib/zeffy/offline-payment-store", () => ({
     }),
     ratesFor: async () => [],
     isRecorded: async () => false,
+    handRecordedOnReview: async () => false,
     inZeffy: async () => "recorded",
     notInZeffy: async (_id, reason) => {
       state.notInZeffy.push(reason);
