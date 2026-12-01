@@ -1697,9 +1697,12 @@ payments become memberships (M-5).
   (for nobody when more than one member signed in with it), and a payment applied before and read
   again after the change stays as it is. On the review list (below) its card names that member,
   and its Process again button reads **Apply to this member**: the flag's member goes to the rules
-  as `formerAddressOf`, and they apply the payment to that member as long as nobody signs in with
-  the address and it was theirs before (a first membership's welcome email goes to the address
-  they sign in with now). Zeffy sends `payment.created` and
+  as `formerAddressOf`, and they apply the payment to that member or to nobody (op-0vy.66). It's
+  applied to them while nobody signs in with the address and it was theirs before, or while they
+  sign in with it again, and the answer names them with the address they sign in with (a first
+  membership's welcome email goes there too). Once someone else signs in with the address, the
+  payment may be that person's, so nothing changes, the flag included, and the staff member is
+  told why; no account is made for the address either way. Zeffy sends `payment.created` and
   `payment.completed` together, so two runs can apply one payment at once; only the run that takes
   the welcome email sends it, since each email's new link ends the one before (while `welcome_due`
   is true, `payments.welcome_sent_at` is when a run took it, and after 2 minutes another run may

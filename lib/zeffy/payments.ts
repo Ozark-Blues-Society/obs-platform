@@ -11,8 +11,9 @@
 //      signed in with it before and changed it since: Zeffy's renewals may keep the address typed
 //      at the first checkout, but the address may be someone else's by then, so the payment goes
 //      to the review list, naming that member, for a person to check (an administrator's "process
-//      again" then applies it to them). With two or more, or when Supabase Auth won't make an
-//      account for the address, the payment goes to the review list;
+//      again" then applies it to them, and to nobody else: RecordOptions.formerAddressOf). With two
+//      or more, or when Supabase Auth won't make an account for the address, the payment goes to
+//      the review list;
 //   3. the new expiry is worked out from the member's current one, and apply_zeffy_payment records
 //      the payment and changes the profile together, only once per payment. If the member's expiry
 //      changed in between (another payment), it starts again from step 2.
@@ -198,8 +199,11 @@ export interface RecordOptions {
   /**
    * The member a staff member applies the payment to from the review list: the one its flag names
    * because the buyer paid with that member's former sign-in address, after the staff member has
-   * checked that it's theirs. It's applied to them only while nobody signs in with the address and
-   * they did before; otherwise the rules go on as usual.
+   * checked that it's theirs. The payment goes to that member or to nobody. It's applied to them
+   * while nobody signs in with the address and they did before, or while they sign in with it
+   * again themselves. Once someone else signs in with it, nothing changes, the flag included
+   * (outcome address_taken): the payment may be that person's by now, and the staff member checked
+   * it against the member alone. No account is ever made for the address.
    */
   formerAddressOf?: string | null;
   /** Called with each member whose profile the payment changed, for the MailerLite sync. */
@@ -226,6 +230,11 @@ export interface RecordOptions {
 export type PaymentResult =
   | { outcome: "ignored"; why: string }
   | { outcome: "flagged" | "already_flagged"; reason: ReviewReason; profileId: string | null }
+  /**
+   * Nothing changed: a staff member applied the payment to the member its flag names
+   * (RecordOptions.formerAddressOf), and someone else signs in with the buyer's address now.
+   */
+  | { outcome: "address_taken" }
   | {
       outcome: "applied" | "already_applied" | "linked";
       profileId: string;
@@ -320,6 +329,23 @@ export async function recordMembershipPayment(
     return flag(decision.reason, await onlyMember(payment.buyer.email), level);
   }
 
+  /** The member a staff member applies the payment to (RecordOptions.formerAddressOf), or null. */
+  const chosen = options.formerAddressOf ?? null;
+  /**
+   * Whether someone else signs in with the address: the flag was made while nobody did, and someone
+   * has started to since (a family's shared address, say). The payment may be theirs now, and the
+   * staff member checked it against the member the flag names alone. So it goes to nobody, and the
+   * flag stays as it is, naming that member, for a person to sort out.
+   */
+  const takenOver = (members: MemberRecord[]) =>
+    chosen !== null && members.some((member) => member.id !== chosen);
+  // Before the level too: with the rate's mapping removed since, the payment would go back to the
+  // list as an unmapped rate naming whoever signs in with the address now, and adding the rate back
+  // would apply it to them.
+  if (chosen !== null && takenOver(await store.membersWithEmail(decision.email))) {
+    return { outcome: "address_taken" };
+  }
+
   const level = await store.levelFor(decision.campaignId, decision.rateId);
   if (level === null) return flag("unmapped_rate", await onlyMember(decision.email), null);
 
@@ -328,17 +354,22 @@ export async function recordMembershipPayment(
     let members: MemberRecord[] = await store.membersWithEmail(decision.email);
     /** The address the member signs in with, for the welcome email. */
     let memberEmail = decision.email;
+    // On every try: someone may have started to sign in with the address since the last one.
+    if (takenOver(members)) return { outcome: "address_taken" };
     if (members.length === 0) {
       // Nobody signs in with the address now. A member who did before changed it, and Zeffy may
       // still send their payments under it: its renewals keep the address typed at the first
       // checkout. Most likely theirs, but the address may be someone else's now (a family's, say),
       // so no account is made for it, and a person checks whose payment it is.
       const former = await store.membersWithFormerEmail(decision.email);
-      const checked = former.find((each) => each.id === options.formerAddressOf);
+      const checked = former.find((each) => each.id === chosen);
       if (checked) {
         members = [checked];
         memberEmail = checked.email;
-      } else if (former.length > 0) {
+      } else if (former.length > 0 || chosen !== null) {
+        // To the list, naming the member who signed in with it before when there's one. A staff
+        // member's choice makes no account either: the member they chose isn't among those (any
+        // more), so it goes back to the list as the rules find it now.
         return flag("unmatched", former.length === 1 ? former[0].id : null, level);
       } else {
         let made: string | null;

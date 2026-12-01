@@ -263,15 +263,17 @@ test("an administrator maps an unmapped rate from its payment, which then applie
   await welcomed(request, second.email);
 });
 
-test("an administrator applies a payment under a member's former address to that member", async ({
-  page,
-  request,
-}, testInfo) => {
+/**
+ * A member who has changed the address they sign in with, and their renewal under the old address,
+ * flagged for them as the webhook does (op-0vy.58).
+ */
+async function flagFormerAddressPayment(testInfo: TestInfo) {
   const db = admin();
   const run = runOf(testInfo);
   const buyer = `Former Member ${run}`;
   const oldEmail = `${ADDRESS_PREFIX}former.${run}@example.com`.toLowerCase();
-  const newEmail = `${ADDRESS_PREFIX}former-new.${run}@example.com`.toLowerCase();
+  // Long, with no hyphen after the prefix: the answer names it, and it must wrap on a phone.
+  const newEmail = `${ADDRESS_PREFIX}formermembersnewaddress.${run}@example.com`.toLowerCase();
   made.emails.push(oldEmail, newEmail);
   // A member who has changed the address they sign in with.
   const { data: account, error } = await db.auth.admin.createUser({
@@ -326,6 +328,16 @@ test("an administrator applies a payment under a member's former address to that
     p_zeffy_details: parsed.payment,
   });
   expect(flagged.error, `flagging the test payment: ${flagged.error?.message}`).toBeNull();
+  return { buyer, oldEmail, newEmail, memberId, expiresAt, zeffyId };
+}
+
+test("an administrator applies a payment under a member's former address to that member", async ({
+  page,
+  request,
+}, testInfo) => {
+  const db = admin();
+  const { buyer, oldEmail, newEmail, memberId, expiresAt, zeffyId } =
+    await flagFormerAddressPayment(testInfo);
   await signIn(page, ADMIN);
 
   const card = cardOf(page, buyer);
@@ -338,9 +350,16 @@ test("an administrator applies a payment under a member's former address to that
   await expect(card.getByRole("button", { name: "Process again" })).toHaveCount(0);
   await card.getByRole("button", { name: "Apply to this member" }).click();
 
+  // The answer names the member it went to, with the address they sign in with, which wraps on a
+  // phone instead of widening the page.
   await expect(page.getByRole("status").filter({ hasText: buyer })).toContainText(
-    `Applied ${buyer}'s payment. The membership runs until`,
+    `Applied ${buyer}'s payment to the membership of ${buyer} (${newEmail}). The membership runs until`,
   );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
   await expect(cardOf(page, buyer)).toHaveCount(0);
   const row = await paymentRow(zeffyId);
   expect(row).toMatchObject({
@@ -365,6 +384,64 @@ test("an administrator applies a payment under a member's former address to that
     ...(await emailsTo(request, newEmail)),
   ].filter((message) => message.Subject === "Welcome to the Ozark Blues Society");
   expect(welcomes, "a member renewing gets no welcome email").toEqual([]);
+});
+
+test("Apply to this member credits nobody once another member signs in with the old address", async ({
+  page,
+  request,
+}, testInfo) => {
+  const db = admin();
+  const { buyer, oldEmail, newEmail, memberId, expiresAt, zeffyId } =
+    await flagFormerAddressPayment(testInfo);
+  // Since the flag, another member has started to sign in with the old address (a family's shared
+  // address, say): the payment may be theirs now.
+  const { data: other, error } = await db.auth.admin.createUser({
+    email: oldEmail,
+    email_confirm: true,
+  });
+  expect(error).toBeNull();
+  const otherId = other.user!.id;
+  await db.from("profiles").update({ first_name: "Other", last_name: "Holder" }).eq("id", otherId);
+  const profilesOf = async () => {
+    const { data } = await db
+      .from("profiles")
+      .select("id, email, level, status, expires_at, joined_at")
+      .in("id", [memberId, otherId])
+      .order("id");
+    return data;
+  };
+  const before = await profilesOf();
+  expect(before).toHaveLength(2);
+  await signIn(page, ADMIN);
+
+  // The card comes from the stored flag, so it still offers the member it names.
+  const card = cardOf(page, buyer);
+  await expect(card).toContainText(`${buyer} (${newEmail})`);
+  await card.getByRole("button", { name: "Apply to this member" }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: buyer })).toHaveText(
+    `${buyer}'s payment wasn't applied: another member signs in with the email address it was paid with now, so it may be theirs. It stays on the list. Ask the website's technical contact.`,
+  );
+  // Still on the list as it was, naming the member, open, applied to nobody.
+  await expect(cardOf(page, buyer)).toContainText(`${buyer} (${newEmail})`);
+  await expect(
+    cardOf(page, buyer).getByRole("button", { name: "Apply to this member" }),
+  ).toBeVisible();
+  expect(await paymentRow(zeffyId)).toMatchObject({
+    review_outcome: null,
+    reviewed_by: null,
+    reviewed_at: null,
+    profile_id: memberId,
+    period_end: null,
+  });
+  // Neither membership changed, and nobody was emailed.
+  expect(await profilesOf()).toEqual(before);
+  const member = before?.find(({ id }) => id === memberId);
+  expect(new Date(member?.expires_at).getTime()).toBe(expiresAt.getTime());
+  const emails = [...(await emailsTo(request, oldEmail)), ...(await emailsTo(request, newEmail))];
+  expect(
+    emails.filter((message) => message.Subject === "Welcome to the Ozark Blues Society"),
+  ).toEqual([]);
 });
 
 test("a membership manager resolves a refund but can't map a rate", async ({ page }, testInfo) => {

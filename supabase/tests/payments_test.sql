@@ -12,7 +12,7 @@
 -- a column also gets the SELECT policy as a filter, which would hide an UPDATE policy that lets too
 -- many people in.
 begin;
-select plan(103);
+select plan(106);
 
 insert into auth.users (id, email)
 values
@@ -570,6 +570,40 @@ select results_eq(
   $$ select id::text from public.members_with_former_email('test.payments.fay@example.com') $$,
   array['00000000-0000-4000-89b0-000000000009', '00000000-0000-4000-89b0-000000000011'],
   'it lists every member who signed in with the address before, by id'
+);
+
+select is_empty(
+  $$ select 1 from public.members_with_former_email('  test.payments.gus@example.com ') $$,
+  'a member who changed back to the address isn''t listed for it around spaces either'
+);
+
+-- Ivy's account has her address in capitals (written here directly: Supabase Auth itself stores
+-- addresses lowercased). She changes it, then changes back to it, in capitals again.
+reset role;
+
+insert into auth.users (id, email)
+values ('00000000-0000-4000-89b0-000000000012', 'Test.Payments.Ivy@Example.com');
+update auth.users set email = 'test.payments.ivy.new@example.com'
+where id = '00000000-0000-4000-89b0-000000000012';
+
+set local role service_role;
+
+select results_eq(
+  $$ select id::text from public.members_with_former_email('test.payments.ivy@example.com') $$,
+  array['00000000-0000-4000-89b0-000000000012'],
+  'members_with_former_email finds a former address recorded in capitals'
+);
+
+reset role;
+
+update auth.users set email = 'Test.Payments.Ivy@Example.com'
+where id = '00000000-0000-4000-89b0-000000000012';
+
+set local role service_role;
+
+select is_empty(
+  $$ select 1 from public.members_with_former_email('test.payments.ivy@example.com') $$,
+  'nor one who changed back to the address in other capitals: they sign in with it'
 );
 
 -- apply_zeffy_payment: Cleo's first payment

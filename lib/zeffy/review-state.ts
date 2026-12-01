@@ -167,8 +167,6 @@ export const REVIEW_MESSAGES = {
   rateMissing: `Enter the rate id: up to ${ZEFFY_ID_MAX_LENGTH} characters, from Zeffy.`,
   alreadyMapped: "That rate is already in the level mapping. Change its level in the list above.",
   mappingGone: "That rate isn't in the level mapping any more.",
-  welcomeFailed:
-    "The payment is applied, but the welcome email didn't go out. The new member can still sign in from the website's sign-in page, with the email address they paid with.",
 } as const;
 
 export function closedMessage(outcome: "resolved" | "dismissed", amount: string): string {
@@ -177,14 +175,38 @@ export function closedMessage(outcome: "resolved" | "dismissed", amount: string)
     : `Dismissed: the ${amount} payment is off the list.`;
 }
 
-/** What processing a payment again did. */
+/**
+ * The payment is applied, but its welcome email, to `address` (the one the new member signs in
+ * with), didn't go out.
+ */
+export function welcomeFailedMessage(address: string): string {
+  return `The payment is applied, but the welcome email to ${address} didn't go out. The new member can still sign in from the website's sign-in page, with that email address.`;
+}
+
+/** The member an unmatched flag names, as the list shows them, with their profile id. */
+export type FlagMember = { id: string; name: string | null; email: string };
+
+/**
+ * What processing a payment again did. `member` is the member the staff member applied it to with
+ * Apply to this member (the flag's), named when it's applied to them.
+ */
 export function processedMessage(
   payment: MembershipPayment,
   result: PaymentResult,
+  member: FlagMember | null = null,
 ): { status: "done" | "error"; message: string } {
+  const buyerName = fullName(payment.buyer.first_name, payment.buyer.last_name);
+  const buyer = buyerName ?? "the buyer";
   switch (result.outcome) {
     case "applied": {
-      const buyer = fullName(payment.buyer.first_name, payment.buyer.last_name) ?? "the buyer";
+      // Who the membership went to, when the staff member chose them: the buyer's name is
+      // Zeffy's, and may be someone else's.
+      let to = "";
+      if (member !== null && member.id === result.profileId) {
+        to = member.name
+          ? ` to the membership of ${member.name} (${member.email})`
+          : ` to the membership of the member who signs in with ${member.email}`;
+      }
       const until = result.expiresAt
         ? ` The membership runs until ${formatMembershipDate(result.expiresAt)}.`
         : "";
@@ -195,8 +217,13 @@ export function processedMessage(
           ? `${account} and emailed them a welcome with a sign-in link.`
           : " We emailed them a welcome with a sign-in link.";
       }
-      return { status: "done", message: `Applied ${buyer}'s payment.${until}${after}` };
+      return { status: "done", message: `Applied ${buyer}'s payment${to}.${until}${after}` };
     }
+    case "address_taken":
+      return {
+        status: "error",
+        message: `${buyerName ?? "The buyer"}'s payment wasn't applied: another member signs in with the email address it was paid with now, so it may be theirs. It stays on the list. Ask the website's technical contact.`,
+      };
     case "already_applied":
       return { status: "done", message: "That payment was already applied. Nothing changed." };
     case "linked": {
