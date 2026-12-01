@@ -999,9 +999,9 @@ and the page counts a live listing past its `expires_at` as come down even befor
   membership is current (as for posting). The listing stays up, as it is, for 60 days from the
   renewal: `status` `live`, `approved_at` now and `expires_at` 60 days later, as approving does.
   A renewal gets no new review, since the listing is exactly what a moderator approved; any change
-  a poster makes still goes back to the moderators. That's option A of Parker's question
-  Q-20261127-221243-29891, built while the answer is pending. Never a pending or rejected listing,
-  nor one a moderator took down.
+  a poster makes still goes back to the moderators. That's
+  [decision 0018](docs/decisions/0018-classifieds-renewal.md) (option A of Parker's question
+  Q-20261127-221243-29891). Never a pending or rejected listing, nor one a moderator took down.
 - **Members can't write the status or the dates**, so `renewListing` calls `renew_listing()`
   (`supabase/migrations/20261127223233_listing_renewal.sql`) with the service role, passing the
   member's id from their session. The function checks whose listing it is, the membership and the
@@ -1199,12 +1199,15 @@ MailerLite sends it to the mailing list, which has people who aren't members.
 - **Posts.** The month's blog posts marked "Include in the monthly email digest", published in that
   month on the Society's calendar and up to now, latest first (`lib/newsletter/digest.ts`). They're
   read with `listPublicItems`, as a visitor sees them, so a members-only post comes with its
-  headline and a link to sign in, never its summary, whoever makes the digest.
+  headline and a link to sign in or join, never its summary, whoever makes the digest.
 - **Template.** `emails/monthly-newsletter.tsx`, in the same layout as the site's emails, with a
   footer of its own: MailerLite's link variables `{$unsubscribe}` and `{$url}` (the web version),
   which MailerLite fills in for each subscriber, and the mailing address from Site settings, which
   MailerLite's terms ask for. Until the address is there, the footer shows a placeholder and the
-  screen warns. The preheader is in the HTML, where MailerLite's custom HTML editor expects it. A
+  screen warns. The screen reads the address on every visit, uncached, from Sanity's API
+  (`sanity/content/mailing-address.ts`), so it shows as soon as it's published; the site's footer
+  reads it through `getSiteChrome`'s cache, which can take up to 15 minutes. The preheader is in
+  the HTML, where MailerLite's custom HTML editor expects it. A
   busy month stays far below the 102 KB at which Gmail clips an email (a test checks 20 posts).
 - **The screen** checks the role, lists the month's posts, shows the newsletter in a sandboxed
   frame and copies its HTML to the clipboard. Every MailerLite plan has the custom HTML editor

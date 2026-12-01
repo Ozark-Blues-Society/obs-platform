@@ -25,6 +25,10 @@ describe("readCalendarParams", () => {
     expect(readCalendarParams({ month: "2026-13", view: "agenda", category: "Jam" }, NOW)).toEqual(
       defaults,
     );
+    // Years only a mistyped address has (lib/society-time.ts, isMonth).
+    for (const month of ["0050-01", "9999-12"]) {
+      expect(readCalendarParams({ month }, NOW).month, month).toBe("2026-11");
+    }
     // 11 PM on November 30 in Central Time is already December in UTC.
     expect(readCalendarParams({}, new Date("2026-12-01T05:00:00Z")).month).toBe("2026-11");
   });

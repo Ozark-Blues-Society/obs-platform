@@ -47,7 +47,7 @@ describe("Society time", () => {
   });
 
   it("reads a month as the Society writes it", () => {
-    expect(["2026-11", "2027-01", "1999-12"].every(isMonth)).toBe(true);
+    expect(["2026-11", "2027-01", "2000-01", "2999-12"].every(isMonth)).toBe(true);
     for (const value of [
       "2026-13",
       "2026-00",
@@ -56,11 +56,27 @@ describe("Society time", () => {
       "2026-11-01",
       " 2026-11",
       202611,
+      // Years only a mistyped address has: "0050-01" would read as January 1950, and the month
+      // after "9999-12" would need a five-digit year.
+      "1999-12",
+      "3000-01",
+      "0050-01",
+      "9999-12",
     ]) {
       expect(isMonth(value), String(value)).toBe(false);
     }
     expect(monthName("2026-11")).toBe("November 2026");
     expect(() => monthName("2026-13")).toThrow('Not a month: "2026-13"');
+  });
+
+  it("still names the months just outside the years a month may be in", () => {
+    // The months before and after the first and last ones, as a page links to them.
+    expect(monthName(addMonths("2000-01", -1))).toBe("December 1999");
+    expect(monthName(addMonths("2999-12", 1))).toBe("January 3000");
+    expect(monthRange("2999-12")).toEqual({
+      start: new Date("2999-12-01T06:00:00Z"),
+      end: new Date("3000-01-01T06:00:00Z"),
+    });
   });
 
   it("finds the month an instant falls in on the Society's calendar", () => {

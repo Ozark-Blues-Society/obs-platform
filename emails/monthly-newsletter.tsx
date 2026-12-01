@@ -135,9 +135,10 @@ function DigestItem({ post, siteUrl }: { post: DigestPost; siteUrl: string }) {
       </Heading>
       {post.membersOnly ? (
         // Never the summary, even if one was given: it's members-only, and the newsletter
-        // reaches people who aren't members.
+        // reaches people who aren't members. Worded as on the site: the link leads a visitor to
+        // the post's lock, which offers both.
         <Note>
-          This post is for members. <TextLink href={href}>Sign in to read it</TextLink>
+          This post is for members. <TextLink href={href}>Sign in or join to read it</TextLink>
         </Note>
       ) : (
         <>

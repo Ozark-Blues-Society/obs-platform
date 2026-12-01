@@ -11,11 +11,14 @@ import { openSharedPreviewLink } from "./support/sanity";
 // the blog they read the members' post in full; the digest still gives only its headline.
 const MEMBER = "shannon.oneal@example.com"; // an active member without a staff role
 
-// The posts went out 3 days ago: their month on the Society's calendar.
-const openPost = DOCUMENTS.find((doc) => doc._id === `post-${POSTS.public.slug}`);
-const MONTH = societyMonth(
-  new Date(openPost && "publishedAt" in openPost ? openPost.publishedAt : ""),
-);
+/** The month on the Society's calendar that a fixture post is published in. */
+function monthOf(post: { slug: string }): string {
+  const doc = DOCUMENTS.find((each) => each._id === `post-${post.slug}`);
+  return societyMonth(new Date(doc && "publishedAt" in doc ? doc.publishedAt : ""));
+}
+
+// The posts went out 3 days ago.
+const MONTH = monthOf(POSTS.public);
 const DIGEST = `/admin/digest?month=${MONTH}`;
 
 async function signIn(page: Page, email: string, next: string) {
@@ -87,6 +90,7 @@ test.describe("an editor", () => {
     expect(html).toContain('href="{$unsubscribe}"');
     expect(html).toContain(`The summary of ${POSTS.public.title}.`);
     expect(html).toContain(`/blog/${POSTS.members.slug}"`);
+    expect(html).toContain(">Sign in or join to read it</a>");
     for (const missing of [MEMBERS_ONLY_MARKER, POSTS.bandUp.title, POSTS.scheduled.title]) {
       expect(html).not.toContain(missing);
     }
@@ -138,5 +142,21 @@ test.describe("an editor", () => {
       `No post published in ${monthName(earlier)} is marked “Include in the monthly email digest”. `,
     );
     await expect(main.getByRole("button", { name: "Copy the newsletter" })).toHaveCount(0);
+  });
+
+  test("never gets a scheduled post before its date, even in its own month's digest", async ({
+    page,
+  }) => {
+    // The scheduled post goes out in 5 days, some days in a later month than the other posts:
+    // there the month alone keeps it out of their digest, so open the digest of its own month.
+    const month = monthOf(POSTS.scheduled);
+    const digest = `/admin/digest?month=${month}`;
+    await signIn(page, EDITOR, digest);
+    const posts = page
+      .getByRole("main")
+      .getByRole("region", { name: `Posts in the ${monthName(month)} digest` });
+    await expect(posts).toBeVisible();
+    await expect(posts).not.toContainText(POSTS.scheduled.title);
+    expect(await everythingSent(page, digest)).not.toContain(POSTS.scheduled.title);
   });
 });

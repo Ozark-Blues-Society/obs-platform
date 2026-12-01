@@ -107,6 +107,10 @@ async function signIn(page: Page, email: string) {
   await expect(page).toHaveURL(new RegExp(`${QUEUE}$`));
 }
 
+/** How far the page is wider than the window, in pixels. */
+const overflowOf = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
 /** The queue's card for the listing titled `title`. */
 const cardOf = (page: Page, title: string) =>
   page
@@ -235,7 +239,7 @@ test.describe("a moderator", () => {
     expect(await readListing(request, listing.id)).toBeUndefined();
   });
 
-  test("wraps a long link in a listing, so the queue still fits the screen", async ({
+  test("wraps a long link in a listing and in the messages about it, so the queue still fits the screen", async ({
     page,
     request,
   }, testInfo) => {
@@ -248,11 +252,25 @@ test.describe("a moderator", () => {
     });
     await signIn(page, MODERATOR);
     await expect(cardOf(page, listing.title)).toContainText(link);
+    expect(await overflowOf(page), "with the listing in the queue").toBe(0);
 
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow, "how far the page is wider than the window, in pixels").toBe(0);
+    // The messages about a decision quote the title: a refusal's, after the poster changed the
+    // listing, and then the approval's.
+    const posterToken = await accessToken(request, POSTER);
+    const edit = await request.patch(`${SUPABASE_URL}/rest/v1/listings`, {
+      headers: supabaseHeaders(posterToken),
+      params: { id: `eq.${listing.id}` },
+      data: { body: `Photos: ${link}\nStill for sale.` },
+    });
+    expect(edit.ok(), await edit.text()).toBe(true);
+    await cardOf(page, listing.title).getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("The poster changed");
+    await expect(cardOf(page, listing.title)).toContainText("Still for sale.");
+    expect(await overflowOf(page), "with the refusal's message").toBe(0);
+
+    await cardOf(page, listing.title).getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toContainText("is approved");
+    expect(await overflowOf(page), "with the approval's message").toBe(0);
   });
 
   test("doesn't approve a change the poster made while the moderator was looking", async ({

@@ -54,9 +54,16 @@ export function dateInSocietyTimeZone(instant: string | Date): string | undefine
 // (backlog E-4).
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
-/** Whether `value` is a month written as "2026-11". */
+/**
+ * Whether `value` is a month written as "2026-11", in the years 2000 to 2999. Pages read a month
+ * from their address (?month=), so this also keeps out years only a mistyped address has: before
+ * the year 100 Date.UTC reads 1900 and up, and the month after December 9999 needs five digits.
+ */
 export function isMonth(value: unknown): value is string {
-  return typeof value === "string" && MONTH.test(value);
+  const match = typeof value === "string" ? MONTH.exec(value) : null;
+  if (!match) return false;
+  const year = Number(match[1]);
+  return year >= 2000 && year <= 2999;
 }
 
 function monthParts(month: string): { year: number; index: number } {
