@@ -627,6 +627,75 @@ describe("recordMembershipPayment", () => {
       expect(store.calls).not.toContain("createMember");
     });
 
+    it("names that member on an unmapped rate's flag too", async () => {
+      // A check recorded in Zeffy by hand under the member's former address, at a rate the level
+      // mapping doesn't have: the flag names them, as an unmatched one does, so the website holds
+      // their check back from Zeffy (handRecordedOnReview) until this one is processed.
+      const { store, sent, deps } = setup();
+      store.levels.clear();
+      store.members.push(pat());
+
+      expect(await recordMembershipPayment(renewal, deps)).toEqual({
+        outcome: "flagged",
+        reason: "unmapped_rate",
+        profileId: PAT_ID,
+      });
+      expect(store.flagged).toEqual([
+        expect.objectContaining({ reason: "unmapped_rate", profileId: PAT_ID, level: null }),
+      ]);
+      expect(store.calls).not.toContain("createMember");
+      expect(store.calls).not.toContain("apply");
+      expect(sent).toEqual([]);
+
+      // Whoever signs in with the address now comes first, as before.
+      const { store: taken, deps: takenDeps } = setup();
+      taken.levels.clear();
+      taken.members.push(pat(), {
+        id: JESSE_ID,
+        email: "jesse.carter@example.com",
+        expiresAt: null,
+        joinedAt: null,
+      });
+      expect(await recordMembershipPayment(renewal, takenDeps)).toEqual({
+        outcome: "flagged",
+        reason: "unmapped_rate",
+        profileId: JESSE_ID,
+      });
+    });
+
+    it("names nobody on an unmapped rate's flag when two members had the address, or two have it", async () => {
+      const QUINN_ID = "00000000-0000-4000-8100-000000000005";
+      const quinn = (changes: Partial<Member>): Member => ({
+        id: QUINN_ID,
+        email: "quinn.new@example.com",
+        expiresAt: null,
+        joinedAt: null,
+        ...changes,
+      });
+      const twoHadIt = setup();
+      twoHadIt.store.levels.clear();
+      twoHadIt.store.members.push(pat(), quinn({ formerEmails: ["jesse.carter@example.com"] }));
+      expect(await recordMembershipPayment(renewal, twoHadIt.deps)).toEqual({
+        outcome: "flagged",
+        reason: "unmapped_rate",
+        profileId: null,
+      });
+
+      // Two accounts with the address now: nobody, even though only Pat had it before.
+      const twoHaveIt = setup();
+      twoHaveIt.store.levels.clear();
+      twoHaveIt.store.members.push(
+        pat(),
+        quinn({ email: "jesse.carter@example.com" }),
+        quinn({ id: JESSE_ID, email: "Jesse.Carter@Example.com" }),
+      );
+      expect(await recordMembershipPayment(renewal, twoHaveIt.deps)).toEqual({
+        outcome: "flagged",
+        reason: "unmapped_rate",
+        profileId: null,
+      });
+    });
+
     it("applies nothing, and leaves the flag as it is, once someone else signs in with the address", async () => {
       // Flagged for Pat while nobody signed in with the address. Jesse has started to since (a
       // family's shared address, say), so the payment may be Jesse's now, and the staff member

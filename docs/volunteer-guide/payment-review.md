@@ -27,7 +27,8 @@ not on the website.
 ## Why a payment is on the list
 
 - **Rate not in the level mapping**: the payment bought a rate the website doesn't know, so it
-  can't tell which membership level it is. No membership changed. See
+  can't tell which membership level it is. No membership changed. **Member** shows the member who
+  signs in with the buyer's email address or, when nobody does, the one who used to. See
   [Adding a new rate](#adding-a-new-rate).
 - **No single member to match**: the website couldn't tell whose membership the payment is for. No
   membership changed. The sentence on the card says why:
@@ -109,7 +110,9 @@ Administrators:
 The rate goes into the level mapping, and the website applies the payment straight away, as it
 would have done by itself: it records the membership, makes the account if the buyer doesn't have
 one, and sends the welcome email to a new member. The screen says what it did, and the payment
-leaves the list. Later payments for the rate are applied by themselves.
+leaves the list. Later payments for the rate are applied by themselves. If nobody signs in with the
+buyer's address now but a member used to, the payment stays on the list instead: see [A payment
+under a member's old address](#a-payment-under-a-members-old-address).
 
 Membership managers can't change the level mapping. Ask an administrator to add the rate, then
 select **Process again** on the payment.
