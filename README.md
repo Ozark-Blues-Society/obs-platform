@@ -1189,12 +1189,15 @@ MailerLite sends it to the mailing list, which has people who aren't members.
 - **Posts.** The month's blog posts marked "Include in the monthly email digest", published in that
   month on the Society's calendar and up to now, latest first (`lib/newsletter/digest.ts`). They're
   read with `listPublicItems`, as a visitor sees them, so a members-only post comes with its
-  headline and a link to sign in, never its summary, whoever makes the digest.
+  headline and a link to sign in or join, never its summary, whoever makes the digest.
 - **Template.** `emails/monthly-newsletter.tsx`, in the same layout as the site's emails, with a
   footer of its own: MailerLite's link variables `{$unsubscribe}` and `{$url}` (the web version),
   which MailerLite fills in for each subscriber, and the mailing address from Site settings, which
   MailerLite's terms ask for. Until the address is there, the footer shows a placeholder and the
-  screen warns. The preheader is in the HTML, where MailerLite's custom HTML editor expects it. A
+  screen warns. The screen reads the address on every visit, uncached, from Sanity's API
+  (`sanity/content/mailing-address.ts`), so it shows as soon as it's published; the site's footer
+  reads it through `getSiteChrome`'s cache, which can take up to 15 minutes. The preheader is in
+  the HTML, where MailerLite's custom HTML editor expects it. A
   busy month stays far below the 102 KB at which Gmail clips an email (a test checks 20 posts).
 - **The screen** checks the role, lists the month's posts, shows the newsletter in a sandboxed
   frame and copies its HTML to the clipboard. Every MailerLite plan has the custom HTML editor

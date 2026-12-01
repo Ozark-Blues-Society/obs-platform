@@ -18,7 +18,8 @@ Open **Blog posts** and select **+** (Create).
   to sign in or join, not its summary, the post, its author or its files.
 - **Include in the monthly email digest**: turn it on to add the post to the digest for the month
   it's published in (see [Monthly email digest](monthly-digest.md)). The digest gives its headline
-  and summary, or for a members-only post only its headline and a link to sign in and read it.
+  and summary, or for a members-only post only its headline and a link to sign in or join to read
+  it.
 - **When to publish**: the date the post shows, in Central Time. To schedule a post, choose a
   later date and time and press **Publish**: the post stays hidden until then.
 
