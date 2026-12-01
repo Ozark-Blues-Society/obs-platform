@@ -324,23 +324,33 @@ export async function recordMembershipPayment(
     return flag(decision.reason, await onlyMember(payment.buyer.email), level);
   }
 
+  /** The member a staff member applies the payment to (RecordOptions.formerAddressOf), or null. */
+  const chosen = options.formerAddressOf ?? null;
+  /**
+   * Whether someone else signs in with the address: the flag was made while nobody did, and someone
+   * has started to since (a family's shared address, say). The payment may be theirs now, and the
+   * staff member checked it against the member the flag names alone. So it goes to nobody, and the
+   * flag stays as it is, naming that member, for a person to sort out.
+   */
+  const takenOver = (members: MemberRecord[]) =>
+    chosen !== null && members.some((member) => member.id !== chosen);
+  // Before the level too: with the rate's mapping removed since, the payment would go back to the
+  // list as an unmapped rate naming whoever signs in with the address now, and adding the rate back
+  // would apply it to them.
+  if (chosen !== null && takenOver(await store.membersWithEmail(decision.email))) {
+    return { outcome: "address_taken" };
+  }
+
   const level = await store.levelFor(decision.campaignId, decision.rateId);
   if (level === null) return flag("unmapped_rate", await onlyMember(decision.email), null);
 
-  /** The member a staff member applies the payment to (RecordOptions.formerAddressOf), or null. */
-  const chosen = options.formerAddressOf ?? null;
   let created = false;
   for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
     let members: MemberRecord[] = await store.membersWithEmail(decision.email);
     /** The address the member signs in with, for the welcome email. */
     let memberEmail = decision.email;
-    if (chosen !== null && members.some((member) => member.id !== chosen)) {
-      // The flag was made while nobody signed in with the address, and someone else has started
-      // to since (a family's shared address, say): the payment may be theirs now, and the staff
-      // member checked it against the member the flag names alone. So it goes to nobody, and the
-      // flag stays as it is, naming that member, for a person to sort out.
-      return { outcome: "address_taken" };
-    }
+    // On every try: someone may have started to sign in with the address since the last one.
+    if (takenOver(members)) return { outcome: "address_taken" };
     if (members.length === 0) {
       // Nobody signs in with the address now. A member who did before changed it, and Zeffy may
       // still send their payments under it: its renewals keep the address typed at the first
