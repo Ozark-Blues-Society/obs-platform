@@ -13,3 +13,7 @@ Writing the `develop` deploy's address in this public repository counts as shari
 
 Old versions remain in git history. Only Netlify's visitor access settings (Parker's) actually keep the
 preview private.
+
+Update 2026-12-02 (Q-20261128-025051-14857, option A): earlier versions of edited PR descriptions and
+comments that still show the address are left as they are. They take a deliberate click, and the site
+name in decision 0010 gives the address away anyway.
