@@ -184,7 +184,7 @@ describe("writeOfflinePaymentToZeffy", () => {
       payment_date: "2026-11-27T18:00:00.000Z",
       // Zeffy emails the member its confirmation: the website sends none (decision 0007).
       send_confirmation_email: true,
-      // Until the Society says otherwise: Q-20261130-063751-23511.
+      // Whether dues are tax-deductible is the Society's call (decision 0022).
       generate_tax_receipt: false,
     });
     expect(GENERATE_TAX_RECEIPT).toBe(false);

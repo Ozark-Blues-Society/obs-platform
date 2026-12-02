@@ -474,7 +474,7 @@ the board created no family memberships (board decisions §2).
   - then it writes the payment to Zeffy: `POST /api/v1/payments` on the membership form, one ticket
     of the level's mapped rate, `cheque` or `cash`, the member's address and name, dated the day
     it was paid (noon Central), with `send_confirmation_email: true` (Zeffy's confirmation is the
-    member's receipt) and `generate_tax_receipt: false` until Q-20261130-063751-23511 is answered;
+    member's receipt) and `generate_tax_receipt: false` (decision 0022);
   - it stores the id Zeffy returns (`record_offline_payment_in_zeffy`, which takes the Zeffy
     payment's advisory lock first, as the webhook does).
 
