@@ -62,10 +62,11 @@ Zeffy** link.
   [member list](members.md#recording-a-check-or-cash-payment), and Zeffy emails them its
   confirmation.
 - **"How do I update my card or stop auto-renew?"** On Zeffy. On **My Account**, they press
-  **Manage payment or auto-renew on Zeffy** on the membership card. For now it opens Zeffy's help
-  page about it, which tells them to sign in at zeffy.com/login with the email address they paid
-  with. The first time, Zeffy emails them a link to set a password. Then they open the membership
-  under **My transactions** and choose **Update payment method** or **Cancel Renewal**. The **Manage recurring donation** button at the top of Zeffy's
-  confirmation email leads to the same place. Cancelling the renewal doesn't end the membership: it
-  lasts until its renewal date. A member who paid by check or cash has nothing to manage on Zeffy,
-  so their card has no link. To get auto-renew, they renew online and leave auto-renew on.
+  **Manage payment or auto-renew on Zeffy** on the membership card. It opens Zeffy's sign-in page
+  (zeffy.com/login), where they sign in with the email address they paid with. The first time,
+  Zeffy emails them a link to set a password. Then they open the membership under **My
+  transactions** and choose **Update payment method** or **Cancel Renewal**. The **Manage recurring
+  donation** button at the top of Zeffy's confirmation email leads to the same place. Cancelling
+  the renewal doesn't end the membership: it lasts until its renewal date. A member who paid by
+  check or cash has nothing to manage on Zeffy, so their card has no link. To get auto-renew, they
+  renew online and leave auto-renew on.

@@ -1791,11 +1791,11 @@ payments become memberships (M-5).
   Zeffy's own type `online`, so not one entered in Zeffy by hand. It also links there for members on
   auto-renew (`managedOnZeffy()` in `lib/members/membership.ts`). `getMyAccount()` reads that one
   payment as the member, through row level security, filtered to the member's own because staff
-  read everyone's. The link's address is `ZEFFY_MANAGE_PAYMENT_URL` in
-  `lib/zeffy/manage-payment.ts`. Until the Society's Zeffy account confirms the right one
-  (Q-20261130-064715-22751), it's Zeffy's help article on editing or cancelling a recurring payment.
-  The card's Auto-renew row is `profiles.auto_renew`, which the webhook and the nightly
-  reconciliation set from the latest payment's `recurring.status`. Tests:
+  read everyone's. The link's address, `ZEFFY_MANAGE_PAYMENT_URL` in `lib/zeffy/manage-payment.ts`,
+  is Zeffy's sign-in page, https://www.zeffy.com/login, with a note under the link to sign in with
+  the email address they paid with (decision 0022). The renewal notices to members on auto-renew
+  have the same link. The card's Auto-renew row is `profiles.auto_renew`, which the webhook and the
+  nightly reconciliation set from the latest payment's `recurring.status`. Tests:
   `app/(site)/account/account-cards.test.tsx`, `lib/account/my-account.test.ts` and
   `e2e/account.spec.ts`, which keeps Zeffy offline.
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the

@@ -1,7 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MembershipStanding } from "@/lib/members/membership";
-import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
 import type { MemberPerks } from "@/sanity/content/member-perks";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
@@ -35,7 +34,7 @@ const links = () => screen.queryAllByRole("link").map((link) => link.textContent
 
 const MANAGE = "Manage payment or auto-renew on Zeffy";
 const SIGN_IN_HINT =
-  "Sign in to Zeffy, the service that takes our payments, with the email address you paid with.";
+  "On Zeffy, the service that takes our payments, sign in with the email address you paid with.";
 const AUTO_RENEW_NOTE =
   "To have your membership renew by itself each year, renew online and leave auto-renew on.";
 
@@ -53,11 +52,11 @@ describe("MembershipCard", () => {
     ]);
   });
 
-  it("links a member who paid on Zeffy to Zeffy, in the same tab, to manage the payment", () => {
+  it("links a member who paid on Zeffy to its sign-in page, in the same tab, and says which address to sign in with", () => {
     render(<MembershipCard membership={active()} joinedAt={JOINED} paidOnline />);
 
     const manage = screen.getByRole("link", { name: MANAGE });
-    expect(manage).toHaveAttribute("href", ZEFFY_MANAGE_PAYMENT_URL);
+    expect(manage).toHaveAttribute("href", "https://www.zeffy.com/login");
     expect(manage).not.toHaveAttribute("target");
     expect(links()).toEqual([MANAGE]);
     expect(screen.getByText(SIGN_IN_HINT)).toBeVisible();
