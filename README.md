@@ -809,7 +809,9 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   the page renders (`lib/members/membership.ts`), by the database's rule: ended once `expires_at`
   has passed, and "Expiring soon" within 30 days on the Society's calendar, except for members on
   yearly auto-renew, which renews by itself. A lapsed member gets a Renew button, and someone who never
-  paid a Join button (both go to `/join`, M-4).
+  paid a Join button (both go to `/join`, M-4). A lapsed member on auto-renew gets the link to Zeffy
+  first, to update their card, and then the Renew button: Zeffy tries a failed renewal again for a
+  while, and a membership bought here meanwhile would be a second one (decision 0021).
 - **Manage payment or auto-renew** (M-6): a link to Zeffy on the membership card, for members whose
   latest membership payment was made online on Zeffy and for members on auto-renew. Zeffy keeps
   their card, their auto-renew and their receipts (decision 0007). Members who paid by check or cash,
@@ -1105,6 +1107,7 @@ Sign-in emails belong to Supabase Auth (see [Sign-in](#sign-in-supabase-auth)).
 | `renewal-notice.tsx`        | 30 days before it renews by itself     | Daily email job (E-2)                       |
 | `renewal-last-notice.tsx`   | 7 days before it renews by itself      | Daily email job (E-2)                       |
 | `membership-lapsed.tsx`     | Once, 14 days after it ended           | Daily email job (E-2)                       |
+| `renewal-failed.tsx`        | The same, for a member on auto-renew   | Daily email job (E-2)                       |
 | `listing-approved.tsx`      | A moderator approves a listing         | Moderation (K-2)                            |
 | `listing-rejected.tsx`      | A moderator rejects one, with a reason | Moderation (K-2)                            |
 | `listing-expiring.tsx`      | 5 days before a listing expires        | Listing expiry (K-4)                        |
@@ -1121,8 +1124,10 @@ reminders (decision 0007, [Daily jobs](#daily-jobs)). Zeffy's membership form se
 they're turned off there, so the switch must be on exactly while they are, or members get both.
 Each of the site's own emails is about the recipient's own membership or listing and promotes
 nothing, so none has an unsubscribe link. The lapsed note says that the membership has ended and
-how to renew, with no offers (Q-20261126-104811-8667 asks Parker to confirm; a promotional email
-would also need the Society's postal address and an opt-out).
+how to renew, with no offers (decision 0013; a promotional email would also need the Society's
+postal address and an opt-out). For a member on auto-renew it says that Zeffy couldn't take the
+renewal payment, and its button goes to Zeffy, to update the card; one line below it, for a renewal
+Zeffy has already cancelled, links to the Join page (decision 0021).
 
 ```bash
 pnpm email:preview   # preview server at http://localhost:3030
@@ -1179,8 +1184,8 @@ lands in Mailpit (see "Sending" below).
   becomes a paragraph.
 - **Footer.** It says why the email was sent. Replies to a no-reply address go nowhere, so it
   links to the contact page (`/contact`, backlog P-7) instead.
-- **Tests.** `emails/welcome.test.ts`, `emails/renewal.test.ts` (both
-  reminders and the lapsed note), `emails/listing.test.ts` and `emails/monthly-newsletter.test.ts`
+- **Tests.** `emails/welcome.test.ts`, `emails/renewal.test.ts` (the reminders, the notices and both
+  lapsed notes), `emails/listing.test.ts` and `emails/monthly-newsletter.test.ts`
   render each template. `emails/templates.test.ts` checks every template it finds (one title, the
   language, absolute links, images from the site, token colors only, a plain-text version with no
   gaps), so it covers a new template without changes; a newsletter must be listed in its
@@ -1237,11 +1242,12 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    note (14 days after) either way. A member on yearly auto-renew gets a notice in place of each
    reminder (`emails/renewal-notice.tsx`, `emails/renewal-last-notice.tsx`): the membership renews
    by itself on that date, with My Account's "Manage payment or auto-renew" link to Zeffy, and
-   nothing asks them to pay. If the setting can't be read, the reminders wait for the next run (they
-   stay due for days, see below) while the lapsed notes go. The job claims each email in
-   `membership_emails`, which holds one email of each kind per member and membership end (a notice
-   is claimed under its reminder's kind), then renders it, sends it and records the email service's
-   id.
+   nothing asks them to pay. Their lapsed note is `emails/renewal-failed.tsx`, which sends them to
+   Zeffy to update their card (decision 0021). If the setting can't be read, the reminders wait for
+   the next run (they stay due for days, see below) while the lapsed notes go. The job claims each
+   email in `membership_emails`, which holds one email of each kind per member and membership end
+   (both versions of an email are claimed under the same kind), then renders it, sends it and records
+   the email service's id.
 3. **Takes down the classifieds listings whose 60 days are over, and reminds posters** (backlog
    K-4, `lib/jobs/listings.ts`). `expire_listings(now)` marks each live listing whose `expires_at`
    has passed as `expired`, keeping its dates. Visitors stop seeing a listing at `expires_at`
@@ -1327,7 +1333,7 @@ through dblink in a throwaway database, and checks that the renewal keeps its st
 tests a run (claims, retries, the deadline, failures) with a fake clock and store, and
 `lib/jobs/listings.test.ts` the classifieds step. `e2e/daily-jobs.spec.ts` runs the jobs against
 the local database and Mailpit with clocks in 2001, 2002 and 2003, when only the members and
-listings it creates are due (notices to members on auto-renew, the setting on and then off again),
+listings it creates are due (emails to members on auto-renew, the setting on and then off again),
 and checks the route refuses requests without the secret. `lib/email/send.test.ts`,
 `lib/jobs/membership-store.test.ts`, `lib/jobs/listing-store.test.ts`,
 `sanity/content/renewal-reminders.test.ts`, `lib/jobs/daily-jobs-function.test.ts` and

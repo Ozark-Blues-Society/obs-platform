@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ButtonLink, buttonClasses } from "@/components/ui/button";
+import { ButtonLink, buttonClasses, type ButtonVariant } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tag, type TagTone } from "@/components/ui/tag";
 import {
@@ -17,7 +17,8 @@ import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
  * The member's own membership on My Account (backlog M-8): level, status, renewal date and
  * auto-renew, and what to do when it's ending, has ended or hasn't started. Members who paid on Zeffy
  * manage their card and auto-renew there, through the "Manage payment or auto-renew" link (M-6);
- * the others are told how to get auto-renew.
+ * the others are told how to get auto-renew. The link comes first for a member on auto-renew whose
+ * membership has ended, because its renewal payment hasn't come through (decision 0021).
  */
 export function MembershipCard({
   membership,
@@ -109,31 +110,62 @@ function MembershipFacts({
           </>
         )}
       </dl>
-      {membership.kind === "lapsed" && (
-        <>
-          <p className="mt-4 text-sm">
-            Renew to get your member perks and members-only events back.
-          </p>
-          <NextStep href={JOIN_PATH}>Renew your membership</NextStep>
-        </>
-      )}
-      {membership.kind === "active" && membership.endsSoon && (
-        <>
-          <p className="mt-4 text-sm">Renew by {date} to keep your member perks.</p>
-          <NextStep href={JOIN_PATH}>Renew now</NextStep>
-        </>
-      )}
-      {managedOnZeffy(membership, paidOnline) ? (
-        <ManageOnZeffy />
+      {membership.kind === "lapsed" && membership.autoRenew ? (
+        <RenewalNotPaid />
       ) : (
-        membership.kind === "active" && (
-          // Paid by check or cash, or imported: nothing to manage on Zeffy, and auto-renew comes
-          // only with a payment made online.
-          <p className="mt-4 text-sm">
-            To have your membership renew by itself each year, renew online and leave auto-renew on.
-          </p>
-        )
+        <>
+          {membership.kind === "lapsed" && (
+            <>
+              <p className="mt-4 text-sm">
+                Renew to get your member perks and members-only events back.
+              </p>
+              <NextStep href={JOIN_PATH}>Renew your membership</NextStep>
+            </>
+          )}
+          {membership.kind === "active" && membership.endsSoon && (
+            <>
+              <p className="mt-4 text-sm">Renew by {date} to keep your member perks.</p>
+              <NextStep href={JOIN_PATH}>Renew now</NextStep>
+            </>
+          )}
+          {managedOnZeffy(membership, paidOnline) ? (
+            <ManageOnZeffy />
+          ) : (
+            membership.kind === "active" && (
+              // Paid by check or cash, or imported: nothing to manage on Zeffy, and auto-renew comes
+              // only with a payment made online.
+              <p className="mt-4 text-sm">
+                To have your membership renew by itself each year, renew online and leave auto-renew
+                on.
+              </p>
+            )
+          )}
+        </>
       )}
+    </>
+  );
+}
+
+/**
+ * For a member on auto-renew whose membership has ended (decision 0021). Zeffy tries a failed renewal
+ * again for a while before it cancels it, and a membership bought on the website meanwhile would be a
+ * second one, so the link to Zeffy comes before the Renew button. The card shows this from the moment
+ * the membership ends, when Zeffy may not have tried the payment yet, so it doesn't say it failed.
+ */
+function RenewalNotPaid() {
+  return (
+    <>
+      <p className="mt-4 text-sm">
+        Your membership was set to renew by itself, but the renewal payment hasn&rsquo;t come
+        through. Update your card on Zeffy, and Zeffy tries the payment again.
+      </p>
+      <ManageOnZeffy variant="dark" />
+      <p className="mt-4 text-sm">
+        If Zeffy has already cancelled the renewal, renew here instead.
+      </p>
+      <NextStep href={JOIN_PATH} variant="ghost">
+        Renew your membership
+      </NextStep>
     </>
   );
 }
@@ -141,15 +173,12 @@ function MembershipFacts({
 /**
  * The "Manage payment or auto-renew" link (backlog M-6): Zeffy keeps the card, the auto-renew and
  * the receipts of a membership paid there. The same tab, like the Join page's links to Zeffy: Back
- * returns here.
+ * returns here. `variant` is `dark` where it's the main thing to do.
  */
-function ManageOnZeffy() {
+function ManageOnZeffy({ variant = "ghost" }: { variant?: ButtonVariant }) {
   return (
     <div className="mt-4">
-      <a
-        href={ZEFFY_MANAGE_PAYMENT_URL}
-        className={buttonClasses({ variant: "ghost", size: "sm" })}
-      >
+      <a href={ZEFFY_MANAGE_PAYMENT_URL} className={buttonClasses({ variant, size: "sm" })}>
         Manage payment or auto-renew on Zeffy
       </a>
       <p className="mt-2 text-small text-muted">
@@ -159,10 +188,18 @@ function ManageOnZeffy() {
   );
 }
 
-function NextStep({ href, children }: { href: string; children: ReactNode }) {
+function NextStep({
+  href,
+  variant = "dark",
+  children,
+}: {
+  href: string;
+  variant?: ButtonVariant;
+  children: ReactNode;
+}) {
   return (
     <p className="mt-4">
-      <ButtonLink href={href} variant="dark" size="sm">
+      <ButtonLink href={href} variant={variant} size="sm">
         {children}
       </ButtonLink>
     </p>

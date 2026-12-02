@@ -8,7 +8,8 @@
 //   2. sends the membership emails due: the renewal reminders 30 and 7 days before a membership
 //      ends, unless Site settings' "Zeffy sends renewal reminders" is on (decision 0007), and the
 //      lapsed note 14 days after it ended. A member on yearly auto-renew gets a notice that the
-//      membership renews by itself instead of a reminder to pay;
+//      membership renews by itself instead of a reminder to pay, and a lapsed note that sends them
+//      to Zeffy first, to update their card (decision 0021);
 //   3. takes down the classifieds listings whose 60 days are over and reminds posters 5 days before
 //      (backlog K-4, lib/jobs/listings.ts);
 //   4. syncs the member groups in MailerLite (backlog E-3, lib/mailerlite/sync.ts), once the
@@ -24,6 +25,7 @@ import type { RenewalReminderProps } from "@/emails/_components/renewal";
 import type { EmailTemplate } from "@/emails/_lib/template";
 import MembershipLapsedEmail from "@/emails/membership-lapsed";
 import { renderEmail } from "@/emails/render";
+import RenewalFailedEmail from "@/emails/renewal-failed";
 import RenewalLastNoticeEmail from "@/emails/renewal-last-notice";
 import RenewalLastReminderEmail from "@/emails/renewal-last-reminder";
 import RenewalNoticeEmail from "@/emails/renewal-notice";
@@ -60,14 +62,19 @@ export interface DueMembershipEmail {
   email: string;
   firstName: string | null;
   level: MembershipLevel;
-  /** profiles.auto_renew when the email was listed: the membership renews by itself each year. */
+  /**
+   * profiles.auto_renew when the email was listed: the membership renews by itself each year. On a
+   * lapsed note, it was set to, and the renewal payment failed.
+   */
   autoRenew: boolean;
 }
 
 /**
  * The template for a due email. All of them take the member's name, level and expiry date. A
  * member on yearly auto-renew gets a notice that the membership renews by itself, never a reminder
- * to pay (decision 0007); the lapsed note is the same for everyone.
+ * to pay (decision 0007). Once it has ended without renewing, their lapsed note sends them to Zeffy
+ * to update their card, because Zeffy may still be trying the payment (decision 0021); everyone
+ * else's has the button to renew on the website.
  */
 function templateFor({ kind, autoRenew }: DueMembershipEmail): EmailTemplate<RenewalReminderProps> {
   switch (kind) {
@@ -76,7 +83,7 @@ function templateFor({ kind, autoRenew }: DueMembershipEmail): EmailTemplate<Ren
     case "renewal_last_reminder":
       return autoRenew ? RenewalLastNoticeEmail : RenewalLastReminderEmail;
     case "membership_lapsed":
-      return MembershipLapsedEmail;
+      return autoRenew ? RenewalFailedEmail : MembershipLapsedEmail;
   }
 }
 

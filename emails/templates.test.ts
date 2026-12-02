@@ -20,9 +20,13 @@ const NEWSLETTERS = new Set(["monthly-newsletter.tsx"]);
 // Emails that pass on someone's message, with their address as the Reply-To: replying reaches them.
 const PASSED_ON = new Set(["listing-message.tsx"]);
 const MAILERLITE_LINKS = ["{$unsubscribe}", "{$url}"];
-// The notices to members on yearly auto-renew link to Zeffy, where members update their card or
-// turn auto-renew off, as My Account does (backlog M-6).
-const MANAGED_ON_ZEFFY = new Set(["renewal-last-notice.tsx", "renewal-notice.tsx"]);
+// The emails to members on yearly auto-renew link to Zeffy, where members update their card or turn
+// auto-renew off, as My Account does (backlog M-6).
+const MANAGED_ON_ZEFFY = new Set([
+  "renewal-failed.tsx",
+  "renewal-last-notice.tsx",
+  "renewal-notice.tsx",
+]);
 
 const templates = await Promise.all(
   files.map(async (file) => {
@@ -53,6 +57,7 @@ it("finds the templates", () => {
       "listing-rejected.tsx",
       "membership-lapsed.tsx",
       "monthly-newsletter.tsx",
+      "renewal-failed.tsx",
       "renewal-last-notice.tsx",
       "renewal-last-reminder.tsx",
       "renewal-notice.tsx",
@@ -82,7 +87,7 @@ describe.each(templates)("$file", ({ file, template, rendered: { subject, html, 
     expect(text).not.toContain(decode(preview!).trim());
   });
 
-  it("links only to absolute addresses on the site, a newsletter to MailerLite's pages and a renewal notice to Zeffy", () => {
+  it("links only to absolute addresses on the site, a newsletter to MailerLite's pages and an email about auto-renew to Zeffy", () => {
     const links = all(html, / href="([^"]*)"/g).map(decode);
     expect(links.length).toBeGreaterThan(0);
     const zeffy = MANAGED_ON_ZEFFY.has(file);

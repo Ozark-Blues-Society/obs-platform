@@ -1,5 +1,5 @@
 import { EmailLayout } from "./_components/layout";
-import { RenewButton } from "./_components/renewal";
+import { LAPSED_NOTE_REASON, RenewButton } from "./_components/renewal";
 import { Details, Eyebrow, Paragraph, SignOff, Title } from "./_components/ui";
 import { formatDate, levelName, type MembershipLevel } from "./_lib/format";
 import { firstNameOf } from "./_lib/template";
@@ -18,9 +18,9 @@ export interface MembershipLapsedEmailProps {
 /**
  * The lapsed note, 14 days after a membership ends (board decisions §4). The daily email job
  * (backlog E-2) sends it, once. It's a notice about the member's own membership, not a promotion,
- * so its subject and opening say what changed, and it carries no offers
- * (Q-20261126-104811-8667 asks Parker to confirm; a promotional email would also need the
- * Society's postal address and an opt-out).
+ * so its subject and opening say what changed, and it carries no offers (decision 0013; a
+ * promotional email would also need the Society's postal address and an opt-out). A member on yearly
+ * auto-renew gets renewal-failed.tsx instead (decision 0021).
  */
 export default function MembershipLapsedEmail(props: MembershipLapsedEmailProps) {
   const { siteUrl, level, expiresAt } = props;
@@ -31,7 +31,7 @@ export default function MembershipLapsedEmail(props: MembershipLapsedEmailProps)
     <EmailLayout
       title={MembershipLapsedEmail.subject()}
       preview={`Your ${levelName(level)} membership ended on ${date}. You can renew online anytime.`}
-      reason="You're getting this email because your Ozark Blues Society membership has ended. We send this note once, two weeks after a membership ends."
+      reason={LAPSED_NOTE_REASON}
       siteUrl={siteUrl}
     >
       <Eyebrow>Membership ended</Eyebrow>

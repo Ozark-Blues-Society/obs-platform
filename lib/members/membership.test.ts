@@ -38,13 +38,28 @@ describe("membershipStanding", () => {
       kind: "lapsed",
       level: "band",
       expiresAt: NOW.toISOString(),
-    });
-    expect(membershipStanding(band("2026-10-01T05:00:00Z", true), NOW)).toMatchObject({
-      kind: "lapsed",
+      autoRenew: false,
     });
     expect(
       membershipStanding({ level: null, expiresAt: "2026-10-01T05:00:00Z", autoRenew: false }, NOW),
-    ).toEqual({ kind: "lapsed", level: null, expiresAt: "2026-10-01T05:00:00Z" });
+    ).toEqual({
+      kind: "lapsed",
+      level: null,
+      expiresAt: "2026-10-01T05:00:00Z",
+      autoRenew: false,
+    });
+  });
+
+  it("says when a membership that has ended was set to renew by itself", () => {
+    // On auto-renew it has lapsed all the same, from the same moment: the payment hasn't come through.
+    for (const expiresAt of [NOW.toISOString(), "2026-10-01T05:00:00Z"]) {
+      expect(membershipStanding(band(expiresAt, true), NOW)).toEqual({
+        kind: "lapsed",
+        level: "band",
+        expiresAt,
+        autoRenew: true,
+      });
+    }
   });
 
   it("is active until expires_at, a second before it too", () => {
@@ -107,23 +122,27 @@ describe("managedOnZeffy", () => {
     autoRenew,
     endsSoon: false,
   });
-  const lapsedMember: MembershipStanding = {
+  const lapsedMember = (autoRenew: boolean): MembershipStanding => ({
     kind: "lapsed",
     level: "band",
     expiresAt: "2026-06-01T05:00:00Z",
-  };
+    autoRenew,
+  });
 
   it("is Zeffy's when the latest payment was made online there, or when auto-renew is on", () => {
     expect(managedOnZeffy(activeMember(false), true)).toBe(true);
     expect(managedOnZeffy(activeMember(true), true)).toBe(true);
     // Only a Zeffy payment sets up auto-renew, so its plan is on Zeffy to stop.
     expect(managedOnZeffy(activeMember(true), false)).toBe(true);
-    expect(managedOnZeffy(lapsedMember, true)).toBe(true);
+    expect(managedOnZeffy(lapsedMember(false), true)).toBe(true);
+    expect(managedOnZeffy(lapsedMember(true), true)).toBe(true);
+    // Or to pay: the renewal hasn't come through.
+    expect(managedOnZeffy(lapsedMember(true), false)).toBe(true);
   });
 
   it("isn't Zeffy's for a check, cash or imported payment, or without a membership", () => {
     expect(managedOnZeffy(activeMember(false), false)).toBe(false);
-    expect(managedOnZeffy(lapsedMember, false)).toBe(false);
+    expect(managedOnZeffy(lapsedMember(false), false)).toBe(false);
     expect(managedOnZeffy({ kind: "none" }, false)).toBe(false);
     expect(managedOnZeffy({ kind: "none" }, true)).toBe(false);
   });

@@ -8,6 +8,7 @@ import ListingRejectedEmail from "../emails/listing-rejected";
 import MembershipLapsedEmail from "../emails/membership-lapsed";
 import MonthlyNewsletter from "../emails/monthly-newsletter";
 import { renderEmail } from "../emails/render";
+import RenewalFailedEmail from "../emails/renewal-failed";
 import RenewalLastNoticeEmail from "../emails/renewal-last-notice";
 import RenewalLastReminderEmail from "../emails/renewal-last-reminder";
 import RenewalNoticeEmail from "../emails/renewal-notice";
@@ -45,6 +46,11 @@ const emails = [
     render: sample(RenewalLastNoticeEmail),
   },
   { name: "lapsed", button: "Renew your membership", render: sample(MembershipLapsedEmail) },
+  {
+    name: "failed renewal",
+    button: "Update your card on Zeffy",
+    render: sample(RenewalFailedEmail),
+  },
   { name: "listing approved", button: "Go to My listings", render: sample(ListingApprovedEmail) },
   { name: "listing rejected", button: "Go to My listings", render: sample(ListingRejectedEmail) },
   { name: "listing expiring", button: "Renew your listing", render: sample(ListingExpiringEmail) },
