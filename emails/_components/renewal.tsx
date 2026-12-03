@@ -1,8 +1,9 @@
 // What the renewal emails share: the reminders (30 and 7 days before a membership ends) and the
-// lapsed note (14 days after), and the notices that members on yearly auto-renew get instead of
-// the reminders (decision 0007). Members renew the way they join: on the Join page, signed in
-// (backlog M-4). Members on auto-renew have nothing to do: Zeffy renews the membership, and they
-// update their card or turn auto-renew off on Zeffy (backlog M-6).
+// lapsed note (14 days after), and what members on yearly auto-renew get instead: two notices
+// (decision 0007) and a lapsed note of their own (decision 0021). Members renew the way they join: on
+// the Join page, signed in (backlog M-4). Members on auto-renew have nothing to do unless the renewal
+// payment fails: Zeffy renews the membership, and they update their card or turn auto-renew off on
+// Zeffy (backlog M-6).
 import { JOIN_PATH } from "../../lib/site/navigation";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "../../lib/zeffy/manage-payment";
 import { formatDate, levelName, siteLink, type MembershipLevel } from "../_lib/format";
@@ -28,6 +29,10 @@ export const RENEWAL_REMINDER_REASON =
 /** The footer's reason for both notices to members on yearly auto-renew. */
 export const RENEWAL_NOTICE_REASON =
   "You're getting this email because your Ozark Blues Society membership is set to renew automatically. We let you know 30 days and 7 days before it renews.";
+
+/** The footer's reason for the lapsed note, in both versions: a member gets one of them, once. */
+export const LAPSED_NOTE_REASON =
+  "You're getting this email because your Ozark Blues Society membership has ended. We send this note once, two weeks after a membership ends.";
 
 /** The rest of a reminder after its opening paragraph: the membership, how to renew, the button. */
 export function RenewalReminderDetails({

@@ -73,6 +73,17 @@ const AUTO_RENEW_LAST_REMINDER: DueMembershipEmail = {
   autoRenew: true,
 };
 
+// And a member on yearly auto-renew whose renewal payment failed, so their membership ended.
+const AUTO_RENEW_LAPSED: DueMembershipEmail = {
+  profileId: "00000000-0000-4000-8100-000000000017",
+  kind: "membership_lapsed",
+  expiresAt: "2026-11-12T18:00:00+00:00",
+  email: "gus.hale@example.com",
+  firstName: "Gus",
+  level: "individual",
+  autoRenew: true,
+};
+
 type Claim = { email: DueMembershipEmail; providerId?: string; sentAt?: Date };
 
 /**
@@ -412,6 +423,38 @@ describe("runDailyJobs", () => {
     });
     expect(send.mock.calls[0][0].idempotencyKey).toBe(
       "renewal_reminder/00000000-0000-4000-8100-000000000015/2026-12-26T18:00:00+00:00",
+    );
+  });
+
+  it("sends a member whose auto-renewal failed to Zeffy, to update their card, in the lapsed note", async () => {
+    const { send, sent } = recordingSender();
+
+    const summary = await runDailyJobs(
+      options(memoryStore([LAPSED, AUTO_RENEW_LAPSED]), send, {
+        // Zeffy's own reminders don't replace the lapsed note, in either version.
+        zeffySendsRenewalReminders: async () => true,
+      }),
+    );
+
+    expect(sent.map(({ to, subject }) => ({ to, subject }))).toEqual([
+      { to: "lena.park@example.com", subject: "Your Ozark Blues Society membership has ended" },
+      { to: "gus.hale@example.com", subject: "Your Ozark Blues Society membership didn't renew" },
+    ]);
+    const [note, failedRenewal] = sent;
+    expect(failedRenewal.html).toContain("Gus, your membership has ended");
+    expect(failedRenewal.text).toContain(`Update your card on Zeffy ${ZEFFY_MANAGE_PAYMENT_URL}`);
+    expect(failedRenewal.html).toContain(`href="${SITE_URL}/join"`);
+    // Everyone else's note is as it was: renew on the website.
+    expect(note.text).toContain(`Renew your membership ${SITE_URL}/join`);
+    expect(note.html).not.toContain(`href="${ZEFFY_MANAGE_PAYMENT_URL}"`);
+    // Claimed and counted as the lapsed note: one a member, whichever version it is.
+    expect(summary.emails.sent).toEqual({
+      renewal_reminder: 0,
+      renewal_last_reminder: 0,
+      membership_lapsed: 2,
+    });
+    expect(send.mock.calls[1][0].idempotencyKey).toBe(
+      "membership_lapsed/00000000-0000-4000-8100-000000000017/2026-11-12T18:00:00+00:00",
     );
   });
 

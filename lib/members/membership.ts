@@ -30,8 +30,12 @@ export type MembershipFacts = {
 export type MembershipStanding =
   /** Not a member: never paid. */
   | { kind: "none" }
-  /** The membership ended at expiresAt. */
-  | { kind: "lapsed"; level: MembershipLevel | null; expiresAt: string }
+  /**
+   * The membership ended at expiresAt. `autoRenew`: it was set to renew by itself, but the renewal
+   * payment hasn't come through. Zeffy tries it again for a while before it cancels the renewal, so
+   * the member should update their card there first (decision 0021).
+   */
+  | { kind: "lapsed"; level: MembershipLevel | null; expiresAt: string; autoRenew: boolean }
   /**
    * Active until expiresAt. `endsSoon`: it ends within 30 days and won't renew by itself, so the
    * member should renew.
@@ -65,7 +69,12 @@ export function membershipStanding(facts: MembershipFacts, now: Date): Membershi
   const expires = facts.expiresAt === null ? Number.NaN : Date.parse(facts.expiresAt);
   if (facts.expiresAt === null || !Number.isFinite(expires)) return { kind: "none" };
   if (expires <= now.getTime()) {
-    return { kind: "lapsed", level: facts.level, expiresAt: facts.expiresAt };
+    return {
+      kind: "lapsed",
+      level: facts.level,
+      expiresAt: facts.expiresAt,
+      autoRenew: facts.autoRenew,
+    };
   }
   // A future expiry without a level isn't a membership (activeLevel() agrees): it can't come from
   // a payment, which always sets both.
@@ -83,18 +92,12 @@ export function membershipStanding(facts: MembershipFacts, now: Date): Membershi
 /**
  * Whether My Account links the member to Zeffy to manage their payment or auto-renew (backlog M-6):
  * their latest membership payment was made online on Zeffy, which keeps the card and any auto-renew,
- * or their membership renews by itself, which only a Zeffy payment sets up. A member who paid by
- * check or cash, or came in with the import, has nothing to manage on Zeffy, so they get no link.
+ * or their membership renews by itself (or was set to when it ended), which only a Zeffy payment
+ * sets up. A member who paid by check or cash, or came in with the import, has nothing to manage on
+ * Zeffy, so they get no link.
  */
 export function managedOnZeffy(standing: MembershipStanding, paidOnline: boolean): boolean {
-  switch (standing.kind) {
-    case "none":
-      return false;
-    case "lapsed":
-      return paidOnline;
-    case "active":
-      return paidOnline || standing.autoRenew;
-  }
+  return standing.kind !== "none" && (paidOnline || standing.autoRenew);
 }
 
 /** The status as the member reads it, in the Status row and its tag. */

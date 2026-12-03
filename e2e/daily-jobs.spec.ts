@@ -88,6 +88,13 @@ const MEMBERS: TestMember[] = [
     autoRenew: true,
     subject: "Reminder: your membership renews on June 22, 2001",
   },
+  // On auto-renew too, but it ended: Zeffy couldn't take the renewal payment.
+  {
+    name: "auto-renew-lapsed",
+    expiresAt: "2001-06-01T17:00:00Z",
+    autoRenew: true,
+    subject: "Your Ozark Blues Society membership didn't renew",
+  },
 ];
 
 test("sends each membership email due once, and retries one that failed", async ({
@@ -156,8 +163,9 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
     return data!;
   };
   const afterFirst = await claims();
-  // A notice is claimed under its reminder's kind.
+  // What a member on auto-renew gets is claimed under the same kind as everyone else's.
   expect(afterFirst.map((claim) => claim.kind).sort()).toEqual([
+    "membership_lapsed",
     "membership_lapsed",
     "renewal_last_reminder",
     "renewal_last_reminder",
@@ -173,8 +181,16 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
   }
 
   // The notices link to Zeffy, where members manage their card and auto-renew, never to the Join
-  // page; the reminders link to the Join page.
-  for (const name of ["auto-renew", "auto-renew-last", "reminder"]) {
+  // page; the reminders and the lapsed note link to the Join page. The lapsed note for a member on
+  // auto-renew has both: Zeffy to update their card, the Join page if Zeffy has given up.
+  const links = {
+    "auto-renew": { toJoin: false, toZeffy: true },
+    "auto-renew-last": { toJoin: false, toZeffy: true },
+    reminder: { toJoin: true, toZeffy: false },
+    lapsed: { toJoin: true, toZeffy: false },
+    "auto-renew-lapsed": { toJoin: true, toZeffy: true },
+  };
+  for (const [name, expected] of Object.entries(links)) {
     const member = MEMBERS.find((m) => m.name === name)!;
     const [email] = await emailsTo(request, addressOf(member));
     const message = (await (
@@ -182,9 +198,7 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
     ).json()) as { HTML: string };
     const toJoin = message.HTML.includes('href="http://localhost:3000/join"');
     const toZeffy = message.HTML.includes(`href="${ZEFFY_MANAGE_PAYMENT_URL}"`);
-    expect({ toJoin, toZeffy }, `links in the email to the ${name} member`).toEqual(
-      member.autoRenew ? { toJoin: false, toZeffy: true } : { toJoin: true, toZeffy: false },
-    );
+    expect({ toJoin, toZeffy }, `links in the email to the ${name} member`).toEqual(expected);
   }
 
   // The same day again: only the email that failed goes out.
@@ -197,7 +211,7 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
       member.subject ? [member.subject] : [],
     );
   }
-  expect(await claims()).toHaveLength(6);
+  expect(await claims()).toHaveLength(MEMBERS.length);
 
   for (const member of MEMBERS) await clearInbox(request, addressOf(member));
 }

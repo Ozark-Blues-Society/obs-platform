@@ -21,6 +21,7 @@ const LAPSED: MembershipStanding = {
   kind: "lapsed",
   level: "band",
   expiresAt: "2026-11-01T00:00:00Z",
+  autoRenew: false,
 };
 const NONE: MembershipStanding = { kind: "none" };
 

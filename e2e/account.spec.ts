@@ -364,7 +364,7 @@ test("a member whose membership ends soon is asked to renew", async ({ page }, t
 test("a lapsed member sees when it ended and how to renew, and gets no perk codes", async ({
   page,
 }, testInfo) => {
-  const membership = { level: "sponsor", expiresInDays: -20, autoRenew: true } as const;
+  const membership = { level: "sponsor", expiresInDays: -20, autoRenew: false } as const;
   await withMember(testInfo, "lapsed", membership, async (member) => {
     await signIn(page, member.email);
 
@@ -374,6 +374,7 @@ test("a lapsed member sees when it ended and how to renew, and gets no perk code
       ["Status", "Ended"],
       ["Ended on", longDate(member.expiresAt)],
     ]);
+    await expect(card.getByRole("link")).toHaveText(["Renew your membership"]);
     await expect(card.getByRole("link", { name: "Renew your membership" })).toHaveAttribute(
       "href",
       "/join",
@@ -387,6 +388,46 @@ test("a lapsed member sees when it ended and how to renew, and gets no perk code
     expect(sent).not.toContain(MEMBER_PERK_CODE);
     expect(sent).not.toContain(SPONSOR_PERK_CODE);
     await expectNoSidewaysScrolling(page);
+  });
+});
+
+test("a member whose auto-renewal hasn't been paid is sent to Zeffy first, to update their card", async ({
+  page,
+}, testInfo) => {
+  const membership = {
+    level: "band",
+    expiresInDays: -3,
+    autoRenew: true,
+    paidBy: "zeffy",
+  } as const;
+  await withMember(testInfo, "renewal-not-paid", membership, async (member) => {
+    const toZeffy = await keepOffline(page);
+    await signIn(page, member.email);
+
+    const card = page.getByRole("region", { name: "Your membership has ended" });
+    expect(await facts(card)).toEqual([
+      ["Level", "Band"],
+      ["Status", "Ended"],
+      ["Ended on", longDate(member.expiresAt)],
+    ]);
+    await expect(card).toContainText(
+      "Your membership was set to renew by itself, but the renewal payment hasn’t come through.",
+    );
+    // In this order: a membership bought here while Zeffy still tries the payment is a second one.
+    await expect(card.getByRole("link")).toHaveText([MANAGE_PAYMENT, "Renew your membership"]);
+    await expect(card.getByRole("link", { name: MANAGE_PAYMENT })).toHaveAttribute(
+      "href",
+      ZEFFY_MANAGE_PAYMENT_URL,
+    );
+    await expect(card).toContainText(
+      "If Zeffy has already cancelled the renewal, renew here instead.",
+    );
+    await expect(card.getByRole("link", { name: "Renew your membership" })).toHaveAttribute(
+      "href",
+      "/join",
+    );
+    await expectNoSidewaysScrolling(page);
+    expect(toZeffy).toEqual([]);
   });
 });
 

@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { buttonClasses } from "@/components/ui/button";
 import type { MembershipStanding } from "@/lib/members/membership";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
 import type { MemberPerks } from "@/sanity/content/member-perks";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
@@ -18,7 +20,14 @@ const active = (changes: Partial<Extract<MembershipStanding, { kind: "active" }>
     endsSoon: false,
     ...changes,
   }) as const;
-const LAPSED: MembershipStanding = { kind: "lapsed", level: "band", expiresAt: EXPIRES };
+const LAPSED: MembershipStanding = {
+  kind: "lapsed",
+  level: "band",
+  expiresAt: EXPIRES,
+  autoRenew: false,
+};
+/** Ended while on auto-renew: the renewal payment hasn't come through. */
+const RENEWAL_NOT_PAID: MembershipStanding = { ...LAPSED, autoRenew: true };
 const NONE: MembershipStanding = { kind: "none" };
 
 /** Each term in the card's definition list with its definition, as the page reads them. */
@@ -31,6 +40,9 @@ function facts(): [string, string][] {
 
 /** The names of the card's links, in order. */
 const links = () => screen.queryAllByRole("link").map((link) => link.textContent);
+/** The classes of a card's main button, and of its other one. */
+const DARK = buttonClasses({ variant: "dark", size: "sm" });
+const GHOST = buttonClasses({ variant: "ghost", size: "sm" });
 
 const MANAGE = "Manage payment or auto-renew on Zeffy";
 const SIGN_IN_HINT =
@@ -137,11 +149,51 @@ describe("MembershipCard", () => {
   });
 
   it("still links a lapsed member who paid on Zeffy there, after the offer to renew", () => {
-    // Zeffy retries a failed renewal for a while: a new card there may renew the membership.
+    // Not on auto-renew, or not any more: Zeffy isn't trying to take a payment.
     render(<MembershipCard membership={LAPSED} joinedAt={JOINED} paidOnline />);
     expect(links()).toEqual(["Renew your membership", MANAGE]);
+    expect(screen.getByRole("link", { name: MANAGE })).toHaveClass(GHOST, { exact: true });
     expect(screen.getByText(SIGN_IN_HINT)).toBeVisible();
   });
+
+  // Their latest payment may be a check: auto-renew alone says that Zeffy has a plan for them.
+  it.each([{ paidOnline: true }, { paidOnline: false }])(
+    "sends a member whose auto-renewal hasn't been paid to Zeffy first (paidOnline $paidOnline)",
+    ({ paidOnline }) => {
+      render(
+        <MembershipCard membership={RENEWAL_NOT_PAID} joinedAt={JOINED} paidOnline={paidOnline} />,
+      );
+
+      expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
+        "Your membership has ended",
+      );
+      expect(facts()).toEqual([
+        ["Level", "Band"],
+        ["Status", "Ended"],
+        ["Ended on", "March 14, 2027"],
+      ]);
+      const card = screen.getByRole("region", { name: "Your membership has ended" });
+      expect(card).toHaveTextContent(
+        "Your membership was set to renew by itself, but the renewal payment hasn’t come through. Update your card on Zeffy, and Zeffy tries the payment again.",
+      );
+      // Zeffy's link comes first and looks like the thing to do. Renewing here starts a second
+      // membership while Zeffy is still trying, so it comes last, for a renewal Zeffy has cancelled.
+      expect(links()).toEqual([MANAGE, "Renew your membership"]);
+      const manage = screen.getByRole("link", { name: MANAGE });
+      expect(manage).toHaveAttribute("href", ZEFFY_MANAGE_PAYMENT_URL);
+      expect(manage).toHaveClass(DARK, { exact: true });
+      expect(screen.getByText(SIGN_IN_HINT)).toBeVisible();
+      expect(card).toHaveTextContent(
+        /If Zeffy has already cancelled the renewal, renew here instead\.Renew your membership$/,
+      );
+      const renew = screen.getByRole("link", { name: "Renew your membership" });
+      expect(renew).toHaveAttribute("href", "/join");
+      expect(renew).toHaveClass(GHOST, { exact: true });
+      // Not the offer that everyone else's card makes.
+      expect(card).not.toHaveTextContent("Renew to get your member perks");
+      expect(card).not.toHaveTextContent(AUTO_RENEW_NOTE);
+    },
+  );
 
   it("invites someone who isn't a member yet to join", () => {
     render(<MembershipCard membership={NONE} joinedAt={null} paidOnline={false} />);

@@ -140,7 +140,8 @@ Launch 1; Z-2 and Z-5 are Launch 2.
 - **E-2 Scheduled jobs** for reminders, lapses, expiries (idempotent; tests with fake clock). Decision
   0007: a site setting, "Zeffy sends renewal reminders", turns the −30/−7 reminders off so members
   don't get both; while it's off, members on auto-renew get them too, worded as a notice that the
-  membership renews by itself (no request to pay).
+  membership renews by itself (no request to pay). Decision 0021: if that renewal payment fails, their
+  lapsed note sends them to Zeffy first, to update their card.
 - **E-3 MailerLite sync** (test account): groups active/expiring/lapsed/per level; on change + nightly.
 - **E-4 Newsletter template** in MailerLite style matching the brand; monthly digest content export.
   Decision 0015 settled the newsletter tool: MailerLite (not Zeffy's email tool), so E-3 and E-4 are
