@@ -79,9 +79,8 @@ when it doesn't slow Launch 1.
   step in the daily job pulls recent payments so missed webhooks heal. Tests with signed fixtures.
   *Needs M-3.*
 - **M-6 Auto-renew status and "Manage payment" link:** My Account shows auto-renew on/off from the
-  latest payment's `recurring.status`, with a link to Zeffy to manage the card or auto-renew (🧑 the
-  exact URL, confirmed with the Society's Zeffy account; until then, Zeffy's donor help page).
-  *Needs M-5.*
+  latest payment's `recurring.status`, with a link to Zeffy's sign-in page to manage the card or
+  auto-renew (decision 0022). *Needs M-5.*
 - **M-7 Gating:** middleware/server checks for members-only pages, posts, events and files, per
   decision 0001; e2e tests for visitor vs member vs wrong level.
 - **M-8 My Account:** status, renewal date, perks, profile + email preferences, my listings.

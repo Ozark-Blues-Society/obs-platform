@@ -36,8 +36,8 @@ import type {
 } from "./schemas";
 
 /**
- * Whether Zeffy also makes and emails a tax receipt for a check or cash membership payment. Off
- * until the Society says otherwise: Q-20261130-063751-23511.
+ * Whether Zeffy also makes and emails a tax receipt for a check or cash membership payment. Off:
+ * whether dues are tax-deductible is the Society's call (decision 0022).
  */
 export const GENERATE_TAX_RECEIPT = false;
 
