@@ -182,7 +182,7 @@ function ManageOnZeffy({ variant = "ghost" }: { variant?: ButtonVariant }) {
         Manage payment or auto-renew on Zeffy
       </a>
       <p className="mt-2 text-small text-muted">
-        Sign in to Zeffy, the service that takes our payments, with the email address you paid with.
+        On Zeffy, the service that takes our payments, sign in with the email address you paid with.
       </p>
     </div>
   );

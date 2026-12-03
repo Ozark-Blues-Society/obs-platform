@@ -120,8 +120,8 @@ picked (embedded if Zeffy allows it, otherwise a link). `/join/thanks` polls the
 about 60 seconds, then says "We'll email you as soon as it's confirmed."
 
 **My Account** (M-6, M-8): level, expiry, auto-renew on/off from the latest payment's
-`recurring.status`, and a "Manage payment or auto-renew" link to Zeffy (the exact URL is a 🧑 item;
-until it's confirmed, Zeffy's donor help page).
+`recurring.status`, and a "Manage payment or auto-renew" link to Zeffy's sign-in page, with a note
+to sign in with the email address the member paid with (decision 0022).
 
 **Tickets** (Z-1 to Z-5, a complimentary add-on): an event links a Zeffy ticketing campaign
 (`zeffyCampaign`), picked in the Studio from `GET /api/v1/campaigns`; editors can import unlinked

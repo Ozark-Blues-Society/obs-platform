@@ -212,7 +212,7 @@ async function expectNoSidewaysScrolling(page: Page) {
 /** The membership card's link to manage the payment and auto-renew on Zeffy (M-6). */
 const MANAGE_PAYMENT = "Manage payment or auto-renew on Zeffy";
 const SIGN_IN_HINT =
-  "Sign in to Zeffy, the service that takes our payments, with the email address you paid with.";
+  "On Zeffy, the service that takes our payments, sign in with the email address you paid with.";
 const AUTO_RENEW_NOTE =
   "To have your membership renew by itself each year, renew online and leave auto-renew on.";
 
@@ -312,7 +312,7 @@ test("an Individual member on auto-renew gets the member code but never the Spon
   });
 });
 
-test("a member who paid on Zeffy manages their payment there: the link opens Zeffy in the same tab", async ({
+test("a member who paid on Zeffy manages their payment there: the link opens Zeffy's sign-in page in the same tab", async ({
   page,
 }, testInfo) => {
   // Paid once, without auto-renew: Zeffy still has the payment and its receipt.
@@ -338,7 +338,7 @@ test("a member who paid on Zeffy manages their payment there: the link opens Zef
 
     await manage.click();
     await expect(page.getByRole("heading", { name: "Zeffy stand-in" })).toBeVisible();
-    expect(page.url()).toBe(ZEFFY_MANAGE_PAYMENT_URL);
+    expect(page.url()).toBe("https://www.zeffy.com/login");
     expect(toZeffy).toEqual([ZEFFY_MANAGE_PAYMENT_URL]);
     // Back returns to My Account.
     await page.goBack();

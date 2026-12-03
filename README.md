@@ -474,7 +474,7 @@ the board created no family memberships (board decisions §2).
   - then it writes the payment to Zeffy: `POST /api/v1/payments` on the membership form, one ticket
     of the level's mapped rate, `cheque` or `cash`, the member's address and name, dated the day
     it was paid (noon Central), with `send_confirmation_email: true` (Zeffy's confirmation is the
-    member's receipt) and `generate_tax_receipt: false` until Q-20261130-063751-23511 is answered;
+    member's receipt) and `generate_tax_receipt: false` (decision 0022);
   - it stores the id Zeffy returns (`record_offline_payment_in_zeffy`, which takes the Zeffy
     payment's advisory lock first, as the webhook does).
 
@@ -1797,11 +1797,11 @@ payments become memberships (M-5).
   Zeffy's own type `online`, so not one entered in Zeffy by hand. It also links there for members on
   auto-renew (`managedOnZeffy()` in `lib/members/membership.ts`). `getMyAccount()` reads that one
   payment as the member, through row level security, filtered to the member's own because staff
-  read everyone's. The link's address is `ZEFFY_MANAGE_PAYMENT_URL` in
-  `lib/zeffy/manage-payment.ts`. Until the Society's Zeffy account confirms the right one
-  (Q-20261130-064715-22751), it's Zeffy's help article on editing or cancelling a recurring payment.
-  The card's Auto-renew row is `profiles.auto_renew`, which the webhook and the nightly
-  reconciliation set from the latest payment's `recurring.status`. Tests:
+  read everyone's. The link's address, `ZEFFY_MANAGE_PAYMENT_URL` in `lib/zeffy/manage-payment.ts`,
+  is Zeffy's sign-in page, https://www.zeffy.com/login, with a note under the link to sign in with
+  the email address they paid with (decision 0022). The renewal notices to members on auto-renew
+  have the same link. The card's Auto-renew row is `profiles.auto_renew`, which the webhook and the
+  nightly reconciliation set from the latest payment's `recurring.status`. Tests:
   `app/(site)/account/account-cards.test.tsx`, `lib/account/my-account.test.ts` and
   `e2e/account.spec.ts`, which keeps Zeffy offline.
 - **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
