@@ -451,7 +451,21 @@ test.describe("a listing's page", () => {
       ).toContainText(`Posted by ${name} T.`);
       await expectNoSidewaysScroll(page);
       await page.goto(listing.path);
+      const shownAt = Date.now();
       await expect(page.getByRole("main")).toContainText(`Posted by ${name} T.`);
+      await expectNoSidewaysScroll(page);
+      // The answer after sending names the poster again, in a box with a wrap class of its own.
+      const contact = page.getByRole("region", { name: "Contact the poster" });
+      await contact.getByRole("textbox", { name: "Your name" }).fill("Jo Ames");
+      await contact.getByRole("textbox", { name: "Your email address" }).fill("jo@example.com");
+      await contact
+        .getByRole("textbox", { name: `Your message to ${name} T.` })
+        .fill("Still for sale?");
+      await waitToSend(page, shownAt);
+      await contact.getByRole("button", { name: "Send message" }).click();
+      await expect(contact.getByRole("status")).toHaveText(
+        `Message sent. ${name} T. can reply to you at jo@example.com.`,
+      );
       await expectNoSidewaysScroll(page);
 
       // The moderators' queue names the poster of a listing waiting for review. The sender, a

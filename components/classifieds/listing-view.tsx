@@ -53,13 +53,15 @@ export function ListingView({ listing, contact }: ListingViewProps) {
             <Link href={CLASSIFIEDS_PATH}>See all listings</Link>
           </p>
         </article>
-        {/* Its text names the poster, whose first name can be one long word. On a phone it's a grid
-            item in an auto column, so only wrap-anywhere lets it shrink to fit. */}
+        {/* Its text names the poster, whose first name can be one long word, and the answer after
+            sending holds the sender's address too. On a phone it's a grid item in an auto column:
+            wrap-anywhere lets its text shrink to fit, and min-w-0 lets the answer's box, which sets
+            its own wrap-break-word, wrap at the column's width. */}
         <Card
           as="section"
           id="contact"
           aria-labelledby="contact-heading"
-          className="scroll-mt-6 p-5 wrap-anywhere lg:col-start-2"
+          className="min-w-0 scroll-mt-6 p-5 wrap-anywhere lg:col-start-2"
         >
           <h2 id="contact-heading" className="text-h3">
             Contact the poster
