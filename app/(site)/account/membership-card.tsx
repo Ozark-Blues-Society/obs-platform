@@ -7,6 +7,8 @@ import {
   joinedYear,
   levelTitle,
   managedOnZeffy,
+  PAYMENT_IN_REVIEW,
+  paymentDue,
   statusLabel,
   type MembershipStanding,
 } from "@/lib/members/membership";
@@ -18,18 +20,22 @@ import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
  * auto-renew, and what to do when it's ending, has ended or hasn't started. Members who paid on Zeffy
  * manage their card and auto-renew there, through the "Manage payment or auto-renew" link (M-6);
  * the others are told how to get auto-renew. The link comes first for a member on auto-renew whose
- * membership has ended, because its renewal payment hasn't come through (decision 0021).
+ * membership has ended, because its renewal payment hasn't come through (decision 0021). Nobody is
+ * asked to pay while a payment they made waits on the payment review list (op-0vy.75).
  */
 export function MembershipCard({
   membership,
   joinedAt,
   paidOnline,
+  paymentInReview = false,
 }: {
   membership: MembershipStanding;
   /** profiles.joined_at. */
   joinedAt: string | null;
   /** Their latest membership payment was made online on Zeffy (getMyAccount's paidOnline). */
   paidOnline: boolean;
+  /** A payment of theirs waits on the payment review list (getMyAccount's paymentInReview). */
+  paymentInReview?: boolean;
 }) {
   return (
     <Card as="section" aria-labelledby="membership-heading" className="p-5.5">
@@ -37,7 +43,12 @@ export function MembershipCard({
       <h2 id="membership-heading" className="mt-1.5 text-h3">
         {heading(membership)}
       </h2>
-      <MembershipFacts membership={membership} joinedAt={joinedAt} paidOnline={paidOnline} />
+      <MembershipFacts
+        membership={membership}
+        joinedAt={joinedAt}
+        paidOnline={paidOnline}
+        paymentInReview={paymentInReview}
+      />
     </Card>
   );
 }
@@ -63,8 +74,16 @@ function MembershipFacts({
   membership,
   joinedAt,
   paidOnline,
+  paymentInReview,
 }: Parameters<typeof MembershipCard>[0]) {
   if (membership.kind === "none") {
+    if (paymentInReview) {
+      return (
+        <p className="mt-3 text-sm">
+          {PAYMENT_IN_REVIEW} Your membership will show here once that&rsquo;s done.
+        </p>
+      );
+    }
     return (
       <>
         <p className="mt-3 text-sm">
@@ -110,7 +129,14 @@ function MembershipFacts({
           </>
         )}
       </dl>
-      {membership.kind === "lapsed" && membership.autoRenew ? (
+      {paymentInReview && paymentDue(membership) ? (
+        <>
+          <p className="mt-4 text-sm">
+            {PAYMENT_IN_REVIEW} Your new renewal date will show here once that&rsquo;s done.
+          </p>
+          {managedOnZeffy(membership, paidOnline) && <ManageOnZeffy />}
+        </>
+      ) : membership.kind === "lapsed" && membership.autoRenew ? (
         <RenewalNotPaid />
       ) : (
         <>

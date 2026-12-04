@@ -7,6 +7,8 @@ import {
   formatMembershipDate,
   levelTitle,
   membershipStanding,
+  PAYMENT_IN_REVIEW,
+  paymentDue,
   type MembershipStanding,
 } from "@/lib/members/membership";
 import { ACCOUNT_PATH, JOIN_PATH, SIGN_IN_PATH } from "@/lib/site/navigation";
@@ -44,7 +46,10 @@ export function SignInFirst() {
   );
 }
 
-/** For signed-in members: the address to pay with, and where their membership stands. */
+/**
+ * For signed-in members: the address to pay with, and where their membership stands. A member whose
+ * payment waits on the payment review list is told that, and nothing about paying (op-0vy.75).
+ */
 export function SignedInNote({ membership }: { membership: MyMembership }) {
   const standing = membershipStanding(membership, new Date());
   return (
@@ -52,15 +57,41 @@ export function SignedInNote({ membership }: { membership: MyMembership }) {
       <h2 id="signed-in-heading" className="text-h3">
         You&rsquo;re signed in
       </h2>
-      <p className="mt-2 wrap-break-word">
-        Pay with the same email you sign in with: <strong>{membership.email}</strong>.
-      </p>
-      <p className="mt-2">{standingLine(standing)}</p>
+      {membership.paymentInReview && paymentDue(standing) ? (
+        <InReview standing={standing} />
+      ) : (
+        <>
+          <p className="mt-2 wrap-break-word">
+            Pay with the same email you sign in with: <strong>{membership.email}</strong>.
+          </p>
+          <p className="mt-2">{standingLine(standing)}</p>
+        </>
+      )}
       <RememberMembership
         memberId={membership.memberId}
         status={{ level: membership.level, expiresAt: membership.expiresAt }}
       />
     </Card>
+  );
+}
+
+/** Where the member stands, with nothing to do: they've paid, and staff still have to apply it. */
+function InReview({ standing }: { standing: MembershipStanding }) {
+  const myAccount = <Link href={ACCOUNT_PATH}>My Account</Link>;
+  if (standing.kind === "none") {
+    return (
+      <p className="mt-2">
+        {PAYMENT_IN_REVIEW} Your membership will show on {myAccount} once that&rsquo;s done.
+      </p>
+    );
+  }
+  const level = standing.level ? `${levelTitle(standing.level)} ` : "";
+  return (
+    <p className="mt-2">
+      Your {level}membership {standing.kind === "lapsed" ? "ended" : "ends"} on{" "}
+      {formatMembershipDate(standing.expiresAt)}. {PAYMENT_IN_REVIEW} Your new renewal date will
+      show on {myAccount} once that&rsquo;s done.
+    </p>
   );
 }
 

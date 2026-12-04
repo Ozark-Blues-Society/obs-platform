@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const MEMBER_ID = "00000000-0000-4000-8100-000000000036";
 
-// A stand-in for Supabase: the session (getClaims), the caller's profile row and their latest
-// membership payment.
+// A stand-in for Supabase: the session (getClaims), the caller's profile row, their latest
+// membership payment, and their latest one that waits on the payment review list.
 const db = vi.hoisted(() => ({
   configured: true,
   signedIn: true,
@@ -12,6 +12,8 @@ const db = vi.hoisted(() => ({
   error: null as { code: string; message: string } | null,
   payment: null as object | null,
   paymentError: null as { code: string; message: string } | null,
+  waiting: null as { paid_at: string } | null,
+  waitingError: null as { code: string; message: string } | null,
   calls: [] as [string, ...unknown[]][],
 }));
 
@@ -36,6 +38,8 @@ vi.mock("@/lib/supabase/server", () => ({
     },
     from: (table: string) => {
       db.calls.push(["from", table]);
+      // Which payments a query is after: the ones that changed a membership, or the ones that didn't.
+      let waiting = false;
       const builder = {
         select: (columns: string) => {
           db.calls.push(["select", columns]);
@@ -49,6 +53,15 @@ vi.mock("@/lib/supabase/server", () => ({
           db.calls.push(["not", column, operator, value]);
           return builder;
         },
+        is: (column: string, value: unknown) => {
+          db.calls.push(["is", column, value]);
+          if (column === "period_end") waiting = true;
+          return builder;
+        },
+        in: (column: string, values: unknown) => {
+          db.calls.push(["in", column, values]);
+          return builder;
+        },
         order: (column: string, options: unknown) => {
           db.calls.push(["order", column, options]);
           return builder;
@@ -57,10 +70,12 @@ vi.mock("@/lib/supabase/server", () => ({
           db.calls.push(["limit", count]);
           return builder;
         },
-        maybeSingle: async () =>
-          table === "payments"
-            ? { data: db.payment, error: db.paymentError }
-            : { data: db.profile, error: db.error },
+        maybeSingle: async () => {
+          if (table !== "payments") return { data: db.profile, error: db.error };
+          return waiting
+            ? { data: db.waiting, error: db.waitingError }
+            : { data: db.payment, error: db.paymentError };
+        },
       };
       return builder;
     },
@@ -77,6 +92,8 @@ beforeEach(() => {
     error: null,
     payment: null,
     paymentError: null,
+    waiting: null,
+    waitingError: null,
     calls: [],
   });
 });
@@ -88,6 +105,19 @@ const PAYMENT_QUERY = [
   ["not", "period_end", "is", null],
   ["order", "paid_at", { ascending: false }],
   ["order", "created_at", { ascending: false }],
+  ["limit", 1],
+];
+
+// Their own, whoever asks: the flags that mean they've paid, still open, with no membership changed.
+const WAITING_QUERY = [
+  ["from", "payments"],
+  ["select", "paid_at"],
+  ["eq", "profile_id", MEMBER_ID],
+  ["eq", "kind", "zeffy"],
+  ["is", "period_end", null],
+  ["in", "review_reason", ["unmapped_rate", "unmatched"]],
+  ["is", "reviewed_at", null],
+  ["order", "paid_at", { ascending: false }],
   ["limit", 1],
 ];
 
@@ -114,6 +144,7 @@ describe("getMyAccount", () => {
       autoRenew: false,
       joinedAt: "2024-05-06T17:00:00+00:00",
       paidOnline: false,
+      paymentInReview: false,
     });
     expect(db.calls).toEqual([
       ["from", "profiles"],
@@ -121,6 +152,7 @@ describe("getMyAccount", () => {
       ["eq", "id", MEMBER_ID],
       // Their own latest payment that changed the membership: staff may read everyone's.
       ...PAYMENT_QUERY,
+      ...WAITING_QUERY,
     ]);
   });
 
@@ -176,6 +208,7 @@ describe("getMyAccount", () => {
       autoRenew: false,
       joinedAt: null,
       paidOnline: false,
+      paymentInReview: false,
     });
   });
 
@@ -207,8 +240,31 @@ describe("getMyAccount", () => {
   });
 });
 
+describe.each([
+  ["getMyAccount", () => getMyAccount()],
+  ["findMyMembership", () => findMyMembership()],
+])("a payment on the review list, from %s", (_, read) => {
+  it("counts for the membership it may renew, and for someone who never had one", async () => {
+    db.profile = { email: "curtis.bell@example.com", expires_at: "2026-12-01T18:00:00+00:00" };
+    db.waiting = { paid_at: "2026-12-01T18:05:00+00:00" };
+    expect(await read()).toMatchObject({ paymentInReview: true });
+    // More than six months before the end: an earlier renewal's.
+    db.waiting = { paid_at: "2026-05-31T18:00:00+00:00" };
+    expect(await read()).toMatchObject({ paymentInReview: false });
+    db.profile = { email: "new.member@example.com", expires_at: null };
+    expect(await read()).toMatchObject({ paymentInReview: true });
+  });
+
+  it("throws when it can't be read", async () => {
+    db.waitingError = { code: "42501", message: "permission denied for table payments" };
+    await expect(read()).rejects.toThrow(
+      "Reading the member's payments failed: 42501 permission denied for table payments",
+    );
+  });
+});
+
 describe("findMyMembership", () => {
-  it("reads the signed-in member's own address and membership, and nothing else", async () => {
+  it("reads the signed-in member's own address and membership, and little else", async () => {
     db.profile = {
       email: "curtis.bell@example.com",
       level: "band",
@@ -221,11 +277,13 @@ describe("findMyMembership", () => {
       level: "band",
       expiresAt: "2027-05-06T17:00:00+00:00",
       autoRenew: true,
+      paymentInReview: false,
     });
     expect(db.calls).toEqual([
       ["from", "profiles"],
       ["select", "email, level, expires_at, auto_renew"],
       ["eq", "id", MEMBER_ID],
+      ...WAITING_QUERY,
     ]);
   });
 
@@ -236,6 +294,7 @@ describe("findMyMembership", () => {
       level: null,
       expiresAt: null,
       autoRenew: false,
+      paymentInReview: false,
     });
   });
 

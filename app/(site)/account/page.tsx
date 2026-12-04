@@ -69,8 +69,13 @@ async function AccountSections() {
           membership={membership}
           joinedAt={account.joinedAt}
           paidOnline={account.paidOnline}
+          paymentInReview={account.paymentInReview}
         />
-        <PerksCard membership={membership} perks={perks} />
+        <PerksCard
+          membership={membership}
+          perks={perks}
+          paymentInReview={account.paymentInReview}
+        />
         <Card as="section" aria-labelledby="details-heading" className="p-5.5">
           <p className="text-eyebrow text-accent-dark uppercase">Your info</p>
           <h2 id="details-heading" className="mt-1.5 text-h3">

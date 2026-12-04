@@ -58,7 +58,9 @@ Zeffy** link.
   with on Zeffy. If it isn't the one they sign in with, the website recorded the membership on a
   new account for the address they paid with, and emailed that address a welcome with a sign-in
   link: they can sign in with it instead. A payment the website couldn't apply by itself waits on
-  the [Payment review](payment-review.md) screen.
+  the [Payment review](payment-review.md) screen. When its card there names them, My Account and the
+  Membership page tell them that we have their payment and are checking it, so they don't need to pay
+  again.
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
   **Band** for a band.
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the

@@ -10,9 +10,12 @@ import type { MemberPerks } from "@/sanity/content/member-perks";
 export function PerksCard({
   membership,
   perks,
+  paymentInReview = false,
 }: {
   membership: MembershipStanding;
   perks: MemberPerks;
+  /** A payment of theirs waits on the payment review list (getMyAccount's paymentInReview). */
+  paymentInReview?: boolean;
 }) {
   return (
     <Card as="section" aria-labelledby="perks-heading" className="p-5.5">
@@ -20,13 +23,20 @@ export function PerksCard({
       <h2 id="perks-heading" className="mt-1.5 text-h3">
         Member perks
       </h2>
-      <Perks membership={membership} perks={perks} />
+      <Perks membership={membership} perks={perks} paymentInReview={paymentInReview} />
     </Card>
   );
 }
 
-function Perks({ membership, perks }: Parameters<typeof PerksCard>[0]) {
+function Perks({ membership, perks, paymentInReview }: Parameters<typeof PerksCard>[0]) {
   const { level, benefits, perkCodes } = perks;
+  if (level === null && paymentInReview) {
+    return (
+      <p className="mt-3 text-sm">
+        Your perk codes and member benefits will appear here once we&rsquo;ve checked your payment.
+      </p>
+    );
+  }
   if (level === null) {
     return (
       <p className="mt-3 text-sm">

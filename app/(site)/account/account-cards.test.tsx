@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buttonClasses } from "@/components/ui/button";
 import type { MembershipStanding } from "@/lib/members/membership";
@@ -38,7 +39,8 @@ function facts(): [string, string][] {
     .map((term) => [term.textContent ?? "", term.nextElementSibling?.textContent ?? ""]);
 }
 
-/** The names of the card's links, in order. */
+/** The card's paragraphs, and the names of its links, in order. */
+const paragraphs = () => screen.getAllByRole("paragraph").map((each) => each.textContent);
 const links = () => screen.queryAllByRole("link").map((link) => link.textContent);
 /** The classes of a card's main button, and of its other one. */
 const DARK = buttonClasses({ variant: "dark", size: "sm" });
@@ -49,6 +51,8 @@ const SIGN_IN_HINT =
   "On Zeffy, the service that takes our payments, sign in with the email address you paid with.";
 const AUTO_RENEW_NOTE =
   "To have your membership renew by itself each year, renew online and leave auto-renew on.";
+const IN_REVIEW =
+  "We have your membership payment and are checking it, so you don’t need to pay again.";
 
 describe("MembershipCard", () => {
   it("shows an active membership's level, status, renewal date and auto-renew", () => {
@@ -204,6 +208,59 @@ describe("MembershipCard", () => {
     expect(links()).toEqual(["Join the Society"]);
     expect(screen.queryByText(AUTO_RENEW_NOTE)).toBeNull();
   });
+
+  // Whatever the card would ask them to pay for, it says this instead. The link to Zeffy stays, as on
+  // an active member's card, but nothing asks them to use it.
+  it.each<[string, MembershipStanding, boolean, boolean]>([
+    ["has ended", LAPSED, false, false],
+    ["has ended, paid online before", LAPSED, true, true],
+    ["has ended on auto-renew", RENEWAL_NOT_PAID, false, true],
+    ["ends soon", active({ endsSoon: true }), false, false],
+    ["ends soon, paid online before", active({ endsSoon: true }), true, true],
+  ])(
+    "asks for nothing while a payment is checked: the membership %s",
+    (_, membership, paidOnline, manage) => {
+      render(
+        <MembershipCard
+          membership={membership}
+          joinedAt={null}
+          paidOnline={paidOnline}
+          paymentInReview
+        />,
+      );
+
+      expect(paragraphs()).toEqual([
+        "Membership",
+        `${IN_REVIEW} Your new renewal date will show here once that’s done.`,
+        ...(manage ? [SIGN_IN_HINT] : []),
+      ]);
+      expect(links()).toEqual(manage ? [MANAGE] : []);
+      for (const link of screen.queryAllByRole("link")) {
+        expect(link).toHaveClass(GHOST, { exact: true });
+      }
+    },
+  );
+
+  it("asks someone who isn't a member yet for nothing while their first payment is checked", () => {
+    render(<MembershipCard membership={NONE} joinedAt={null} paidOnline={false} paymentInReview />);
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Not a member yet");
+    expect(paragraphs()).toEqual([
+      "Membership",
+      `${IN_REVIEW} Your membership will show here once that’s done.`,
+    ]);
+    expect(links()).toEqual([]);
+  });
+
+  it.each([
+    ["renews by itself", active({ autoRenew: true }), true],
+    ["has more than 30 days left", active(), false],
+  ])("stays as it is when no payment is due: the membership %s", (_, membership, paidOnline) => {
+    const card = { membership, joinedAt: JOINED, paidOnline };
+    expect(renderToStaticMarkup(<MembershipCard {...card} paymentInReview />)).toBe(
+      renderToStaticMarkup(<MembershipCard {...card} />),
+    );
+  });
 });
 
 const PERKS: MemberPerks = {
@@ -253,6 +310,24 @@ describe("PerksCard", () => {
       screen.getByText("Your perk codes and member benefits come back when you renew."),
     ).toBeVisible();
     expect(screen.queryAllByRole("term")).toEqual([]);
+  });
+
+  it.each([LAPSED, NONE])(
+    "asks for nothing while a payment is checked: a membership that's $kind",
+    (membership) => {
+      const perks: MemberPerks = { level: null, benefits: [], perkCodes: [] };
+      render(<PerksCard membership={membership} perks={perks} paymentInReview />);
+      expect(paragraphs()).toEqual([
+        "Your perks",
+        "Your perk codes and member benefits will appear here once we’ve checked your payment.",
+      ]);
+    },
+  );
+
+  it("keeps an active member's perks while their renewal is checked", () => {
+    render(<PerksCard membership={active({ endsSoon: true })} perks={PERKS} paymentInReview />);
+    expect(screen.getAllByRole("term")).toHaveLength(2);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("tells someone who hasn't joined that perks come with membership", () => {

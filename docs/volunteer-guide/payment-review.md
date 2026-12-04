@@ -72,9 +72,11 @@ A payment whose flag you closed doesn't come back for the same reason. If someth
 it later (a payment applied before is then refunded, say), it comes back with the new reason.
 
 Neither button applies the payment. While a payment waits here as **Rate not in the level mapping** or
-**No single member to match**, its member doesn't get the email that goes out 14 days after a
-membership ended. If you close its flag without applying it, they can get that email the next morning
-(see [The emails members get](membership-emails.md#the-emails-members-get)).
+**No single member to match**, My Account and the Membership page tell the member on its card that we
+have their payment and are checking it, instead of asking them to renew, and they don't get the email
+that goes out 14 days after a membership ended. If you close its flag without applying it, both pages
+ask them to renew again, and they can get that email the next morning (see
+[The emails members get](membership-emails.md#the-emails-members-get)).
 
 ## A payment under a member's old address
 
