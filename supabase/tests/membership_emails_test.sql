@@ -513,12 +513,14 @@ select is(
 
 select is_empty(
   $$
-    select right(profile_id::text, 2), kind::text
-    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
-    where profile_id::text like '00000000-0000-4000-8931-00000000000%'
+    select right(due.profile_id::text, 2), due.kind::text, setting.reminders
+    from (values (true), (false)) as setting (reminders)
+    cross join lateral public.due_membership_emails('2031-06-15 13:00:00+00', setting.reminders) as due
+    where due.profile_id::text like '00000000-0000-4000-8931-00000000000%'
   $$,
   'no lapsed note while the member''s payment waits on the review list: on auto-renew or not, for '
-    || 'its rate or its address, paid before the membership ended or after'
+    || 'its rate or its address, paid before the membership ended or after, whoever sends the '
+    || 'reminders'
 );
 
 select bag_eq(

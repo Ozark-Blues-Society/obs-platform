@@ -20,6 +20,7 @@ function note(membership: Partial<MyMembership>) {
         level: "band",
         expiresAt: ENDED,
         autoRenew: false,
+        paymentInReview: false,
         ...membership,
       }}
     />,
@@ -98,6 +99,57 @@ describe("SignedInNote", () => {
     ],
   ])("%s", (_, membership, line) => {
     const { paragraphs, links } = note(membership);
+    expect(paragraphs).toEqual([PAY_WITH, line]);
+    expect(links).toEqual([]);
+  });
+
+  // They've paid, and staff have to look at the payment: nothing about paying, renewing or their
+  // card, not even which address to pay with.
+  const CHECKING =
+    "We have your membership payment and are checking it, so you don’t need to pay again.";
+  const NEW_DATE = "Your new renewal date will show on My Account once that’s done.";
+  it.each<[string, Partial<MyMembership>, string]>([
+    ["has ended", {}, `Your Band membership ended on December 1, 2026. ${CHECKING} ${NEW_DATE}`],
+    [
+      "has ended on auto-renew",
+      { autoRenew: true },
+      `Your Band membership ended on December 1, 2026. ${CHECKING} ${NEW_DATE}`,
+    ],
+    [
+      "has ended, its level missing",
+      { level: null },
+      `Your membership ended on December 1, 2026. ${CHECKING} ${NEW_DATE}`,
+    ],
+    [
+      "ends soon",
+      { expiresAt: ENDS_SOON },
+      `Your Band membership ends on December 19, 2026. ${CHECKING} ${NEW_DATE}`,
+    ],
+    [
+      "is still to start",
+      { level: null, expiresAt: null },
+      `${CHECKING} Your membership will show on My Account once that’s done.`,
+    ],
+  ])("asks for nothing while a payment is checked: the membership %s", (_, membership, line) => {
+    const { paragraphs, links } = note({ ...membership, paymentInReview: true });
+    expect(paragraphs).toEqual([line]);
+    expect(links.map((link) => link.textContent)).toEqual(["My Account"]);
+    expect(links[0]).toHaveAttribute("href", "/account");
+  });
+
+  it.each<[string, Partial<MyMembership>, string]>([
+    [
+      "has more than 30 days left",
+      { expiresAt: ENDS_LATER },
+      "Your Band membership runs until March 14, 2027.",
+    ],
+    [
+      "renews by itself",
+      { expiresAt: ENDS_SOON, autoRenew: true },
+      "Your Band membership renews by itself on December 19, 2026, so there’s nothing to pay now.",
+    ],
+  ])("stays as it is when no payment is due: the membership %s", (_, membership, line) => {
+    const { paragraphs, links } = note({ ...membership, paymentInReview: true });
     expect(paragraphs).toEqual([PAY_WITH, line]);
     expect(links).toEqual([]);
   });

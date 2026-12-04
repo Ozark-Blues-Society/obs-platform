@@ -53,8 +53,9 @@ A member who has paid doesn't get the email 14 days after while their payment wa
 [Payment review](payment-review.md) screen as **Rate not in the level mapping** or **No single member
 to match**, with their name beside **Member**. Once you apply the payment, their membership runs
 again, and no email goes. If you close its flag without applying it, the email goes out the next
-morning, unless the membership ended more than 20 days before. Only a payment made in the six months
-before the membership ended, or since, holds the email back: an older one wasn't for this renewal.
+morning (or 14 days after the membership ended, if that's later), unless the membership ended more
+than 20 days before. Only a payment made in the six months before the membership ended, or since,
+holds the email back: an older one wasn't for this renewal.
 
 ## When Zeffy sends the reminders instead
 

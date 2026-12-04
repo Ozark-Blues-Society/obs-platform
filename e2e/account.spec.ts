@@ -9,9 +9,12 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import { LEVEL_DUES } from "../lib/members/levels";
+import { recurringMembershipPayment } from "../lib/zeffy/fixtures";
 import { ZEFFY_LEVEL_MAPPING } from "../lib/zeffy/level-mapping";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
-import type { MembershipPayment } from "../lib/zeffy/membership";
+import { parseMembershipPayment, type MembershipPayment } from "../lib/zeffy/membership";
+import { createPaymentStore } from "../lib/zeffy/payment-store";
+import { recordMembershipPayment, type RecordOptions } from "../lib/zeffy/payments";
 import { BENEFITS, MEMBER_PERK_CODE, SPONSOR_PERK_CODE } from "./fixtures/sanity-site-settings.mts";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -428,6 +431,142 @@ test("a member whose auto-renewal hasn't been paid is sent to Zeffy first, to up
     );
     await expectNoSidewaysScrolling(page);
     expect(toZeffy).toEqual([]);
+  });
+});
+
+// Payments on the payment review list (M-5), which change no membership until staff process them:
+// My Account and the Join page say that one waits, instead of asking for another (op-0vy.75).
+const IN_REVIEW =
+  "We have your membership payment and are checking it, so you don’t need to pay again.";
+
+/**
+ * Zeffy takes an Individual renewal from the member, and the webhook's own rules leave it on the
+ * review list, naming them: its rate isn't in the level mapping (`unmapped_rate`), or it's under the
+ * address they signed in with until now (`unmatched`).
+ */
+async function payForReview(member: TestMember, reason: "unmapped_rate" | "unmatched") {
+  const admin = adminClient();
+  let signInWith = member.email;
+  if (reason === "unmatched") {
+    signInWith = member.email.replace("@", ".new@");
+    const { error } = await admin.auth.admin.updateUserById(member.id, { email: signInWith });
+    expect(error).toBeNull();
+  }
+  const [item] = recurringMembershipPayment.items;
+  const parsed = parseMembershipPayment({
+    ...recurringMembershipPayment,
+    id: `e2e-my-account-${randomBytes(6).toString("hex")}`,
+    created: Math.floor(Date.now() / 1000),
+    buyer: { ...recurringMembershipPayment.buyer, email: member.email },
+    items: [reason === "unmapped_rate" ? { ...item, rate_id: "e2e-my-account-rate" } : item],
+    recurring: null,
+  });
+  if (!parsed.ok) throw new Error(`The test payment can't be read: ${parsed.problem}`);
+  const { payment } = parsed;
+  const deps = {
+    store: createPaymentStore(admin),
+    sendWelcome: () => Promise.reject(new Error("A member who renews gets no welcome email")),
+  };
+  const record = (options?: RecordOptions) => recordMembershipPayment(payment, deps, options);
+  expect(await record()).toEqual({ outcome: "flagged", reason, profileId: member.id });
+  return {
+    signInWith,
+    /** As the review list's "Apply to this member" does. */
+    apply: async () =>
+      expect(await record({ formerAddressOf: member.id })).toMatchObject({ outcome: "applied" }),
+    /** As its "Dismiss" does. */
+    dismiss: async () => {
+      const { error } = await admin
+        .from("payments")
+        .update({ reviewed_at: new Date().toISOString(), review_outcome: "dismissed" })
+        .eq("zeffy_payment_id", payment.id);
+      expect(error).toBeNull();
+    },
+  };
+}
+
+/** Opens the Join page and returns every paragraph of its box for whoever is signed in. */
+async function joinNote(page: Page): Promise<string[]> {
+  await page.goto("/join");
+  const note = page.getByRole("region", { name: "You’re signed in" });
+  await expect(note).toBeVisible();
+  await expectNoSidewaysScrolling(page);
+  return note.getByRole("paragraph").allInnerTexts();
+}
+
+for (const { name, autoRenew, reason, links } of [
+  { name: "on auto-renew", autoRenew: true, reason: "unmatched", links: [MANAGE_PAYMENT] },
+  { name: "not on auto-renew", autoRenew: false, reason: "unmapped_rate", links: [] },
+] as const) {
+  test(`a lapsed member ${name} isn't asked to pay again while staff check their payment`, async ({
+    page,
+  }, testInfo) => {
+    const membership = {
+      level: "individual",
+      expiresInDays: -3,
+      autoRenew,
+      paidBy: autoRenew ? "zeffy" : "check",
+    } as const;
+    await withMember(testInfo, `in-review-${reason}`, membership, async (member) => {
+      const toZeffy = await keepOffline(page);
+      const ended = `Your Individual membership ended on ${longDate(member.expiresAt)}.`;
+      const payment = await payForReview(member, reason);
+      await signIn(page, payment.signInWith);
+
+      const card = page.getByRole("region", { name: "Your membership has ended" });
+      await expect(card).toContainText(
+        `${IN_REVIEW} Your new renewal date will show here once that’s done.`,
+      );
+      await expect(card.getByRole("link")).toHaveText([...links]);
+      await expect(card).not.toContainText(/hasn’t come through|renew here|Renew to/);
+      await expect(page.getByRole("region", { name: "Member perks" })).toContainText(
+        "Your perk codes and member benefits will appear here once we’ve checked your payment.",
+      );
+      await expectNoSidewaysScrolling(page);
+      expect(await joinNote(page)).toEqual([
+        `${ended} ${IN_REVIEW} Your new renewal date will show on My Account once that’s done.`,
+      ]);
+
+      // Once staff have dealt with it, both pages are as they are for anyone else.
+      if (reason === "unmatched") {
+        await payment.apply();
+        expect((await joinNote(page))[1]).toMatch(/^Your Individual membership runs until /);
+        await page.goto("/account");
+        const active = page.getByRole("region", { name: "Individual member" });
+        expect(await facts(active)).toContainEqual(["Status", "Active"]);
+        await expect(active).not.toContainText(IN_REVIEW);
+      } else {
+        await payment.dismiss();
+        expect((await joinNote(page))[1]).toBe(`${ended} Choose a level below to renew it.`);
+        await page.goto("/account");
+        await expect(card.getByRole("link")).toHaveText(["Renew your membership"]);
+        await expect(card).not.toContainText(IN_REVIEW);
+      }
+      expect(toZeffy).toEqual([]);
+    });
+  });
+}
+
+test("staff who may read everyone's payments see only their own on My Account and the Join page", async ({
+  page,
+}, testInfo) => {
+  const membership = { level: "individual", expiresInDays: -3, autoRenew: false } as const;
+  await withMember(testInfo, "in-review-other", membership, async (other) => {
+    await payForReview(other, "unmapped_rate");
+    await withMember(testInfo, "in-review-manager", membership, async (manager) => {
+      const { error } = await adminClient()
+        .from("user_roles")
+        .insert({ profile_id: manager.id, role: "membership_manager" });
+      expect(error).toBeNull();
+      await signIn(page, manager.email);
+
+      const card = page.getByRole("region", { name: "Your membership has ended" });
+      await expect(card.getByRole("link")).toHaveText(["Renew your membership"]);
+      await expect(card).not.toContainText(IN_REVIEW);
+      expect((await joinNote(page))[1]).toBe(
+        `Your Individual membership ended on ${longDate(manager.expiresAt)}. Choose a level below to renew it.`,
+      );
+    });
   });
 });
 

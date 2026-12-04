@@ -698,7 +698,7 @@ describe("the database's calendar", () => {
     for (const file of [
       "20261126143035_membership_emails.sql",
       // due_membership_emails() as it stands.
-      "20261130165800_renewal_reminders_setting.sql",
+      "20261204023700_lapsed_note_waits_for_review.sql",
     ]) {
       const migration = readFileSync(
         new URL(`../../supabase/migrations/${file}`, import.meta.url),

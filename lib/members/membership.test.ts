@@ -7,7 +7,9 @@ import {
   levelTitle,
   managedOnZeffy,
   membershipStanding,
+  paymentDue,
   statusLabel,
+  waitingPaymentCounts,
   type MembershipFacts,
   type MembershipStanding,
 } from "./membership";
@@ -145,6 +147,54 @@ describe("managedOnZeffy", () => {
     expect(managedOnZeffy(lapsedMember(false), false)).toBe(false);
     expect(managedOnZeffy({ kind: "none" }, false)).toBe(false);
     expect(managedOnZeffy({ kind: "none" }, true)).toBe(false);
+  });
+});
+
+describe("paymentDue", () => {
+  const due = (expiresAt: string | null, autoRenew = false) =>
+    paymentDue(membershipStanding(band(expiresAt, autoRenew), NOW));
+
+  it("is due to join, to renew, and on auto-renew once the membership has ended", () => {
+    expect(due(null)).toBe(true);
+    expect(due(NOW.toISOString())).toBe(true);
+    expect(due(NOW.toISOString(), true)).toBe(true);
+    // Ends within 30 days.
+    expect(due("2027-01-30T18:00:00Z")).toBe(true);
+  });
+
+  it("isn't due while a membership has more than 30 days left or renews by itself", () => {
+    expect(due("2027-01-31T18:00:00Z")).toBe(false);
+    expect(due("2027-01-02T18:00:00Z", true)).toBe(false);
+  });
+});
+
+describe("waitingPaymentCounts", () => {
+  const ENDED = "2026-12-01T18:00:00Z";
+
+  it("counts a payment made in the six months before the membership ended, or since", () => {
+    expect(waitingPaymentCounts("2026-06-01T18:00:00+00:00", ENDED)).toBe(true);
+    expect(waitingPaymentCounts("2026-12-30T18:00:00+00:00", ENDED)).toBe(true);
+    // An older one belongs to an earlier renewal.
+    expect(waitingPaymentCounts("2026-06-01T17:59:59+00:00", ENDED)).toBe(false);
+  });
+
+  it("goes back to the last day of a shorter month, as the database does", () => {
+    for (const [ended, sixMonthsBefore] of [
+      ["2026-08-31", "2026-02-28"],
+      ["2028-08-30", "2028-02-29"],
+      ["2027-03-31", "2026-09-30"],
+    ]) {
+      expect(waitingPaymentCounts(`${sixMonthsBefore}T18:00:00Z`, `${ended}T18:00:00Z`)).toBe(true);
+      expect(waitingPaymentCounts(`${sixMonthsBefore}T17:59:59Z`, `${ended}T18:00:00Z`)).toBe(
+        false,
+      );
+    }
+  });
+
+  it("counts any payment of someone who never had a membership, and nothing when none waits", () => {
+    expect(waitingPaymentCounts("2019-06-01T18:00:00Z", null)).toBe(true);
+    expect(waitingPaymentCounts(null, null)).toBe(false);
+    expect(waitingPaymentCounts(null, ENDED)).toBe(false);
   });
 });
 

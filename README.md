@@ -811,7 +811,11 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   yearly auto-renew, which renews by itself. A lapsed member gets a Renew button, and someone who never
   paid a Join button (both go to `/join`, M-4). A lapsed member on auto-renew gets the link to Zeffy
   first, to update their card, and then the Renew button: Zeffy tries a failed renewal again for a
-  while, and a membership bought here meanwhile would be a second one (decision 0021).
+  while, and a membership bought here meanwhile would be a second one (decision 0021). While a payment
+  of theirs waits on the payment review list (M-5), because its rate isn't mapped or its address
+  didn't match, the card says that we have it and are checking it, in place of all of these. Which
+  payments count is the lapsed note's rule ([Daily jobs](#daily-jobs)): `waitingPaymentCounts()` in
+  `lib/members/membership.ts`.
 - **Manage payment or auto-renew** (M-6): a link to Zeffy on the membership card, for members whose
   latest membership payment was made online on Zeffy and for members on auto-renew. Zeffy keeps
   their card, their auto-renew and their receipts (decision 0007). Members who paid by check or cash,
@@ -1329,16 +1333,17 @@ for weekend gigs" ends 4 days after the seed is loaded), so a second try sends n
 `supabase/tests/seed_test.sql` until that reset, so don't run it against a database others are using.
 
 **Tests.** `supabase/tests/membership_emails_test.sql` tests the rules with a fake clock in June 2031
-(each boundary, Central Time's midnight, auto-renew, the setting, claims, who can reach what).
-`supabase/tests/membership_status_race_test.sql` runs a renewal and the refresh in two sessions,
-through dblink in a throwaway database, and checks that the renewal keeps its status.
+(each boundary, Central Time's midnight, auto-renew, the setting, payments on the review list,
+claims, who can reach what). `supabase/tests/membership_status_race_test.sql` runs a renewal and the
+refresh in two sessions, through dblink in a throwaway database, and checks that the renewal keeps
+its status.
 `supabase/tests/listing_expiry_test.sql` tests the listing rules the same way, with a clock in June
 2001 (each boundary, Central Time's midnight, claims, who can reach what). `lib/jobs/daily.test.ts`
 tests a run (claims, retries, the deadline, failures) with a fake clock and store, and
 `lib/jobs/listings.test.ts` the classifieds step. `e2e/daily-jobs.spec.ts` runs the jobs against
-the local database and Mailpit with clocks in 2001, 2002 and 2003, when only the members and
-listings it creates are due (emails to members on auto-renew, the setting on and then off again),
-and checks the route refuses requests without the secret. `lib/email/send.test.ts`,
+the local database and Mailpit with clocks from 2000 to 2003, when only the members and listings it
+creates are due (emails to members on auto-renew, the setting on and then off again, payments on the
+review list), and checks the route refuses requests without the secret. `lib/email/send.test.ts`,
 `lib/jobs/membership-store.test.ts`, `lib/jobs/listing-store.test.ts`,
 `sanity/content/renewal-reminders.test.ts`, `lib/jobs/daily-jobs-function.test.ts` and
 `app/api/cron/daily/route.test.ts` cover the rest.
@@ -1846,7 +1851,8 @@ emails come here.
   member sees the address to pay with and where their membership stands (`findMyMembership()` in
   `lib/account/my-account.ts`). A lapsed member on auto-renew is told to update their card on Zeffy
   first, with the link on My Account, and to choose a level only if Zeffy has already cancelled the
-  renewal (decision 0021).
+  renewal (decision 0021). A member whose payment waits on the payment review list is told, as on
+  [My Account](#my-account), that we have it and they don't need to pay again.
 - **The thank-you page.** `/join/thanks`, which Zeffy's redirect opens. For a signed-in member it
   asks `GET /api/membership/status` every 3 seconds for about a minute
   (`components/join/membership-check.tsx`, rules in `lib/join/thanks.ts`). That route answers the
@@ -1860,6 +1866,7 @@ emails come here.
 - **Tests.** `e2e/join.spec.ts` keeps Zeffy offline: every request leaving the machine is refused,
   and the form's made-up address gets a stand-in page. It records payments the way M-5 will, by
   writing the profile with the service role. The timeout runs on Playwright's fake clock.
+  `e2e/account.spec.ts` covers this page too for a member whose payment waits on the review list.
 
 ## Scripts
 

@@ -100,6 +100,46 @@ export function managedOnZeffy(standing: MembershipStanding, paidOnline: boolean
   return standing.kind !== "none" && (paidOnline || standing.autoRenew);
 }
 
+/**
+ * Whether a payment is due from the member, so My Account and the Join page ask for one: to join, to
+ * renew or, on auto-renew, to update their card on Zeffy. Nothing is due while an active membership
+ * renews by itself or has more than 30 days left.
+ */
+export function paymentDue(standing: MembershipStanding): boolean {
+  return standing.kind !== "active" || standing.endsSoon;
+}
+
+/**
+ * Whether the member's payment that waits on the payment review list, made at `paidAt` (null: none
+ * waits), may be the one for the membership that ends, or ended, at `expiresAt`: made in the six
+ * months before that, or since. Memberships last a year, so an older payment belongs to an earlier
+ * renewal. It's the daily job's rule for the lapsed note (due_membership_emails() in
+ * supabase/migrations/20261204023700_lapsed_note_waits_for_review.sql), so the pages and the email
+ * agree. For someone who never had a membership (`expiresAt` is null), any payment counts.
+ */
+export function waitingPaymentCounts(paidAt: string | null, expiresAt: string | null): boolean {
+  if (paidAt === null) return false;
+  return expiresAt === null || Date.parse(paidAt) >= sixMonthsBefore(new Date(expiresAt)).getTime();
+}
+
+/** Six months earlier, as the database's `interval '6 months'` counts them, in UTC. */
+function sixMonthsBefore(instant: Date): Date {
+  const before = new Date(instant);
+  before.setUTCMonth(before.getUTCMonth() - 6);
+  // Six months before August 31 is the last day of February: the date has rolled over into March.
+  if (before.getUTCDate() !== instant.getUTCDate()) before.setUTCDate(0);
+  return before;
+}
+
+/**
+ * What My Account and the Join page say in place of asking for a payment, while one the member made
+ * waits on the payment review list (op-0vy.75). It names no amount or date: the list can have someone
+ * else's payment under a member's name, when the buyer used an address that member signed in with
+ * before.
+ */
+export const PAYMENT_IN_REVIEW =
+  "We have your membership payment and are checking it, so you don’t need to pay again.";
+
 /** The status as the member reads it, in the Status row and its tag. */
 export function statusLabel(standing: MembershipStanding): string {
   switch (standing.kind) {
