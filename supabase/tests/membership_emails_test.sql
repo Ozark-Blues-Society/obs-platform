@@ -4,7 +4,9 @@
 -- 20261126163935_membership_status_from_row.sql replaced it, with private.membership_status_at();
 -- and due_membership_emails() as 20261130165800_renewal_reminders_setting.sql replaced it (members
 -- on auto-renew get the reminders too, and the setting "Zeffy sends renewal reminders" turns them
--- off). membership_status_race_test.sql runs the refresh against a renewal in another session.
+-- off), then 20261204023700_lapsed_note_waits_for_review.sql (no lapsed note while the member's
+-- payment waits on the review list). membership_status_race_test.sql runs the refresh against a
+-- renewal in another session.
 --
 -- The functions take the time to work from as a parameter: these tests pass a fake clock in June
 -- 2031, far from the fixture members' dates, so only the test members below are due. 2031-06-15
@@ -13,9 +15,10 @@
 -- sends the renewal reminders, false while Zeffy sends them.
 --
 -- The test users are created here, inside the transaction. Their ids start
--- 00000000-0000-4000-8930-; the last two digits name them below.
+-- 00000000-0000-4000-8930- (8931- for those with a payment on the review list); the last two digits
+-- name them below.
 begin;
-select plan(41);
+select plan(50);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values
@@ -427,6 +430,217 @@ select results_eq(
   $$,
   $$ values ('renewal_reminder') $$,
   'a claim covers one membership end: when expires_at moves, the emails for the new end are due'
+);
+
+reset role;
+
+-- A payment waiting on the review list. The member it names has paid, so there's no lapsed note to
+-- send until staff have dealt with it. 01 to 05 have one that holds the note back, 11 to 19 are each
+-- one step from it, 21 and 22 haven't ended yet, and 30 is staff.
+
+insert into auth.users (id, email)
+select ('00000000-0000-4000-8931-0000000000' || n)::uuid, 'test.waiting-' || n || '@example.com'
+from unnest(array[
+  '01', '02', '03', '04', '05', '11', '12', '13', '14', '15', '16', '17', '18', '19', '21', '22',
+  '30'
+]) as n;
+
+insert into public.user_roles (profile_id, role)
+values ('00000000-0000-4000-8931-000000000030', 'membership_manager');
+
+-- They ended June 1, 14 days ago, but for 04 (May 26: 20 days ago, the note's last day), 21 (30 days
+-- left) and 22 (7 days left). 01, 02, 12 and 15 are on yearly auto-renew.
+update public.profiles as p
+set
+  level = 'band',
+  joined_at = '2029-06-01 17:00+00',
+  expires_at = case right(p.id::text, 2)
+    when '04' then '2031-05-26 17:00+00'
+    when '21' then '2031-07-15 23:00+00'
+    when '22' then '2031-06-22 17:00+00'
+    else '2031-06-01 17:00+00'
+  end::timestamptz,
+  auto_renew = right(p.id::text, 2) in ('01', '02', '12', '15')
+where p.id::text like '00000000-0000-4000-8931-%' and right(p.id::text, 2) <> '30';
+
+set local role service_role;
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text, auto_renew
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000000%'
+  $$,
+  $$
+    values
+      ('01', 'membership_lapsed', true), ('02', 'membership_lapsed', true),
+      ('03', 'membership_lapsed', false), ('04', 'membership_lapsed', false),
+      ('05', 'membership_lapsed', false)
+  $$,
+  'with no payment on the review list, these five get the lapsed note'
+);
+
+-- Flagged as the webhook flags them: 01's renewal, taken under the address they signed in with
+-- before; 02's, at a rate that isn't in the level mapping; 03's, paid a week early; 04's, paid after
+-- the end; 05's, paid six months before the end to the second. 21 and 22 have renewed early too.
+select is(
+  (
+    select array_agg(distinct flagged.outcome)
+    from (
+      values
+        ('01', 'unmatched', 'band', '2031-06-01 17:05+00'),
+        ('02', 'unmapped_rate', null, '2031-06-01 17:05+00'),
+        ('03', 'unmatched', 'band', '2031-05-25 17:00+00'),
+        ('04', 'unmapped_rate', null, '2031-06-10 17:00+00'),
+        ('05', 'unmatched', 'band', '2030-12-01 17:00+00'),
+        ('21', 'unmatched', 'band', '2031-06-10 17:00+00'),
+        ('22', 'unmapped_rate', null, '2031-06-10 17:00+00')
+    ) as paid (n, reason, level, paid_at)
+    cross join lateral public.flag_zeffy_payment(
+      'test-waiting-' || paid.n,
+      paid.reason::public.payment_review_reason,
+      ('00000000-0000-4000-8931-0000000000' || paid.n)::uuid,
+      paid.level::public.membership_level,
+      5000,
+      'usd',
+      paid.paid_at::timestamptz,
+      '{"status": "succeeded"}'
+    ) as flagged
+  ),
+  array['flagged'],
+  'their payments go to the review list'
+);
+
+select is_empty(
+  $$
+    select right(profile_id::text, 2), kind::text
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000000%'
+  $$,
+  'no lapsed note while the member''s payment waits on the review list: on auto-renew or not, for '
+    || 'its rate or its address, paid before the membership ended or after'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000002%'
+  $$,
+  $$ values ('21', 'renewal_reminder'), ('22', 'renewal_last_reminder') $$,
+  'the reminders before a membership ends go out as before, whatever waits on the review list'
+);
+
+-- Each of these differs from 03's in one thing. 19 has none of their own; the last names nobody.
+reset role;
+insert into public.payments (
+  zeffy_payment_id, profile_id, kind, amount_cents, paid_at, level, period_end, review_reason,
+  flagged_at, reviewed_at, reviewed_by, review_outcome
+)
+select
+  'test-waiting-' || paid.n, member.id, paid.kind::public.payment_kind, 5000,
+  paid.paid_at::timestamptz, 'band', paid.period_end::timestamptz,
+  paid.reason::public.payment_review_reason, '2031-06-02 09:00+00',
+  case when paid.closed is not null then '2031-06-03 09:00+00'::timestamptz end,
+  case
+    when paid.closed is not null then '00000000-0000-4000-8931-000000000030'::uuid
+  end,
+  paid.closed::public.payment_review_outcome
+from (
+  values
+    ('11', 'zeffy', '2030-12-01 16:59:59+00', null, 'unmatched', null),
+    ('12', 'zeffy', '2031-05-25 17:00+00', null, 'refunded', null),
+    ('13', 'zeffy', '2031-05-25 17:00+00', null, 'dispute_lost', null),
+    ('14', 'zeffy', '2031-05-25 17:00+00', null, 'deleted', null),
+    ('15', 'zeffy', '2031-05-25 17:00+00', null, 'unmatched', 'resolved'),
+    ('16', 'zeffy', '2031-05-25 17:00+00', null, 'unmapped_rate', 'dismissed'),
+    ('17', 'zeffy', '2031-05-25 17:00+00', '2031-06-01 17:00+00', 'unmatched', null),
+    ('18', 'import', '2031-05-25 17:00+00', null, 'unmatched', null),
+    ('nobody', 'zeffy', '2031-05-25 17:00+00', null, 'unmatched', null)
+) as paid (n, kind, paid_at, period_end, reason, closed)
+left join public.profiles as member
+  on member.id::text = '00000000-0000-4000-8931-0000000000' || paid.n;
+set local role service_role;
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text
+    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000001%'
+  $$,
+  $$
+    values
+      ('11', 'membership_lapsed'), ('12', 'membership_lapsed'), ('13', 'membership_lapsed'),
+      ('14', 'membership_lapsed'), ('15', 'membership_lapsed'), ('16', 'membership_lapsed'),
+      ('17', 'membership_lapsed'), ('18', 'membership_lapsed'), ('19', 'membership_lapsed')
+  $$,
+  'the lapsed note goes out when the payment was made more than six months before the end, when it '
+    || 'was refunded, lost in a dispute or deleted, when its flag is closed, when it changed a '
+    || 'membership, when it isn''t Zeffy''s, and when it isn''t the member''s'
+);
+
+-- The membership manager closes 01's and 04's flags without applying the payments, and applies
+-- 02's. 03's still waits.
+reset role;
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-4000-8931-000000000030", "role": "authenticated"}';
+update public.payments
+set
+  reviewed_at = now(),
+  reviewed_by = (select auth.uid()),
+  review_outcome = case zeffy_payment_id
+    when 'test-waiting-01' then 'resolved'
+    else 'dismissed'
+  end::public.payment_review_outcome
+where zeffy_payment_id in ('test-waiting-01', 'test-waiting-04');
+reset role;
+reset request.jwt.claims;
+set local role service_role;
+
+select is(
+  (
+    select applied.outcome
+    from public.apply_zeffy_payment(
+      'test-waiting-02', '00000000-0000-4000-8931-000000000002', '2031-06-01 17:00+00',
+      '2032-06-01 17:00+00', 'band', true, 5000, 'usd', '2031-06-01 17:05+00', null, null,
+      '{"status": "succeeded"}', '00000000-0000-4000-8931-000000000030'
+    ) as applied
+  ),
+  'applied',
+  'the payment staff apply from the review list starts the membership again'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text, auto_renew
+    from public.due_membership_emails('2031-06-15 14:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000000%'
+  $$,
+  $$ values ('01', 'membership_lapsed', true), ('04', 'membership_lapsed', false) $$,
+  'once staff close the flag without applying the payment, the note goes out on the next run, as '
+    || 'late as its last day; none once the payment is applied'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text
+    from public.due_membership_emails('2031-06-16 13:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000000%'
+  $$,
+  $$ values ('01', 'membership_lapsed') $$,
+  'but not after its days, 14 to 20 after the membership ended'
+);
+
+insert into public.membership_emails (profile_id, kind, expires_at)
+values ('00000000-0000-4000-8931-000000000001', 'membership_lapsed', '2031-06-01 17:00+00');
+
+select is_empty(
+  $$
+    select from public.due_membership_emails('2031-06-16 13:00:00+00', true)
+    where profile_id = '00000000-0000-4000-8931-000000000001'
+  $$,
+  'and it goes out once, as any other lapsed note'
 );
 
 reset role;

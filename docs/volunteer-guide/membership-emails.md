@@ -32,12 +32,13 @@ status may say "Expiring" until the next morning.
 The emails to members not on auto-renew have a button to renew on the website. When a member renews,
 their membership gets a new end date, and the reminders come again before that one.
 
-Members on yearly auto-renew have nothing to do, so their two emails are notices, not reminders:
-they say the membership renews by itself on that date, and nothing asks them to pay. Each notice
-links to Zeffy, the service that takes our payments, where the member can update their card or turn
-auto-renew off (see [How members join and renew](joining.md)). A member who turns auto-renew off
-after the first notice gets the last reminder to renew 7 days before, not a second notice, once the
-website hears of the change (see [The member list](members.md#what-each-status-means)).
+Members on yearly auto-renew have nothing to do, so their two emails before the membership ends are
+notices, not reminders: they say the membership renews by itself on that date, and nothing asks them
+to pay. Each notice links to Zeffy, the service that takes our payments, where the member can update
+their card or turn auto-renew off (see [How members join and renew](joining.md)). A member who turns
+auto-renew off after the first notice gets the last reminder to renew 7 days before, not a second
+notice, once the website hears of the change (see
+[The member list](members.md#what-each-status-means)).
 
 If Zeffy can't take the renewal payment (the card has expired, for example), the membership ends on
 its renewal date like any other. Zeffy tries the payment again 4 or 5 times, about 4 days apart, then
@@ -47,6 +48,13 @@ A member who renews on the website in the meantime starts a second membership, a
 So the button in their email 14 days after goes to Zeffy, to update their card, and Zeffy then tries
 the payment again. A line below the button sends them to the website if Zeffy has already cancelled
 the renewal. My Account and the Membership page tell them the same as soon as their membership ends.
+
+A member who has paid doesn't get the email 14 days after while their payment waits on the
+[Payment review](payment-review.md) screen as **Rate not in the level mapping** or **No single member
+to match**, with their name beside **Member**. Once you apply the payment, their membership runs
+again, and no email goes. If you close its flag without applying it, the email goes out the next
+morning, unless the membership ended more than 20 days before. Only a payment made in the six months
+before the membership ended, or since, holds the email back: an older one wasn't for this renewal.
 
 ## When Zeffy sends the reminders instead
 
@@ -88,8 +96,10 @@ already reminded them.
 - **"Do I need to pay? I'm on auto-renew."** No: Zeffy renews their membership on its renewal
   date. To change the card it's charged to, or to stop it renewing, they sign in to Zeffy with the
   email address they paid with, from the link in the notice or on their My Account page.
-- **"I'm on auto-renew, but my membership ended."** Zeffy couldn't take the renewal payment (above).
-  They update their card on Zeffy. If Zeffy has already cancelled the renewal, they renew on the
+- **"I'm on auto-renew, but my membership ended."** First look for their payment on the
+  [Payment review](payment-review.md) screen. If it's there, Zeffy took it, and their membership
+  runs again once you apply it. If it isn't, Zeffy couldn't take the renewal payment (above), and
+  they update their card on Zeffy. If Zeffy has already cancelled the renewal, they renew on the
   website instead. In the Society's Zeffy dashboard, a cancelled renewal shows as **Stopped**.
 
 The emails come from the website's email service. A technical volunteer can see each one in the

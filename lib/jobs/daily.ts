@@ -7,17 +7,19 @@
 //      grace period; expiring in the last 30 days);
 //   2. sends the membership emails due: the renewal reminders 30 and 7 days before a membership
 //      ends, unless Site settings' "Zeffy sends renewal reminders" is on (decision 0007), and the
-//      lapsed note 14 days after it ended. A member on yearly auto-renew gets a notice that the
-//      membership renews by itself instead of a reminder to pay, and a lapsed note that sends them
-//      to Zeffy first, to update their card (decision 0021);
+//      lapsed note 14 days after it ended, unless the member has paid and the payment waits on the
+//      review list. A member on yearly auto-renew gets a notice that the membership renews by
+//      itself instead of a reminder to pay, and a lapsed note that sends them to Zeffy first, to
+//      update their card (decision 0021);
 //   3. takes down the classifieds listings whose 60 days are over and reminds posters 5 days before
 //      (backlog K-4, lib/jobs/listings.ts);
 //   4. syncs the member groups in MailerLite (backlog E-3, lib/mailerlite/sync.ts), once the
 //      statuses are up to date, when MAILERLITE_API_KEY is set.
 // Which emails are due, on which day, is decided by the database:
 // supabase/migrations/20261126143035_membership_emails.sql, and due_membership_emails() as
-// 20261130165800_renewal_reminders_setting.sql replaced it. Running the job again the same day
-// sends nothing twice: each email is claimed in membership_emails before it's sent.
+// 20261130165800_renewal_reminders_setting.sql and 20261204023700_lapsed_note_waits_for_review.sql
+// replaced it. Running the job again the same day sends nothing twice: each email is claimed in
+// membership_emails before it's sent.
 //
 // Everything that depends on time takes `now`, so tests run it with a fake clock.
 

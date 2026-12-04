@@ -71,6 +71,11 @@ closed it, when, and how:
 A payment whose flag you closed doesn't come back for the same reason. If something else happens to
 it later (a payment applied before is then refunded, say), it comes back with the new reason.
 
+Neither button applies the payment. While a payment waits here as **Rate not in the level mapping** or
+**No single member to match**, its member doesn't get the email that goes out 14 days after a
+membership ended. If you close its flag without applying it, they can get that email the next morning
+(see [The emails members get](membership-emails.md#the-emails-members-get)).
+
 ## A payment under a member's old address
 
 When the buyer paid with an address a member used to sign in with, the card says so, and
