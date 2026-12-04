@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { BASELINE_KEY } from "../lib/join/thanks";
+import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
 import { MEMBERSHIP_FORM_URL } from "./fixtures/sanity-site-settings.mts";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -11,8 +12,8 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 //
 // Nothing reaches Zeffy, or any other host: each test refuses every request that would leave this
 // machine, and answers the form's address with a stand-in page. A test records a payment the way
-// the payment webhook (M-5) leaves it: by writing the member's level and end date with the service
-// role.
+// the payment webhook (M-5) leaves it: by writing the member's level, end date and auto-renew with
+// the service role.
 //
 // Each test makes the member it needs and deletes them afterwards. The addresses carry the browser
 // project's name, so the desktop and phone runs never share a member.
@@ -28,7 +29,8 @@ const LEVELS = [
 ] as const;
 
 type Level = "individual" | "band" | "business" | "sponsor";
-type Membership = { level: Level | null; expiresAt: string | null };
+/** `autoRenew`: it renews by itself each year. Off unless a test says so. */
+type Membership = { level: Level | null; expiresAt: string | null; autoRenew?: boolean };
 type TestMember = { id: string; email: string };
 
 /**
@@ -71,11 +73,15 @@ async function deleteMembers(admin: SupabaseClient, prefix: string) {
   }
 }
 
-/** Writes a member's level and end date, as the payment webhook (M-5) does. */
+/** Writes a member's level, end date and auto-renew, as the payment webhook (M-5) does. */
 async function recordMembership(admin: SupabaseClient, id: string, membership: Membership) {
   const { error } = await admin
     .from("profiles")
-    .update({ level: membership.level, expires_at: membership.expiresAt })
+    .update({
+      level: membership.level,
+      expires_at: membership.expiresAt,
+      auto_renew: membership.autoRenew ?? false,
+    })
     .eq("id", id);
   expect(error).toBeNull();
 }
@@ -219,6 +225,41 @@ test.describe("the Join page", () => {
       await expect(
         levelCard(page, "Individual").getByRole("link", { name: /^Join as Individual/ }),
       ).toHaveAttribute("href", MEMBERSHIP_FORM_URL);
+    });
+  });
+
+  test("sends a lapsed member on auto-renew to Zeffy first, by way of My Account", async ({
+    page,
+  }, testInfo) => {
+    const toZeffy = await keepOffline(page);
+    const expiresAt = new Date(Date.now() - 3 * DAY).toISOString();
+    const membership = { level: "band", expiresAt, autoRenew: true } as const;
+    await withMember(testInfo, "renewal-not-paid", membership, async ({ email }) => {
+      await signIn(page, email, "/join");
+      const note = page.getByRole("region", { name: "You’re signed in" });
+      await expect(note).toContainText(
+        `Your Band membership ended on ${longDate(expiresAt)}. It was set to renew by itself, but the renewal payment hasn’t come through. Update your card on Zeffy first, with the link on My Account, and Zeffy tries the payment again. Choose a level below only if Zeffy has already cancelled the renewal.`,
+      );
+      // The website can't tell whether Zeffy has cancelled it, so they can still choose a level.
+      await expect(
+        levelCard(page, "Band").getByRole("link", { name: /^Join as Band/ }),
+      ).toHaveAttribute("href", MEMBERSHIP_FORM_URL);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+        "no sideways scrolling",
+      ).toBeLessThanOrEqual(0);
+
+      // The link to Zeffy is there, first on their membership card.
+      await note.getByRole("link", { name: "My Account" }).click();
+      await expect(page).toHaveURL("/account");
+      const card = page.getByRole("region", { name: "Your membership has ended" });
+      await expect(card.getByRole("link").first()).toHaveAttribute(
+        "href",
+        ZEFFY_MANAGE_PAYMENT_URL,
+      );
+      expect(toZeffy).toEqual([]);
     });
   });
 });

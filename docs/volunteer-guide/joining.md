@@ -27,8 +27,9 @@ their level and pays again. The renewal reminders and My Account's **Renew** but
 page. A member on yearly auto-renew doesn't need to do anything. The page tells them so, and so do
 the renewal notices they get instead of the reminders, which link to Zeffy (see
 [Membership statuses and automatic emails](membership-emails.md#the-emails-members-get)). If Zeffy
-can't take the renewal payment and the membership ends, My Account sends them to Zeffy first, to
-update their card.
+can't take the renewal payment and the membership ends, the page and My Account send them to Zeffy
+first, to update their card. They choose a level on the page only if Zeffy has already cancelled the
+renewal.
 
 Zeffy keeps the card and the auto-renew of a membership paid online. Members change them on Zeffy,
 not on the website. My Account's membership card shows whether auto-renew is on. For members who

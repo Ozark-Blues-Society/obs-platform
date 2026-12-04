@@ -1,3 +1,5 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { MyMembership } from "@/lib/account/my-account";
@@ -7,7 +9,7 @@ import {
   membershipStanding,
   type MembershipStanding,
 } from "@/lib/members/membership";
-import { JOIN_PATH, SIGN_IN_PATH } from "@/lib/site/navigation";
+import { ACCOUNT_PATH, JOIN_PATH, SIGN_IN_PATH } from "@/lib/site/navigation";
 import { RememberMembership } from "./remember-membership";
 
 /** The sign-in page, coming back to the Join page afterwards. */
@@ -62,13 +64,29 @@ export function SignedInNote({ membership }: { membership: MyMembership }) {
   );
 }
 
-function standingLine(standing: MembershipStanding): string {
+/**
+ * Where the member stands, and what to do next. A lapsed member on auto-renew is sent to Zeffy first,
+ * to update their card, as on My Account (decision 0021): Zeffy tries a failed renewal again for a
+ * while, and a membership bought here meanwhile would be a second one. The link goes to My Account,
+ * which has Zeffy's link and says which address to sign in with. They can still choose a level,
+ * because the website can't tell when Zeffy has cancelled the renewal.
+ */
+function standingLine(standing: MembershipStanding): ReactNode {
   switch (standing.kind) {
     case "none":
       return "Choose a level below to join.";
     case "lapsed": {
       const level = standing.level ? `${levelTitle(standing.level)} ` : "";
-      return `Your ${level}membership ended on ${formatMembershipDate(standing.expiresAt)}. Choose a level below to renew it.`;
+      const ended = `Your ${level}membership ended on ${formatMembershipDate(standing.expiresAt)}.`;
+      if (!standing.autoRenew) return `${ended} Choose a level below to renew it.`;
+      return (
+        <>
+          {ended} It was set to renew by itself, but the renewal payment hasn&rsquo;t come through.
+          Update your card on Zeffy first, with the link on{" "}
+          <Link href={ACCOUNT_PATH}>My Account</Link>, and Zeffy tries the payment again. Choose a
+          level below only if Zeffy has already cancelled the renewal.
+        </>
+      );
     }
     case "active": {
       const level = levelTitle(standing.level);
