@@ -49,13 +49,20 @@ So the button in their email 14 days after goes to Zeffy, to update their card, 
 the payment again. A line below the button sends them to the website if Zeffy has already cancelled
 the renewal. My Account and the Membership page tell them the same as soon as their membership ends.
 
-A member who has paid doesn't get the email 14 days after while their payment waits on the
+A member who has paid isn't asked to pay again while their payment waits on the
 [Payment review](payment-review.md) screen as **Rate not in the level mapping** or **No single member
-to match**, with their name beside **Member**. Once you apply the payment, their membership runs
-again, and no email goes. If you close its flag without applying it, the email goes out the next
-morning (or 14 days after the membership ended, if that's later), unless the membership ended more
-than 20 days before. Only a payment made in the six months before the membership ended, or since,
-holds the email back: an older one wasn't for this renewal.
+to match**, with their name beside **Member**. They get no reminder to renew, and no email 14 days
+after their membership ended. Members on yearly auto-renew still get the two notices before their
+renewal date, which ask for nothing.
+
+- **Once you apply the payment**, their membership has a new end date, and the reminders come again
+  before that one.
+- **If you close its flag without applying it**, the emails start again the next morning. The member
+  gets the one for that day, unless they've had it: the first reminder if 8 to 30 days are left, the
+  last one if 7 or fewer are, and the email after the end if the membership ended 14 to 20 days ago.
+
+Only a payment made in the six months before the membership ends, or after that, holds the emails
+back: an older one wasn't for this renewal.
 
 ## When Zeffy sends the reminders instead
 
@@ -89,8 +96,10 @@ already reminded them.
 ## Questions members ask
 
 - **"I renewed, but I got a reminder."** The reminder may have gone out the same morning, before
-  they paid. Once their payment is recorded, the new end date stops any more reminders.
-- **"I never got a reminder."** Check the date their membership ends, whether **Zeffy sends renewal
+  they paid. Once their payment is recorded, the new end date stops any more reminders. While it
+  waits on the [Payment review](payment-review.md) screen with their name, none goes out either.
+- **"I never got a reminder."** Check the date their membership ends, whether a payment of theirs
+  waits on the [Payment review](payment-review.md) screen (above), whether **Zeffy sends renewal
   reminders** is on in Site settings (then the reminders come from Zeffy), and their spam folder.
   Emails come from the Society's no-reply address; replies to it aren't read. Members on yearly
   auto-renew get the two notices instead (above).

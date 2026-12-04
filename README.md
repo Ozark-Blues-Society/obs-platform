@@ -814,8 +814,8 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   while, and a membership bought here meanwhile would be a second one (decision 0021). While a payment
   of theirs waits on the payment review list (M-5), because its rate isn't mapped or its address
   didn't match, the card says that we have it and are checking it, in place of all of these. Which
-  payments count is the lapsed note's rule ([Daily jobs](#daily-jobs)): `waitingPaymentCounts()` in
-  `lib/members/membership.ts`.
+  payments count is the daily job's rule for its emails ([Daily jobs](#daily-jobs)):
+  `waitingPaymentCounts()` in `lib/members/membership.ts`.
 - **Manage payment or auto-renew** (M-6): a link to Zeffy on the membership card, for members whose
   latest membership payment was made online on Zeffy and for members on auto-renew. Zeffy keeps
   their card, their auto-renew and their receipts (decision 0007). Members who paid by check or cash,
@@ -1247,11 +1247,12 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    reminder (`emails/renewal-notice.tsx`, `emails/renewal-last-notice.tsx`): the membership renews
    by itself on that date, with My Account's "Manage payment or auto-renew" link to Zeffy, and
    nothing asks them to pay. Their lapsed note is `emails/renewal-failed.tsx`, which sends them to
-   Zeffy to update their card (decision 0021). No lapsed note is due while a payment of the member's
-   waits on the review list (an open `unmatched` or `unmapped_rate` flag that names them, paid in the
-   six months before the membership ended or since): they've paid, and staff have to apply it. If
-   staff close the flag without applying it, the next run sends the note. If the setting can't be
-   read, the reminders wait for the next run (they stay due for days, see below) while the lapsed
+   Zeffy to update their card (decision 0021). Neither a reminder to pay nor a lapsed note is due
+   while a payment of the member's waits on the review list (an open `unmatched` or `unmapped_rate`
+   flag that names them, paid in the six months before the membership ends or after that): they've
+   paid, and staff have to apply it. The notices ask for nothing, so they go out anyway. If staff
+   close the flag without applying it, the next run sends what's due that day. If the setting can't
+   be read, the reminders wait for the next run (they stay due for days, see below) while the lapsed
    notes go. The job claims each email in `membership_emails`, which holds one email of each kind per
    member and membership end (both versions of an email are claimed under the same kind), then
    renders it, sends it and records the email service's id.
@@ -1270,8 +1271,9 @@ The membership functions are in `supabase/migrations/20261126143035_membership_e
 the rules spelled out at the top; `20261126163935_membership_status_from_row.sql` replaced the
 refresh with one that works each status out from the row it updates,
 `20261130165800_renewal_reminders_setting.sql` replaced `due_membership_emails` with one that
-includes members on auto-renew and takes the setting, and
-`20261204023700_lapsed_note_waits_for_review.sql` with one that looks at the review list. The listing
+includes members on auto-renew and takes the setting. Then
+`20261204023700_lapsed_note_waits_for_review.sql` made it look at the review list for the lapsed
+note, and `20261204050700_reminders_wait_for_review.sql` for the reminders too. The listing
 functions are in `supabase/migrations/20261127221430_listing_expiry.sql`. Both kinds of email are
 claimed, sent and recorded the same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's
 calendar, in Central Time. How the job behaves:

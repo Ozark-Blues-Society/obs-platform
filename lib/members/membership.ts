@@ -113,9 +113,10 @@ export function paymentDue(standing: MembershipStanding): boolean {
  * Whether the member's payment that waits on the payment review list, made at `paidAt` (null: none
  * waits), may be the one for the membership that ends, or ended, at `expiresAt`: made in the six
  * months before that, or since. Memberships last a year, so an older payment belongs to an earlier
- * renewal. It's the daily job's rule for the lapsed note (due_membership_emails() in
- * supabase/migrations/20261204023700_lapsed_note_waits_for_review.sql), so the pages and the email
- * agree. For someone who never had a membership (`expiresAt` is null), any payment counts.
+ * renewal. It's the daily job's rule for the reminders to renew and the lapsed note
+ * (due_membership_emails() in supabase/migrations/20261204050700_reminders_wait_for_review.sql), so
+ * the pages and the emails agree. For someone who never had a membership (`expiresAt` is null), any
+ * payment counts.
  */
 export function waitingPaymentCounts(paidAt: string | null, expiresAt: string | null): boolean {
   if (paidAt === null) return false;

@@ -315,11 +315,102 @@ async function sendsNoRemindersWhileZeffyDoes(request: APIRequestContext, admin:
 }
 
 /**
- * The review list test's clock and addresses, apart from the other tests'. In March: a membership
- * this test renews ends a year later, which must not be two weeks before the 2001 test's clock.
+ * The review list tests' clocks and addresses, apart from the other tests'. In March and October: a
+ * membership these tests renew ends a year later, on a day no other test's run emails anyone about.
  */
 const REVIEW_NOW = new Date("2000-03-15T13:00:00Z");
 const REVIEW_PREFIX = "daily-jobs-review.";
+const EARLY_NOW = new Date("2000-10-15T13:00:00Z");
+const EARLY_PREFIX = "daily-jobs-early.";
+
+/** The rate the fixture payment buys, which the level mapping has (at individual). */
+const MAPPED_RATE = recurringMembershipPayment.items[0].rate_id;
+
+/** Members who renew, so no welcome email is due. */
+const paymentDeps = (admin: SupabaseClient) => ({
+  store: createPaymentStore(admin),
+  sendWelcome: () => Promise.reject(new Error("A member who renews gets no welcome email")),
+});
+
+/**
+ * A member who has paid for another year, while their payment waits on the review list. They had
+ * changed the address they sign in with, and Zeffy took the payment, at `rateId`, under the old
+ * one. So the webhook's rules leave it on the list, for `reason`, naming them. Their addresses and
+ * the payment's id start with `name`.
+ */
+async function memberWhoPaid(
+  admin: SupabaseClient,
+  name: string,
+  paid: {
+    expiresAt: string;
+    paidAt: string;
+    autoRenew: boolean;
+    rateId: string | null;
+    reason: string;
+  },
+) {
+  const address = `${name}@example.com`;
+  const oldAddress = `${name}.old@example.com`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email: oldAddress,
+    email_confirm: true,
+  });
+  expect(error).toBeNull();
+  const id = data.user!.id;
+  const moved = await admin.auth.admin.updateUserById(id, { email: address });
+  expect(moved.error).toBeNull();
+  const { error: updateError } = await admin
+    .from("profiles")
+    .update({
+      level: "individual",
+      joined_at: "1999-03-01T18:00:00Z",
+      expires_at: paid.expiresAt,
+      auto_renew: paid.autoRenew,
+    })
+    .eq("id", id);
+  expect(updateError).toBeNull();
+  const parsed = parseMembershipPayment({
+    ...recurringMembershipPayment,
+    id: name,
+    created: Date.parse(paid.paidAt) / 1000,
+    buyer: { ...recurringMembershipPayment.buyer, email: oldAddress },
+    items: [{ ...recurringMembershipPayment.items[0], rate_id: paid.rateId }],
+    recurring: null,
+  });
+  if (!parsed.ok) throw new Error(`The test payment can't be read: ${parsed.problem}`);
+  const { payment } = parsed;
+  expect(await recordMembershipPayment(payment, paymentDeps(admin))).toEqual({
+    outcome: "flagged",
+    reason: paid.reason,
+    profileId: id,
+  });
+  return { id, address, payment };
+}
+
+type PaidMember = Awaited<ReturnType<typeof memberWhoPaid>>;
+
+/** Staff apply the first member's payment to them, and dismiss the second's. */
+async function applyAndDismiss(admin: SupabaseClient, applied: PaidMember, dismissed: PaidMember) {
+  expect(
+    await recordMembershipPayment(applied.payment, paymentDeps(admin), {
+      formerAddressOf: applied.id,
+    }),
+  ).toMatchObject({ outcome: "applied", profileId: applied.id });
+  const { error } = await admin
+    .from("payments")
+    .update({ reviewed_at: new Date().toISOString(), review_outcome: "dismissed" })
+    .eq("zeffy_payment_id", dismissed.payment.id);
+  expect(error).toBeNull();
+}
+
+/** Deletes a review list test's payments, then its members: payments stay when a member goes. */
+async function deletePaidMembers(admin: SupabaseClient, prefix: string) {
+  const { error } = await admin.from("payments").delete().like("zeffy_payment_id", `${prefix}%`);
+  expect(error).toBeNull();
+  await deleteTestMembers(admin, prefix);
+}
+
+const nextMorning = (now: Date) => new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
 test("sends no lapsed note while the member's payment waits on the review list", async ({
   request,
@@ -328,90 +419,33 @@ test("sends no lapsed note while the member's payment waits on the review list",
   const admin = createClient(SUPABASE_URL, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  // The payments stay when their member goes, so they go first. Their ids start as the addresses do.
-  const cleanUp = async () => {
-    const { error } = await admin
-      .from("payments")
-      .delete()
-      .like("zeffy_payment_id", `${REVIEW_PREFIX}%`);
-    expect(error).toBeNull();
-    await deleteTestMembers(admin, REVIEW_PREFIX);
-  };
-  await cleanUp();
+  await deletePaidMembers(admin, REVIEW_PREFIX);
   try {
     await holdsTheNoteWhileAPaymentWaits(request, admin);
   } finally {
-    await cleanUp();
+    await deletePaidMembers(admin, REVIEW_PREFIX);
   }
 });
 
 async function holdsTheNoteWhileAPaymentWaits(request: APIRequestContext, admin: SupabaseClient) {
   const run = randomBytes(4).toString("hex");
-  const endedAt = "2000-03-01T18:00:00Z";
-  const deps = {
-    store: createPaymentStore(admin),
-    sendWelcome: () => Promise.reject(new Error("A member who renews gets no welcome email")),
-  };
-  /**
-   * A member whose membership ended 14 days ago. They had changed the address they sign in with,
-   * and Zeffy took their renewal, at `rateId`, under the old one. So the webhook's rules leave the
-   * payment on the review list, for `reason`, naming them.
-   */
-  const memberWhoPaid = async (
-    name: string,
-    { autoRenew, rateId, reason }: { autoRenew: boolean; rateId: string | null; reason: string },
-  ) => {
-    const address = `${REVIEW_PREFIX}${run}.${name}@example.com`;
-    const oldAddress = `${REVIEW_PREFIX}${run}.${name}.old@example.com`;
-    const { data, error } = await admin.auth.admin.createUser({
-      email: oldAddress,
-      email_confirm: true,
-    });
-    expect(error).toBeNull();
-    const id = data.user!.id;
-    const moved = await admin.auth.admin.updateUserById(id, { email: address });
-    expect(moved.error).toBeNull();
-    const { error: updateError } = await admin
-      .from("profiles")
-      .update({
-        level: "individual",
-        joined_at: "1999-03-01T18:00:00Z",
-        expires_at: endedAt,
-        auto_renew: autoRenew,
-      })
-      .eq("id", id);
-    expect(updateError).toBeNull();
-    const parsed = parseMembershipPayment({
-      ...recurringMembershipPayment,
-      id: `${REVIEW_PREFIX}${run}.${name}`,
-      created: Date.parse(endedAt) / 1000 + 300,
-      buyer: { ...recurringMembershipPayment.buyer, email: oldAddress },
-      items: [{ ...recurringMembershipPayment.items[0], rate_id: rateId }],
-      recurring: null,
-    });
-    if (!parsed.ok) throw new Error(`The test payment can't be read: ${parsed.problem}`);
-    const { payment } = parsed;
-    expect(await recordMembershipPayment(payment, deps)).toEqual({
-      outcome: "flagged",
-      reason,
-      profileId: id,
-    });
-    return { id, address, payment };
-  };
-  const subjects = async ({ address }: { address: string }) =>
-    (await emailsTo(request, address)).map((email) => email.Subject);
-  const mailpit = createMailpitSender({ url: MAILPIT_URL, from: "onboarding@resend.dev" });
-
-  const applied = await memberWhoPaid("applied", {
+  // Both memberships ended 14 days ago, and Zeffy took the payments five minutes later.
+  const ended = { expiresAt: "2000-03-01T18:00:00Z", paidAt: "2000-03-01T18:05:00Z" };
+  const applied = await memberWhoPaid(admin, `${REVIEW_PREFIX}${run}.applied`, {
+    ...ended,
     autoRenew: true,
-    rateId: recurringMembershipPayment.items[0].rate_id,
+    rateId: MAPPED_RATE,
     reason: "unmatched",
   });
-  const dismissed = await memberWhoPaid("dismissed", {
+  const dismissed = await memberWhoPaid(admin, `${REVIEW_PREFIX}${run}.dismissed`, {
+    ...ended,
     autoRenew: false,
     rateId: "daily-jobs-review-rate",
     reason: "unmapped_rate",
   });
+  const subjects = async ({ address }: PaidMember) =>
+    (await emailsTo(request, address)).map((email) => email.Subject);
+  const mailpit = createMailpitSender({ url: MAILPIT_URL, from: "onboarding@resend.dev" });
 
   const whileTheyWait = await runJobsAt(admin, mailpit, REVIEW_NOW);
 
@@ -420,20 +454,11 @@ async function holdsTheNoteWhileAPaymentWaits(request: APIRequestContext, admin:
   expect(await subjects(applied)).toEqual([]);
   expect(await subjects(dismissed)).toEqual([]);
 
-  // Staff apply the first payment to its member, and dismiss the second.
-  expect(
-    await recordMembershipPayment(applied.payment, deps, { formerAddressOf: applied.id }),
-  ).toMatchObject({ outcome: "applied", profileId: applied.id });
-  const { error } = await admin
-    .from("payments")
-    .update({ reviewed_at: new Date().toISOString(), review_outcome: "dismissed" })
-    .eq("zeffy_payment_id", dismissed.payment.id);
-  expect(error).toBeNull();
+  await applyAndDismiss(admin, applied, dismissed);
 
   // The next morning the second member gets the note, and only once.
-  const nextMorning = new Date(REVIEW_NOW.getTime() + 24 * 60 * 60 * 1000);
   for (const sent of [1, 0]) {
-    const summary = await runJobsAt(admin, mailpit, nextMorning);
+    const summary = await runJobsAt(admin, mailpit, nextMorning(REVIEW_NOW));
     expect(summary.errors).toEqual([]);
     expect(summary.emails.sent.membership_lapsed).toBe(sent);
     expect(await subjects(applied)).toEqual([]);
@@ -441,6 +466,88 @@ async function holdsTheNoteWhileAPaymentWaits(request: APIRequestContext, admin:
   }
 
   for (const { address } of [applied, dismissed]) await clearInbox(request, address);
+}
+
+test("sends no reminder to renew while the member's payment waits on the review list", async ({
+  request,
+}, testInfo) => {
+  test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
+  const admin = createClient(SUPABASE_URL, secretKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  await deletePaidMembers(admin, EARLY_PREFIX);
+  try {
+    await holdsTheRemindersWhileAPaymentWaits(request, admin);
+  } finally {
+    await deletePaidMembers(admin, EARLY_PREFIX);
+  }
+});
+
+async function holdsTheRemindersWhileAPaymentWaits(
+  request: APIRequestContext,
+  admin: SupabaseClient,
+) {
+  const run = randomBytes(4).toString("hex");
+  // They paid five days ago. The first and the last membership end in 30 days, the second in 7.
+  const paidAt = "2000-10-10T17:00:00Z";
+  const applied = await memberWhoPaid(admin, `${EARLY_PREFIX}${run}.applied`, {
+    expiresAt: "2000-11-14T18:00:00Z",
+    paidAt,
+    autoRenew: false,
+    rateId: MAPPED_RATE,
+    reason: "unmatched",
+  });
+  const dismissed = await memberWhoPaid(admin, `${EARLY_PREFIX}${run}.dismissed`, {
+    expiresAt: "2000-10-22T17:00:00Z",
+    paidAt,
+    autoRenew: false,
+    rateId: "daily-jobs-early-rate",
+    reason: "unmapped_rate",
+  });
+  const onAutoRenew = await memberWhoPaid(admin, `${EARLY_PREFIX}${run}.auto-renew`, {
+    expiresAt: "2000-11-14T18:00:00Z",
+    paidAt,
+    autoRenew: true,
+    rateId: MAPPED_RATE,
+    reason: "unmatched",
+  });
+  const subjects = async ({ address }: PaidMember) =>
+    (await emailsTo(request, address)).map((email) => email.Subject);
+  const mailpit = createMailpitSender({ url: MAILPIT_URL, from: "onboarding@resend.dev" });
+  const notice = ["Your Ozark Blues Society membership renews on November 14, 2000"];
+
+  const whileTheyWait = await runJobsAt(admin, mailpit, EARLY_NOW);
+
+  // Only the notice goes out: it says the membership renews by itself, and asks for nothing.
+  expect(whileTheyWait.errors).toEqual([]);
+  expect(whileTheyWait.emails.sent).toEqual({
+    renewal_reminder: 1,
+    renewal_last_reminder: 0,
+    membership_lapsed: 0,
+  });
+  expect(await subjects(applied)).toEqual([]);
+  expect(await subjects(dismissed)).toEqual([]);
+  expect(await subjects(onAutoRenew)).toEqual(notice);
+
+  await applyAndDismiss(admin, applied, dismissed);
+
+  // The next morning the second member gets the last reminder, and only once.
+  for (const sent of [1, 0]) {
+    const summary = await runJobsAt(admin, mailpit, nextMorning(EARLY_NOW));
+    expect(summary.errors).toEqual([]);
+    expect(summary.emails.sent).toEqual({
+      renewal_reminder: 0,
+      renewal_last_reminder: sent,
+      membership_lapsed: 0,
+    });
+    expect(await subjects(applied)).toEqual([]);
+    expect(await subjects(dismissed)).toEqual([
+      "Last reminder: your membership ends on October 22, 2000",
+    ]);
+    expect(await subjects(onAutoRenew)).toEqual(notice);
+  }
+
+  for (const { address } of [applied, dismissed, onAutoRenew]) await clearInbox(request, address);
 }
 
 /** The classifieds test's clock and addresses, apart from the membership test's. */
