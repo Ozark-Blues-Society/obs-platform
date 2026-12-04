@@ -1840,7 +1840,9 @@ emails come here.
 - **Sign in first.** The payment webhook (M-5) matches a payment to a member by the email given on
   Zeffy's form. So the page asks visitors to sign in first and pay with the same email. A signed-in
   member sees the address to pay with and where their membership stands (`findMyMembership()` in
-  `lib/account/my-account.ts`).
+  `lib/account/my-account.ts`). A lapsed member on auto-renew is told to update their card on Zeffy
+  first, with the link on My Account, and to choose a level only if Zeffy has already cancelled the
+  renewal (decision 0021).
 - **The thank-you page.** `/join/thanks`, which Zeffy's redirect opens. For a signed-in member it
   asks `GET /api/membership/status` every 3 seconds for about a minute
   (`components/join/membership-check.tsx`, rules in `lib/join/thanks.ts`). That route answers the

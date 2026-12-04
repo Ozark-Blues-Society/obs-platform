@@ -46,7 +46,7 @@ cancels the renewal (see Zeffy's help page
 A member who renews on the website in the meantime starts a second membership, and could pay twice.
 So the button in their email 14 days after goes to Zeffy, to update their card, and Zeffy then tries
 the payment again. A line below the button sends them to the website if Zeffy has already cancelled
-the renewal. My Account shows them the same two steps as soon as their membership ends.
+the renewal. My Account and the Membership page tell them the same as soon as their membership ends.
 
 ## When Zeffy sends the reminders instead
 
