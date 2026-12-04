@@ -5,8 +5,9 @@
 -- and due_membership_emails() as 20261130165800_renewal_reminders_setting.sql replaced it (members
 -- on auto-renew get the reminders too, and the setting "Zeffy sends renewal reminders" turns them
 -- off), then 20261204023700_lapsed_note_waits_for_review.sql (no lapsed note while the member's
--- payment waits on the review list). membership_status_race_test.sql runs the refresh against a
--- renewal in another session.
+-- payment waits on the review list) and 20261204050700_reminders_wait_for_review.sql (no reminder
+-- to renew then either). membership_status_race_test.sql runs the refresh against a renewal in
+-- another session.
 --
 -- The functions take the time to work from as a parameter: these tests pass a fake clock in June
 -- 2031, far from the fixture members' dates, so only the test members below are due. 2031-06-15
@@ -18,7 +19,7 @@
 -- 00000000-0000-4000-8930- (8931- for those with a payment on the review list); the last two digits
 -- name them below.
 begin;
-select plan(50);
+select plan(54);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values
@@ -434,33 +435,35 @@ select results_eq(
 
 reset role;
 
--- A payment waiting on the review list. The member it names has paid, so there's no lapsed note to
--- send until staff have dealt with it. 01 to 05 have one that holds the note back, 11 to 19 are each
--- one step from it, 21 and 22 haven't ended yet, and 30 is staff.
+-- A payment waiting on the review list. The member it names has paid, so nothing asks them to pay
+-- until staff have dealt with it: no lapsed note, and no reminder to renew. 01 to 05 have one that
+-- holds the note back, and 11 to 19 are each one step from it. The memberships of 21 to 25, with a
+-- payment waiting too, haven't ended yet. 30 is staff.
 
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8931-0000000000' || n)::uuid, 'test.waiting-' || n || '@example.com'
 from unnest(array[
   '01', '02', '03', '04', '05', '11', '12', '13', '14', '15', '16', '17', '18', '19', '21', '22',
-  '30'
+  '23', '24', '25', '30'
 ]) as n;
 
 insert into public.user_roles (profile_id, role)
 values ('00000000-0000-4000-8931-000000000030', 'membership_manager');
 
--- They ended June 1, 14 days ago, but for 04 (May 26: 20 days ago, the note's last day), 21 (30 days
--- left) and 22 (7 days left). 01, 02, 12 and 15 are on yearly auto-renew.
+-- They ended June 1, 14 days ago, but for 04 (May 26: 20 days ago, the note's last day), 21 and 23
+-- (30 days left), and 22, 24 and 25 (7 days left). 01, 02, 12, 15, 23 and 24 are on yearly
+-- auto-renew.
 update public.profiles as p
 set
   level = 'band',
   joined_at = '2029-06-01 17:00+00',
-  expires_at = case right(p.id::text, 2)
-    when '04' then '2031-05-26 17:00+00'
-    when '21' then '2031-07-15 23:00+00'
-    when '22' then '2031-06-22 17:00+00'
+  expires_at = case
+    when right(p.id::text, 2) = '04' then '2031-05-26 17:00+00'
+    when right(p.id::text, 2) in ('21', '23') then '2031-07-15 23:00+00'
+    when right(p.id::text, 2) in ('22', '24', '25') then '2031-06-22 17:00+00'
     else '2031-06-01 17:00+00'
   end::timestamptz,
-  auto_renew = right(p.id::text, 2) in ('01', '02', '12', '15')
+  auto_renew = right(p.id::text, 2) in ('01', '02', '12', '15', '23', '24')
 where p.id::text like '00000000-0000-4000-8931-%' and right(p.id::text, 2) <> '30';
 
 set local role service_role;
@@ -470,19 +473,24 @@ select bag_eq(
     select right(profile_id::text, 2), kind::text, auto_renew
     from public.due_membership_emails('2031-06-15 13:00:00+00', true)
     where profile_id::text like '00000000-0000-4000-8931-00000000000%'
+      or profile_id::text like '00000000-0000-4000-8931-00000000002%'
   $$,
   $$
     values
       ('01', 'membership_lapsed', true), ('02', 'membership_lapsed', true),
       ('03', 'membership_lapsed', false), ('04', 'membership_lapsed', false),
-      ('05', 'membership_lapsed', false)
+      ('05', 'membership_lapsed', false),
+      ('21', 'renewal_reminder', false), ('22', 'renewal_last_reminder', false),
+      ('23', 'renewal_reminder', true), ('24', 'renewal_last_reminder', true),
+      ('25', 'renewal_last_reminder', false)
   $$,
-  'with no payment on the review list, these five get the lapsed note'
+  'with no payment on the review list, the first five get the lapsed note and the others the '
+    || 'reminder (or, on auto-renew, the notice) for their day'
 );
 
 -- Flagged as the webhook flags them: 01's renewal, taken under the address they signed in with
 -- before; 02's, at a rate that isn't in the level mapping; 03's, paid a week early; 04's, paid after
--- the end; 05's, paid six months before the end to the second. 21 and 22 have renewed early too.
+-- the end; 05's, paid six months before the end to the second. 21 to 25 have paid early too.
 select is(
   (
     select array_agg(distinct flagged.outcome)
@@ -494,7 +502,10 @@ select is(
         ('04', 'unmapped_rate', null, '2031-06-10 17:00+00'),
         ('05', 'unmatched', 'band', '2030-12-01 17:00+00'),
         ('21', 'unmatched', 'band', '2031-06-10 17:00+00'),
-        ('22', 'unmapped_rate', null, '2031-06-10 17:00+00')
+        ('22', 'unmapped_rate', null, '2031-06-10 17:00+00'),
+        ('23', 'unmatched', 'band', '2031-06-10 17:00+00'),
+        ('24', 'unmapped_rate', null, '2031-06-10 17:00+00'),
+        ('25', 'unmatched', 'band', '2031-06-10 17:00+00')
     ) as paid (n, reason, level, paid_at)
     cross join lateral public.flag_zeffy_payment(
       'test-waiting-' || paid.n,
@@ -525,12 +536,18 @@ select is_empty(
 
 select bag_eq(
   $$
-    select right(profile_id::text, 2), kind::text
-    from public.due_membership_emails('2031-06-15 13:00:00+00', true)
-    where profile_id::text like '00000000-0000-4000-8931-00000000002%'
+    select setting.reminders, right(due.profile_id::text, 2), due.kind::text, due.auto_renew
+    from (values (true), (false)) as setting (reminders)
+    cross join lateral
+      public.due_membership_emails('2031-06-15 13:00:00+00', setting.reminders) as due
+    where due.profile_id::text like '00000000-0000-4000-8931-00000000002%'
   $$,
-  $$ values ('21', 'renewal_reminder'), ('22', 'renewal_last_reminder') $$,
-  'the reminders before a membership ends go out as before, whatever waits on the review list'
+  $$
+    values
+      (true, '23', 'renewal_reminder', true), (true, '24', 'renewal_last_reminder', true)
+  $$,
+  'nor a reminder to renew, 30 or 7 days before the end; a member on auto-renew still gets the '
+    || 'notices, which ask for nothing, unless Zeffy sends the reminders'
 );
 
 -- Each of these differs from 03's in one thing. 19 has none of their own; the last names nobody.
@@ -581,8 +598,29 @@ select bag_eq(
     || 'membership, when it isn''t Zeffy''s, and when it isn''t the member''s'
 );
 
--- The membership manager closes 01's and 04's flags without applying the payments, and applies
--- 02's. 03's still waits.
+-- The same rows on May 25, a week before these memberships ended.
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text
+    from public.due_membership_emails('2031-05-25 18:00:00+00', true)
+    where profile_id::text in (
+        '00000000-0000-4000-8931-000000000003', '00000000-0000-4000-8931-000000000005'
+      )
+      or profile_id::text like '00000000-0000-4000-8931-00000000001%'
+  $$,
+  $$
+    values
+      ('11', 'renewal_last_reminder'), ('12', 'renewal_last_reminder'),
+      ('13', 'renewal_last_reminder'), ('14', 'renewal_last_reminder'),
+      ('15', 'renewal_last_reminder'), ('16', 'renewal_last_reminder'),
+      ('17', 'renewal_last_reminder'), ('18', 'renewal_last_reminder'),
+      ('19', 'renewal_last_reminder')
+  $$,
+  'the same payments hold a reminder back as the lapsed note (03''s and 05''s), and no others'
+);
+
+-- The membership manager closes 01's, 04's, 21's and 22's flags without applying the payments, and
+-- applies 02's and 25's. The others still wait.
 reset role;
 set local role authenticated;
 set local request.jwt.claims to
@@ -591,26 +629,43 @@ update public.payments
 set
   reviewed_at = now(),
   reviewed_by = (select auth.uid()),
-  review_outcome = case zeffy_payment_id
-    when 'test-waiting-01' then 'resolved'
+  review_outcome = case
+    when zeffy_payment_id in ('test-waiting-01', 'test-waiting-21') then 'resolved'
     else 'dismissed'
   end::public.payment_review_outcome
-where zeffy_payment_id in ('test-waiting-01', 'test-waiting-04');
+where zeffy_payment_id in (
+  'test-waiting-01', 'test-waiting-04', 'test-waiting-21', 'test-waiting-22'
+);
 reset role;
 reset request.jwt.claims;
 set local role service_role;
 
 select is(
   (
-    select applied.outcome
-    from public.apply_zeffy_payment(
-      'test-waiting-02', '00000000-0000-4000-8931-000000000002', '2031-06-01 17:00+00',
-      '2032-06-01 17:00+00', 'band', true, 5000, 'usd', '2031-06-01 17:05+00', null, null,
-      '{"status": "succeeded"}', '00000000-0000-4000-8931-000000000030'
+    select array_agg(paid.n || ' ' || applied.outcome order by paid.n)
+    from (
+      values
+        ('02', '2031-06-01 17:00+00', '2032-06-01 17:00+00', true, '2031-06-01 17:05+00'),
+        ('25', '2031-06-22 17:00+00', '2032-06-22 17:00+00', false, '2031-06-10 17:00+00')
+    ) as paid (n, expires_at_was, period_end, auto_renew, paid_at)
+    cross join lateral public.apply_zeffy_payment(
+      'test-waiting-' || paid.n,
+      ('00000000-0000-4000-8931-0000000000' || paid.n)::uuid,
+      paid.expires_at_was::timestamptz,
+      paid.period_end::timestamptz,
+      'band',
+      paid.auto_renew,
+      5000,
+      'usd',
+      paid.paid_at::timestamptz,
+      null,
+      null,
+      '{"status": "succeeded"}',
+      '00000000-0000-4000-8931-000000000030'
     ) as applied
   ),
-  'applied',
-  'the payment staff apply from the review list starts the membership again'
+  array['02 applied', '25 applied'],
+  'the payments staff apply from the review list renew the memberships'
 );
 
 select bag_eq(
@@ -643,6 +698,47 @@ select is_empty(
     where profile_id = '00000000-0000-4000-8931-000000000001'
   $$,
   'and it goes out once, as any other lapsed note'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text, auto_renew
+    from public.due_membership_emails('2031-06-15 14:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000002%'
+  $$,
+  $$
+    values
+      ('21', 'renewal_reminder', false), ('22', 'renewal_last_reminder', false),
+      ('23', 'renewal_reminder', true), ('24', 'renewal_last_reminder', true)
+  $$,
+  'the reminder goes out on the next run too, once staff close the flag without applying the '
+    || 'payment; none once the payment is applied'
+);
+
+select bag_eq(
+  $$
+    select right(profile_id::text, 2), kind::text, auto_renew
+    from public.due_membership_emails('2031-07-08 13:00:00+00', true)
+    where profile_id::text like '00000000-0000-4000-8931-00000000002%'
+  $$,
+  $$
+    values
+      ('21', 'renewal_last_reminder', false), ('22', 'membership_lapsed', false),
+      ('23', 'renewal_last_reminder', true)
+  $$,
+  'a run three weeks later sends what''s due by then, not the reminder whose days are over: the '
+    || 'last reminder to 21, with 7 days left, and the lapsed note to 22, whose membership has '
+    || 'ended (but not to 24, whose payment still waits)'
+);
+
+select results_eq(
+  $$
+    select kind::text, expires_at
+    from public.due_membership_emails('2032-06-15 13:00:00+00', true)
+    where profile_id = '00000000-0000-4000-8931-000000000025'
+  $$,
+  $$ values ('renewal_last_reminder', '2032-06-22 17:00+00'::timestamptz) $$,
+  'once the payment is applied, the reminders come before the new end'
 );
 
 reset role;

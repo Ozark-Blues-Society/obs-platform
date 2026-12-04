@@ -1,5 +1,5 @@
 // The daily jobs' data in Supabase (supabase/migrations/20261126143035_membership_emails.sql, and
-// due_membership_emails() as 20261204023700_lapsed_note_waits_for_review.sql last replaced it),
+// due_membership_emails() as 20261204050700_reminders_wait_for_review.sql last replaced it),
 // through a client with the service role: the functions and membership_emails are for server code
 // only. lib/supabase/admin.ts makes that client.
 
