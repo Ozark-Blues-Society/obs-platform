@@ -1243,11 +1243,14 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    reminder (`emails/renewal-notice.tsx`, `emails/renewal-last-notice.tsx`): the membership renews
    by itself on that date, with My Account's "Manage payment or auto-renew" link to Zeffy, and
    nothing asks them to pay. Their lapsed note is `emails/renewal-failed.tsx`, which sends them to
-   Zeffy to update their card (decision 0021). If the setting can't be read, the reminders wait for
-   the next run (they stay due for days, see below) while the lapsed notes go. The job claims each
-   email in `membership_emails`, which holds one email of each kind per member and membership end
-   (both versions of an email are claimed under the same kind), then renders it, sends it and records
-   the email service's id.
+   Zeffy to update their card (decision 0021). No lapsed note is due while a payment of the member's
+   waits on the review list (an open `unmatched` or `unmapped_rate` flag that names them, paid in the
+   six months before the membership ended or since): they've paid, and staff have to apply it. If
+   staff close the flag without applying it, the next run sends the note. If the setting can't be
+   read, the reminders wait for the next run (they stay due for days, see below) while the lapsed
+   notes go. The job claims each email in `membership_emails`, which holds one email of each kind per
+   member and membership end (both versions of an email are claimed under the same kind), then
+   renders it, sends it and records the email service's id.
 3. **Takes down the classifieds listings whose 60 days are over, and reminds posters** (backlog
    K-4, `lib/jobs/listings.ts`). `expire_listings(now)` marks each live listing whose `expires_at`
    has passed as `expired`, keeping its dates. Visitors stop seeing a listing at `expires_at`
@@ -1261,12 +1264,13 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
 
 The membership functions are in `supabase/migrations/20261126143035_membership_emails.sql`, with
 the rules spelled out at the top; `20261126163935_membership_status_from_row.sql` replaced the
-refresh with one that works each status out from the row it updates, and
+refresh with one that works each status out from the row it updates,
 `20261130165800_renewal_reminders_setting.sql` replaced `due_membership_emails` with one that
-includes members on auto-renew and takes the setting. The listing functions are in
-`supabase/migrations/20261127221430_listing_expiry.sql`. Both kinds of email are claimed, sent and
-recorded the same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's calendar, in
-Central Time. How the job behaves:
+includes members on auto-renew and takes the setting, and
+`20261204023700_lapsed_note_waits_for_review.sql` with one that looks at the review list. The listing
+functions are in `supabase/migrations/20261127221430_listing_expiry.sql`. Both kinds of email are
+claimed, sent and recorded the same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's
+calendar, in Central Time. How the job behaves:
 
 - **Nothing goes out twice.** A second run the same day, or two runs at once, find every email
   claimed. Netlify's **Run now** button is safe.

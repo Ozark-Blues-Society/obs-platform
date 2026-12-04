@@ -5,7 +5,11 @@ import { createMailpitSender, type SendEmail } from "../lib/email/send";
 import { runDailyJobs } from "../lib/jobs/daily";
 import { createListingStore } from "../lib/jobs/listing-store";
 import { createMembershipStore } from "../lib/jobs/membership-store";
+import { recurringMembershipPayment } from "../lib/zeffy/fixtures";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
+import { parseMembershipPayment } from "../lib/zeffy/membership";
+import { createPaymentStore } from "../lib/zeffy/payment-store";
+import { recordMembershipPayment } from "../lib/zeffy/payments";
 import { clearInbox, emailsTo, MAILPIT_URL } from "./support/mailpit";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -13,9 +17,9 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // They don't use a page, so they run once, in the desktop project.
 //
 // The jobs run here in the test, not through the route: the route always works from the real
-// clock and across every member, and the local database is shared. Here the clock is fake, in
-// 2001, 2002 and 2003, when only the members and listings these tests create have memberships
-// ending or listings coming down, so it emails nobody else and takes no one else's listing down.
+// clock and across every member, and the local database is shared. Here the clock is fake, from
+// 2000 to 2003, when only the members and listings these tests create have memberships ending or
+// listings coming down, so it emails nobody else and takes no one else's listing down.
 // Each test has its own date and its own addresses, so they can run at the same time without
 // touching each other's members. The status update is left out for the same reason: it would move
 // every member in the database to "active" (supabase/tests/membership_emails_test.sql covers it).
@@ -308,6 +312,135 @@ async function sendsNoRemindersWhileZeffyDoes(request: APIRequestContext, admin:
   expect(await subjects("lapsed")).toEqual(["Your Ozark Blues Society membership has ended"]);
 
   for (const member of members) await clearInbox(request, addressOf(member.name));
+}
+
+/**
+ * The review list test's clock and addresses, apart from the other tests'. In March: a membership
+ * this test renews ends a year later, which must not be two weeks before the 2001 test's clock.
+ */
+const REVIEW_NOW = new Date("2000-03-15T13:00:00Z");
+const REVIEW_PREFIX = "daily-jobs-review.";
+
+test("sends no lapsed note while the member's payment waits on the review list", async ({
+  request,
+}, testInfo) => {
+  test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
+  const admin = createClient(SUPABASE_URL, secretKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  // The payments stay when their member goes, so they go first. Their ids start as the addresses do.
+  const cleanUp = async () => {
+    const { error } = await admin
+      .from("payments")
+      .delete()
+      .like("zeffy_payment_id", `${REVIEW_PREFIX}%`);
+    expect(error).toBeNull();
+    await deleteTestMembers(admin, REVIEW_PREFIX);
+  };
+  await cleanUp();
+  try {
+    await holdsTheNoteWhileAPaymentWaits(request, admin);
+  } finally {
+    await cleanUp();
+  }
+});
+
+async function holdsTheNoteWhileAPaymentWaits(request: APIRequestContext, admin: SupabaseClient) {
+  const run = randomBytes(4).toString("hex");
+  const endedAt = "2000-03-01T18:00:00Z";
+  const deps = {
+    store: createPaymentStore(admin),
+    sendWelcome: () => Promise.reject(new Error("A member who renews gets no welcome email")),
+  };
+  /**
+   * A member whose membership ended 14 days ago. They had changed the address they sign in with,
+   * and Zeffy took their renewal, at `rateId`, under the old one. So the webhook's rules leave the
+   * payment on the review list, for `reason`, naming them.
+   */
+  const memberWhoPaid = async (
+    name: string,
+    { autoRenew, rateId, reason }: { autoRenew: boolean; rateId: string | null; reason: string },
+  ) => {
+    const address = `${REVIEW_PREFIX}${run}.${name}@example.com`;
+    const oldAddress = `${REVIEW_PREFIX}${run}.${name}.old@example.com`;
+    const { data, error } = await admin.auth.admin.createUser({
+      email: oldAddress,
+      email_confirm: true,
+    });
+    expect(error).toBeNull();
+    const id = data.user!.id;
+    const moved = await admin.auth.admin.updateUserById(id, { email: address });
+    expect(moved.error).toBeNull();
+    const { error: updateError } = await admin
+      .from("profiles")
+      .update({
+        level: "individual",
+        joined_at: "1999-03-01T18:00:00Z",
+        expires_at: endedAt,
+        auto_renew: autoRenew,
+      })
+      .eq("id", id);
+    expect(updateError).toBeNull();
+    const parsed = parseMembershipPayment({
+      ...recurringMembershipPayment,
+      id: `${REVIEW_PREFIX}${run}.${name}`,
+      created: Date.parse(endedAt) / 1000 + 300,
+      buyer: { ...recurringMembershipPayment.buyer, email: oldAddress },
+      items: [{ ...recurringMembershipPayment.items[0], rate_id: rateId }],
+      recurring: null,
+    });
+    if (!parsed.ok) throw new Error(`The test payment can't be read: ${parsed.problem}`);
+    const { payment } = parsed;
+    expect(await recordMembershipPayment(payment, deps)).toEqual({
+      outcome: "flagged",
+      reason,
+      profileId: id,
+    });
+    return { id, address, payment };
+  };
+  const subjects = async ({ address }: { address: string }) =>
+    (await emailsTo(request, address)).map((email) => email.Subject);
+  const mailpit = createMailpitSender({ url: MAILPIT_URL, from: "onboarding@resend.dev" });
+
+  const applied = await memberWhoPaid("applied", {
+    autoRenew: true,
+    rateId: recurringMembershipPayment.items[0].rate_id,
+    reason: "unmatched",
+  });
+  const dismissed = await memberWhoPaid("dismissed", {
+    autoRenew: false,
+    rateId: "daily-jobs-review-rate",
+    reason: "unmapped_rate",
+  });
+
+  const whileTheyWait = await runJobsAt(admin, mailpit, REVIEW_NOW);
+
+  expect(whileTheyWait.errors).toEqual([]);
+  expect(whileTheyWait.emails.sent.membership_lapsed).toBe(0);
+  expect(await subjects(applied)).toEqual([]);
+  expect(await subjects(dismissed)).toEqual([]);
+
+  // Staff apply the first payment to its member, and dismiss the second.
+  expect(
+    await recordMembershipPayment(applied.payment, deps, { formerAddressOf: applied.id }),
+  ).toMatchObject({ outcome: "applied", profileId: applied.id });
+  const { error } = await admin
+    .from("payments")
+    .update({ reviewed_at: new Date().toISOString(), review_outcome: "dismissed" })
+    .eq("zeffy_payment_id", dismissed.payment.id);
+  expect(error).toBeNull();
+
+  // The next morning the second member gets the note, and only once.
+  const nextMorning = new Date(REVIEW_NOW.getTime() + 24 * 60 * 60 * 1000);
+  for (const sent of [1, 0]) {
+    const summary = await runJobsAt(admin, mailpit, nextMorning);
+    expect(summary.errors).toEqual([]);
+    expect(summary.emails.sent.membership_lapsed).toBe(sent);
+    expect(await subjects(applied)).toEqual([]);
+    expect(await subjects(dismissed)).toEqual(["Your Ozark Blues Society membership has ended"]);
+  }
+
+  for (const { address } of [applied, dismissed]) await clearInbox(request, address);
 }
 
 /** The classifieds test's clock and addresses, apart from the membership test's. */
