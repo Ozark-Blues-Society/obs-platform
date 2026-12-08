@@ -4,6 +4,7 @@ import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { PostView } from "@/components/blog/post-view";
+import { PageLoading } from "@/components/layout/page-loading";
 import { isPublished, POST_CONTENT, type PostContent } from "@/lib/blog/posts";
 import { getGatedItem } from "@/sanity/content";
 
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
 
 export default function PostPage({ params }: PageProps<"/blog/[slug]">) {
   return (
-    <Suspense fallback={<p className="mx-auto w-full max-w-site px-gutter py-10">Loading…</p>}>
+    <Suspense fallback={<PageLoading />}>
       <Post params={params} />
     </Suspense>
   );

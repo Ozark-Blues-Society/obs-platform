@@ -28,7 +28,16 @@ const PLACEHOLDER_TONES: Record<PostCategory, PlaceholderPhotoTone> = {
  * viewer, so it never reaches this component. Screen readers hear why instead, as the post's page
  * says it (sign in, join, renew, or another level).
  */
-export function BlogPostCard({ post, headingLevel }: { post: PostListItem; headingLevel: 2 | 3 }) {
+export function BlogPostCard({
+  post,
+  headingLevel,
+  preload,
+}: {
+  post: PostListItem;
+  headingLevel: 2 | 3;
+  /** The first card of a list that opens the page: its photo is the page's largest paint. */
+  preload?: boolean;
+}) {
   const category = postCategory(post.category);
   const cover = postCover(post.coverImage);
   const common = {
@@ -45,6 +54,7 @@ export function BlogPostCard({ post, headingLevel }: { post: PostListItem; headi
         photo={{ ...cover, alt: "" }}
         fill
         sizes="(min-width: 72.5rem) 17rem, (min-width: 40rem) 50vw, 100vw"
+        preload={preload}
         className="object-cover"
       />
     ) : (

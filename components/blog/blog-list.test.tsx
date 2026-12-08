@@ -5,12 +5,20 @@ import { BlogList } from "./blog-list";
 
 // next-sanity's <Image> builds Sanity CDN addresses; here it shows what it was given instead.
 vi.mock("next-sanity/image", () => ({
-  Image: (props: { src: { asset: { _ref: string } }; alt: string; fill?: boolean }) => (
+  Image: (props: {
+    src: { asset: { _ref: string } };
+    alt: string;
+    fill?: boolean;
+    preload?: boolean;
+    fetchPriority?: string;
+  }) => (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       alt={props.alt}
       data-asset={props.src.asset._ref}
       data-fill={String(Boolean(props.fill))}
+      data-preload={String(Boolean(props.preload))}
+      data-fetch-priority={props.fetchPriority ?? "auto"}
     />
   ),
 }));
@@ -191,6 +199,25 @@ describe("BlogList", () => {
     const drawn = card("Post no-cover");
     expect(drawn.querySelector("img")).toBeNull();
     expect(drawn.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it("loads the first card's photo first: it's the page's largest paint (backlog Q-2)", () => {
+    const cover = { _type: "image", asset: { _ref: ASSET }, alt: "" };
+    render(
+      <BlogList
+        posts={[post("first", { coverImage: cover }), post("second", { coverImage: cover })]}
+        {...page}
+        total={2}
+      />,
+    );
+
+    const first = card("Post first").querySelector("img");
+    expect(first).toHaveAttribute("data-preload", "true");
+    expect(first).toHaveAttribute("data-fetch-priority", "high");
+    // The others load as they scroll into view, as the browser decides.
+    const second = card("Post second").querySelector("img");
+    expect(second).toHaveAttribute("data-preload", "false");
+    expect(second).toHaveAttribute("data-fetch-priority", "auto");
   });
 
   it("says when there are no posts, or none in the category, with a way back to all", () => {

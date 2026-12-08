@@ -131,3 +131,17 @@
     outline-offset: 2px;
   }
 }
+
+/* While a page's main part loads, its placeholder (components/layout/page-loading.tsx) is on the
+   page, and the footer is hidden and out of the page's flow. The footer sits at the bottom of the
+   screen when a page is short, so it would be on screen while the page loads, and the content would
+   then push it down: a layout shift of 0.47 on a phone (backlog Q-2, docs/performance.md). A footer
+   that appears with the content moves nothing, whether the content is long or short.
+   - Hidden rather than display: none, so its text is still laid out and its fonts load at once: on
+     the home page, its heading is the only serif text until the content arrives.
+   - Fixed, so it takes no room and adds no scrolling meanwhile.
+   - Outside the layers, so no utility class on the footer can undo it. */
+body:has([data-page-loading]) > footer {
+  position: fixed;
+  visibility: hidden;
+}

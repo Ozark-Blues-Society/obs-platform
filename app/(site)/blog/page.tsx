@@ -12,6 +12,7 @@ import {
   selectBlogPage,
   type PostListContent,
 } from "@/lib/blog/posts";
+import { PageLoading } from "@/components/layout/page-loading";
 import { listGatedItems } from "@/sanity/content";
 import { NewsletterBox } from "./newsletter-box";
 
@@ -39,7 +40,7 @@ export default function BlogPage({ searchParams }: PageProps<"/blog">) {
         title="The Blog"
         intro="Replacing the printed newsletter — every post can also go out by email."
       />
-      <Suspense fallback={<p className="mx-auto w-full max-w-site px-gutter py-10">Loading…</p>}>
+      <Suspense fallback={<PageLoading />}>
         <Posts searchParams={searchParams} />
       </Suspense>
     </>
