@@ -50,9 +50,10 @@ export function BlogList({ posts, total, page, pageCount, category, children }: 
       </p>
       {total > 0 && (
         <CardGrid>
-          {posts.map((post) => (
+          {posts.map((post, index) => (
             <li key={post._id}>
-              <BlogPostCard post={post} headingLevel={2} />
+              {/* The first card's photo is the page's largest paint, on a phone and wider. */}
+              <BlogPostCard post={post} headingLevel={2} preload={index === 0} />
             </li>
           ))}
         </CardGrid>

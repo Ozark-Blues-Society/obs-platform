@@ -9,6 +9,7 @@ import { SanityImage } from "@/components/blocks/sanity-image";
 import { EventDetails, type EventVenue } from "@/components/events/event-details";
 import { TicketPrices } from "@/components/events/ticket-prices";
 import { PageHeader } from "@/components/layout/page-header";
+import { PageLoading } from "@/components/layout/page-loading";
 import { MemberFiles, type MemberFileLink } from "@/components/members/member-files";
 import { MembersOnlyLock } from "@/components/members/members-only-lock";
 import { Tag } from "@/components/ui/tag";
@@ -66,7 +67,7 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
 
 export default function EventPage({ params }: PageProps<"/events/[slug]">) {
   return (
-    <Suspense fallback={<p className="mx-auto w-full max-w-site px-gutter py-10">Loading…</p>}>
+    <Suspense fallback={<PageLoading />}>
       <Event params={params} />
     </Suspense>
   );

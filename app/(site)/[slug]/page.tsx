@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { stegaClean } from "next-sanity";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { PageLoading } from "@/components/layout/page-loading";
 import { ContentPage } from "@/components/templates/content-page";
 import { PAGE_CONTENT, type PageContent } from "@/lib/pages/blocks";
 import { getGatedItem } from "@/sanity/content";
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">): Promis
 
 export default function Page({ params }: PageProps<"/[slug]">) {
   return (
-    <Suspense fallback={<p className="mx-auto w-full max-w-site px-gutter py-10">Loading…</p>}>
+    <Suspense fallback={<PageLoading />}>
       <PageContentFor params={params} />
     </Suspense>
   );

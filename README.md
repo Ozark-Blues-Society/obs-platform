@@ -9,6 +9,8 @@ backlog adds them.
 - How we work (branches, pull requests, definition of done): [`CLAUDE.md`](CLAUDE.md)
 - What the security review checked, what it found and how to repeat it:
   [`docs/security-review.md`](docs/security-review.md)
+- What the performance pass measured, what it changed and how to repeat it:
+  [`docs/performance.md`](docs/performance.md)
 
 ## Prerequisites
 

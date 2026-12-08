@@ -8,7 +8,11 @@ type SanityImageProps = {
   sizes: string;
   /** Fill the parent (which sets the size), cropped around the editor's focal point. */
   fill?: boolean;
-  /** Load it first: the page's main photo, such as the opening hero's. */
+  /**
+   * Load it first: the page's main photo, such as the opening hero's. It's preloaded and fetched at
+   * high priority, ahead of the page's other photos, as Lighthouse asks of the photo that is the
+   * page's largest paint (backlog Q-2).
+   */
   preload?: boolean;
   className?: string;
 };
@@ -28,6 +32,7 @@ export function SanityImage({ photo, sizes, fill = false, preload, className }: 
       sizes={sizes}
       fill={fill}
       preload={preload}
+      fetchPriority={preload ? "high" : undefined}
       className={className}
     />
   );

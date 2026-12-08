@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildFooterNav, buildMainNav } from "@/lib/site/navigation";
 import { EMPTY_SITE_CHROME } from "@/sanity/site-chrome";
 import { PageHeader } from "./page-header";
+import { PageLoading } from "./page-loading";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { MAIN_CONTENT_ID, SkipLink } from "./skip-link";
@@ -98,6 +99,22 @@ describe("PageHeader", () => {
     expect(screen.getByText("On the calendar")).toBeInTheDocument();
     expect(screen.getByText("Concerts, jams and workshops.")).toBeInTheDocument();
     expect(screen.getByText("Members only")).toBeInTheDocument();
+  });
+});
+
+describe("PageLoading", () => {
+  // While it's on the page, app/globals.css hides the footer (backlog Q-2), by its
+  // data-page-loading attribute; e2e/layout.spec.ts checks that in a browser.
+  it("says the page is loading, marked as the page's placeholder", () => {
+    render(<PageLoading />);
+
+    expect(screen.getByText("Loading…")).toHaveAttribute("data-page-loading");
+  });
+
+  it("can say what is loading", () => {
+    render(<PageLoading>Loading the calendar…</PageLoading>);
+
+    expect(screen.getByText("Loading the calendar…")).toHaveAttribute("data-page-loading");
   });
 });
 

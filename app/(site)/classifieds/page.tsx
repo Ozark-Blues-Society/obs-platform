@@ -3,6 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { ClassifiedsList } from "@/components/classifieds/classifieds-list";
 import { PageHeader } from "@/components/layout/page-header";
+import { PageLoading } from "@/components/layout/page-loading";
 import { getCurrentUser } from "@/lib/auth/user";
 import type { ListingCategory } from "@/lib/listings/listing-state";
 import { listLiveListings } from "@/lib/listings/public";
@@ -30,7 +31,7 @@ export default function ClassifiedsPage({ searchParams }: PageProps<"/classified
         title="Musician Classifieds"
         intro="Find bandmates, gear, merch and a hand with the next show. Free for members, reviewed before posting."
       />
-      <Suspense fallback={<p className="mx-auto w-full max-w-site px-gutter py-10">Loading…</p>}>
+      <Suspense fallback={<PageLoading />}>
         <Listings searchParams={searchParams} />
       </Suspense>
     </>

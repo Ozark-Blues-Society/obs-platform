@@ -27,7 +27,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("every page has a header, a main area and a footer", async ({ page }) => {
-  for (const path of ["/", "/sign-in"]) {
+  // The footer shows once a page's content has replaced its placeholder (see the last tests).
+  for (const path of ["/", "/events", "/blog", "/sign-in"]) {
     await page.goto(path);
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByRole("main")).toHaveCount(1);
@@ -175,4 +176,38 @@ test("a signed-in member sees My Account instead of Sign in and Join", async ({
   );
   await expect(header.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await expect(header.getByRole("link", { name: "Join" })).toHaveCount(0);
+});
+
+test("after a move to another page, the footer comes back with the content", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  if (onPhone(testInfo)) {
+    await header.getByRole("button", { name: "Menu" }).click();
+  }
+  await header.getByRole("link", { name: "Blog", exact: true }).click();
+
+  // The list's categories come with the content, after the placeholder (see the next tests).
+  await expect(page.getByRole("navigation", { name: "Blog categories" })).toBeVisible();
+  await expect(page.getByRole("main").getByText(/^Loading/)).toHaveCount(0);
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+});
+
+// Pages whose content loads at request time show a placeholder first, and the content streams into
+// its place. With JavaScript off, React never swaps it in, so the placeholder stays on the page.
+// The footer must stay hidden meanwhile: it sits at the bottom of the screen when a page is short,
+// so the content arriving would push it down on screen, a layout shift of 0.47 on a phone (backlog
+// Q-2, docs/performance.md).
+test.describe("while a page's content loads", () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const path of ["/", "/events", "/blog"]) {
+    test(`the footer waits for the content on ${path}`, async ({ page }) => {
+      await page.goto(path);
+
+      await expect(page.getByRole("main").getByText(/^Loading/)).toBeVisible();
+      await expect(page.getByRole("contentinfo")).toBeHidden();
+    });
+  }
 });

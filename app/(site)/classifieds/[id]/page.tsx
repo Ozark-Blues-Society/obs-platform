@@ -3,6 +3,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { cache, Suspense } from "react";
 import { ListingView } from "@/components/classifieds/listing-view";
 import { PageHeader } from "@/components/layout/page-header";
+import { PageLoading } from "@/components/layout/page-loading";
 import { contactFormAction } from "@/lib/listings/contact";
 import { getLiveListing } from "@/lib/listings/public";
 import type { ListingDetail } from "@/lib/listings/public-state";
@@ -35,7 +36,7 @@ export async function generateMetadata({
 
 export default function ListingPage({ params }: PageProps<"/classifieds/[id]">) {
   return (
-    <Suspense fallback={<p className="mx-auto w-full max-w-site px-gutter py-10">Loading…</p>}>
+    <Suspense fallback={<PageLoading />}>
       <Listing params={params} />
     </Suspense>
   );

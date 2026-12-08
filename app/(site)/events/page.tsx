@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { EventsCalendar } from "@/components/events/events-calendar";
 import { PageHeader } from "@/components/layout/page-header";
+import { PageLoading } from "@/components/layout/page-loading";
 import { readCalendarParams } from "@/lib/events/calendar-params";
 import { FEED_PATH } from "@/lib/events/ics";
 import { loadEventOccurrences, loadUpcomingEvents } from "@/lib/events/load";
@@ -30,11 +31,7 @@ export default function EventsPage({ searchParams }: PageProps<"/events">) {
   return (
     <>
       <PageHeader title="Events" intro="Concerts, jams, workshops and society gatherings." />
-      <Suspense
-        fallback={
-          <p className="mx-auto w-full max-w-site px-gutter py-10">Loading the calendar…</p>
-        }
-      >
+      <Suspense fallback={<PageLoading>Loading the calendar…</PageLoading>}>
         <Calendar searchParams={searchParams} />
       </Suspense>
     </>
