@@ -5,7 +5,7 @@ performance score of at least 90 on a phone for the home page, the events calend
 Before this pass, each of the three scored in the 90s in some runs and in the 70s in others; now
 each scores 95 to 100 in every run. [Results](#results) has the numbers,
 [What changed](#what-changed-and-why) the two fixes, [Late fonts](#late-fonts-moved-the-page-on-a-phone)
-a third one found afterwards, and [At launch](#at-launch) the check that remains.
+a third one found afterwards, and [At launch](#at-launch) the checks that remain.
 
 ## Results
 
@@ -139,8 +139,13 @@ header: one page per run on this server (`/account` in one, `/account/password` 
 had none either), so even on a fast connection a first visit kept the fallback font. Now
 `next.config.ts` sets `reactMaxHeadersLength: 0`: React writes the preloads into each page's
 `<head>`, which is stored with the page, and sends no `Link` header. After a full e2e run, with
-pages rebuilt together, every stored page still preloaded the fonts. Bead op-3ad.17 checks what
-Netlify does.
+pages rebuilt together, every stored page still preloaded the fonts. On Netlify the server
+function rebuilds a page once its stored copy is 15 minutes old. On the develop deploy, all 36
+page addresses were asked for at the same moment once the 29 on that clock had gone stale, so
+those were rebuilt together, and every answer after that still preloaded both font files from the
+page's `<head>` (bead op-3ad.17; the other 7, the admin screens, are built once per deploy). A
+content change rebuilds a page sooner; the develop deploy has no content to change, so that check
+waits for [launch](#at-launch).
 
 - `e2e/late-fonts.spec.ts` checks it on every run: it holds the font files back until the page has
   shown, then fails if the body text changed font when they came, or if the home page, the events
@@ -180,6 +185,10 @@ Once the Society's content is in, measure the production home page, events calen
 with PageSpeed Insights (Mobile) or Lighthouse, and record the scores with the launch checks (Q-5):
 `pnpm dlx lighthouse@13.7.0 <address> --only-categories=performance`. The develop deploy has no
 content yet, so its scores would say little.
+
+After the first content change in production, open the changed page's source (`view-source:`,
+not the element inspector, which also lists preloads the page's scripts add after it loads) and
+check that its `<head>` still has the two font preloads (`as="font"`).
 
 ## Repeating the runs
 
