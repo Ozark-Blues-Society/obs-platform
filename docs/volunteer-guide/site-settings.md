@@ -3,10 +3,12 @@
 **Site settings** is a single document for things that appear across the whole website. It's at
 the bottom of the Studio's list. There is only ever one, so it can't be duplicated or deleted.
 
-![Site settings in the Content Studio, on its Membership tab: the tabs All fields, Footer, Social links, Membership, Member perks and Menus, and the membership benefits table, one row per benefit with the levels that get it](images/studio-site-settings.png)
+![Site settings in the Content Studio, on its Membership tab: the tabs All fields, Home page, Footer, Social links, Membership, Member perks and Menus, and the membership benefits table, one row per benefit with the levels that get it](images/studio-site-settings.png)
 
 Its tabs:
 
+- **Home page**: the words and the photo at the top of the home page, and the sentence in its
+  membership band. See [The home page](#the-home-page) below.
 - **Footer**: a sentence about the Society, the mailing address, and the public email address and
   phone number shown at the bottom of every page.
 - **Social links**: the Society's pages on Facebook, Instagram, YouTube and so on, in the order
@@ -42,6 +44,32 @@ Its tabs:
 The footer of every page shows the sentence about the Society, the mailing address, the email
 address and phone number (both can be tapped on a phone), and a **Stay in touch** list of the
 social links. Anything left empty is simply left out.
+
+## The home page
+
+Most of the home page fills itself, so nobody has to update it when something is added: the next
+events come from the calendar (see [Events and venues](events-and-venues.md#the-home-page)), the
+three latest posts from the blog, and the sponsors and the featured sponsor's spotlight from
+**Sponsors** (see [Sponsors](sponsors.md)).
+
+The **Home page** tab holds the rest:
+
+- **Line above the headline**: a few words in small capitals, for example the year the Society
+  started.
+- **Headline**: the big headline at the top of the page, the first thing visitors read.
+- **Introduction**: a sentence or two under the headline.
+- **Background photo** (optional): a wide photo shown faintly behind the headline, darkened so the
+  words stay readable whatever the photo. It's only decoration, so unlike other photos it needs no
+  alt text. Drag the circle onto the important part of the photo so it stays in view on phones.
+- **Membership band**: what members get, in a sentence, for the gold band near the bottom of the
+  page. It goes under the band's headline, which gives the lowest yearly price ("Membership starts
+  at $30 a year."): prices come from the membership levels, not from here (see
+  [How members join and renew](joining.md#where-the-settings-are)).
+
+While a field is empty, the Studio shows grey words in it, and the home page shows those words:
+the ones the board approved with the design. Without a photo, the top of the page is plain navy.
+The **Become a Member** and **See Upcoming Shows** buttons always go to the Membership page and the
+calendar.
 
 ## Member perk codes
 

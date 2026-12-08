@@ -1,6 +1,6 @@
 // Tells the Studio's Presentation tool which document a site page shows (mainDocuments), and
 // where on the site a document appears (locations), so the preview and the editor stay in step.
-// The detail routes arrive with C-2 (pages), P-2 (events) and P-3 (blog).
+// The home page's own words and photo are in Site settings (backlog P-1).
 import {
   defineDocuments,
   defineLocations,
@@ -25,6 +25,7 @@ function locations(untitled: string, path: (slug: string) => string, listing?: D
 
 export const resolve: NonNullable<PresentationPluginOptions["resolve"]> = {
   mainDocuments: defineDocuments([
+    { route: "/", filter: `_id == "siteSettings"` },
     { route: `${BLOG_PATH}/:slug`, filter: `_type == "post" && slug.current == $slug` },
     { route: `${EVENTS_PATH}/:slug`, filter: `_type == "event" && slug.current == $slug` },
     { route: "/:slug", filter: `_type == "page" && slug.current == $slug` },
@@ -33,5 +34,6 @@ export const resolve: NonNullable<PresentationPluginOptions["resolve"]> = {
     page: locations("Untitled page", pagePath),
     post: locations("Untitled post", postPath, { title: "Blog", href: BLOG_PATH }),
     event: locations("Untitled event", eventPath, { title: "Events calendar", href: EVENTS_PATH }),
+    siteSettings: defineLocations({ locations: [{ title: "Home page", href: "/" }] }),
   },
 };

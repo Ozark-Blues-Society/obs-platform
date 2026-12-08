@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PlaceholderPhoto } from "@/components/ui/placeholder-photo";
+import { CardSection } from "./card-section";
 import { HomeHero } from "./home-hero";
 import { MembershipCta } from "./membership-cta";
 import { SponsorBand } from "./sponsor-band";
@@ -56,6 +57,20 @@ describe("HomeHero", () => {
     );
   });
 
+  it("marks a members-only event", () => {
+    render(
+      <HomeHero
+        heading="Live music"
+        primaryAction={{ label: "Join", href: "/join" }}
+        nextEvent={{ ...NEXT, membersOnly: true, venue: "Location visible to members" }}
+      />,
+    );
+    const nextUp = screen.getByRole("region", { name: "Next up" });
+
+    expect(within(nextUp).getByText("Members only")).toBeInTheDocument();
+    expect(within(nextUp).getByText(/^Location visible to members · 7:00/)).toBeInTheDocument();
+  });
+
   it("leaves the venue out when there is none to show", () => {
     render(
       <HomeHero
@@ -89,7 +104,10 @@ describe("SponsorBand", () => {
           href: "https://example.com/",
           blurb: "Hosts our open jam.",
         }}
-        sponsors={[{ name: "Riverbend Brewing Co." }, { name: "Old Mill Music Hall" }]}
+        sponsors={[
+          { id: "sp-riverbend", name: "Riverbend Brewing Co." },
+          { id: "sp-old-mill", name: "Old Mill Music Hall" },
+        ]}
       />,
     );
     const band = screen.getByRole("region", { name: "Our sponsors" });
@@ -114,9 +132,48 @@ describe("SponsorBand", () => {
   });
 
   it("works without a featured sponsor", () => {
-    render(<SponsorBand sponsors={[{ name: "Old Mill Music Hall" }]} />);
+    render(<SponsorBand sponsors={[{ id: "sp-old-mill", name: "Old Mill Music Hall" }]} />);
     expect(screen.queryByText("Featured sponsor")).not.toBeInTheDocument();
     expect(screen.getByRole("listitem")).toHaveTextContent("Old Mill Music Hall");
+  });
+
+  it("lists two sponsors with the same name without mixing them up", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <SponsorBand
+        sponsors={[
+          { id: "sp-mill-2025", name: "Old Mill Music Hall" },
+          { id: "sp-mill-2026", name: "Old Mill Music Hall" },
+        ]}
+      />,
+    );
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    // React warns about two children with the same key.
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
+
+describe("CardSection", () => {
+  it("lists the cards under the section's heading", () => {
+    render(
+      <CardSection title="Upcoming events" action={{ label: "Full calendar", href: "/events" }}>
+        <li>One</li>
+        <li>Two</li>
+      </CardSection>,
+    );
+    const section = screen.getByRole("region", { name: "Upcoming events" });
+
+    expect(within(section).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("says when there are no cards", () => {
+    render(<CardSection title="Upcoming events" emptyText="Nothing on the calendar yet." />);
+    const section = screen.getByRole("region", { name: "Upcoming events" });
+
+    expect(within(section).getByText("Nothing on the calendar yet.")).toBeInTheDocument();
+    expect(within(section).queryByRole("list")).not.toBeInTheDocument();
   });
 });
 

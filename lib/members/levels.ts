@@ -36,3 +36,6 @@ export const LEVEL_DUES: readonly LevelDues[] = MEMBERSHIP_LEVELS.map(({ value, 
 export function formatDues(pricePerYear: number): string {
   return `$${pricePerYear.toLocaleString("en-US")}`;
 }
+
+/** What the cheapest level costs a year, "$30": the Join page and the home page start from it. */
+export const LOWEST_DUES = formatDues(Math.min(...LEVEL_DUES.map((level) => level.pricePerYear)));

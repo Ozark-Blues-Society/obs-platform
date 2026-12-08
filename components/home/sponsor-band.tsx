@@ -5,6 +5,8 @@ import { SponsorSpotlight } from "@/components/ui/sponsor-spotlight";
 import { SPONSORS_PATH } from "@/lib/site/navigation";
 
 export type BandSponsor = {
+  /** Tells sponsors apart in the list: two may share a name. */
+  id: string;
   name: string;
   /** The sponsor's website. */
   href?: string;
@@ -12,7 +14,7 @@ export type BandSponsor = {
   logo?: ReactNode;
 };
 
-export type FeaturedSponsor = BandSponsor & { blurb?: string };
+export type FeaturedSponsor = Omit<BandSponsor, "id"> & { blurb?: string };
 
 type SponsorBandProps = {
   /** The featured sponsor's spotlight, above the logos. */
@@ -46,7 +48,7 @@ export function SponsorBand({ featured, sponsors }: SponsorBandProps) {
         {sponsors.length > 0 && (
           <ul className="mt-6 flex flex-wrap justify-center gap-3.5">
             {sponsors.map((sponsor) => (
-              <li key={sponsor.name}>
+              <li key={sponsor.id}>
                 <SponsorLogo name={sponsor.name} href={sponsor.href} logo={sponsor.logo} />
               </li>
             ))}

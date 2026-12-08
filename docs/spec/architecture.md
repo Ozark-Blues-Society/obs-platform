@@ -43,7 +43,7 @@ docs/                 specs, decisions, volunteer guide, vendor API snapshots (d
 - **venue**: name, address, map link
 - **post**: title, slug, cover, category, author, excerpt, body (Portable Text), membersOnly, includeInDigest, publishedAt
 - **sponsor**: name, url, logo, tier, featured (only one at a time — enforce with validation/action), blurb, endsAt
-- **person** (board), **siteSettings** (menus, footer, benefits text, social links, "Zeffy sends renewal reminders")
+- **person** (board), **siteSettings** (the home page's headline, intro and photo, menus, footer, benefits text, social links, "Zeffy sends renewal reminders")
 - Members-only bodies follow `docs/decisions/0001-members-only-storage.md`.
 
 ## People and money (Supabase)

@@ -17,6 +17,8 @@ import { ticketingCampaign } from "@/lib/zeffy/fixtures";
 import { createTestWorkspace, stubClient, type Fetch } from "@/sanity/test-workspace";
 import { documentTypes, schemaTypes } from ".";
 import { BOARD_BENEFITS } from "./board-benefits";
+import { siteSettings } from "./documents/site-settings";
+import { HOME_PAGE_TEXT } from "./home-page-text";
 import {
   EVENT_CATEGORIES,
   MEMBERSHIP_LEVELS,
@@ -185,6 +187,12 @@ const VALID: Record<string, Record<string, unknown>> = {
   siteSettings: {
     _id: "drafts.siteSettings",
     _type: "siteSettings",
+    homeEyebrow: "A community nonprofit",
+    homeHeadline: "Live music, local players, and the people who keep the blues alive.",
+    homeIntro: "Concerts, jams, workshops, and a home for Ozarks musicians.",
+    // Decoration behind the headline: no alt text.
+    homePhoto: image(),
+    homeMembershipText: "Members-only events, the monthly newsletter and more.",
     footerText: "A community nonprofit.",
     email: "info@example.org",
     socialLinks: [
@@ -684,6 +692,23 @@ describe("Studio validation", () => {
     expect(await errors(settings("http://www.zeffy.com/en-US/ticketing/become-a-member"))).toEqual(
       expect.arrayContaining([expect.stringMatching(/^membershipFormUrl: /)]),
     );
+  });
+
+  it("opens Site settings on the home page's words and photo, showing the approved words while empty", () => {
+    type Field = { name: string; group?: string; placeholder?: string };
+    const fields = siteSettings.fields as Field[];
+    expect(siteSettings.groups?.[0]).toEqual({ name: "home", title: "Home page", default: true });
+    expect(siteSettings.groups?.filter((group) => group.default)).toHaveLength(1);
+    expect(fields.filter((field) => field.group === "home")).toEqual([
+      expect.objectContaining({ name: "homeEyebrow", placeholder: HOME_PAGE_TEXT.eyebrow }),
+      expect.objectContaining({ name: "homeHeadline", placeholder: HOME_PAGE_TEXT.headline }),
+      expect.objectContaining({ name: "homeIntro", placeholder: HOME_PAGE_TEXT.intro }),
+      expect.objectContaining({ name: "homePhoto" }),
+      expect.objectContaining({
+        name: "homeMembershipText",
+        placeholder: HOME_PAGE_TEXT.membership,
+      }),
+    ]);
   });
 
   it("starts Site settings with the board's benefits table", async () => {

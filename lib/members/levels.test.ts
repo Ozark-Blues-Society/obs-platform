@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MEMBERSHIP_LEVELS } from "@/sanity/schemas/options";
-import { formatDues, LEVEL_DUES } from "./levels";
+import { formatDues, LEVEL_DUES, LOWEST_DUES } from "./levels";
 
 describe("LEVEL_DUES", () => {
   it("has the board's four levels and yearly prices, cheapest first", () => {
@@ -22,5 +22,11 @@ describe("formatDues", () => {
   it("writes whole dollars", () => {
     expect(formatDues(30)).toBe("$30");
     expect(formatDues(1500)).toBe("$1,500");
+  });
+});
+
+describe("LOWEST_DUES", () => {
+  it("is the Individual level's price", () => {
+    expect(LOWEST_DUES).toBe("$30");
   });
 });

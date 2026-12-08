@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
+import { Tag } from "@/components/ui/tag";
 import { eventDateParts } from "@/lib/society-time";
 
 export type HeroLink = { label: string; href: string };
@@ -12,6 +13,8 @@ export type NextUpEvent = {
   startsAt: string | Date;
   /** The venue's name. Leave it out where the viewer may not see it (a members-only event). */
   venue?: string;
+  /** Adds a "Members only" tag. */
+  membersOnly?: boolean;
 };
 
 type HomeHeroProps = {
@@ -92,6 +95,11 @@ function NextUp({ event }: { event: NextUpEvent }) {
           <span>{day}</span>
         </time>
         <div className="min-w-0">
+          {event.membersOnly && (
+            <p className="mb-1">
+              <Tag tone="accent">Members only</Tag>
+            </p>
+          )}
           <h3 className="text-white">{event.title}</h3>
           <p className="mt-1 text-small text-muted-on-dark">
             {[event.venue, time].filter(Boolean).join(" · ")}

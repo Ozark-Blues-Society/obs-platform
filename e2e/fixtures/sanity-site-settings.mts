@@ -3,14 +3,25 @@
  * (backlog M-8): a few rows of the benefits table and two member perk codes, one for every level
  * and one for Sponsor members only. Each code is a marker, so a test can check that no response
  * reaches someone who may not see it. The Join page (M-4) shows the same benefits, and links to a
- * made-up Zeffy membership form, which no test ever reaches.
+ * made-up Zeffy membership form, which no test ever reaches. The home page (P-1) shows its own
+ * words and photo.
  *
  * The volunteer coordinator's address is made up too: the volunteer form on About & Volunteer
  * (backlog P-5) emails each sign-up there, and Mailpit catches it.
  *
- * Only the membership and volunteer fields are filled in: no footer text, social links or menu
- * links, so the header and footer stay the built-in ones that other tests expect.
+ * Only the home page's, the membership and the volunteer fields are filled in: no footer text,
+ * social links or menu links, so the header and footer stay the built-in ones that other tests
+ * expect.
  */
+
+/** The home page's words, and its photo's file on Sanity's image CDN (which tests refuse). */
+export const HOME_PAGE = {
+  eyebrow: "E2E since the first jam",
+  headline: "E2E blues in the hills, every week.",
+  intro: "E2E shows, jams and workshops all year.",
+  membershipText: "E2E discounts and members-only socials.",
+  photo: "image-e2eHomePhoto1-1600x900-jpg",
+} as const;
 
 /** The perk code for every level: only active members may get it. */
 export const MEMBER_PERK_CODE = "E2E-MEMBER-PERK-5B1E";
@@ -37,6 +48,11 @@ export const SITE_SETTINGS_DOCUMENTS = [
     _id: "siteSettings",
     _type: "siteSettings",
     _updatedAt: "2026-11-27T12:00:00Z",
+    homeEyebrow: HOME_PAGE.eyebrow,
+    homeHeadline: HOME_PAGE.headline,
+    homeIntro: HOME_PAGE.intro,
+    homePhoto: { _type: "image", asset: { _type: "reference", _ref: HOME_PAGE.photo } },
+    homeMembershipText: HOME_PAGE.membershipText,
     membershipBenefits: BENEFITS.map(({ text, levels }, i) => ({
       _type: "benefit",
       _key: `benefit-${i}`,

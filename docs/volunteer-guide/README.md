@@ -12,17 +12,17 @@ Society's own website looks the same, with its own content in it.
 Editors change what the website shows, in the Content Studio. They need a Content Studio sign-in
 and the **Editor** role on the website (see [Content Studio](content-studio.md#signing-in)).
 
-| Page                                        | What it covers                                                                                                                                 |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Content Studio](content-studio.md)         | Signing in, drafts, who can see what, photos, previews and preview links                                                                       |
-| [Pages](pages.md)                           | Templates, page blocks (the board list, the volunteer form) and menus                                                                          |
-| [Events and venues](events-and-venues.md)   | Events, repeats, Zeffy ticket sales, venues, members' gigs, the venue directory                                                                |
-| [Blog posts](blog-posts.md)                 | Writing, scheduling and the email digest                                                                                                       |
-| [Monthly email digest](monthly-digest.md)   | The month's blog posts as a newsletter for MailerLite                                                                                          |
-| [Sponsors](sponsors.md)                     | Sponsors, the featured sponsor and sponsor tiers                                                                                               |
-| [People](people.md)                         | Authors and the board list                                                                                                                     |
-| [Site settings](site-settings.md)           | Footer, social links, membership benefits, the Zeffy form, the **Zeffy sends renewal reminders** switch, perk codes, menus, volunteer sign-ups |
-| [Members-only files](members-only-files.md) | Files only members can download, and adding them to pages                                                                                      |
+| Page                                        | What it covers                                                                                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Content Studio](content-studio.md)         | Signing in, drafts, who can see what, photos, previews and preview links                                                                                                        |
+| [Pages](pages.md)                           | Templates, page blocks (the board list, the volunteer form) and menus                                                                                                           |
+| [Events and venues](events-and-venues.md)   | Events, repeats, Zeffy ticket sales, venues, members' gigs, the venue directory                                                                                                 |
+| [Blog posts](blog-posts.md)                 | Writing, scheduling and the email digest                                                                                                                                        |
+| [Monthly email digest](monthly-digest.md)   | The month's blog posts as a newsletter for MailerLite                                                                                                                           |
+| [Sponsors](sponsors.md)                     | Sponsors, the featured sponsor and sponsor tiers                                                                                                                                |
+| [People](people.md)                         | Authors and the board list                                                                                                                                                      |
+| [Site settings](site-settings.md)           | The home page's words and photo, footer, social links, membership benefits, the Zeffy form, the **Zeffy sends renewal reminders** switch, perk codes, menus, volunteer sign-ups |
+| [Members-only files](members-only-files.md) | Files only members can download, and adding them to pages                                                                                                                       |
 
 ## For administrators, the membership manager and moderators
 
