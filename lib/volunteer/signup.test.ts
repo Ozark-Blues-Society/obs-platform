@@ -16,6 +16,8 @@ const VOLUNTEER = {
   email: "Jo.Ames@example.com",
   note: "Free on Thursdays.",
 };
+/** The visitor's address, as Netlify gives it (an IPv4 address counts as its own network). */
+const NETWORK = "203.0.113.7";
 
 // Stand-ins for Site settings' address, Supabase with the service role, the request's headers and
 // the email sender. Every call is recorded in `calls`.
@@ -90,7 +92,7 @@ const logged = () =>
 /** Logs never hold the coordinator's address, anything the volunteer typed or their network. */
 function expectNoVisitorDataInLogs() {
   const secrets = [COORDINATOR, VOLUNTEER.email, VOLUNTEER.email.toLowerCase()];
-  for (const secret of [...secrets, VOLUNTEER.name, VOLUNTEER.note, "203.0.113.7"]) {
+  for (const secret of [...secrets, VOLUNTEER.name, VOLUNTEER.note, NETWORK]) {
     expect(logged()).not.toContain(secret);
   }
 }
@@ -101,7 +103,7 @@ beforeEach(() => {
   db.recorded = 51;
   db.recordError = null;
   db.sendError = null;
-  db.headers = { "x-nf-client-connection-ip": "203.0.113.7" };
+  db.headers = { "x-nf-client-connection-ip": NETWORK };
   db.calls = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -146,7 +148,7 @@ describe("sendVolunteerSignup", () => {
         "record_volunteer_signup",
         {
           p_email_hash: sha256("jo.ames@example.com"),
-          p_ip_hash: sha256("203.0.113.7"),
+          p_ip_hash: sha256(NETWORK),
           p_email_limit: 2,
           p_ip_limit: 10,
           p_daily_limit: 30,
@@ -192,6 +194,7 @@ describe("sendVolunteerSignup", () => {
     expect(result).toMatchObject({ status: "sent" });
     expect(db.calls).toEqual([]);
     expect(logged()).toContain("hidden field");
+    expect(logged()).not.toContain("spam.example");
     expectNoVisitorDataInLogs();
   });
 
@@ -233,6 +236,7 @@ describe("sendVolunteerSignup", () => {
     expect(recorded()).toEqual([]);
     expect(sent()).toEqual([]);
     expect(logged()).toContain("Site settings has no volunteer coordinator's address");
+    expectNoVisitorDataInLogs();
   });
 
   it("sends nothing when Site settings can't be read", async () => {
@@ -240,6 +244,8 @@ describe("sendVolunteerSignup", () => {
     expect(await send()).toMatchObject({ message: VOLUNTEER_MESSAGES.unavailable });
     expect(recorded()).toEqual([]);
     expect(sent()).toEqual([]);
+    expect(logged()).toContain("Sanity didn't answer in 3 s");
+    expectNoVisitorDataInLogs();
   });
 
   it.each([
@@ -264,6 +270,8 @@ describe("sendVolunteerSignup", () => {
     db.recordError = { code: "57014", message: "canceling statement due to statement timeout" };
     expect(await send()).toMatchObject({ message: VOLUNTEER_MESSAGES.unavailable });
     expect(sent()).toEqual([]);
+    expect(logged()).toContain("57014");
+    expectNoVisitorDataInLogs();
   });
 
   it("takes the sign-up back off the day's counts when the email doesn't go", async () => {
