@@ -123,6 +123,12 @@ Some of the prototype's pairs fail AA. Don't copy these:
 - **DM Serif Display** for headings (`font-serif`), **Inter** for everything else (`font-sans`, the
   default). `app/layout.tsx` loads both with `next/font/google`, which downloads the files at build
   time and serves them from this site, so visitors' browsers never contact Google.
+- Inter loads as `display: "optional"`. When it hasn't arrived by the time the page first shows (a
+  slow first visit), the page keeps its fallback font until the next full page load: Arial sized to
+  match where the device has Arial, otherwise the device's own sans-serif. Swapping Inter in late
+  re-wrapped text and moved the page
+  ([performance](../performance.md#late-fonts-moved-the-page-on-a-phone)). DM Serif Display still
+  swaps in when it arrives.
 - DM Serif Display has a single weight. Keep headings at the regular weight: `font-bold` makes the
   browser fake a bold.
 - `h1`, `h2` and `h3` get the serif, the sizes below and a 1.15 line height without any classes.

@@ -9,7 +9,10 @@ export const metadata: Metadata = {
 
 // next/font downloads the fonts at build time and serves them from this site, so visitors'
 // browsers never contact Google. app/globals.css maps the variables to font-sans and font-serif.
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+// Inter is "optional": if it hasn't arrived when the page first shows (a slow first visit), the
+// page keeps the fallback font instead of swapping Inter in, which re-wrapped text and moved the
+// page (bug op-3ad.15, e2e/late-fonts.spec.ts). The browser still downloads it for the next visit.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "optional" });
 const dmSerifDisplay = DM_Serif_Display({
   subsets: ["latin"],
   weight: "400",
