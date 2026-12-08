@@ -1,31 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SanityImage } from "@/components/blocks/sanity-image";
 import { CardGrid } from "@/components/ui/card-grid";
 import { PillLinks } from "@/components/ui/pill-links";
-import { PlaceholderPhoto, type PlaceholderPhotoTone } from "@/components/ui/placeholder-photo";
-import { PostCard } from "@/components/ui/post-card";
-import {
-  blogHref,
-  postCategory,
-  postCover,
-  postExcerpt,
-  postTitle,
-  publishTime,
-  type BlogPage,
-  type PostCategory,
-  type PostListItem,
-} from "@/lib/blog/posts";
-import { postPath } from "@/sanity/paths";
+import { blogHref, type BlogPage, type PostCategory, type PostListItem } from "@/lib/blog/posts";
 import { POST_CATEGORIES, optionTitle } from "@/sanity/schemas/options";
-
-/** The drawn stage scene a post without a cover photo gets, by category, as in the concept. */
-const PLACEHOLDER_TONES: Record<PostCategory, PlaceholderPhotoTone> = {
-  recap: "night",
-  "band-spotlight": "rust",
-  "society-news": "brass",
-  education: "green",
-};
+import { BlogPostCard } from "./blog-post-card";
 
 type BlogListProps = BlogPage<PostListItem> & {
   /** The category picked, or null for every post. */
@@ -36,11 +15,8 @@ type BlogListProps = BlogPage<PostListItem> & {
 
 /**
  * One page of the blog (backlog P-3): the category pills, the posts' cards and links to the other
- * pages. Each filter and page has its own web address (lib/blog/posts.ts blogHref).
- *
- * A members-only post the viewer can't read shows its headline, category, date and cover photo,
- * with a blurred stand-in sentence for the summary: sanity/content left the summary out of
- * Sanity's answer for that viewer, so it never reaches this component.
+ * pages. Each filter and page has its own web address (lib/blog/posts.ts blogHref). A members-only
+ * post the viewer can't read gets a locked card (./blog-post-card.tsx).
  */
 export function BlogList({ posts, total, page, pageCount, category, children }: BlogListProps) {
   const categoryTitle = category ? optionTitle(POST_CATEGORIES, category) : "";
@@ -76,7 +52,7 @@ export function BlogList({ posts, total, page, pageCount, category, children }: 
         <CardGrid>
           {posts.map((post) => (
             <li key={post._id}>
-              <BlogPostCard post={post} />
+              <BlogPostCard post={post} headingLevel={2} />
             </li>
           ))}
         </CardGrid>
@@ -94,36 +70,6 @@ function summary(total: number, categoryTitle: string, page: number, pageCount: 
   }
   const posts = `${total} ${categoryTitle ? `${categoryTitle} ` : ""}${total === 1 ? "post" : "posts"}`;
   return pageCount > 1 ? `${posts}, page ${page} of ${pageCount}.` : `${posts}.`;
-}
-
-function BlogPostCard({ post }: { post: PostListItem }) {
-  const category = postCategory(post.category);
-  const cover = postCover(post.coverImage);
-  const common = {
-    title: postTitle(post.title),
-    href: postPath(post.slug),
-    // selectBlogPage keeps only posts with a publish date that reads.
-    publishedAt: new Date(publishTime(post.publishedAt) ?? 0),
-    category: category.title || undefined,
-    membersOnly: post.visibility.audience !== "everyone",
-    headingLevel: 2 as const,
-    // The headline says what the post is, so the photo is decoration here.
-    cover: cover ? (
-      <SanityImage
-        photo={{ ...cover, alt: "" }}
-        fill
-        sizes="(min-width: 72.5rem) 17rem, (min-width: 40rem) 50vw, 100vw"
-        className="object-cover"
-      />
-    ) : (
-      <PlaceholderPhoto tone={category.value ? PLACEHOLDER_TONES[category.value] : "night"} />
-    ),
-  };
-  return post.access.allowed ? (
-    <PostCard {...common} excerpt={postExcerpt(post.content)} />
-  ) : (
-    <PostCard {...common} locked />
-  );
 }
 
 /** Newer and older pages of the same filter. */

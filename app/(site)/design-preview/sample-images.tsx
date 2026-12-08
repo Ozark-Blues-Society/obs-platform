@@ -22,6 +22,8 @@ export function SamplePhoto({ src, alt = "", sizes, preload }: SamplePhotoProps)
 /** A sample sponsor as the sponsor components take it: its logo 40px high, its name as alt text. */
 export function bandSponsor({ name, logo }: SampleSponsor): BandSponsor {
   return {
+    // Sample sponsors' names are all different.
+    id: name,
     name,
     logo: logo && (
       <Image

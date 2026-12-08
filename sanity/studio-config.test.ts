@@ -142,10 +142,15 @@ describe("the Presentation tool", () => {
       ],
     });
     expect(locations.page.resolve(null)).toEqual({ locations: [] });
+    // The home page's words and photo.
+    expect((resolve.locations as Record<string, unknown>).siteSettings).toEqual({
+      locations: [{ title: "Home page", href: "/" }],
+    });
   });
 
-  it("finds the document behind a page, post or event address", () => {
+  it("finds the document behind the home page and a page, post or event address", () => {
     expect(resolve.mainDocuments).toEqual([
+      { route: "/", filter: '_id == "siteSettings"' },
       { route: "/blog/:slug", filter: '_type == "post" && slug.current == $slug' },
       { route: "/events/:slug", filter: '_type == "event" && slug.current == $slug' },
       { route: "/:slug", filter: '_type == "page" && slug.current == $slug' },
