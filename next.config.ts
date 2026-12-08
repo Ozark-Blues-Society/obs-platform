@@ -18,6 +18,12 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "4.5mb",
     },
   },
+  // React writes each page's preloads (the web fonts, the main photo) into the page's <head>
+  // instead of a Link header. When `next start` rebuilt pages in the background, some came out
+  // without the header, and with Inter "optional" (app/layout.tsx) such a page kept its fallback
+  // font even on a fast connection (op-3ad.15, docs/performance.md). The <head> is stored with the
+  // page.
+  reactMaxHeadersLength: 0,
   // Security headers (docs/security-review.md). They're set here because Netlify adds none of
   // them itself, and its own header rules (netlify.toml) skip server-rendered pages.
   poweredByHeader: false,

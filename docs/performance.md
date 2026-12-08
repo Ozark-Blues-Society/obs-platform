@@ -4,8 +4,8 @@ Measured on 2026-12-08 by session oc-wisp-6vvlrd6 (bead op-dh2). Q-2 asks for a 
 performance score of at least 90 on a phone for the home page, the events calendar and the blog.
 Before this pass, each of the three scored in the 90s in some runs and in the 70s in others; now
 each scores 95 to 100 in every run. [Results](#results) has the numbers,
-[What changed](#what-changed-and-why) the two fixes, and [At launch](#at-launch) the check that
-remains.
+[What changed](#what-changed-and-why) the two fixes, [Late fonts](#late-fonts-moved-the-page-on-a-phone)
+a third one found afterwards, and [At launch](#at-launch) the check that remains.
 
 ## Results
 
@@ -82,6 +82,83 @@ them about 4 points.
 - Smaller photos (a lower `quality`): the hero would be about a quarter smaller, but the approved
   design's photos would look worse for a point or two.
 
+## Late fonts moved the page on a phone
+
+Found in this pass's review and fixed afterwards (bead op-3ad.15, 2026-12-08).
+
+On a slow first visit a page can show before its web fonts arrive. Until they do, the browser shows
+the text in a fallback font, and it used to swap Inter in when Inter came. Inter's letters are
+wider than many fallback fonts', so lines re-wrapped and everything below them moved. With the
+fonts held back until the page had shown, the events calendar moved by 0.276 on a 390 px phone
+(iPhones 12 to 16: its category buttons re-wrapped), and the home page by 0.117 at 412 px (the
+hero's second button dropped to a line of its own). Core Web Vitals calls 0.1 or less good.
+Lighthouse can't see it: it loads the page at full speed and works out the slow-connection timings
+afterwards, so the fonts are always there before the first paint.
+
+How far a page moves depends on the fallback font. Where a device has Arial (iPhones, Macs,
+Windows), next/font's fallback is Arial resized to match Inter, and the swap moved these pages by
+0.02 at most (measured with Liberation Sans, which has Arial's letter widths). Where it doesn't
+(Android phones, and this server), the fallback is the device's own font at its own size. The
+numbers above are this server's.
+
+The fix: Inter now loads with `display: "optional"` (`app/layout.tsx`). If it hasn't arrived when
+the page first shows, the page keeps the fallback font until the next full page load, and moving
+between pages inside the site keeps it too. The browser still downloads Inter, so the next visit
+has it at once. On a fast connection, and on any later visit, the pages look as before:
+full-page screenshots of seven pages, on a phone and on a computer, came out byte-for-byte the
+same. DM Serif Display, the headings' font, still swaps in when it arrives. Headings are short,
+and its swap moved these pages by 0.002 at most.
+
+| Fonts held back 2.5 s | 390 px: before → after | 412 px: before → after |
+| --- | --- | --- |
+| Home, `/` | 0.002 → 0.002 | 0.117 → 0.001 |
+| Events calendar, `/events` | 0.276 → 0.001 | 0.002 → 0.001 |
+| Blog, `/blog` | 0.026 → 0.001 | 0.013 → 0.000 |
+
+With Lighthouse's slow connection applied for real instead (150 ms round trips, 1.6 Mbit/s, the
+processor slowed four times), the fonts also came after the first paint: 0.275 and 0.115 before,
+0.001 or less after.
+
+Because a page can now keep its fallback font for a whole visit, it has to fit in that font too,
+and on many devices the fallback is wider than Inter. CI found a page that didn't. On GitHub's
+Ubuntu runner, which has no Arial, the fallback is DejaVu Sans, and at twice the text size the
+membership card on My Account was wider than a phone: the page scrolled sideways and "December 7,
+2027" was cut off. Side by side, the card's labels and values were wider than the card even in
+Inter, but there they only ran into its padding. Now, when the card is narrower than 12rem (on a
+phone, from about one and a half times the text size), each label sits above its value. At the
+normal text size nothing changes: screenshots of My Account for three members, on a phone and on a
+computer, came out byte-for-byte the same. With the fonts blocked and DejaVu Sans as the fallback,
+every page in the accessibility check's twice-the-text-size list fits.
+
+That page had the fallback font on CI because its response didn't preload the font files. Next.js
+sent the preloads in a `Link` header, and the browser waits briefly for a preloaded `optional`
+font before the first paint, so Inter makes it. But `next start` rebuilds a page in the background
+once its build is a minute old, and pages rebuilt at the same moment could come out without the
+header: one page per run on this server (`/account` in one, `/account/password` in the next), and
+7 of the 9 pages the failing test opened on CI. Such a page had no font preload at all (its HTML
+had none either), so even on a fast connection a first visit kept the fallback font. Now
+`next.config.ts` sets `reactMaxHeadersLength: 0`: React writes the preloads into each page's
+`<head>`, which is stored with the page, and sends no `Link` header. After a full e2e run, with
+pages rebuilt together, every stored page still preloaded the fonts. Bead op-3ad.17 checks what
+Netlify does.
+
+- `e2e/late-fonts.spec.ts` checks it on every run: it holds the font files back until the page has
+  shown, then fails if the body text changed font when they came, or if the home page, the events
+  calendar or the blog moved by 0.1 or more, at 390 px and at 412 px. The font check matters on CI:
+  with DejaVu Sans as the fallback, the old swap hardly moved these pages, but the text still
+  changed font. With Inter back on swap, the font check failed all six, with DejaVu Sans and with
+  this server's fallback. The shift check alone failed develop's build only here, for the events
+  calendar at 390 px and the home page at 412 px.
+- It also checks that on a normal load, with the browser's cache off as in every e2e test, the text
+  is in Inter: on the home page, the events calendar, the blog, the sign-in page and My Account.
+- `e2e/accessibility.spec.ts` checks its twice-the-text-size pages a second time with the web fonts
+  blocked, in the fallback font. With DejaVu Sans as the fallback, as on CI, that failed for My
+  Account before the card's fix. On this server the fallback is narrower, so it catches less here.
+- Lighthouse's phone scores with the fix, the preloads in the page's head included, 3 runs each
+  ([the method](#repeating-the-runs)): home 96, 96, 97; events calendar 100, 100, 100; blog 98, 98,
+  98, with no layout shift in any run. The medians, 96, 100 and 98, are at or above the pass's own
+  (96, 99 and 97).
+
 ## What the lab numbers leave out
 
 - **The server.** Here `next start` answers from a warm cache. On Netlify the first part of these
@@ -93,6 +170,9 @@ them about 4 points.
   to finish within the time limit" after 45 s. The scores are still complete.
 - **PageSpeed Insights** runs on slower machines than this server, so total blocking time comes out
   higher there.
+- **Fonts that arrive late.** Lighthouse never delays the fonts past the first paint, so its score
+  can't show what a late font does. [Late fonts](#late-fonts-moved-the-page-on-a-phone) measures
+  that separately.
 
 ## At launch
 
@@ -115,3 +195,11 @@ content yet, so its scores would say little.
    times per page (Playwright's Chromium as `CHROME_PATH`, `--headless=new`) and take the median.
 4. To see a layout shift itself, add `--save-assets`: the trace's `LayoutShift` events list what
    moved, and `had_recent_input` marks the ones the score leaves out.
+5. Lighthouse can't show what a late font does (see [Late fonts](#late-fonts-moved-the-page-on-a-phone)).
+   For that, hold the `.woff2` requests back in Playwright until the page has shown (`page.route`)
+   and add up the page's `layout-shift` entries, as `e2e/late-fonts.spec.ts` does. On this server
+   `local(Arial)` finds nothing, so the fallback is WenQuanYi Zen Hei, whose letters are narrower
+   than those of an iPhone's fallback (Arial, resized). To see CI's fallback, DejaVu Sans, give it
+   to the browser alone: `apt-get download fonts-dejavu-core`, unpack it with `dpkg-deb -x`, and
+   point `FONTCONFIG_FILE` at a fonts.conf that includes `/etc/fonts/fonts.conf` and adds the
+   unpacked folder as a `<dir>`. The machine's own fonts stay as they are.

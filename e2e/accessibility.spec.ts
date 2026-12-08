@@ -72,13 +72,18 @@ const ADMIN_PAGES = [
 
 /**
  * Beyond WCAG 2.1, which page zoom meets: some people set their browser's text size to twice the
- * default. On a phone, these pages still show all their text, without sideways scrolling.
+ * default. On a phone, these pages still show all their text, without sideways scrolling: in Inter,
+ * and in the fallback font. A page keeps its fallback font when Inter comes late (app/layout.tsx),
+ * and on many devices the fallback is wider than Inter: on CI's Ubuntu, DejaVu Sans (op-3ad.15).
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join"],
   [INDIVIDUAL]: ["/account"],
   [ADMIN]: ["/admin/members"],
 };
+
+/** The web fonts' files (next/font serves Inter and DM Serif Display from this site). */
+const FONT_FILES = /\/_next\/static\/media\/[^/]+\.woff2$/;
 
 type Finding = { where: string; rule: string; impact: string; help: string; targets: string[] };
 
@@ -218,6 +223,16 @@ async function checkPages(
         findings.push(...(await cutOffAtTwiceTheTextSize(page, path)));
       });
     }
+    // The same pages without the web fonts, in the fallback font.
+    await page.route(FONT_FILES, (route) => route.abort());
+    for (const path of TWICE_THE_TEXT_SIZE[who] ?? []) {
+      await test.step(`${path} at twice the text size, in the fallback font`, async () => {
+        await page.goto(path);
+        await settled(page);
+        findings.push(...(await cutOffAtTwiceTheTextSize(page, `${path} in the fallback font`)));
+      });
+    }
+    await page.unroute(FONT_FILES);
   }
   return findings;
 }

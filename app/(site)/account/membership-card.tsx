@@ -38,7 +38,8 @@ export function MembershipCard({
   paymentInReview?: boolean;
 }) {
   return (
-    <Card as="section" aria-labelledby="membership-heading" className="p-5.5">
+    // A container: the facts in it (MembershipFacts) have a narrow layout for a narrow card.
+    <Card as="section" aria-labelledby="membership-heading" className="p-5.5 @container">
       <p className="text-eyebrow text-accent-dark uppercase">Membership</p>
       <h2 id="membership-heading" className="mt-1.5 text-h3">
         {heading(membership)}
@@ -96,35 +97,40 @@ function MembershipFacts({
 
   const date = formatMembershipDate(membership.expiresAt);
   const since = membership.kind === "active" ? joinedYear(joinedAt) : null;
+  // Each label beside its value. When the card is narrower than 12rem (on a phone, from about one and
+  // a half times the text size), each label goes above its value instead: side by side, the facts
+  // were wider than the card at twice the text size, and in a wider font than Inter they pushed the
+  // page sideways (op-3ad.15).
+  const term = "font-semibold @max-[12rem]:mt-2 @max-[12rem]:first:mt-0";
   return (
     <>
-      <dl className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-sm">
+      <dl className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-sm @max-[12rem]:grid-cols-1 @max-[12rem]:gap-y-0">
         {membership.level && (
           <>
-            <dt className="font-semibold">Level</dt>
+            <dt className={term}>Level</dt>
             <dd>{levelTitle(membership.level)}</dd>
           </>
         )}
-        <dt className="font-semibold">Status</dt>
+        <dt className={term}>Status</dt>
         <dd>
           <Tag tone={statusTone(membership)}>{statusLabel(membership)}</Tag>
         </dd>
         {membership.kind === "active" ? (
           <>
-            <dt className="font-semibold">Renewal date</dt>
+            <dt className={term}>Renewal date</dt>
             <dd>{date}</dd>
-            <dt className="font-semibold">Auto-renew</dt>
+            <dt className={term}>Auto-renew</dt>
             <dd>{membership.autoRenew ? "On" : "Off"}</dd>
             {since && (
               <>
-                <dt className="font-semibold">Member since</dt>
+                <dt className={term}>Member since</dt>
                 <dd>{since}</dd>
               </>
             )}
           </>
         ) : (
           <>
-            <dt className="font-semibold">Ended on</dt>
+            <dt className={term}>Ended on</dt>
             <dd>{date}</dd>
           </>
         )}
