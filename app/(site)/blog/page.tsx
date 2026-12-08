@@ -27,8 +27,9 @@ import { NewsletterBox } from "./newsletter-box";
 // (MAILERLITE_API_KEY). It's decided with the list, at request time, never when the site is built.
 
 export async function generateMetadata({ searchParams }: PageProps<"/blog">): Promise<Metadata> {
-  const query = await searchParams;
-  return { title: blogTitle(blogCategory(query.category), blogPageNumber(query.page)) };
+  // The page the list shows, which for an address past the last page is the last one.
+  const { category, page } = await readBlogPage(await searchParams);
+  return { title: blogTitle(category, page) };
 }
 
 export default function BlogPage({ searchParams }: PageProps<"/blog">) {
@@ -46,21 +47,25 @@ export default function BlogPage({ searchParams }: PageProps<"/blog">) {
 }
 
 async function Posts({ searchParams }: Pick<PageProps<"/blog">, "searchParams">) {
-  const query = await searchParams;
+  const page = await readBlogPage(await searchParams);
+  return (
+    <BlogList {...page}>
+      <NewsletterBox />
+    </BlogList>
+  );
+}
+
+/**
+ * The page of the blog an address asks for, as this viewer sees it. The list and the tab title both
+ * read it, so screen readers hear the page that's shown. sanity/content caches its answer per
+ * viewer level, so the second read costs no second fetch.
+ */
+async function readBlogPage(query: Awaited<PageProps<"/blog">["searchParams"]>) {
   const category = blogCategory(query.category);
   const [posts, { isEnabled: preview }] = await Promise.all([
     listGatedItems<"post", PostListContent>("post", POST_LIST_CONTENT, { order: POST_LIST_ORDER }),
     draftMode(),
   ]);
-  const page = selectBlogPage(posts, {
-    category,
-    page: blogPageNumber(query.page),
-    now: new Date(),
-    preview,
-  });
-  return (
-    <BlogList category={category} {...page}>
-      <NewsletterBox />
-    </BlogList>
-  );
+  const page = blogPageNumber(query.page);
+  return { category, ...selectBlogPage(posts, { category, page, now: new Date(), preview }) };
 }
