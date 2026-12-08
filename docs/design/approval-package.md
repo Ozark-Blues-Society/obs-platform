@@ -99,7 +99,8 @@ then fill from the Studio instead.
   | `tableBlock`          | `TableBlock`                                     | `searchLabel` adds the search box (Directory pages)     |
   | `buttonBlock`         | `ButtonLink` ([components](components.md))       |                                                         |
   | `quoteBlock`          | `QuoteBlock`                                     |                                                         |
-  | `formBlock`           | (P-5's volunteer form)                           |                                                         |
+  | `formBlock`           | `VolunteerSignupBlock`, `VolunteerForm`          | The volunteer sign-up (P-5), or its placeholder         |
+  | `boardListBlock`      | `BoardListBlock`                                 | Draws nothing while nobody is on the board              |
 
 - **Templates** (`components/templates/page-template.tsx`): `PageTemplate` opens a page with the
   blue page header (title, intro, and a Members only tag) or, when the page starts with a hero,

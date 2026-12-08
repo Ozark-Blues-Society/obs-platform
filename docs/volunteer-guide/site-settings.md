@@ -37,6 +37,9 @@ Its tabs:
   menu it belongs in. Pages add themselves to menus with their own **Show in menu** setting (see
   [Pages](pages.md#how-the-menus-work)). In each menu these links come after the pages, in the
   order you list them here; drag them to reorder.
+- **Volunteer sign-ups**: the **Volunteer coordinator's email**, where the volunteer form sends each
+  sign-up. Visitors never see it, and until it's filled in, the form is a placeholder. See
+  [The volunteer form](pages.md#the-volunteer-form).
 
 The footer of every page shows the sentence about the Society, the mailing address, the email
 address and phone number (both can be tapped on a phone), and a **Stay in touch** list of the

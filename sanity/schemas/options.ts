@@ -90,6 +90,10 @@ export const FORMS = [
   { value: "volunteer", title: "Volunteer sign-up (sent to the volunteer coordinator)" },
 ] as const;
 
+/** The most ways to help a volunteer form may offer as tick boxes, and the most each may hold. */
+export const HELP_OPTIONS_MAX = 12;
+export const HELP_OPTION_MAX_LENGTH = 80;
+
 export const SOCIAL_PLATFORMS = [
   { value: "facebook", title: "Facebook" },
   { value: "instagram", title: "Instagram" },

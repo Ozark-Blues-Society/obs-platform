@@ -126,6 +126,7 @@ select set_eq(
     'payments', -- payments_test.sql
     'profiles', -- profiles_test.sql
     'user_roles', -- user_roles_test.sql
+    'volunteer_signups', -- volunteer_signups_test.sql
     'zeffy_events', -- payments_test.sql
     'zeffy_level_mapping_changes', -- zeffy_level_mapping_changes_test.sql
     'zeffy_level_mappings', -- zeffy_level_mappings_test.sql
