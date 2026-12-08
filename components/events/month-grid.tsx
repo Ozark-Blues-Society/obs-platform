@@ -30,6 +30,10 @@ type MonthGridProps = {
  * its events as links to their pages. Members-only events carry a lock and repeating ones a grey
  * chip. On a phone the chips shrink to colored bars, as in the concept; the list beside the grid
  * names them.
+ *
+ * It sits in the calendar's container (events-calendar.tsx). In its narrow layout, as at a large
+ * text size on a phone, the weekdays show their first letter and the days lose their side padding,
+ * so seven columns still fit.
  */
 export function MonthGrid({ month, labelledBy, today, dates }: MonthGridProps) {
   const byDay = new Map<string, EventOccurrence[]>();
@@ -48,7 +52,10 @@ export function MonthGrid({ month, labelledBy, today, dates }: MonthGridProps) {
               scope="col"
               className="border-b border-line p-1 text-left text-tag text-muted uppercase sm:p-2"
             >
-              <span aria-hidden="true">{short}</span>
+              <span aria-hidden="true">
+                {short[0]}
+                <span className="@max-[17.5rem]:hidden">{short.slice(1)}</span>
+              </span>
               <span className="sr-only">{long}</span>
             </th>
           ))}
@@ -62,7 +69,7 @@ export function MonthGrid({ month, labelledBy, today, dates }: MonthGridProps) {
                 <td
                   key={day}
                   aria-current={day === today ? "date" : undefined}
-                  className="h-16 border-r border-b border-line p-0.75 align-top last:border-r-0 sm:h-24 sm:p-1.5"
+                  className="h-16 border-r border-b border-line p-0.75 align-top last:border-r-0 sm:h-24 sm:p-1.5 @max-[17.5rem]:px-px"
                 >
                   <span
                     className={cx(

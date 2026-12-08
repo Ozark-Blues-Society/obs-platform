@@ -133,8 +133,12 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
   phone:
   - My Account, the home page's hero, the sponsor spotlight and the admin member search ran past the
     screen's edge or were cut off (findings A3 and A5). They now fit, and the tests check them.
-  - The events calendar still scrolls sideways (96 px), and so does Join (3 px). The calendar's
-    month heading and event tags need their own layout at that size (finding A6, op-3ad.11).
+  - The events calendar scrolled sideways (96 px), and so did Join (3 px) (finding A6). Since
+    op-3ad.11, the calendar puts the month's name above its arrows at that size and shows each
+    weekday's first letter, an event's details move under its date, and a word too long for a
+    page's title breaks. Both pages fit, and the tests check them.
+  - The check counts text that screen readers skip but people see, such as the calendar's weekday
+    names and the Join page's "/year".
 
 ## Contrast
 
@@ -167,7 +171,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A3 | My Account scrolled sideways on a phone when a perk held a long unbroken word | Low (1.4.10) | Fixed here (from op-ew5.19); tested with a long address |
 | A4 | No skip link on the admin screens: the admin menu's seven links on every screen | Low (2.4.1 was met by landmarks) | Fixed here |
 | A5 | At twice the text size on a phone: the home hero, the sponsor spotlight and the admin member search ran past the edge or were cut off | Beyond WCAG | Fixed here; tested |
-| A6 | At twice the text size on a phone: the events calendar (96 px) and Join (3 px) scroll sideways | Beyond WCAG | op-3ad.11 |
+| A6 | At twice the text size on a phone: the events calendar (96 px) and Join (3 px) scrolled sideways | Beyond WCAG | Fixed in op-3ad.11; tested |
 | A7 | No real screen reader or Windows contrast theme on the build server | n/a | Spot check at the launch rehearsal (runbook, op-rla) |
 | A8 | The 404 page is Next.js's default | Low | P-7 (op-wzc) |
 

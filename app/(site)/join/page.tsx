@@ -26,7 +26,9 @@ export default function JoinPage() {
   return (
     <>
       <PageHeader
-        title="Membership"
+        // One word, so hyphenation only splits it when it doesn't fit the line, as at twice the
+        // text size on a phone. Where the browser can't hyphenate, the header breaks it anyway.
+        title={<span className="hyphens-auto">Membership</span>}
         intro="Support live blues in the Ozarks, and get a lot back."
       />
       <div className="mx-auto w-full max-w-site px-gutter pt-8 pb-section">

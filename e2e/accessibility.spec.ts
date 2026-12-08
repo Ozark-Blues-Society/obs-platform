@@ -72,11 +72,10 @@ const ADMIN_PAGES = [
 
 /**
  * Beyond WCAG 2.1, which page zoom meets: some people set their browser's text size to twice the
- * default. On a phone, these pages still show all their text, without sideways scrolling. The
- * events calendar doesn't yet (docs/accessibility-review.md).
+ * default. On a phone, these pages still show all their text, without sideways scrolling.
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
-  visitor: ["/", "/sponsors"],
+  visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join"],
   [INDIVIDUAL]: ["/account"],
   [ADMIN]: ["/admin/members"],
 };
@@ -137,7 +136,9 @@ function describe(findings: Finding[]): string {
 /**
  * At twice the text size, the text a phone can't show: past the screen's edge, or past the edge of
  * a box that cuts off what doesn't fit. Text in a box that scrolls sideways, such as the admin
- * tables, can be scrolled to.
+ * tables, can be scrolled to. Text hidden from screen readers counts when it shows, such as the
+ * calendar's weekday names. Text that doesn't show is left out: hidden text, and text in a box 1px
+ * wide that cuts it off (sr-only at any width, and the forms' hidden fields).
  */
 async function cutOffAtTwiceTheTextSize(page: Page, where: string): Promise<Finding[]> {
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
@@ -149,21 +150,28 @@ async function cutOffAtTwiceTheTextSize(page: Page, where: string): Promise<Find
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text; text = texts.nextNode()) {
       const words = text.textContent?.trim();
-      if (!words || text.parentElement?.closest(".sr-only, [aria-hidden='true']")) continue;
+      if (!words || !text.parentElement?.checkVisibility({ visibilityProperty: true })) continue;
       let [left, right] = [0, width];
       let scrolls = false;
-      for (let box = text.parentElement; box && box !== document.body; box = box.parentElement) {
+      let unseen = false;
+      for (
+        let box: HTMLElement | null = text.parentElement;
+        box && box !== document.body;
+        box = box.parentElement
+      ) {
         const overflowX = getComputedStyle(box).overflowX;
         scrolls ||= overflowX === "auto" || overflowX === "scroll";
         if (overflowX === "hidden" || overflowX === "clip") {
           const edges = box.getBoundingClientRect();
+          unseen ||= edges.width <= 1;
           [left, right] = [Math.max(left, edges.left), Math.min(right, edges.right)];
         }
       }
+      if (scrolls || unseen) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       const lines = [...range.getClientRects()].filter((line) => line.width > 0);
-      if (!scrolls && lines.some((line) => line.left < left - 1 || line.right > right + 1)) {
+      if (lines.some((line) => line.left < left - 1 || line.right > right + 1)) {
         cut.push(`"${words.slice(0, 50)}" is cut off`);
       }
     }
