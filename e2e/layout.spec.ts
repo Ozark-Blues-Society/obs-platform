@@ -54,6 +54,34 @@ test("the skip link is the first stop and moves focus past the header", async ({
   expect(await page.evaluate(() => document.activeElement?.closest("header") ?? null)).toBeNull();
 });
 
+test("on the admin screens too, the skip link is the first stop and goes past the menu", async ({
+  page,
+}) => {
+  // The fixture administrator (scripts/fixtures/members.mts). Nothing here changes anything.
+  await page.goto("/sign-in?next=%2Fadmin%2Froles");
+  const form = page.getByRole("region", { name: "Sign in with a password" });
+  await form.getByLabel("Email address").fill("avery.collins@example.com");
+  await form.getByLabel("Password").fill("obs-local-dev");
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/admin\/roles$/);
+  await page.goto("/admin/roles");
+
+  await page.keyboard.press("Tab");
+  const skipLink = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skipLink).toBeFocused();
+  await expect(skipLink).toBeInViewport();
+
+  await page.keyboard.press("Enter");
+  const main = page.getByRole("main");
+  await expect(main).toBeFocused();
+  await expect(main.getByRole("heading", { level: 1, name: "Roles" })).toBeVisible();
+  // The next Tab starts after the admin menu.
+  await page.keyboard.press("Tab");
+  expect(
+    await page.evaluate(() => document.activeElement?.closest('nav[aria-label="Admin"]') ?? null),
+  ).toBeNull();
+});
+
 test("on a computer, the menu and the account links sit in the header", async ({
   page,
 }, testInfo) => {

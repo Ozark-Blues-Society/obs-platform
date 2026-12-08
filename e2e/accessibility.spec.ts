@@ -1,0 +1,276 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { ABOUT_PAGE, PAGES, POSTS } from "./fixtures/sanity-content.mts";
+import { EVENTS } from "./fixtures/sanity-events.mts";
+import { FIXTURE_PASSWORD } from "./support/member-files";
+import { blockSanity } from "./support/sanity";
+
+// The accessibility pass (backlog Q-1): axe-core on the key pages, as a visitor, as members and as
+// staff, at both widths (the desktop and phone projects). The scope asks for WCAG 2.1 AA, so a test
+// fails on any violation of a WCAG 2.0 or 2.1 level A or AA rule, and on a serious or critical
+// violation of axe's best practices; other best-practice findings go in the test's annotations.
+// docs/accessibility-review.md records what axe can't check (keyboard, screen readers, zoom, text
+// over photos) and how it was checked. A new page belongs in one of the lists below.
+//
+// The pages read the e2e stand-in for Sanity (fixtures/*.mts) and the local stack's fixture members
+// (scripts/fixtures/members.mts), and change nothing.
+
+const WCAG_A_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+
+const INDIVIDUAL = "casey.brooks@example.com";
+const BAND = "tasha.moore@example.com";
+const LAPSED = "lena.park@example.com";
+const ADMIN = "avery.collins@example.com";
+
+/** What a visitor can open. Each page is checked after its streamed parts are in. */
+const VISITOR_PAGES = [
+  "/",
+  "/events",
+  "/events?view=list",
+  `/events/${EVENTS.concert.slug}`,
+  `/events/${EVENTS.social.slug}`, // members only: locked
+  "/blog",
+  `/blog/${POSTS.public.slug}`,
+  `/blog/${POSTS.bandUp.slug}`, // locked
+  "/sponsors",
+  "/join",
+  "/join/thanks",
+  "/sign-in",
+  "/classifieds",
+  `/${PAGES.standard.slug}`,
+  `/${PAGES.spotlight.slug}`,
+  `/${PAGES.members.slug}`, // locked
+  `/${PAGES.venues.slug}`,
+  `/${ABOUT_PAGE.slug}`,
+  "/no-such-page", // the 404 page
+];
+
+/** What members see that a visitor doesn't, by who's signed in. */
+const MEMBER_PAGES: Record<string, string[]> = {
+  [INDIVIDUAL]: [
+    "/account",
+    "/account/email",
+    "/account/password",
+    "/account/listings",
+    "/account/listings/new",
+    `/blog/${POSTS.bandUp.slug}`, // locked: for other levels
+    `/${PAGES.venues.slug}`,
+  ],
+  [BAND]: ["/account/gigs/new"],
+  [LAPSED]: ["/account", `/blog/${POSTS.members.slug}`], // locked: renew
+};
+
+const ADMIN_PAGES = [
+  "/admin/members",
+  "/admin/members/00000000-0000-4000-8100-000000000004", // Casey Brooks
+  "/admin/payments",
+  "/admin/roles",
+  "/admin/digest",
+  "/admin/files",
+  "/admin/classifieds",
+];
+
+/**
+ * Beyond WCAG 2.1, which page zoom meets: some people set their browser's text size to twice the
+ * default. On a phone, these pages still show all their text, without sideways scrolling. The
+ * events calendar doesn't yet (docs/accessibility-review.md).
+ */
+const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
+  visitor: ["/", "/sponsors"],
+  [INDIVIDUAL]: ["/account"],
+  [ADMIN]: ["/admin/members"],
+};
+
+type Finding = { where: string; rule: string; impact: string; help: string; targets: string[] };
+
+// The photos, covers and logos are on Sanity's image CDN: keep those requests on the machine.
+test.beforeEach(async ({ page }) => {
+  await blockSanity(page);
+});
+
+/**
+ * Runs axe on the page as it is now, after its streamed parts are in, and returns the violations
+ * that fail the test. The rest go in the test's annotations.
+ */
+async function check(page: Page, where: string, testInfo: TestInfo): Promise<Finding[]> {
+  await settled(page);
+  // Next.js's own error overlay, in `pnpm dev` only, isn't the site's.
+  const results = await new AxeBuilder({ page })
+    .withTags([...WCAG_A_AA, "best-practice"])
+    .exclude("nextjs-portal")
+    .analyze();
+  const failures: Finding[] = [];
+  for (const violation of results.violations) {
+    const finding = {
+      where,
+      rule: violation.id,
+      impact: violation.impact ?? "unknown",
+      help: violation.help,
+      targets: violation.nodes.map((node) => node.target.join(" ")),
+    };
+    const wcag = violation.tags.some((tag) => WCAG_A_AA.includes(tag));
+    if (wcag || finding.impact === "serious" || finding.impact === "critical") {
+      failures.push(finding);
+    } else {
+      testInfo.annotations.push({ type: "axe best practice", description: describe([finding]) });
+    }
+  }
+  return failures;
+}
+
+/** Waits for the page's streamed parts, whose Suspense fallbacks say "Loading…" and the like. */
+async function settled(page: Page) {
+  const main = page.getByRole("main");
+  await expect(main).toBeVisible();
+  await expect(main).not.toContainText(/Loading[\w ]*…/, { timeout: 15_000 });
+}
+
+function describe(findings: Finding[]): string {
+  return findings
+    .map(
+      (f) =>
+        `${f.where}: ${f.rule} (${f.impact}) ${f.help}\n    ${f.targets.slice(0, 5).join("\n    ")}`,
+    )
+    .join("\n");
+}
+
+/**
+ * At twice the text size, the text a phone can't show: past the screen's edge, or past the edge of
+ * a box that cuts off what doesn't fit. Text in a box that scrolls sideways, such as the admin
+ * tables, can be scrolled to.
+ */
+async function cutOffAtTwiceTheTextSize(page: Page, where: string): Promise<Finding[]> {
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const found = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const cut: string[] = [];
+    const overflow = document.documentElement.scrollWidth - width;
+    if (overflow > 0) cut.push(`the page scrolls sideways by ${overflow}px`);
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      const words = text.textContent?.trim();
+      if (!words || text.parentElement?.closest(".sr-only, [aria-hidden='true']")) continue;
+      let [left, right] = [0, width];
+      let scrolls = false;
+      for (let box = text.parentElement; box && box !== document.body; box = box.parentElement) {
+        const overflowX = getComputedStyle(box).overflowX;
+        scrolls ||= overflowX === "auto" || overflowX === "scroll";
+        if (overflowX === "hidden" || overflowX === "clip") {
+          const edges = box.getBoundingClientRect();
+          [left, right] = [Math.max(left, edges.left), Math.min(right, edges.right)];
+        }
+      }
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const lines = [...range.getClientRects()].filter((line) => line.width > 0);
+      if (!scrolls && lines.some((line) => line.left < left - 1 || line.right > right + 1)) {
+        cut.push(`"${words.slice(0, 50)}" is cut off`);
+      }
+    }
+    return cut;
+  });
+  await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+  return found.map((help) => ({
+    where: `${where} at twice the text size`,
+    rule: "text-cut-off",
+    impact: "beyond WCAG",
+    help,
+    targets: [],
+  }));
+}
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/sign-in?next=%2Faccount");
+  const form = page.getByRole("region", { name: "Sign in with a password" });
+  await form.getByLabel("Email address").fill(email);
+  await form.getByLabel("Password").fill(FIXTURE_PASSWORD);
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+}
+
+/** Checks each page, and on a phone, the ones that fit twice the text size (who: see above). */
+async function checkPages(
+  page: Page,
+  paths: string[],
+  who: string,
+  testInfo: TestInfo,
+): Promise<Finding[]> {
+  const findings: Finding[] = [];
+  for (const path of paths) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      findings.push(...(await check(page, path, testInfo)));
+    });
+  }
+  if (testInfo.project.name === "phone") {
+    for (const path of TWICE_THE_TEXT_SIZE[who] ?? []) {
+      await test.step(`${path} at twice the text size`, async () => {
+        await page.goto(path);
+        await settled(page);
+        findings.push(...(await cutOffAtTwiceTheTextSize(page, path)));
+      });
+    }
+  }
+  return findings;
+}
+
+test("a visitor's pages", async ({ page }, testInfo) => {
+  const findings = await checkPages(page, VISITOR_PAGES, "visitor", testInfo);
+
+  await test.step("a listing", async () => {
+    // Whichever listing the seed made live first (scripts/fixtures/listings.mts).
+    await page.goto("/classifieds");
+    const listing = page.getByRole("main").locator('a[href^="/classifieds/"]').first();
+    const path = (await listing.getAttribute("href"))!;
+    await page.goto(path);
+    findings.push(...(await check(page, path, testInfo)));
+  });
+
+  expect(findings, describe(findings)).toEqual([]);
+});
+
+test("a visitor's menu, dialog and error message", async ({ page }, testInfo) => {
+  const findings: Finding[] = [];
+
+  if (testInfo.project.name === "phone") {
+    await test.step("the phone menu, open", async () => {
+      await page.goto("/");
+      await page.getByRole("banner").getByRole("button", { name: "Menu" }).click();
+      await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+      findings.push(...(await check(page, "/ with the menu open", testInfo)));
+    });
+  }
+
+  await test.step("the classifieds' Post a listing dialog", async () => {
+    await page.goto("/classifieds");
+    await page.getByRole("link", { name: "Post a listing" }).click();
+    await expect(page.getByRole("dialog", { name: "Posting is a member benefit" })).toBeVisible();
+    findings.push(...(await check(page, "/classifieds with its dialog open", testInfo)));
+  });
+
+  await test.step("a sign-in that fails", async () => {
+    await page.goto("/sign-in");
+    const form = page.getByRole("region", { name: "Sign in with a password" });
+    await form.getByLabel("Email address").fill(INDIVIDUAL);
+    await form.getByLabel("Password").fill("not-the-password");
+    await form.getByRole("button", { name: "Sign in" }).click();
+    await expect(form.getByRole("alert")).toBeVisible();
+    findings.push(...(await check(page, "/sign-in after a wrong password", testInfo)));
+  });
+
+  expect(findings, describe(findings)).toEqual([]);
+});
+
+for (const [email, paths] of Object.entries(MEMBER_PAGES)) {
+  test(`what ${email} sees`, async ({ page }, testInfo) => {
+    await signIn(page, email);
+    const findings = await checkPages(page, paths, email, testInfo);
+    expect(findings, describe(findings)).toEqual([]);
+  });
+}
+
+test("the admin screens", async ({ page }, testInfo) => {
+  await signIn(page, ADMIN);
+  const findings = await checkPages(page, ADMIN_PAGES, ADMIN, testInfo);
+  expect(findings, describe(findings)).toEqual([]);
+});

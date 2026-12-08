@@ -274,6 +274,16 @@ test("an active Sponsor member who paid by check sees their membership and both 
     ]);
     await expect(perks.getByRole("listitem")).toHaveText(benefitsOf("sponsor"));
     await expectNoSidewaysScrolling(page);
+
+    // Staff write the perks' labels, details and benefits in Site settings, so one may hold a long
+    // web address with nowhere to break a line: it wraps inside the card instead of widening the
+    // page (op-hxs).
+    await perks.evaluate((element, address) => {
+      for (const text of element.querySelectorAll("dt, dd.text-small, li")) {
+        text.textContent = address;
+      }
+    }, "https://example.com/merchtablediscountforeverymemberoneveryorderthisseason");
+    await expectNoSidewaysScrolling(page);
   });
 });
 
