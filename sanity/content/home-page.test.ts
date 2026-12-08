@@ -137,6 +137,13 @@ describe("parseHomePageSettings", () => {
     ).toEqual(approved);
   });
 
+  it("keeps the photo decoration, even with alt text from elsewhere", () => {
+    // The field has no alt text and the query doesn't ask for any, but the hero hides the photo
+    // from screen readers, so an alt would never be read.
+    const homePhoto = { ...SITE_SETTINGS.homePhoto, alt: "A crowd at the Tuesday jam" };
+    expect(parseHomePageSettings({ homePhoto }).photo?.alt).toBe("");
+  });
+
   it("keeps a preview's edit markers in the words, for click-to-edit", () => {
     const headline = withEditMarker("Blues in the hills.");
     expect(parseHomePageSettings({ homeHeadline: headline }).headline).toBe(headline);
