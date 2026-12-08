@@ -88,10 +88,16 @@ export function EventsCalendarView({
         {`${shown.length} ${shown.length === 1 ? "date" : "dates"}${category === "all" ? "" : ` (${categoryName})`} in ${name}`}
       </p>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section aria-labelledby={titleId} className="min-w-0">
+      {/* One column on a phone, as wide as the page: an auto-sized one would grow with a large text
+          size, and the page would scroll sideways. */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {/* A container: below 17.5rem wide, the calendar has its narrow layout (the @max-[17.5rem]
+            classes here and in MonthGrid). The longest month's name between the arrows needs about
+            16.7rem, and the weekdays' three-letter names about 17.2rem: more than a phone has at a
+            large text size, but not at the normal one (21.9rem at 390px). */}
+        <section aria-labelledby={titleId} className="@container min-w-0">
           <Card className={cx(view === "month" && "overflow-hidden")}>
-            <div className="flex items-center justify-between gap-2 border-b border-line px-4.5 py-3.5">
+            <div className="flex items-center justify-between gap-2 border-b border-line px-4.5 py-3.5 @max-[17.5rem]:flex-wrap">
               <MonthLink
                 month={addMonths(month, -1)}
                 label="Previous month"
@@ -100,7 +106,11 @@ export function EventsCalendarView({
               >
                 ‹
               </MonthLink>
-              <h2 id={titleId} className="text-h3">
+              {/* In the narrow layout, the name has a line of its own, above the arrows. */}
+              <h2
+                id={titleId}
+                className="text-h3 @max-[17.5rem]:order-first @max-[17.5rem]:basis-full @max-[17.5rem]:text-center"
+              >
                 {name}
               </h2>
               <MonthLink

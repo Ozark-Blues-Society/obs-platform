@@ -44,7 +44,7 @@ export function EventCard({
   const hasTags = membersOnly || Boolean(category) || Boolean(repeats);
 
   return (
-    <Card as="article" className="relative flex gap-4 p-4.5">
+    <Card as="article" className="relative flex flex-wrap gap-4 p-4.5">
       <time
         dateTime={iso}
         className="flex w-14.5 flex-none flex-col items-center rounded-lg bg-primary py-2 text-white"
@@ -52,7 +52,9 @@ export function EventCard({
         <span className="text-tag tracking-widest text-accent-light uppercase">{month}</span>
         <span className="font-serif text-[1.625rem] leading-none">{day}</span>
       </time>
-      <div className="min-w-0">
+      {/* Beside the date, or under it when there isn't room for both, as at a large text size on a
+          phone. */}
+      <div className="min-w-0 flex-[1_1_8rem]">
         {hasTags && (
           <p className="mb-1 flex flex-wrap gap-1">
             {membersOnly && <Tag tone="accent">Members only</Tag>}

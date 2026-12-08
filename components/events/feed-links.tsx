@@ -15,7 +15,9 @@ export function FeedLinks({ feed }: { feed: FeedAddress }) {
     name: FEED_NAME,
   })}`;
   return (
-    <div className="mt-4 grid gap-1 text-small text-muted">
+    // One column as wide as the box: an auto-sized one would grow to the whole address, which
+    // can't break there, and at a large text size on a phone the page would scroll sideways.
+    <div className="mt-4 grid grid-cols-1 gap-1 text-small text-muted">
       <p>
         Subscribe to this calendar in <a href={google}>Google Calendar</a>,{" "}
         <a href={feed.webcal}>Apple Calendar</a> or <a href={outlook}>Outlook</a>, and new events
