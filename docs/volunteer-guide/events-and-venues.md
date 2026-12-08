@@ -153,6 +153,15 @@ themselves, usually within a few hours. The subscription has every event from th
 the next two years. Members-only events are in it with their title, date and prices only, never
 the venue or the description, even for members.
 
+## The home page
+
+The home page fills itself from the calendar. **Next up**, at the top beside the headline, shows
+the soonest event that doesn't repeat, so the weekly jam doesn't take that spot every week. If
+every coming event repeats, it shows the soonest one. **Upcoming events** below lists the next
+three others, each once, at its next date, repeating events included. A members-only event shows
+there for everyone with its title, date and a **Members only** tag; visitors see "Location visible
+to members" instead of the venue.
+
 ## The event page
 
 Every event has its own page at `/events/<web address>`. It opens with the event's photo, then

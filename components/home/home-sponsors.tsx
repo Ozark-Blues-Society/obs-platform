@@ -15,6 +15,7 @@ export async function HomeSponsors() {
     <SponsorBand
       featured={featured && featuredSponsorProps(featured)}
       sponsors={sponsors.map((sponsor) => ({
+        id: sponsor.id,
         name: sponsor.name,
         href: sponsor.website,
         logo: sponsorLogo(sponsor),

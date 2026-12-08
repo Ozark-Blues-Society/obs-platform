@@ -7,6 +7,7 @@ import {
   optionTitle,
 } from "../options";
 import { BOARD_BENEFITS } from "../board-benefits";
+import { HOME_PAGE_TEXT } from "../home-page-text";
 import { hrefRule, zeffyFormRule } from "../validation";
 
 /** One document (a singleton, see sanity.config.ts) for settings used across the whole site. */
@@ -15,13 +16,63 @@ export const siteSettings = defineType({
   title: "Site settings",
   type: "document",
   groups: [
-    { name: "footer", title: "Footer", default: true },
+    { name: "home", title: "Home page", default: true },
+    { name: "footer", title: "Footer" },
     { name: "social", title: "Social links" },
     { name: "membership", title: "Membership" },
     { name: "perks", title: "Member perks" },
     { name: "menus", title: "Menus" },
   ],
   fields: [
+    // The home page (backlog P-1) reads these through sanity/content/home-page.ts. Everything else
+    // on it fills itself: the next events, the latest posts and the sponsors.
+    defineField({
+      name: "homeEyebrow",
+      title: "Line above the headline",
+      type: "string",
+      group: "home",
+      placeholder: HOME_PAGE_TEXT.eyebrow,
+      description:
+        "A few words in small capitals above the home page's headline, for example the year the Society started. While it's empty, the home page shows the words in grey.",
+    }),
+    defineField({
+      name: "homeHeadline",
+      title: "Headline",
+      type: "string",
+      group: "home",
+      placeholder: HOME_PAGE_TEXT.headline,
+      description:
+        "The big headline at the top of the home page. While it's empty, the home page shows the words in grey.",
+    }),
+    defineField({
+      name: "homeIntro",
+      title: "Introduction",
+      type: "text",
+      rows: 3,
+      group: "home",
+      placeholder: HOME_PAGE_TEXT.intro,
+      description:
+        "A sentence or two under the headline. While it's empty, the home page shows the words in grey.",
+    }),
+    defineField({
+      name: "homePhoto",
+      title: "Background photo",
+      type: "image",
+      group: "home",
+      options: { hotspot: true },
+      description:
+        "Optional. A wide photo shown faintly behind the headline, darkened so the words stay readable. It's only decoration, so it needs no description. Set its focal point so the main part stays in view on phones.",
+    }),
+    defineField({
+      name: "homeMembershipText",
+      title: "Membership band",
+      type: "text",
+      rows: 2,
+      group: "home",
+      placeholder: HOME_PAGE_TEXT.membership,
+      description:
+        "What members get, in a sentence, for the gold band near the bottom of the home page. It goes under the band's headline, which gives the lowest yearly price: prices come from the membership levels, not from here. While it's empty, the home page shows the words in grey.",
+    }),
     defineField({
       name: "footerText",
       title: "About the Society",

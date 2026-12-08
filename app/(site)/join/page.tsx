@@ -6,11 +6,8 @@ import { SignedInNote, SignInFirst } from "@/components/join/sign-in-first";
 import { PageHeader } from "@/components/layout/page-header";
 import { findMyMembership, type MyMembership } from "@/lib/account/my-account";
 import { benefitsByLevel } from "@/lib/join/benefits";
-import { formatDues, LEVEL_DUES } from "@/lib/members/levels";
+import { LOWEST_DUES } from "@/lib/members/levels";
 import { loadJoinPageSettings } from "@/sanity/content/join-page";
-
-/** What the cheapest level costs a year: "$30". */
-const LOWEST_DUES = formatDues(Math.min(...LEVEL_DUES.map((level) => level.pricePerYear)));
 
 export const metadata: Metadata = {
   title: "Membership · Ozark Blues Society",

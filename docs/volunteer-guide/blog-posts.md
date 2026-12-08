@@ -33,6 +33,8 @@ Open **Blog posts** and select **+** (Create).
   no cover photo gets a drawn stage picture instead. To someone who can't read a members-only
   post, its card shows the headline, category, date, cover photo and a **Members only** tag, with a
   blurred line where the summary would be.
+- **The home page** shows the three latest posts that are out, under "From the blog", with the
+  same cards as the blog.
 - **The post's page** shows the headline, category and date, then the cover photo, the short
   summary, the author's name, the post and any files for members. If the author's entry in
   [People](people.md) has a photo or a short bio, a few lines about them end the post.
