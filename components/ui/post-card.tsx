@@ -25,9 +25,10 @@ type PostCardProps = {
   | { locked?: false; excerpt?: string }
   /**
    * A members-only post the viewer can't read. It takes no excerpt, so none reaches the page: a
-   * blurred stand-in sentence shows instead.
+   * blurred stand-in sentence shows instead, and screen readers hear `lockedText`, which says why
+   * the viewer can't read it (by default, that it's for members, who sign in to read it).
    */
-  | { locked: true; excerpt?: never }
+  | { locked: true; excerpt?: never; lockedText?: string }
 );
 
 /** A blog post in a list: the cover, tags, date, title and excerpt. */
@@ -59,7 +60,9 @@ export function PostCard(props: PostCardProps) {
         </Heading>
         {props.locked ? (
           <p className="mt-2 text-small text-muted">
-            <span className="sr-only">This post is for members. Sign in or join to read it.</span>
+            <span className="sr-only">
+              {props.lockedText ?? "This post is for members. Sign in or join to read it."}
+            </span>
             <span aria-hidden="true" className="blur-xs select-none">
               Members of the Ozark Blues Society can read this post when they sign in.
             </span>

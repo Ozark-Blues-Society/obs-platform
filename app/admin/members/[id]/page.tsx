@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 // Function (lib/admin/member-payment-actions.ts); row level security enforces it in the database.
 export default function MemberPage({ params }: PageProps<"/admin/members/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-12">
+    <div className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-12">
       <p>
         <Link href={MEMBERS_PATH} className="text-sm">
           Back to the member list
@@ -33,7 +33,7 @@ export default function MemberPage({ params }: PageProps<"/admin/members/[id]">)
       <Suspense fallback={<p className="mt-8 text-muted">Loading the member…</p>}>
         <Member params={params} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

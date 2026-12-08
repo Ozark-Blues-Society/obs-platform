@@ -1,4 +1,5 @@
 import { SanityImage } from "@/components/blocks/sanity-image";
+import { lockWords } from "@/components/members/members-only-lock";
 import { PlaceholderPhoto, type PlaceholderPhotoTone } from "@/components/ui/placeholder-photo";
 import { PostCard } from "@/components/ui/post-card";
 import {
@@ -24,7 +25,8 @@ const PLACEHOLDER_TONES: Record<PostCategory, PlaceholderPhotoTone> = {
  * A post's card in a list of posts, the blog's or the home page's latest posts. A members-only post
  * the viewer can't read shows its headline, category, date and cover photo, with a blurred stand-in
  * sentence for the summary: sanity/content left the summary out of Sanity's answer for that
- * viewer, so it never reaches this component.
+ * viewer, so it never reaches this component. Screen readers hear why instead, as the post's page
+ * says it (sign in, join, renew, or another level).
  */
 export function BlogPostCard({ post, headingLevel }: { post: PostListItem; headingLevel: 2 | 3 }) {
   const category = postCategory(post.category);
@@ -49,9 +51,8 @@ export function BlogPostCard({ post, headingLevel }: { post: PostListItem; headi
       <PlaceholderPhoto tone={category.value ? PLACEHOLDER_TONES[category.value] : "night"} />
     ),
   };
-  return post.access.allowed ? (
-    <PostCard {...common} excerpt={postExcerpt(post.content)} />
-  ) : (
-    <PostCard {...common} locked />
-  );
+  if (post.access.allowed) return <PostCard {...common} excerpt={postExcerpt(post.content)} />;
+  // What the post's own page says in its place, worded for why this viewer can't read it.
+  const lock = lockWords(post.access.reason, post.visibility, "post");
+  return <PostCard {...common} locked lockedText={`${lock.title}. ${lock.description}`} />;
 }

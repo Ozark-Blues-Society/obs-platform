@@ -81,6 +81,19 @@ won't publish a photo without it.
 Most photos also have a focal point: drag the circle onto the important part (a face, the stage),
 and the photo crops around it on phones, cards and banners.
 
+## Pages everyone can use
+
+The website is built so that people who use a screen reader, the keyboard or large text can use it.
+What you write keeps it that way:
+
+- **Headings:** use **Heading**, then **Subheading** under it, for sections. Don't use bold text in
+  place of a heading: screen-reader users jump from heading to heading.
+- **Links:** give each link words that say where it goes, such as "the festival lineup", not "click
+  here".
+- **Posters and flyers:** don't put words only in a picture. Write the date, time and place in the
+  text too.
+- **Videos:** turn on captions where the video site offers them.
+
 ## Previewing your changes
 
 Open **Presentation** at the top of the Studio to see the website, with your drafts, next to the

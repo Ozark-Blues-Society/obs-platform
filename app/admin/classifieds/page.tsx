@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 // and intro are the static shell; the rest needs the member, so it streams in at request time.
 export default function ModerationPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
       <h1>Classifieds moderation</h1>
       <p className="mt-4 text-muted">
         New listings wait here until a moderator approves them. An approved listing goes on the
@@ -29,7 +29,7 @@ export default function ModerationPage() {
       <Suspense fallback={<p className="mt-8 text-muted">Loading listings…</p>}>
         <Queue />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

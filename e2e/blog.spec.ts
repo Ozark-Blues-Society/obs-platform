@@ -84,11 +84,15 @@ test.describe("a visitor", () => {
     await expect(open.getByText("Members only")).toHaveCount(0);
 
     // A members-only post: the headline and the tag, and a blurred stand-in for the summary.
-    for (const title of [POSTS.members.title, POSTS.bandUp.title]) {
+    // Screen readers hear who it's for, as on the post's page.
+    for (const [title, forWhom] of [
+      [POSTS.members.title, "members"],
+      [POSTS.bandUp.title, "Band, Business and Sponsor members"],
+    ]) {
       const locked = card(page, title);
       await expect(locked.getByText("Members only")).toBeVisible();
       await expect(
-        locked.getByText("This post is for members. Sign in or join to read it."),
+        locked.getByText(`This post is for ${forWhom}. Sign in or join to read it.`),
       ).toBeAttached();
     }
 
@@ -147,8 +151,9 @@ test.describe("a visitor", () => {
     // An address opens its filter straight away, and one for no such category shows every post.
     await page.goto("/blog?category=education");
     await expect(headlines(page)).toHaveText([POSTS.education.title]);
+    // A page past the last shows the last one, and the tab title names that one.
     await page.goto("/blog?category=gear&page=7");
-    await expect(page).toHaveTitle("Page 7 · Blog · Ozark Blues Society");
+    await expect(page).toHaveTitle("Blog · Ozark Blues Society");
     await expect(headlines(page)).toHaveText(LISTED);
   });
 
@@ -226,6 +231,12 @@ test.describe("a member", () => {
     const bandUp = card(page, POSTS.bandUp.title);
     await expect(bandUp.getByText("Members only")).toBeVisible();
     await expect(bandUp.getByText(`The summary of ${POSTS.bandUp.title}`)).toHaveCount(0);
+    // Screen readers hear why, as on the post's page: it's for other levels, not "sign in".
+    await expect(
+      bandUp.getByText(
+        "This post is for Band, Business and Sponsor members. It isn't part of your membership level.",
+      ),
+    ).toBeAttached();
 
     // page.request carries the member's session: the members' summary is sent, the other not.
     const sent = await everythingSent(page.request, "/blog");

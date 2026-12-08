@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 // the rest needs the member, so it streams in at request time.
 export default function MemberFilesPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
       <h1>Members-only files</h1>
       <p className="mt-4 text-muted">
         Files kept here can be downloaded only by signed-in members whose membership allows it,
@@ -32,7 +32,7 @@ export default function MemberFilesPage() {
       <Suspense fallback={<p className="mt-8 text-muted">Loading files…</p>}>
         <ManageFiles />
       </Suspense>
-    </main>
+    </div>
   );
 }
 
