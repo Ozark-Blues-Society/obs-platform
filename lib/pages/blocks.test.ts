@@ -67,6 +67,7 @@ describe("parsePageBlocks", () => {
         heading: "Our sponsors",
         sponsors: [{ _type: "reference", _ref: "sponsor-a", _key: "x" }],
       },
+      { _type: "boardListBlock", _key: "bl", heading: "Board of directors" },
       {
         _type: "tableBlock",
         _key: "tb",
@@ -84,6 +85,7 @@ describe("parsePageBlocks", () => {
         form: "volunteer",
         heading: "Sign up",
         intro: "We'll call.",
+        helpOptions: ["Door / merch table at shows", "Blues in the Schools"],
       },
     ]);
 
@@ -119,6 +121,7 @@ describe("parsePageBlocks", () => {
       },
       { kind: "upcomingEvents", key: "e", heading: "Upcoming shows", count: 4 },
       { kind: "sponsorStrip", key: "s", heading: "Our sponsors", sponsorIds: ["sponsor-a"] },
+      { kind: "boardList", key: "bl", heading: "Board of directors" },
       {
         kind: "table",
         key: "tb",
@@ -129,7 +132,17 @@ describe("parsePageBlocks", () => {
       { kind: "directory", key: "d", heading: "Venue directory" },
       { kind: "button", key: "b", label: "Join now", href: "/join" },
       { kind: "quote", key: "q", quote: "Loud, and from the heart.", attribution: "Dale" },
-      { kind: "form", key: "f", form: "volunteer", heading: "Sign up", intro: "We'll call." },
+      {
+        kind: "form",
+        key: "f",
+        form: "volunteer",
+        heading: "Sign up",
+        intro: "We'll call.",
+        helpWith: [
+          { label: "Door / merch table at shows", value: "Door / merch table at shows" },
+          { label: "Blues in the Schools", value: "Blues in the Schools" },
+        ],
+      },
     ]);
   });
 
@@ -159,6 +172,7 @@ describe("parsePageBlocks", () => {
       { _type: "videoBlock", _key: "8", url: "https://youtu.be/dQw4w9WgXcQ" },
       { _type: "upcomingEventsBlock", _key: "9", count: 3 },
       { _type: "sponsorStripBlock", _key: "10" },
+      { _type: "boardListBlock", _key: "10b", heading: " " },
       { _type: "tableBlock", _key: "11", source: "custom", columns: ["A"], rows: [] },
       { _type: "tableBlock", _key: "12", heading: "No columns", rows: [{ cells: ["x"] }] },
       { _type: "tableBlock", _key: "13", heading: "Empty rows", columns: ["A"], rows: [{}] },
@@ -189,6 +203,46 @@ describe("parsePageBlocks", () => {
       photo: undefined,
       button: undefined,
     });
+  });
+
+  it("offers each of a volunteer form's ways to help once, leaving out blank and overlong ones", () => {
+    const [form, notAList] = parsePageBlocks([
+      {
+        _type: "formBlock",
+        _key: "f",
+        form: "volunteer",
+        helpOptions: [
+          "Door / merch table at shows",
+          "  Door /   merch table at shows ",
+          "",
+          "   ",
+          42,
+          null,
+          "x".repeat(81),
+          `${"y".repeat(80)}`,
+          ...Array.from({ length: 12 }, (_, index) => `Way ${index + 1}`),
+        ],
+      },
+      { _type: "formBlock", _key: "g", form: "volunteer", helpOptions: "not a list" },
+    ]);
+    expect(form).toMatchObject({ kind: "form", key: "f" });
+    // The Studio allows 12 of up to 80 characters each.
+    expect(form.kind === "form" && form.helpWith.map((option) => option.value)).toEqual([
+      "Door / merch table at shows",
+      "y".repeat(80),
+      ...Array.from({ length: 10 }, (_, index) => `Way ${index + 1}`),
+    ]);
+    expect(notAList).toMatchObject({ kind: "form", key: "g", helpWith: [] });
+    expect(parsePageBlocks([{ _type: "formBlock", _key: "h", form: "volunteer" }])).toEqual([
+      {
+        kind: "form",
+        key: "h",
+        form: "volunteer",
+        heading: undefined,
+        intro: undefined,
+        helpWith: [],
+      },
+    ]);
   });
 
   it("gives every row of a typed table one cell per column", () => {
@@ -253,7 +307,13 @@ describe("parsePageBlocks", () => {
         title: withEditMarker("Live"),
       },
       { _type: "buttonBlock", _key: "b", label: heading, link: { href: withEditMarker("/join") } },
-      { _type: "formBlock", _key: "f", form: withEditMarker("volunteer") },
+      {
+        _type: "formBlock",
+        _key: "f",
+        form: withEditMarker("volunteer"),
+        helpOptions: [withEditMarker("Blues in the Schools")],
+      },
+      { _type: "boardListBlock", _key: "bl", heading },
       {
         _type: "sponsorStripBlock",
         _key: "s",
@@ -273,7 +333,18 @@ describe("parsePageBlocks", () => {
         embed: { provider: "youtube", src: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" },
       },
       { kind: "button", key: "b", label: heading, href: "/join" },
-      { kind: "form", key: "f", form: "volunteer", heading: undefined, intro: undefined },
+      {
+        kind: "form",
+        key: "f",
+        form: "volunteer",
+        heading: undefined,
+        intro: undefined,
+        // The tick box shows the words with their markers, and sends them without.
+        helpWith: [
+          { label: withEditMarker("Blues in the Schools"), value: "Blues in the Schools" },
+        ],
+      },
+      { kind: "boardList", key: "bl", heading },
       { kind: "sponsorStrip", key: "s", heading, sponsorIds: ["sp-1"] },
       { kind: "hero", key: "h", heading, text: heading, photo: undefined, button: undefined },
       { kind: "quote", key: "q", quote: heading, attribution: heading },

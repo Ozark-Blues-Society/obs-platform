@@ -1,4 +1,5 @@
 import { stegaClean } from "next-sanity";
+import { BoardList } from "@/components/blocks/board-list";
 import { CurrentSponsors } from "@/components/blocks/current-sponsors";
 import { HeroBlock } from "@/components/blocks/hero-block";
 import { TableBlock } from "@/components/blocks/list-blocks";
@@ -9,6 +10,7 @@ import { SanityImage } from "@/components/blocks/sanity-image";
 import { UpcomingEvents } from "@/components/blocks/upcoming-events";
 import { VenueDirectory } from "@/components/blocks/venue-directory";
 import { VideoPlayer } from "@/components/blocks/video-player";
+import { VolunteerSignup } from "@/components/blocks/volunteer-signup";
 import { MemberFiles } from "@/components/members/member-files";
 import { MembersOnlyLock } from "@/components/members/members-only-lock";
 import { ButtonLink } from "@/components/ui/button";
@@ -126,7 +128,7 @@ function Block({
 }: {
   block: PageBlock;
   template: PageTemplateName;
-  /** The page's path, for coming back after signing in. */
+  /** The page's path, for coming back after signing in, and for the volunteer form's emails. */
   path: string;
 }) {
   switch (block.kind) {
@@ -185,8 +187,18 @@ function Block({
       return <VenueDirectory heading={block.heading} returnTo={path} />;
     case "upcomingEvents":
       return <UpcomingEvents heading={block.heading} count={block.count} />;
-    // The volunteer form waits for P-5. Until then it shows nothing.
+    case "boardList":
+      return <BoardList id={block.key} heading={block.heading} />;
+    // The volunteer sign-up, today's only form (sanity/schemas/options.ts FORMS).
     case "form":
-      return null;
+      return (
+        <VolunteerSignup
+          id={block.key}
+          heading={block.heading}
+          intro={block.intro}
+          helpWith={block.helpWith}
+          path={path}
+        />
+      );
   }
 }

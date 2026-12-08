@@ -3,7 +3,7 @@
 // "Block" because Sanity has built-in types called text and image.
 import { defineArrayMember, defineField, defineType, type PreviewValue } from "sanity";
 import { imageField } from "./fields";
-import { FORMS, optionList } from "./options";
+import { FORMS, HELP_OPTION_MAX_LENGTH, HELP_OPTIONS_MAX, optionList } from "./options";
 import { tableColumnsRule, tableRowsRule, videoUrlRule } from "./validation";
 
 /** List preview: the block's own title (or its kind) with its kind underneath. */
@@ -194,6 +194,24 @@ export const sponsorStripBlock = defineType({
   preview: preview("Sponsor logos (fills itself)", "heading"),
 });
 
+export const boardListBlock = defineType({
+  name: "boardListBlock",
+  title: "Board list (fills itself)",
+  type: "object",
+  fields: [
+    defineField({
+      name: "heading",
+      title: "Heading",
+      type: "string",
+      description:
+        "The title above the list. The list shows everyone in People with On the board turned on, in their Order on the board list, with their photo, role and short bio.",
+      initialValue: "Board of directors",
+      validation: (rule) => rule.required(),
+    }),
+  ],
+  preview: preview("Board list (fills itself)", "heading"),
+});
+
 export const tableBlock = defineType({
   name: "tableBlock",
   title: "Table",
@@ -338,6 +356,21 @@ export const formBlock = defineType({
       rows: 2,
       description: "Optional. A sentence above the form that says what happens after sending it.",
     }),
+    // The volunteer form's tick boxes under "I can help with…" (backlog P-5). The board hasn't
+    // named the volunteer roles yet, so they're the editors' to fill in, not built in.
+    defineField({
+      name: "helpOptions",
+      title: "Ways to help",
+      type: "array",
+      of: [
+        defineArrayMember({
+          type: "string",
+          validation: (rule) => rule.required().max(HELP_OPTION_MAX_LENGTH),
+        }),
+      ],
+      description: `Optional. The ways people can offer to help, one per item, shown as tick boxes under "I can help with…", for example Door / merch table at shows. Up to ${HELP_OPTIONS_MAX} of them. The email to the volunteer coordinator lists the ones ticked. Leave empty for no tick boxes: the form still asks for a name, an email address and a note.`,
+      validation: (rule) => rule.unique().max(HELP_OPTIONS_MAX),
+    }),
   ],
   preview: preview("Form", "heading"),
 });
@@ -350,6 +383,7 @@ export const pageBlocks = [
   videoBlock,
   upcomingEventsBlock,
   sponsorStripBlock,
+  boardListBlock,
   tableBlock,
   buttonBlock,
   quoteBlock,

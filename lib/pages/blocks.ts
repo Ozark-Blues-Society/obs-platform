@@ -6,9 +6,16 @@
 import { stegaClean, type PortableTextBlock } from "next-sanity";
 import type { MemberFileLink } from "@/components/members/member-files";
 import { safeHref } from "@/lib/site/navigation";
+import type { HelpOption } from "@/lib/volunteer/signup-state";
 import { LINK_TARGET } from "@/sanity/content/gated-query";
 import { eventPath, pagePath, postPath } from "@/sanity/paths";
-import { FORMS, PAGE_TEMPLATES, type OptionValue } from "@/sanity/schemas/options";
+import {
+  FORMS,
+  HELP_OPTION_MAX_LENGTH,
+  HELP_OPTIONS_MAX,
+  PAGE_TEMPLATES,
+  type OptionValue,
+} from "@/sanity/schemas/options";
 import { videoEmbed, type VideoEmbed } from "./video";
 
 /** A link object's fields (sanity/schemas/objects/link.ts), with its target's public fields. */
@@ -53,6 +60,7 @@ export type PageBlock = Keyed &
     | ({ kind: "video" } & BlockVideo)
     | { kind: "upcomingEvents"; heading: string; count: number }
     | { kind: "sponsorStrip"; heading: string; sponsorIds: string[] }
+    | { kind: "boardList"; heading: string }
     | { kind: "table"; heading: string; columns: string[]; rows: string[][] }
     | { kind: "directory"; heading: string }
     | ({ kind: "button" } & BlockButton)
@@ -62,6 +70,8 @@ export type PageBlock = Keyed &
         form: OptionValue<typeof FORMS>;
         heading?: string;
         intro?: string;
+        /** The volunteer form's tick boxes under "I can help with…". */
+        helpWith: HelpOption[];
       }
   );
 
@@ -168,6 +178,23 @@ function tableRows(rows: unknown, columns: number): string[][] {
   });
 }
 
+/**
+ * A volunteer form's ways to help, as tick boxes: each once (by its words without edit markers),
+ * none blank or longer than the Studio allows, and no more than it allows, in the editor's order.
+ */
+function helpOptions(value: unknown): HelpOption[] {
+  const seen = new Set<string>();
+  return list(value)
+    .flatMap((item): HelpOption[] => {
+      const label = text(item);
+      const value = plain(item).replace(/\s+/g, " ");
+      if (!label || value.length > HELP_OPTION_MAX_LENGTH || seen.has(value)) return [];
+      seen.add(value);
+      return [{ label, value }];
+    })
+    .slice(0, HELP_OPTIONS_MAX);
+}
+
 type BlockValue = PageBlock extends infer B ? (B extends Keyed ? Omit<B, "key"> : never) : never;
 
 function parseBlock(block: Fields): BlockValue | undefined {
@@ -214,6 +241,10 @@ function parseBlock(block: Fields): BlockValue | undefined {
         .filter(Boolean);
       return { kind: "sponsorStrip", heading, sponsorIds };
     }
+    case "boardListBlock": {
+      const heading = text(block.heading);
+      return heading ? { kind: "boardList", heading } : undefined;
+    }
     case "tableBlock": {
       const heading = text(block.heading);
       if (!heading) return undefined;
@@ -235,7 +266,13 @@ function parseBlock(block: Fields): BlockValue | undefined {
     case "formBlock": {
       const form = FORMS.find((option) => option.value === plain(block.form))?.value;
       return form
-        ? { kind: "form", form, heading: text(block.heading), intro: text(block.intro) }
+        ? {
+            kind: "form",
+            form,
+            heading: text(block.heading),
+            intro: text(block.intro),
+            helpWith: helpOptions(block.helpOptions),
+          }
         : undefined;
     }
     default:
