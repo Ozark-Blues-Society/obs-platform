@@ -53,9 +53,9 @@ describe("BOARD_MEMBERS_QUERY", () => {
   it("lists the people on the board by their order, then name, those without an order last", async () => {
     const dataset = [
       person("treasurer", "Ray Ortiz", { boardMember: true, boardOrder: 2, role: "Treasurer" }),
-      person("unordered-b", "bea Lane", { boardMember: true }),
+      person("unordered-b", "Bea Lane", { boardMember: true }),
       person("president", "Dee Harmon", { boardMember: true, boardOrder: 1 }),
-      person("unordered-a", "Al Moss", { boardMember: true }),
+      person("unordered-a", "al Moss", { boardMember: true }),
       person("author", "Sam Rivers", { boardMember: false, boardOrder: 0 }),
       person("team", "Communications Team"),
       { _id: "sponsor-1", _type: "sponsor", name: "Old Mill", boardMember: true },

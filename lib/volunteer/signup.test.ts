@@ -87,6 +87,13 @@ const sent = () =>
 const recorded = () => db.calls.filter((call) => call[1] === "rpc");
 const logged = () =>
   [console.error, console.info].flatMap((log) => vi.mocked(log).mock.calls.flat()).join(" ");
+/** Logs never hold the coordinator's address, anything the volunteer typed or their network. */
+function expectNoVisitorDataInLogs() {
+  const secrets = [COORDINATOR, VOLUNTEER.email, VOLUNTEER.email.toLowerCase()];
+  for (const secret of [...secrets, VOLUNTEER.name, VOLUNTEER.note, "203.0.113.7"]) {
+    expect(logged()).not.toContain(secret);
+  }
+}
 
 beforeEach(() => {
   process.env.SITE_URL = "https://obs.example.org";
@@ -184,6 +191,8 @@ describe("sendVolunteerSignup", () => {
 
     expect(result).toMatchObject({ status: "sent" });
     expect(db.calls).toEqual([]);
+    expect(logged()).toContain("hidden field");
+    expectNoVisitorDataInLogs();
   });
 
   it("asks a volunteer who answers within seconds of the page appearing to send again", async () => {
@@ -247,6 +256,8 @@ describe("sendVolunteerSignup", () => {
     });
     expect(sent()).toEqual([]);
     expect(vi.mocked(console.error)).not.toHaveBeenCalled();
+    expect(logged()).toContain("limit of");
+    expectNoVisitorDataInLogs();
   });
 
   it("sends nothing when the database fails in another way", async () => {
@@ -264,9 +275,7 @@ describe("sendVolunteerSignup", () => {
     });
     expect(db.calls).toContainEqual(["admin", "volunteer_signups", "delete", "id", 51]);
     expect(logged()).toContain("HTTP 500");
-    for (const secret of [COORDINATOR, VOLUNTEER.email, VOLUNTEER.name, VOLUNTEER.note]) {
-      expect(logged()).not.toContain(secret);
-    }
+    expectNoVisitorDataInLogs();
   });
 
   it("names a repeated sign-up the same, so it's delivered once, and a changed one differently", async () => {
