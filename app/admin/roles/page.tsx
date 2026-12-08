@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 // the member, so it streams in at request time.
 export default function RolesPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
       <h1>Roles</h1>
       <p className="mt-4 text-muted">
         Roles let volunteers use the website&rsquo;s admin screens. Only administrators can give and
@@ -28,7 +28,7 @@ export default function RolesPage() {
       <Suspense fallback={<p className="mt-8 text-muted">Loading roles…</p>}>
         <ManageRoles />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

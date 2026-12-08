@@ -62,7 +62,7 @@ function Perks({ membership, perks, paymentInReview }: Parameters<typeof PerksCa
         <dl className="mt-4 space-y-4">
           {perkCodes.map((perk) => (
             <div key={perk.key}>
-              <dt className="text-sm font-semibold">{perk.label}</dt>
+              <dt className="text-sm font-semibold wrap-break-word">{perk.label}</dt>
               {/* A long code wraps at its hyphens first, and mid-code only if it must. */}
               <dd className="mt-1.5 rounded-lg bg-canvas p-2.5 text-center font-mono text-xl tracking-widest wrap-anywhere">
                 {perk.code}
@@ -77,7 +77,7 @@ function Perks({ membership, perks, paymentInReview }: Parameters<typeof PerksCa
       {benefits.length > 0 && (
         <>
           <h3 className="mt-5 text-lg">Your {levelTitle(level)} membership includes</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm wrap-break-word">
             {benefits.map((benefit) => (
               <li key={benefit.key}>{benefit.text}</li>
             ))}

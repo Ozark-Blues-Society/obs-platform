@@ -29,7 +29,7 @@ const MONTHS_LISTED = 12;
 // request time.
 export default function DigestPage({ searchParams }: PageProps<"/admin/digest">) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
       <h1>Monthly digest</h1>
       <p className="mt-4 text-muted">
         Each month&rsquo;s blog posts marked &ldquo;Include in the monthly email digest&rdquo;, as a
@@ -38,7 +38,7 @@ export default function DigestPage({ searchParams }: PageProps<"/admin/digest">)
       <Suspense fallback={<p className="mt-8 text-muted">Loading the digest…</p>}>
         <Digest searchParams={searchParams} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 
