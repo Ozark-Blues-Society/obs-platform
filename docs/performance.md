@@ -119,13 +119,45 @@ With Lighthouse's slow connection applied for real instead (150 ms round trips, 
 processor slowed four times), the fonts also came after the first paint: 0.275 and 0.115 before,
 0.001 or less after.
 
+Because a page can now keep its fallback font for a whole visit, it has to fit in that font too,
+and on many devices the fallback is wider than Inter. CI found a page that didn't. On GitHub's
+Ubuntu runner, which has no Arial, the fallback is DejaVu Sans, and at twice the text size the
+membership card on My Account was wider than a phone: the page scrolled sideways and "December 7,
+2027" was cut off. Side by side, the card's labels and values were wider than the card even in
+Inter, but there they only ran into its padding. Now, when the card is narrower than 12rem (on a
+phone, from about one and a half times the text size), each label sits above its value. At the
+normal text size nothing changes: screenshots of My Account for three members, on a phone and on a
+computer, came out byte-for-byte the same. With the fonts blocked and DejaVu Sans as the fallback,
+every page in the accessibility check's twice-the-text-size list fits.
+
+That page had the fallback font on CI because its response didn't preload the font files. Next.js
+sent the preloads in a `Link` header, and the browser waits briefly for a preloaded `optional`
+font before the first paint, so Inter makes it. But `next start` rebuilds a page in the background
+once its build is a minute old, and pages rebuilt at the same moment could come out without the
+header: one page per run on this server (`/account` in one, `/account/password` in the next), and
+7 of the 9 pages the failing test opened on CI. Such a page had no font preload at all (its HTML
+had none either), so even on a fast connection a first visit kept the fallback font. Now
+`next.config.ts` sets `reactMaxHeadersLength: 0`: React writes the preloads into each page's
+`<head>`, which is stored with the page, and sends no `Link` header. After a full e2e run, with
+pages rebuilt together, every stored page still preloaded the fonts. Bead op-3ad.17 checks what
+Netlify does.
+
 - `e2e/late-fonts.spec.ts` checks it on every run: it holds the font files back until the page has
-  shown, then fails if the home page, the events calendar or the blog moved by 0.1 or more, at
-  390 px and at 412 px. Before the fix it failed for the events calendar at 390 px and the home
-  page at 412 px.
-- Lighthouse's phone scores with the fix, 3 runs each ([the method](#repeating-the-runs)): home
-  96, 96, 96; events calendar 99, 100, 99; blog 98, 97, 97, with no layout shift in any run. The
-  medians are the pass's own: 96, 99 and 97.
+  shown, then fails if the body text changed font when they came, or if the home page, the events
+  calendar or the blog moved by 0.1 or more, at 390 px and at 412 px. The font check matters on CI:
+  with DejaVu Sans as the fallback, the old swap hardly moved these pages, but the text still
+  changed font. With Inter back on swap, the font check failed all six, with DejaVu Sans and with
+  this server's fallback. The shift check alone failed develop's build only here, for the events
+  calendar at 390 px and the home page at 412 px.
+- It also checks that on a normal load, with the browser's cache off as in every e2e test, the text
+  is in Inter: on the home page, the events calendar, the blog, the sign-in page and My Account.
+- `e2e/accessibility.spec.ts` checks its twice-the-text-size pages a second time with the web fonts
+  blocked, in the fallback font. With DejaVu Sans as the fallback, as on CI, that failed for My
+  Account before the card's fix. On this server the fallback is narrower, so it catches less here.
+- Lighthouse's phone scores with the fix, the preloads in the page's head included, 3 runs each
+  ([the method](#repeating-the-runs)): home 96, 96, 97; events calendar 100, 100, 100; blog 98, 98,
+  98, with no layout shift in any run. The medians, 96, 100 and 98, are at or above the pass's own
+  (96, 99 and 97).
 
 ## What the lab numbers leave out
 
@@ -167,4 +199,7 @@ content yet, so its scores would say little.
    For that, hold the `.woff2` requests back in Playwright until the page has shown (`page.route`)
    and add up the page's `layout-shift` entries, as `e2e/late-fonts.spec.ts` does. On this server
    `local(Arial)` finds nothing, so the fallback is WenQuanYi Zen Hei, whose letters are narrower
-   than those of an iPhone's fallback (Arial, resized).
+   than those of an iPhone's fallback (Arial, resized). To see CI's fallback, DejaVu Sans, give it
+   to the browser alone: `apt-get download fonts-dejavu-core`, unpack it with `dpkg-deb -x`, and
+   point `FONTCONFIG_FILE` at a fonts.conf that includes `/etc/fonts/fonts.conf` and adds the
+   unpacked folder as a `<dir>`. The machine's own fonts stay as they are.

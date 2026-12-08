@@ -128,7 +128,8 @@ Some of the prototype's pairs fail AA. Don't copy these:
   match where the device has Arial, otherwise the device's own sans-serif. Swapping Inter in late
   re-wrapped text and moved the page
   ([performance](../performance.md#late-fonts-moved-the-page-on-a-phone)). DM Serif Display still
-  swaps in when it arrives.
+  swaps in when it arrives. So a layout has to fit in the fallback font too, which on some devices
+  is wider than Inter: `e2e/accessibility.spec.ts` checks its twice-the-text-size pages in it.
 - DM Serif Display has a single weight. Keep headings at the regular weight: `font-bold` makes the
   browser fake a bold.
 - `h1`, `h2` and `h3` get the serif, the sizes below and a 1.15 line height without any classes.
