@@ -5,8 +5,11 @@
  * reaches someone who may not see it. The Join page (M-4) shows the same benefits, and links to a
  * made-up Zeffy membership form, which no test ever reaches.
  *
- * Only the membership fields are filled in: no footer text, social links or menu links, so the
- * header and footer stay the built-in ones that other tests expect.
+ * The volunteer coordinator's address is made up too: the volunteer form on About & Volunteer
+ * (backlog P-5) emails each sign-up there, and Mailpit catches it.
+ *
+ * Only the membership and volunteer fields are filled in: no footer text, social links or menu
+ * links, so the header and footer stay the built-in ones that other tests expect.
  */
 
 /** The perk code for every level: only active members may get it. */
@@ -16,6 +19,9 @@ export const SPONSOR_PERK_CODE = "E2E-SPONSOR-PERK-9C4A";
 
 /** The Zeffy membership form's address: made up, and the Join page's tests keep Zeffy offline. */
 export const MEMBERSHIP_FORM_URL = "https://www.zeffy.com/en-US/ticketing/e2e-membership-form";
+
+/** Where the volunteer form sends each sign-up: made up, and only ever reaches Mailpit. */
+export const VOLUNTEER_COORDINATOR = "e2e-volunteer-coordinator@example.com";
 
 const ALL_LEVELS = ["individual", "band", "business", "sponsor"];
 
@@ -38,6 +44,7 @@ export const SITE_SETTINGS_DOCUMENTS = [
       levels,
     })),
     membershipFormUrl: MEMBERSHIP_FORM_URL,
+    volunteerCoordinatorEmail: VOLUNTEER_COORDINATOR,
     perkCodes: [
       {
         _type: "perkCode",

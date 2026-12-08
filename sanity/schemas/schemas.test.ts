@@ -107,7 +107,13 @@ const VALID: Record<string, Record<string, unknown>> = {
     blocks: [
       { _type: "textBlock", _key: "b1", body: paragraph("Venues that book blues in the region.") },
       { _type: "tableBlock", _key: "b2", heading: "Venue directory", source: "directory" },
-      { _type: "formBlock", _key: "b3", form: "volunteer" },
+      {
+        _type: "formBlock",
+        _key: "b3",
+        form: "volunteer",
+        helpOptions: ["Door / merch table at shows", "Blues in the Schools"],
+      },
+      { _type: "boardListBlock", _key: "b4", heading: "Board of directors" },
     ],
   },
   event: {
@@ -587,6 +593,54 @@ describe("Studio validation", () => {
         ]),
       ),
     ).toEqual([expect.stringMatching(/^blocks\.b\.link\.href: Use a web address/)]);
+  });
+
+  it("checks the volunteer form's ways to help and the board list's heading", async () => {
+    const withBlocks = (blocks: Record<string, unknown>[]) => ({ ...VALID.page, blocks });
+    expect(
+      await errors(
+        withBlocks([
+          {
+            _type: "formBlock",
+            _key: "f",
+            form: "volunteer",
+            helpOptions: ["Door table", "Door table", "x".repeat(81), ""],
+          },
+          { _type: "boardListBlock", _key: "bl" },
+        ]),
+      ),
+    ).toEqual([
+      "blocks.bl.heading: Required",
+      "blocks.f.helpOptions.0: Can't be a duplicate",
+      "blocks.f.helpOptions.1: Can't be a duplicate",
+      "blocks.f.helpOptions.2: Must be at most 80 characters long",
+      "blocks.f.helpOptions.3: Required",
+    ]);
+    expect(
+      await errors(
+        withBlocks([
+          {
+            _type: "formBlock",
+            _key: "f",
+            form: "volunteer",
+            helpOptions: Array.from({ length: 13 }, (_, index) => `Way ${index + 1}`),
+          },
+        ]),
+      ),
+    ).toEqual(["blocks.f.helpOptions: Must have at most 12 items"]);
+  });
+
+  it("takes an email address, or nothing, for the volunteer coordinator", async () => {
+    const settings = (volunteerCoordinatorEmail?: string) => ({
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      volunteerCoordinatorEmail,
+    });
+    expect(await errors(settings("volunteers@example.org"))).toEqual([]);
+    expect(await errors(settings())).toEqual([]);
+    expect(await errors(settings("volunteers at example.org"))).toEqual([
+      expect.stringMatching(/^volunteerCoordinatorEmail: /),
+    ]);
   });
 
   it("requires each perk code's name, code and levels, and keeps the code short", async () => {

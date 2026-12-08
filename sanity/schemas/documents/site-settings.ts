@@ -20,6 +20,7 @@ export const siteSettings = defineType({
     { name: "membership", title: "Membership" },
     { name: "perks", title: "Member perks" },
     { name: "menus", title: "Menus" },
+    { name: "volunteers", title: "Volunteer sign-ups" },
   ],
   fields: [
     defineField({
@@ -271,6 +272,17 @@ export const siteSettings = defineType({
           },
         }),
       ],
+    }),
+    // Backlog P-5: only sanity/content/volunteer-coordinator.ts reads it, for the volunteer form's
+    // emails, and the page learns only whether it's set. Other queries of Site settings list the
+    // fields they read.
+    defineField({
+      name: "volunteerCoordinatorEmail",
+      title: "Volunteer coordinator's email",
+      type: "email",
+      group: "volunteers",
+      description:
+        "Where the volunteer sign-up form on the website sends each sign-up: the volunteer coordinator's email address, or a shared Society one. Visitors never see it, and replying to a sign-up writes to the volunteer. Until it's filled in and published, the form shows a placeholder instead.",
     }),
   ],
   initialValue: { membershipBenefits: BOARD_BENEFITS, zeffySendsRenewalReminders: false },

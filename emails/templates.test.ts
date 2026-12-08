@@ -18,7 +18,7 @@ const files = readdirSync(new URL(".", import.meta.url)).filter(
 // through Resend, which would leave such a link as it is.
 const NEWSLETTERS = new Set(["monthly-newsletter.tsx"]);
 // Emails that pass on someone's message, with their address as the Reply-To: replying reaches them.
-const PASSED_ON = new Set(["listing-message.tsx"]);
+const PASSED_ON = new Set(["listing-message.tsx", "volunteer-signup.tsx"]);
 const MAILERLITE_LINKS = ["{$unsubscribe}", "{$url}"];
 // The emails to members on yearly auto-renew link to Zeffy, where members update their card or turn
 // auto-renew off, as My Account does (backlog M-6).
@@ -62,6 +62,7 @@ it("finds the templates", () => {
       "renewal-last-reminder.tsx",
       "renewal-notice.tsx",
       "renewal-reminder.tsx",
+      "volunteer-signup.tsx",
       "welcome.tsx",
     ]),
   );

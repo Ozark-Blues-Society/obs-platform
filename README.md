@@ -640,8 +640,8 @@ the command, not the token.
     `loadUpcomingEvents` (`lib/events/load.ts`, P-2) for the next ones, each event once at its
     next date like the calendar's Coming up, and draws them with `eventCardProps`, so a viewer who
     may not see a members-only event gets "Location visible to members" instead of its venue. The
-    venue directory is M-9's (see below). The volunteer form waits for P-5 and shows nothing
-    until then.
+    venue directory is M-9's (see below). The board list and the volunteer form are P-5's (see
+    [About & Volunteer](#about--volunteer)).
   - `[slug]` matches every address without a page of its own, so ESLint's
     `@next/next/no-html-link-for-pages` now flags any `<a href="/…">` written as a literal. Use
     `next/link`, or pass the address as an expression where a plain `<a>` is deliberate, as
@@ -1098,6 +1098,56 @@ filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `st
   `components/classifieds/classifieds.test.tsx` the pages' parts, and `e2e/classifieds.spec.ts` the
   pages against the local stack and Mailpit.
 
+## About & Volunteer
+
+The About & Volunteer page (backlog P-5) is a page built in the Studio like any other: its text, a
+**Board list** block and a **Form** block set to the volunteer sign-up. The editors' guide is
+[`docs/volunteer-guide/pages.md`](docs/volunteer-guide/pages.md#the-volunteer-form).
+
+- **The board list** (`components/blocks/board-list.tsx`) fills itself: `listBoardMembers`
+  (`sanity/content/board.ts`) reads the people on the board (`boardMember`), by `boardOrder` and
+  then name, with drafts in a preview. Nobody on the board, or Sanity out of reach: it draws
+  nothing.
+- **The volunteer form** (`components/blocks/volunteer-signup.tsx` and `volunteer-form.tsx`) takes
+  a name, an email address, the ways to help that the block lists (`helpOptions`, up to 12) and a
+  note (up to 1,000 characters). Its Server Function (`lib/volunteer/signup.ts`) emails the sign-up
+  to the volunteer coordinator, with the volunteer's address as the Reply-To
+  (`emails/volunteer-signup.tsx`; `getEmailSender()` sends it: Mailpit locally and in the tests).
+  The site keeps no copy: the email is the only one.
+- **Where sign-ups go** is Site settings' `volunteerCoordinatorEmail`, not an environment
+  variable, so the Society changes it in the Studio. Only `sanity/content/volunteer-coordinator.ts`
+  reads it: the Server Function from Sanity's API (not the CDN) for each sign-up, and the page only
+  whether it's set (`volunteerSignupsOpen()`), so the address never reaches a browser. A test fails
+  if any other source file names the field. Until it's set and published, the block shows a
+  placeholder instead of the form. The e2e stand-in's settings name a made-up `example.com`
+  address, which only Mailpit sees.
+- **The classifieds' checks against spam** (decision 0009), with no third party:
+  - the hidden `website` field: a script that fills it in is told the sign-up went, and nothing
+    goes;
+  - a sign-up goes only 3 seconds or more after the page was made. The block gets its Server
+    Function from `volunteerSignupAction()`, which closes over that moment and the ways to help the
+    page offered (anything else ticked is dropped); Next.js encrypts what a Server Function closes
+    over;
+  - in a day, 2 sign-ups per email address, 10 per network address and 30 for the whole site.
+    `supabase/migrations/20261208160000_volunteer_signups.sql` adds `volunteer_signups` (the time
+    and SHA-256 hashes of the two addresses: neither address itself; about a day of rows; service
+    role only) and `record_volunteer_signup()`, which counts and records one sign-up at a time
+    (`OB501`, `OB502` and `OB503` for the three limits). A sign-up whose email fails is deleted
+    again. The network address is counted as for the classifieds (`clientNetwork()`, an IPv6
+    address by its /64); without one (locally) there's no network limit. The form tells the
+    visitor which limit stopped them;
+  - the email says the volunteer's address is unchecked, and shows links in the note as plain text
+    (`unlinkText()`). The function log never holds an address.
+- **Tests.** `supabase/tests/volunteer_signups_test.sql` tests the limits and who can reach the
+  table, and `volunteer_signups_race_test.sql` that two sign-ups at once can't both pass the site's
+  limit. `lib/volunteer/*.test.ts` test the checks and the sending (mocked),
+  `sanity/content/board.test.ts` and `volunteer-coordinator.test.ts` the reads,
+  `components/blocks/*.test.tsx` the parts and `emails/volunteer-signup.test.ts` the email.
+  `e2e/volunteer-signup.spec.ts` drives the page against the stand-in, the local stack and Mailpit:
+  the board, the field errors, a sign-up whose email reaches the coordinator with the volunteer as
+  the Reply-To, the keyboard and the hidden field. It waits out the 3 seconds, and deletes its own
+  `volunteer_signups` rows and emails afterwards.
+
 ## Emails (React Email)
 
 The app's own emails (backlog E-1) are [React Email](https://react.email) templates in `emails/`.
@@ -1116,6 +1166,7 @@ Sign-in emails belong to Supabase Auth (see [Sign-in](#sign-in-supabase-auth)).
 | `listing-rejected.tsx`      | A moderator rejects one, with a reason | Moderation (K-2)                            |
 | `listing-expiring.tsx`      | 5 days before a listing expires        | Listing expiry (K-4)                        |
 | `listing-message.tsx`       | Someone writes to a listing's poster   | The listing page's contact form (K-3)       |
+| `volunteer-signup.tsx`      | Someone signs up to volunteer          | A page's volunteer form (P-5)               |
 | `monthly-newsletter.tsx`    | Once a month, by the newsletter writer | MailerLite (the Monthly digest screen, E-4) |
 
 Zeffy emails the receipt for every payment (decision 0007), so the site sends none: for a check

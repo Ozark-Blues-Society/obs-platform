@@ -52,6 +52,32 @@ vi.mock("@/components/blocks/upcoming-events", () => ({
   ),
 }));
 
+// The board list reads People on the server (components/blocks/board-list.tsx, tested there).
+vi.mock("@/components/blocks/board-list", () => ({
+  BoardList: ({ id, heading }: { id: string; heading: string }) => (
+    <p>
+      Board list: {heading} ({id})
+    </p>
+  ),
+}));
+
+// And the volunteer form, whose Server Function sends sign-ups (components/blocks/
+// volunteer-signup.tsx, tested there).
+vi.mock("@/components/blocks/volunteer-signup", () => ({
+  VolunteerSignup: (props: {
+    id: string;
+    heading?: string;
+    intro?: string;
+    helpWith: { label: string; value: string }[];
+    path: string;
+  }) => (
+    <p>
+      Volunteer form: {props.heading ?? "no heading"} / {props.intro ?? "no intro"} [
+      {props.helpWith.map((option) => option.value).join(", ")}] ({props.id}, for {props.path})
+    </p>
+  ),
+}));
+
 const ASSET = "image-Tb9Ew8CXIwaY6R1kjMvI0uRR-2000x1125-jpg";
 const photo = (alt: string) => ({ _type: "image", asset: { _ref: ASSET }, alt });
 const paragraph = (key: string, text: string, markDefs: unknown[] = [], marks: string[] = []) => ({
@@ -386,18 +412,37 @@ describe("ContentPage", () => {
     expect(screen.getByText("Upcoming events: Coming up (the next 3)")).toBeInTheDocument();
   });
 
-  it("shows nothing yet for the volunteer form, which P-5 builds", () => {
-    const { container } = render(
+  it("shows the board list and the volunteer form, with what their blocks hold and the page's path", () => {
+    render(
       <ContentPage
         page={page({
+          slug: "about-and-volunteer",
           content: {
-            blocks: [{ _type: "formBlock", _key: "f", form: "volunteer", heading: "Sign up" }],
+            blocks: [
+              { _type: "boardListBlock", _key: "board", heading: "Board of directors" },
+              {
+                _type: "formBlock",
+                _key: "f",
+                form: "volunteer",
+                heading: "Volunteer with us",
+                intro: "Sign-ups go to the volunteer coordinator.",
+                helpOptions: ["Door / merch table at shows", "Blues in the Schools"],
+              },
+              { _type: "formBlock", _key: "g", form: "volunteer" },
+            ],
           },
         })}
       />,
     );
-    expect(screen.queryByText("Sign up")).not.toBeInTheDocument();
-    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(screen.getByText("Board list: Board of directors (board)")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Volunteer form: Volunteer with us / Sign-ups go to the volunteer coordinator. [Door / merch table at shows, Blues in the Schools] (f, for /about-and-volunteer)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Volunteer form: no heading / no intro [] (g, for /about-and-volunteer)"),
+    ).toBeInTheDocument();
   });
 
   it("shows a viewer who may not see the page its header and a lock, and nothing else", () => {

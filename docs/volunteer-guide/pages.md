@@ -72,10 +72,11 @@ until it is, and neither does a button whose page, post or event isn't published
 | Video or Bandcamp player       | A YouTube or Vimeo video, or a Bandcamp player (see below).                                                                |
 | Upcoming events (fills itself) | The next events from the calendar, soonest first. A repeating event shows once, at its next date. Choose how many.         |
 | Sponsor logos (fills itself)   | Current sponsors' logos. Leave **Which sponsors** empty for all of them, or pick some, such as an event's own sponsors.    |
+| Board list (fills itself)      | Everyone in People who is on the board, in their order, with their photo, role and short bio (see below).                  |
 | Table                          | A table you type, or the venue directory (see [Events and venues](events-and-venues.md#the-venue-directory)).              |
 | Button                         | A button that links to a page, post or event in the Studio, or to a web address.                                           |
 | Pull quote                     | A highlighted quote with the name of who said it.                                                                          |
-| Form                           | A form people fill in on the website. Today that's the volunteer sign-up, which goes to the volunteer coordinator.         |
+| Form                           | A form people fill in on the website. Today that's the volunteer sign-up (see [The volunteer form](#the-volunteer-form)).  |
 
 **Bandcamp players:** on the album's Bandcamp page, choose **Share / Embed**, pick a player style,
 and copy the code. Inside it is a link that starts with `https://bandcamp.com/EmbeddedPlayer/`:
@@ -83,3 +84,35 @@ paste just that link into the block.
 
 **Tables you type:** add the column headings first, then add rows. Each row needs one cell for
 every column, in the same order as the headings.
+
+**The board list:** put a **Board list (fills itself)** block where the board should show, such as
+on the About & Volunteer page, and give it a heading, such as _Board of directors_. It lists
+everyone in [People](people.md) who is **On the board**, by their **Order on the board list**, then
+by name. While nobody is on the board, the block doesn't show.
+
+### The volunteer form
+
+A **Form** block set to the volunteer sign-up shows the form from the approved design. Visitors give
+their name and email address, tick the ways they can help, and can add a note. Each sign-up goes by
+email to the volunteer coordinator, and replying to that email writes to the volunteer.
+
+- **Heading** and **Introduction** (both optional) show above the form.
+- **Ways to help** are the tick boxes, one per line, such as _Door / merch table at shows_: up to
+  12, each up to 80 characters. Leave it empty for a form without tick boxes.
+- **Where sign-ups go** is set in [Site settings](site-settings.md), on its **Volunteer sign-ups**
+  tab: the volunteer coordinator's email address, or a shared Society one. Visitors never see it.
+  Until it's filled in and published, the page shows a placeholder where the form goes, saying
+  that online sign-up opens soon.
+
+The website keeps no copy of a sign-up: the coordinator's email is the only one, so file those
+emails where they can be found again. The email says that nobody has checked the volunteer's
+address, and shows any links they wrote as plain text.
+
+Against spam, the form doesn't send:
+
+- a sign-up sent within 3 seconds of the page appearing (people take longer): the visitor is asked
+  to check their details and send them again;
+- more than 2 sign-ups a day from one email address, 10 from one internet connection, or 30 for the
+  whole website. The form tells the visitor why it didn't send theirs;
+- anything that fills in a field people never see, which only scripts do. The script is told its
+  sign-up went.

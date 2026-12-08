@@ -101,6 +101,42 @@ export const PAGES = {
   venues: { slug: "e2e-venue-directory", title: "E2E venue directory" },
 } as const;
 
+/**
+ * The About & Volunteer page (backlog P-5): some text, the board from People, then the volunteer
+ * form, which emails Site settings' volunteer coordinator (./sanity-site-settings.mts).
+ */
+export const ABOUT_PAGE = {
+  slug: "e2e-about-and-volunteer",
+  title: "E2E About & Volunteer",
+  text: "E2E the Society has kept the blues alive in the Ozarks since 1990.",
+  boardHeading: "E2E board of directors",
+  formHeading: "E2E volunteer with us",
+  formIntro: "E2E sign-ups go to the volunteer coordinator.",
+  helpOptions: [
+    "E2E door / merch table",
+    "E2E Blues in the Schools",
+    "E2E festival setup & teardown",
+  ],
+} as const;
+
+type BoardMemberFixture = { id: string; name: string; role: string; bio?: string; order?: number };
+
+/**
+ * The board, as the page lists it: by their order, the one without an order last. The first has a
+ * photo. The blog's author (AUTHOR) is in People but not on the board, so the list leaves them out.
+ */
+export const BOARD: readonly BoardMemberFixture[] = [
+  {
+    id: "person-e2e-board-president",
+    name: "E2E Ray Ortiz",
+    role: "E2E president",
+    bio: "E2E bio: booked the first festival.",
+    order: 1,
+  },
+  { id: "person-e2e-board-treasurer", name: "E2E Al Moss", role: "E2E treasurer", order: 2 },
+  { id: "person-e2e-board-at-large", name: "E2E Bea Lane", role: "E2E member at large" },
+];
+
 /** The venue directory: three venues with Directory entries, one entry not finished yet. */
 export const DIRECTORY = {
   heading: "E2E directory",
@@ -374,7 +410,41 @@ const PAGE_DOCUMENTS = [
       { _type: "quoteBlock", _key: "quote", quote: `E2E band quote. ${MEMBERS_ONLY_MARKER}` },
     ],
   ),
+  // Everyone: About & Volunteer.
+  page(
+    ABOUT_PAGE.slug,
+    ABOUT_PAGE.title,
+    { _type: "visibility", audience: "everyone" },
+    "standard",
+    [
+      { _type: "textBlock", _key: "text", body: body(ABOUT_PAGE.text) },
+      { _type: "boardListBlock", _key: "board", heading: ABOUT_PAGE.boardHeading },
+      {
+        _type: "formBlock",
+        _key: "volunteer",
+        form: "volunteer",
+        heading: ABOUT_PAGE.formHeading,
+        intro: ABOUT_PAGE.formIntro,
+        helpOptions: [...ABOUT_PAGE.helpOptions],
+      },
+    ],
+  ),
 ];
+
+/** The board's people, stored out of their order, so the page has to sort them. */
+const BOARD_DOCUMENTS = [BOARD[1], BOARD[2], BOARD[0]].map((person) => ({
+  _id: person.id,
+  _type: "person",
+  _createdAt: daysFromNow(-10),
+  _updatedAt: daysFromNow(-1),
+  _rev: "e2e",
+  name: person.name,
+  role: person.role,
+  ...(person.bio && { bio: person.bio }),
+  ...(person === BOARD[0] && { photo: photo("e2eBoardPhoto1", person.name) }),
+  boardMember: true,
+  ...(person.order !== undefined && { boardOrder: person.order }),
+}));
 
 /** A public venue, as events and the directory point at it. */
 function venue(id: string, name: string, address: string) {
@@ -633,6 +703,7 @@ export const DOCUMENTS = [
   },
   ...BLOG_DOCUMENTS,
   ...PAGE_DOCUMENTS,
+  ...BOARD_DOCUMENTS,
   ...SPONSOR_DOCUMENTS,
   ...DIRECTORY_DOCUMENTS,
   // Preview sharing turned on in the Studio, as @sanity/preview-url-secret stores it. A shared link
