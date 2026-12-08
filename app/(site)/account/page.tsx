@@ -64,7 +64,10 @@ async function AccountSections() {
       <p className="mt-8 text-lg wrap-break-word">
         You&rsquo;re signed in as <strong>{account.email}</strong>.
       </p>
-      <div className="mt-6 grid items-start gap-5 md:grid-cols-2 lg:grid-cols-3">
+      {/* One column on a phone, as wide as the page: without grid-cols-1 the column would grow to
+          the longest unbroken text in a card (a long link in a perk) and the page would scroll
+          sideways. */}
+      <div className="mt-6 grid grid-cols-1 items-start gap-5 md:grid-cols-2 lg:grid-cols-3">
         <MembershipCard
           membership={membership}
           joinedAt={account.joinedAt}

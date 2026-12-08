@@ -111,13 +111,50 @@ describe("BlogList", () => {
     );
 
     for (const title of ["Board Notes", "Band Notes"]) {
-      const locked = card(title);
-      expect(within(locked).getByText("Members only")).toBeInTheDocument();
-      expect(
-        within(locked).getByText("This post is for members. Sign in or join to read it."),
-      ).toBeInTheDocument();
+      expect(within(card(title)).getByText("Members only")).toBeInTheDocument();
     }
+    expect(
+      within(card("Board Notes")).getByText(
+        "This post is for members. Sign in or join to read it.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card("Band Notes")).getByText(
+        "This post is for Band members. It isn't part of your membership level.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Should never show.")).not.toBeInTheDocument();
+  });
+
+  it("tells screen readers why a locked post can't be read, as the post's page does", () => {
+    const BAND_UP = { audience: "levels", levels: ["band", "business", "sponsor"] };
+    render(
+      <BlogList
+        posts={[
+          post("visitor", { visibility: BAND_UP, access: { allowed: false, reason: "sign-in" } }),
+          post("never-paid", {
+            visibility: { audience: "members", levels: [] },
+            access: { allowed: false, reason: "join" },
+          }),
+          post("lapsed", { visibility: BAND_UP, access: { allowed: false, reason: "renew" } }),
+          post("individual", { visibility: BAND_UP, access: { allowed: false, reason: "level" } }),
+        ].map((each) => ({ ...each, content: null }))}
+        {...page}
+        total={4}
+      />,
+    );
+
+    const said = (slug: string) => card(`Post ${slug}`).querySelector(".sr-only")?.textContent;
+    expect(said("visitor")).toBe(
+      "This post is for Band, Business and Sponsor members. Sign in or join to read it.",
+    );
+    expect(said("never-paid")).toBe("This post is for members. Join the Society to read it.");
+    expect(said("lapsed")).toBe(
+      "Your membership has ended. Renew it to read it, and everything else for members.",
+    );
+    expect(said("individual")).toBe(
+      "This post is for Band, Business and Sponsor members. It isn't part of your membership level.",
+    );
   });
 
   it("gives a members-only post the viewer may read its summary and the Members only tag", () => {

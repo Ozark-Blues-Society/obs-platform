@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 // rest needs the member, so it streams in at request time.
 export default function PaymentReviewPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
+    <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
       <h1>Payment review</h1>
       <p className="mt-4 text-muted">
         Membership payments come in from Zeffy, and the website applies them by itself. The ones it
@@ -33,7 +33,7 @@ export default function PaymentReviewPage() {
       <Suspense fallback={<p className="mt-8 text-muted">Loading payments…</p>}>
         <Review />
       </Suspense>
-    </main>
+    </div>
   );
 }
 

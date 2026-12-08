@@ -28,27 +28,17 @@ export function MembersOnlyLock({
   returnTo: string;
   headingLevel?: 2 | 3;
 }) {
-  const read = thing === "post" ? "read it" : "see it";
-  const levels = visibility.audience === "levels" ? levelTitles(visibility.levels ?? []) : "";
-  const forWhom = `This ${thing} is for ${levels ? `${levels} members` : "members"}`;
-  const common = { headingLevel, joinHref: "/join" };
+  const common = { ...lockWords(reason, visibility, thing), headingLevel, joinHref: "/join" };
 
   switch (reason) {
     case "sign-in":
       return (
-        <LockOverlay
-          {...common}
-          title={forWhom}
-          description={`Sign in or join to ${read}.`}
-          signInHref={`/sign-in?next=${encodeURIComponent(returnTo)}`}
-        />
+        <LockOverlay {...common} signInHref={`/sign-in?next=${encodeURIComponent(returnTo)}`} />
       );
     case "join":
       return (
         <LockOverlay
           {...common}
-          title={forWhom}
-          description={`Join the Society to ${read}.`}
           actions={
             <ButtonLink href="/join" size="sm">
               Join now
@@ -60,8 +50,6 @@ export function MembersOnlyLock({
       return (
         <LockOverlay
           {...common}
-          title="Your membership has ended"
-          description={`Renew it to ${read}, and everything else for members.`}
           actions={
             <ButtonLink href="/join" size="sm">
               Renew
@@ -73,8 +61,6 @@ export function MembersOnlyLock({
       return (
         <LockOverlay
           {...common}
-          title={forWhom}
-          description="It isn't part of your membership level."
           actions={
             <ButtonLink href="/join" variant="dark" size="sm">
               See membership levels
@@ -82,6 +68,34 @@ export function MembersOnlyLock({
           }
         />
       );
+  }
+}
+
+/**
+ * What the lock says, worded for why: its heading and the sentence under it. A locked post's card
+ * in a list says the same to screen readers (components/blog/blog-post-card.tsx).
+ */
+export function lockWords(
+  reason: LockReason,
+  visibility: Visibility,
+  thing: Thing,
+): { title: string; description: string } {
+  const read = thing === "post" ? "read it" : "see it";
+  const levels = visibility.audience === "levels" ? levelTitles(visibility.levels ?? []) : "";
+  const forWhom = `This ${thing} is for ${levels ? `${levels} members` : "members"}`;
+
+  switch (reason) {
+    case "sign-in":
+      return { title: forWhom, description: `Sign in or join to ${read}.` };
+    case "join":
+      return { title: forWhom, description: `Join the Society to ${read}.` };
+    case "renew":
+      return {
+        title: "Your membership has ended",
+        description: `Renew it to ${read}, and everything else for members.`,
+      };
+    case "level":
+      return { title: forWhom, description: "It isn't part of your membership level." };
   }
 }
 

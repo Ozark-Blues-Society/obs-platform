@@ -30,7 +30,7 @@ type SearchParams = PageProps<"/admin/members">["searchParams"];
 // intro are the static shell; the rest needs the member, so it streams in at request time.
 export default function MembersPage({ searchParams }: PageProps<"/admin/members">) {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-12">
+    <div className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-12">
       <h1>Members</h1>
       <p className="mt-4 text-muted">
         Everyone with an account on the website, and their membership. Find people by name, email or
@@ -40,7 +40,7 @@ export default function MembersPage({ searchParams }: PageProps<"/admin/members"
       <Suspense fallback={<p className="mt-8 text-muted">Loading members…</p>}>
         <Members searchParams={searchParams} />
       </Suspense>
-    </main>
+    </div>
   );
 }
 
