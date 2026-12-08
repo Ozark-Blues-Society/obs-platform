@@ -53,7 +53,9 @@ export function HomeHero({
       {/* Keeps the text readable over a bright photo: the side with the text stays darkest. Even over
           a white photo, the eyebrow, the faintest text, keeps AA contrast. */}
       <div className="absolute inset-0 -z-10 bg-linear-to-b from-primary-dark/85 to-primary-dark/20 md:bg-linear-to-r" />
-      <div className="mx-auto grid max-w-site items-center gap-10 px-gutter py-16 md:grid-cols-[1.3fr_1fr]">
+      {/* On a phone, one column as wide as the screen: an auto-sized one would grow with a large text
+          size, past the screen's edge, where the hero cuts the text off. */}
+      <div className="mx-auto grid max-w-site grid-cols-1 items-center gap-10 px-gutter py-16 md:grid-cols-[1.3fr_1fr]">
         <div>
           {eyebrow && <p className="text-eyebrow text-accent uppercase">{eyebrow}</p>}
           <h1 className="mt-2">{heading}</h1>
@@ -86,7 +88,9 @@ function NextUp({ event }: { event: NextUpEvent }) {
       <h2 id={headingId} className="font-sans text-eyebrow text-accent uppercase">
         Next up
       </h2>
-      <div className="my-3 flex items-center gap-4">
+      {/* The event's name sits beside the date, or under it when there isn't room for both, as at
+          a large text size on a phone. */}
+      <div className="my-3 flex flex-wrap items-center gap-4">
         <time
           dateTime={iso}
           className="flex flex-none flex-col font-serif text-[2.75rem] leading-none text-accent-light"
@@ -94,7 +98,7 @@ function NextUp({ event }: { event: NextUpEvent }) {
           <span>{month}</span>
           <span>{day}</span>
         </time>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-[1_1_8rem]">
           {event.membersOnly && (
             <p className="mb-1">
               <Tag tone="accent">Members only</Tag>

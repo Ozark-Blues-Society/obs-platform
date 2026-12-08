@@ -110,7 +110,7 @@ export function MemberFiltersForm({ filters }: { filters: MemberFilters }) {
         hint="Part of a name, email address or phone number."
         defaultValue={filters.q}
         maxLength={100}
-        className="min-w-52 flex-[2_1_14rem]"
+        className="min-w-[min(13rem,100%)] flex-[2_1_14rem]"
       />
       <SelectField
         name="status"
