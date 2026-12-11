@@ -61,14 +61,17 @@ setting is made, except the classifieds:
    0002 puts in Launch 2. Recommended: set it at Launch 1, once section 8 is done, because the
    reconciliation and the retries are part of Launch 1's payments (decision 0007). If no
    ClubExpress members are imported yet, nobody is due a renewal email for months. If they are,
-   go through step 15.2 first.
+   go through step 15.2 first. If it waits, nothing deletes the payment webhook's stored
+   deliveries, which hold the buyers' details (donations and tickets too): the reconciliation
+   deletes them after 30 days (`lib/zeffy/reconcile.ts`, step 5).
 3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on both names.
 4. **The develop deploy after launch** (step 11.8): recommended, disconnect it from the Society's
    services.
 5. **Email volume** (step 7.3): Resend's free plan sends 100 emails a day, sign-in emails
    included. Launch-day sign-ins may need a paid month (a money decision, architecture
    "Known gotchas").
-6. **Who sends renewal reminders**, Zeffy or the site (step 8.6). Never both.
+6. **Who sends renewal reminders**, Zeffy or the site (step 8.6). Never both. Zeffy's reach only
+   members who paid on Zeffy: members imported from ClubExpress would get none.
 7. **The ClubExpress import** (section 15.4): Launch 1 or Launch 2, depending on the export.
 
 ## 2. Timeline
@@ -124,8 +127,9 @@ Netlify → the site's configuration → **Environment variables**. The list com
   any change at the next deploy.
 - **The build stops on a wrong value, not a missing one.** A value that is set but malformed, or
   half of the Supabase pair, stops the build with the variable named (never its value). A missing
-  variable just leaves its feature off. So check each row below by hand, and let the rehearsal try
-  each feature.
+  variable just leaves its feature off, except the two Sanity ones, which fall back to a
+  placeholder project and the `development` dataset. So check each row below by hand, and let the
+  rehearsal try each feature.
 - **What the deploy sees:** after the deploy, open `/api/health` on it. It answers `true` or
   `false` for each service's variables below, never a value (README, "Hosting (Netlify)").
   `SITE_URL`, `CRON_SECRET` and `NEXT_PUBLIC_SANITY_DATASET` aren't in it.
@@ -422,7 +426,7 @@ own campaign, still to come.
 ### 8.3 The level mapping
 
 A payment buys a rate, not a level. Before the first real payment, an administrator opens
-`/admin/payments`, and under **The level mapping** uses **Add a rate** for each rate: the campaign
+`/admin/payments`, and under **Level mapping** uses **Add a rate** for each rate: the campaign
 ID, the rate ID and its level ([`payment-review.md`](../volunteer-guide/payment-review.md)).
 
 | Campaign | Rate | Level |
@@ -495,7 +499,9 @@ a member's. Zeffy has no test mode, so these are real payments, refunded afterwa
    payment's `status` and `recurring.status` in Zeffy's API now: the review list's **Process
    again** expects `stopped` after a cancelled renewal.
 6. Change the test member's phone on My Account to a US format such as `(479) 555-0123`. The Zeffy
-   contact shows it, and the function log has no "Upserting the Zeffy contact … failed" line.
+   contact shows it, and the function log has no "Upserting the Zeffy contact … failed" line. If
+   that line names `invalid_parameters` on `phone_number`, Zeffy refuses the format: tell the
+   factory.
 7. Refund the payment in full in Zeffy. Within a minute it's on `/admin/payments` as a refund.
    The membership isn't removed automatically (decision 0007): close the flag as
    [`payment-review.md`](../volunteer-guide/payment-review.md) says.
@@ -503,8 +509,8 @@ a member's. Zeffy has no test mode, so these are real payments, refunded afterwa
 **A donation** (decision 0027)
 
 8. On `/donate`, give a small amount through the form in its frame. Zeffy's own thank-you page
-   shows inside the frame, and Zeffy's receipt arrives. The site records nothing: a donation never
-   shows on `/admin/payments`. Refund it in Zeffy.
+   shows inside the frame, and Zeffy's receipt arrives. The site ignores the payment: a donation
+   never shows on `/admin/payments`. Refund it in Zeffy.
 
 **Optional**
 
@@ -850,20 +856,23 @@ If `CRON_SECRET` waited for Launch 2:
 ### 15.3 Member gig submissions
 
 Set `SANITY_API_WRITE_TOKEN` to a token with the Editor role (the Growth and non-profit plans have
-it) and deploy. My Account then offers **Post your gigs** to active Band, Business and Sponsor
-members ([decision 0003](../decisions/0003-member-gig-submission.md)). Editors read "Gigs members
-send" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
+it) and deploy. My Account's **My gigs** card then offers **Submit a gig** to active Band,
+Business and Sponsor members ([decision 0003](../decisions/0003-member-gig-submission.md)). Editors
+read "Gigs members send" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
 
 ### 15.4 The ClubExpress import
 
 In Launch 1 if the export arrived by Dec 4, otherwise here. Importing the real export is a human
 step (backlog G-2): only with Parker's approval, from Parker's own machine, never the factory
-server. Use the importer from backlog G-1: a dry run first (the report, nothing written), then the
-import, against the production project named with `--allow-host`. Note the time first (section
-14). If the site's reminders are already on (`CRON_SECRET` is set), turn ClubExpress's renewal
-reminders off at the import, and expect the next daily run to send the imported members' first
-reminders at once (15.2). Otherwise turn them off when the site's go on. What members are told
-about the move is Parker's call.
+server. Use the importer from backlog G-1, `pnpm import:clubexpress` (README, "ClubExpress
+import", and [`clubexpress-import.md`](../clubexpress-import.md)): a dry run first (the report,
+nothing written), then the import with `--write`, against the production project named with
+`--allow-host`. It reads the project's `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` from
+the shell: enter the key with `read -rs`, as in step 6.4. Note the time first (section 14). If the
+site's reminders are already on (`CRON_SECRET` is set), turn ClubExpress's renewal reminders off
+at the import, and expect the next daily run to send the imported members' first reminders at
+once (15.2). Otherwise turn them off when the site's go on. What members are told about the move
+is Parker's call.
 
 ### 15.5 The rest
 
