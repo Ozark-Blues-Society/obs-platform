@@ -12,7 +12,8 @@ Status: Accepted (Parker, 2026-12-11; relayed from his laptop session and confir
    runbook stays 🧑.
 3. **Resend.** Parker has the Society's Resend account and has added the sending domain. He sets
    `RESEND_API_KEY` in Netlify himself. The key never goes on the factory server, in Discord or in the
-   repo. He adds the DNS records in GoDaddy himself. The Resend guide keeps its FILL IN values until he
+   repo. This updates decision 0010's "no environment variables on Netlify for now": Parker adds
+   `RESEND_API_KEY` and `EMAIL_FROM` (`noreply@mail.<Society domain>`, decision 0005) himself. He adds the DNS records in GoDaddy himself. The Resend guide keeps its FILL IN values until he
    sends the records (op-04s.4).
 4. **The preview site stays unlocked** until launch.
 5. **Q-20261208-165647-10219 (volunteer list in the admin): option A.** The volunteer form stays as
