@@ -4,7 +4,7 @@
 // and are read here, on the server, with the read token (decision 0001), and only for a member
 // whose membership is active.
 //
-// Who gets what is decided twice, as for the venue directory: the query returns nothing unless
+// Who gets what is decided twice, as for venue booking contacts: the query returns nothing unless
 // $memberLevel is an active member's level, and keeps only that level's rows. Then this module
 // checks each row's levels again. A request from someone without an active membership doesn't
 // reach Sanity at all.

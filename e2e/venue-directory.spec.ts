@@ -8,12 +8,12 @@ import {
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { openSharedPreviewLink } from "./support/sanity";
 
-// The venue directory (backlog M-9, decision 0001, board-decisions §1), from the e2e stand-in for
-// Sanity (e2e/fixtures/sanity-content.mts), in the desktop and phone (390px) projects. It sits on
-// a page open to everyone, so these tests show that the directory gates itself: rows for members
-// with an active membership, booking contacts for Band, Business and Sponsor members only, and
-// none of it sent to anyone else, in the HTML or the RSC payload. The members are the synthetic
-// fixture members (scripts/fixtures/members.mts).
+// The venue directory (backlog M-9, decisions 0001 and 0024, board-decisions §1), from the e2e
+// stand-in for Sanity (e2e/fixtures/sanity-content.mts), in the desktop and phone (390px)
+// projects. It sits on a page open to everyone. These tests show that everyone gets the venues,
+// their addresses and details, and that booking contacts reach Band, Business and Sponsor members
+// with an active membership only: none is sent to anyone else, in the HTML or the RSC payload.
+// The members are the synthetic fixture members (scripts/fixtures/members.mts).
 const MEMBERS = {
   // an active Individual member;
   individual: "shannon.oneal@example.com",
@@ -35,8 +35,22 @@ const CONTACTS = [
   DIRECTORY.desk.name,
   DIRECTORY.desk.email,
 ];
-/** What only members with an active membership may get, contacts aside. */
-const ROWS = [DIRECTORY_MARKER, ...Object.values(DIRECTORY.venues), "E2E backline drum kit"];
+/** What everyone gets: the venues, their addresses and details. */
+const ROWS = [
+  DIRECTORY_MARKER,
+  ...Object.values(DIRECTORY.venues),
+  ...Object.values(DIRECTORY.addresses),
+  "E2E backline drum kit",
+];
+/** The table's columns for everyone who doesn't get booking contacts. */
+const PUBLIC_COLUMNS = ["Venue", "Address", "Capacity", "Pays", "Notes"];
+/** The Juke Joint's row after its row header, for everyone who doesn't get booking contacts. */
+const JUKE_JOINT_CELLS = [
+  DIRECTORY.addresses.jukeJoint,
+  "150",
+  `E2E door split ${DIRECTORY_MARKER}`,
+  "E2E backline drum kit",
+];
 
 // Nothing leaves the machine. Loopback stays open for the site and the stand-in.
 test.beforeEach(async ({ context }) => {
@@ -75,39 +89,11 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow, "pixels the page is wider than the screen").toBeLessThanOrEqual(0);
 }
 
-test("a visitor gets the page with a lock where the directory is, and none of it", async ({
-  page,
-  request,
-}) => {
-  await page.goto(PATH);
-  const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1, name: PAGES.venues.title })).toBeVisible();
-  await expect(main.getByText("E2E text for everyone, above the directory.")).toBeVisible();
-  await expect(main.getByRole("heading", { level: 2, name: DIRECTORY.heading })).toBeVisible();
-  await expect(
-    main.getByRole("heading", { level: 3, name: "This directory is for members" }),
-  ).toBeVisible();
-  // The lock's own Sign in brings the visitor back here (the header has another).
-  await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-    "href",
-    `/sign-in?next=${encodeURIComponent(PATH)}`,
-  );
-  await expect(main.getByRole("table")).toHaveCount(0);
-
-  const sent = await everythingSent(request);
-  expect(sent).toContain("E2E text for everyone, above the directory.");
-  for (const membersOnly of [...ROWS, ...CONTACTS]) expect(sent).not.toContain(membersOnly);
-  await expectNoSidewaysScroll(page);
-});
-
-test("an Individual member gets the venues and their details, and no booking contacts", async ({
-  page,
-}) => {
-  await signIn(page, MEMBERS.individual);
-  await page.goto(PATH);
+/** The directory's table without booking contacts, as everyone below Band sees it. */
+async function expectPublicTable(page: Page) {
   const main = page.getByRole("main");
   const table = main.getByRole("table", { name: DIRECTORY.heading });
-  await expect(table.getByRole("columnheader")).toHaveText(["Venue", "Capacity", "Pays", "Notes"]);
+  await expect(table.getByRole("columnheader")).toHaveText(PUBLIC_COLUMNS);
   // By name, and never the entry that has no venue yet.
   await expect(table.getByRole("rowheader")).toHaveText([
     DIRECTORY.venues.courthouse,
@@ -116,7 +102,7 @@ test("an Individual member gets the venues and their details, and no booking con
   ]);
   await expect(
     table.getByRole("row", { name: new RegExp(DIRECTORY.venues.jukeJoint) }).getByRole("cell"),
-  ).toHaveText(["150", `E2E door split ${DIRECTORY_MARKER}`, "E2E backline drum kit"]);
+  ).toHaveText(JUKE_JOINT_CELLS);
   await expect(
     main.getByText(/^Booking contacts are for Band, Business and Sponsor members\./),
   ).toBeVisible();
@@ -124,17 +110,68 @@ test("an Individual member gets the venues and their details, and no booking con
     "href",
     "/join",
   );
+}
+
+test("the API: a visitor gets every venue's address and details, and no booking contact", async ({
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "No page: runs once, in the desktop project");
+  // `request` has no cookies: what anyone on the internet gets from the page's HTML and RSC.
+  const sent = await everythingSent(request);
+  expect(sent).toContain("E2E text for everyone, above the directory.");
+  for (const row of ROWS) expect(sent, row).toContain(row);
+  for (const contact of CONTACTS) expect(sent, contact).not.toContain(contact);
+  expect(sent).not.toContain(DIRECTORY.unfinished);
+});
+
+test("a visitor sees the venues and their details, and can sign in for the contacts", async ({
+  page,
+}) => {
+  await page.goto(PATH);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: PAGES.venues.title })).toBeVisible();
+  await expect(main.getByText("E2E text for everyone, above the directory.")).toBeVisible();
+  await expect(main.getByRole("heading", { level: 2, name: DIRECTORY.heading })).toBeVisible();
+  await expectPublicTable(page);
+  // No lock: the directory is open to everyone (decision 0024)...
+  await expect(main.getByRole("heading", { name: "This directory is for members" })).toHaveCount(0);
+  // ...and its own Sign in brings the visitor back here (the header has another).
+  await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    `/sign-in?next=${encodeURIComponent(PATH)}`,
+  );
+
+  await main.getByRole("searchbox", { name: "Search the directory" }).fill("rogers");
+  await expect(main.getByRole("table").getByRole("rowheader")).toHaveText([
+    DIRECTORY.venues.riverbend,
+  ]);
+  await expect(main.getByText("Showing 1 of 3")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
+
+test("the API: an Individual member gets the venues and their details, and no booking contact", async ({
+  page,
+}) => {
+  await signIn(page, MEMBERS.individual);
+  await page.goto(PATH);
+  const main = page.getByRole("main");
+  await expectPublicTable(page);
+  // Signed in already: the note doesn't offer to sign in.
+  await expect(main.getByRole("link", { name: "Sign in" })).toHaveCount(0);
 
   await main.getByRole("searchbox", { name: "Search the directory" }).fill("patio");
-  await expect(table.getByRole("rowheader")).toHaveText([DIRECTORY.venues.riverbend]);
+  await expect(main.getByRole("table").getByRole("rowheader")).toHaveText([
+    DIRECTORY.venues.riverbend,
+  ]);
   await expect(main.getByText("Showing 1 of 3")).toBeVisible();
   await expectNoSidewaysScroll(page);
 
+  // page.request carries the member's session cookies.
   const sent = await everythingSent(page.request);
   // The rows reach the member...
-  for (const row of ROWS) expect(sent).toContain(row);
+  for (const row of ROWS) expect(sent, row).toContain(row);
   // ...but not the contacts, or the entry with no venue.
-  for (const contact of CONTACTS) expect(sent).not.toContain(contact);
+  for (const contact of CONTACTS) expect(sent, contact).not.toContain(contact);
   expect(sent).not.toContain(DIRECTORY.unfinished);
 });
 
@@ -149,6 +186,7 @@ test("Band, Business and Sponsor members also get each venue's booking contact",
     const table = main.getByRole("table", { name: DIRECTORY.heading });
     await expect(table.getByRole("columnheader"), email).toHaveText([
       "Venue",
+      "Address",
       "Booking contact",
       "Capacity",
       "Pays",
@@ -157,6 +195,7 @@ test("Band, Business and Sponsor members also get each venue's booking contact",
     await expect(
       table.getByRole("row", { name: new RegExp(DIRECTORY.venues.jukeJoint) }).getByRole("cell"),
     ).toHaveText([
+      DIRECTORY.addresses.jukeJoint,
       `${DIRECTORY.contact.name} · ${DIRECTORY.contact.email} · ${DIRECTORY.contact.phone}`,
       "150",
       `E2E door split ${DIRECTORY_MARKER}`,
@@ -173,32 +212,32 @@ test("Band, Business and Sponsor members also get each venue's booking contact",
   ]);
   await expectNoSidewaysScroll(page);
   const sent = await everythingSent(page.request);
-  for (const contact of CONTACTS) expect(sent).toContain(contact);
+  for (const contact of CONTACTS) expect(sent, contact).toContain(contact);
   expect(sent).not.toContain(DIRECTORY.unfinished);
 });
 
-test("a member whose membership has ended is asked to renew, and gets none of it", async ({
+test("a Band member whose membership has ended gets the venues, and no booking contact", async ({
   page,
 }) => {
   await signIn(page, MEMBERS.lapsed);
   await page.goto(PATH);
-  const main = page.getByRole("main");
-  await expect(
-    main.getByRole("heading", { level: 3, name: "Your membership has ended" }),
-  ).toBeVisible();
-  await expect(main.getByRole("link", { name: "Renew" })).toHaveAttribute("href", "/join");
-  await expect(main.getByRole("table")).toHaveCount(0);
+  await expectPublicTable(page);
+  await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveCount(0);
   const sent = await everythingSent(page.request);
-  for (const membersOnly of [...ROWS, ...CONTACTS]) expect(sent).not.toContain(membersOnly);
+  for (const row of ROWS) expect(sent, row).toContain(row);
+  for (const contact of CONTACTS) expect(sent, contact).not.toContain(contact);
 });
 
-test("a shared preview link doesn't open the directory to a visitor", async ({ page }) => {
+test("a shared preview link shows a visitor the venues, and no booking contact", async ({
+  page,
+}) => {
   await openSharedPreviewLink(page, PATH);
   // The draft's title shows, so the preview is on...
   await expect(page.getByRole("heading", { level: 1 })).toContainText("(draft)");
-  await expect(page.getByRole("heading", { name: "This directory is for members" })).toBeVisible();
+  await expectPublicTable(page);
   // ...and page.request carries the preview's cookie, so the server answered with drafts.
   const sent = await everythingSent(page.request);
   expect(sent).toContain("(draft)");
-  for (const membersOnly of [...ROWS, ...CONTACTS]) expect(sent).not.toContain(membersOnly);
+  for (const row of ROWS) expect(sent, row).toContain(row);
+  for (const contact of CONTACTS) expect(sent, contact).not.toContain(contact);
 });

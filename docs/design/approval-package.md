@@ -16,9 +16,9 @@ to the others. Search engines are asked to skip them (`noindex`).
 | `/design-preview`                      | The overview: how to review, and links to every page                             |
 | `/design-preview/home`                 | Home: hero with Next up, upcoming events, latest posts, sponsors, join band      |
 | `/design-preview/standard`             | Standard template: About the Society (text, a photo, a button)                   |
-| `/design-preview/directory`            | Directory template, members-only, as a Band, Business or Sponsor member sees it  |
+| `/design-preview/directory`            | Directory template, as a Band, Business or Sponsor member sees it                |
 | `/design-preview/directory/individual` | The same page as an Individual member sees it: no booking contacts               |
-| `/design-preview/directory/visitor`    | The same page as a visitor sees it: the title and a lock, none of the content    |
+| `/design-preview/directory/visitor`    | The same page as a visitor sees it: no booking contacts, and a link to sign in   |
 | `/design-preview/band-spotlight`       | Band Spotlight template: The Muddy Ridge Trio (hero, story, quote, video, shows) |
 | `/design-preview/promo-feature`        | Promo Feature template: Blues Challenge 2027 (banner, details, button, sponsors) |
 
@@ -123,10 +123,11 @@ These are in the package for the Society to approve or change.
 - **The Directory has no "Suggest an addition" form**, though the concept's template listed one:
   the content model's only form is the volunteer sign-up, and the scope names no such form. A line
   of text links to Contact instead. A form would be new scope.
-- **Who sees what in the Directory** follows the board's benefits table: Individual members see
-  the venues without the booking contact column, with a note saying who sees contacts, and
-  visitors see the page header and a lock. The sample pages leave out what each viewer can't see,
-  as the real directory must (decision 0001, M-9).
+- **Who sees what in the Directory** follows the board's benefits table: everyone sees the venues,
+  their addresses and details (revision round 1, decision 0024), and only Band, Business and
+  Sponsor members see the booking contact column. Everyone else gets a note saying who sees
+  contacts, with a link to sign in for visitors. The sample pages leave out what each viewer can't
+  see, as the real directory must (decision 0001, M-9).
 - **The featured sponsor's spotlight is on the home page** (the scope puts it on home and the
   Sponsors page; the concept's home page showed only the logos).
 - **Membership starts at $30 a year** (the board's Individual price; the concept said $25).

@@ -338,8 +338,9 @@ its page shows a marked placeholder or leaves it out.
       and the terms of use come with the site (backlog P-7): Contact shows the footer's details
       above, and the legal text stays marked "for client review" until the Society approves it (a
       human gate, decision 0027). The factory then removes the marks.
-- [ ] Events, venues with their directory entries (booking contacts are members-only), sponsors
-      (one Sponsor tier until the tiers arrive, board decisions §8), the board list, blog posts.
+- [ ] Events, venues with their directory entries (booking contacts are members-only; the page
+      with the venue directory is for **Everyone**, decision 0024), sponsors (one Sponsor tier
+      until the tiers arrive, board decisions §8), the board list, blog posts.
 
 ### 6.6 Live updates and draft mode
 
@@ -720,7 +721,8 @@ Use your own test accounts, never a member's.
 **Members-only**
 
 - [ ] Signed out: a members-only event hides its location, a members-only post is locked, the
-      venue directory shows no booking contacts, and a members-only file doesn't download.
+      venue directory lists the venues but no booking contacts, and a members-only file doesn't
+      download.
 - [ ] Signed in as the Individual test member: booking contacts are still hidden (Band and up).
 - [ ] Step 6.4's check exits 0.
 

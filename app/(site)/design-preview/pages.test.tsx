@@ -100,15 +100,15 @@ describe("the Directory page, three ways", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("visitors see the title and a lock, and none of the directory", () => {
+  it("visitors see the venues and their addresses too, but not the contacts", () => {
     const { container } = render(<DirectoryVisitorPreview />);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(DIRECTORY.title);
-    expect(screen.getByRole("heading", { name: "This page is for members" })).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    for (const row of DIRECTORY.rows) {
-      for (const cell of row) expect(container).not.toHaveTextContent(cell);
-    }
+    expect(screen.getByRole("rowheader", { name: "Old Mill Music Hall" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "410 Mill Street, Riverbend" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Booking contact" })).not.toBeInTheDocument();
+    for (const contact of CONTACTS) expect(container).not.toHaveTextContent(contact);
+    expect(screen.queryByRole("heading", { name: /is for members/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/sign-in?next=%2Fdesign-preview%2Fdirectory",

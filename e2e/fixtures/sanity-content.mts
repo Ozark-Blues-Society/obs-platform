@@ -25,7 +25,7 @@ export const PAGE_FILE_CODE = "00000000-0000-4000-8930-000000000002";
 export const UNKNOWN_BLOCK_MARKER = "E2E-UNKNOWN-BLOCK-5e1b";
 /** The secret in the Studio's shared preview links (made-up, like everything here). */
 export const SHARED_PREVIEW_SECRET = "e2e-shared-preview-secret-4d8b";
-/** In the venue directory's details (capacity, pay, notes): for members with an active membership. */
+/** In the venue directory's details (capacity, pay, notes), which only the directory shows. */
 export const DIRECTORY_MARKER = "E2E-DIRECTORY-ONLY-8d2f";
 /** In the venue directory's booking contacts: for Band, Business and Sponsor members only. */
 export const BOOKING_CONTACT_MARKER = "E2E-BOOKING-CONTACT-3b6e";
@@ -97,7 +97,7 @@ export const PAGES = {
   },
   members: { slug: "e2e-members-directory", title: "E2E members directory" },
   bandUp: { slug: "e2e-band-page", title: "E2E page for Band and up", hero: "E2E band hero" },
-  // Open to everyone, with the venue directory, whose rows are for members whatever the page.
+  // Open to everyone, with the venue directory, whose booking contacts are for Band and up only.
   venues: { slug: "e2e-venue-directory", title: "E2E venue directory" },
 } as const;
 
@@ -145,6 +145,12 @@ export const DIRECTORY = {
     riverbend: "E2E Riverbend Hall",
     courthouse: "E2E Courthouse Stage",
   },
+  /** The venues' addresses, which the directory shows everyone, as event pages do. */
+  addresses: {
+    jukeJoint: "1 E2E Street, Springdale",
+    riverbend: "2 E2E Avenue, Rogers",
+    courthouse: "3 E2E Square, Bentonville",
+  },
   /** The Juke Joint's booking contact. */
   contact: {
     name: `E2E booker ${BOOKING_CONTACT_MARKER}`,
@@ -160,7 +166,7 @@ export const DIRECTORY = {
 /** The Juke Joint's venue (its name is DIRECTORY.venues.jukeJoint), which an event is at too. */
 export const JUKE_JOINT = {
   id: "venue-e2e-juke-joint",
-  address: "1 E2E Street, Springdale",
+  address: DIRECTORY.addresses.jukeJoint,
 } as const;
 
 /** Sponsors: two current ones (one without a logo) and one whose sponsorship has ended. */
@@ -460,7 +466,7 @@ function venue(id: string, name: string, address: string) {
   };
 }
 
-/** A row of the venue directory: members-only details, and the booking contact for Band and up. */
+/** A row of the venue directory: public details, and the booking contact for Band and up. */
 function directoryEntry(id: string, venueId: string | null, fields: object) {
   return {
     _id: id,
@@ -475,8 +481,8 @@ function directoryEntry(id: string, venueId: string | null, fields: object) {
 
 const DIRECTORY_DOCUMENTS = [
   venue(JUKE_JOINT.id, DIRECTORY.venues.jukeJoint, JUKE_JOINT.address),
-  venue("venue-e2e-riverbend", DIRECTORY.venues.riverbend, "2 E2E Avenue, Rogers"),
-  venue("venue-e2e-courthouse", DIRECTORY.venues.courthouse, "3 E2E Square, Bentonville"),
+  venue("venue-e2e-riverbend", DIRECTORY.venues.riverbend, DIRECTORY.addresses.riverbend),
+  venue("venue-e2e-courthouse", DIRECTORY.venues.courthouse, DIRECTORY.addresses.courthouse),
   directoryEntry("directory-entry-e2e-juke-joint", JUKE_JOINT.id, {
     capacity: "150",
     pay: `E2E door split ${DIRECTORY_MARKER}`,

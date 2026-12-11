@@ -30,7 +30,7 @@ export const PREVIEW_PAGES = {
 
 export type PreviewPage = keyof typeof PREVIEW_PAGES;
 
-/** The Directory page as each kind of visitor sees it (docs/spec/board-decisions.md §1). */
+/** The Directory page as each kind of visitor sees it (board-decisions.md §1, decision 0024). */
 export const DIRECTORY_VIEWS = {
   contacts: { label: "Band, Business or Sponsor member", href: `${PREVIEW_PATH}/directory` },
   individual: { label: "Individual member", href: `${PREVIEW_PATH}/directory/individual` },
@@ -157,12 +157,13 @@ export const LOWEST_DUES = "$30";
 export const DIRECTORY = {
   title: "Venue & Booking Directory",
   intro: "Venues that book blues in the region, who to contact, and what to expect.",
-  columns: ["Venue", "Booking contact", "Capacity", "Pays", "Notes"],
+  columns: ["Venue", "Address", "Booking contact", "Capacity", "Pays", "Notes"],
   /** The column only Band, Business and Sponsor members see. */
-  contactColumn: 1,
+  contactColumn: 2,
   rows: [
     [
       "Old Mill Music Hall",
+      "410 Mill Street, Riverbend",
       "Sam Ortega · booking@example.com",
       "350",
       "Door split or guarantee",
@@ -170,6 +171,7 @@ export const DIRECTORY = {
     ],
     [
       "The Riverside Tap",
+      "22 Front Street, Riverbend",
       "Casey Dunn · 555-0142",
       "120",
       "Guarantee plus tips",
@@ -177,6 +179,7 @@ export const DIRECTORY = {
     ],
     [
       "Riverbend Brewing Co.",
+      "5 Brewery Lane, Riverbend",
       "Events desk · events@example.com",
       "180",
       "Flat fee",
@@ -184,6 +187,7 @@ export const DIRECTORY = {
     ],
     [
       "Courthouse Square Stage",
+      "1 Courthouse Square, Riverbend",
       "City Parks Department",
       "Open air",
       "Grant-funded",
@@ -191,6 +195,7 @@ export const DIRECTORY = {
     ],
     [
       "The Bluebird Lounge",
+      "301 Elm Street, Riverbend",
       "Ana Ruiz · 555-0177",
       "80",
       "Tips plus bar tab",

@@ -3,9 +3,10 @@ import { defineField, defineType } from "sanity";
 const BOOKING_ONLY = "Only Band, Business and Sponsor members see this.";
 
 /**
- * A row in the members-only venue directory (the Directory page's table). All of it is for
- * signed-in members only. The booking contact is one object so that M-9 can leave it out of the
- * query for Individual members: never select it with `...` (board-decisions §1, decision 0001).
+ * A row in the venue directory (the Directory page's table). Everyone sees its venue and details
+ * (decision 0024). The booking contact is one object so that M-9 can leave it out of the query for
+ * everyone but Band, Business and Sponsor members: never select it with `...` (board-decisions §1,
+ * decision 0001).
  */
 export const directoryEntry = defineType({
   name: "directoryEntry",
@@ -25,21 +26,20 @@ export const directoryEntry = defineType({
       name: "capacity",
       title: "Capacity",
       type: "string",
-      description: "Members only. How many people it holds, for example 120, or Open air.",
+      description: "How many people it holds, for example 120, or Open air.",
     }),
     defineField({
       name: "pay",
       title: "How it pays",
       type: "string",
-      description:
-        "Members only. How the venue usually pays bands, for example Door split or guarantee.",
+      description: "How the venue usually pays bands, for example Door split or guarantee.",
     }),
     defineField({
       name: "notes",
       title: "Notes",
       type: "text",
       rows: 2,
-      description: "Members only. Anything else worth knowing, for example Sound tech provided.",
+      description: "Anything else worth knowing, for example Sound tech provided.",
     }),
     defineField({
       name: "bookingContact",

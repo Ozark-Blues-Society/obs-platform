@@ -5,7 +5,7 @@ import { LockIcon } from "./lock-icon";
 
 type LockOverlayProps = {
   title?: string;
-  /** What signing in or joining unlocks, for example "Sign in to see the venue directory." */
+  /** What signing in or joining unlocks, for example "Sign in or join to see it." */
   description?: ReactNode;
   /** Where Sign in goes. Add `?next=` so the member comes back here. */
   signInHref?: string;

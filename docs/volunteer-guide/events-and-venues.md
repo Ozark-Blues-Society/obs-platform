@@ -184,7 +184,7 @@ A venue holds a name, an address and a map link, typed once and reused by every 
 Open **Venues** to fix a typo or add a map link; every event at that venue picks up the change.
 
 Everything on a venue is public, so never put booking contacts there. They go in the venue's
-directory entry, which only members see.
+directory entry, where only Band, Business and Sponsor members see them.
 
 ## Gigs members send
 
@@ -247,27 +247,25 @@ waiting. To put it back, select **Publish** again.
 
 ## The venue directory
 
-The venue directory is a members-only list of venues that book blues, with who to contact. Each
-row is a **Directory entry**:
+The venue directory is a list of venues that book blues, open to everyone, with who to contact for
+members. Each row is a **Directory entry**:
 
-- **Venue**: pick the venue, or create it there. The row shows the venue's name, and the rows are
-  in order of venue name. An entry with no venue picked doesn't show.
-- **Capacity**, **How it pays** and **Notes**: details every member sees while their membership
-  is active.
+- **Venue**: pick the venue, or create it there. The row shows the venue's name and address, and
+  the rows are in order of venue name. An entry with no venue picked doesn't show.
+- **Capacity**, **How it pays** and **Notes**: details everyone sees.
 - **Booking contact** (name, email and phone): only **Band, Business and Sponsor** members see
-  these. Individual members and visitors never do.
+  these, while their membership is active. Individual members and visitors never do.
 
 To show the directory on the website, add a **Table** block to a page (usually one built from the
 Directory template) and set **What the table shows** to **The venue directory**. The rows fill
-themselves from the directory entries, with a search box above them. Who sees what, even if the
-page itself is open to everyone:
+themselves from the directory entries, with a search box above them. Set the page's **Who can see
+this?** to **Everyone**, so visitors see the list too. Who sees what:
 
-| Who                                              | What they see                                                                                             |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Band, Business and Sponsor members               | Every row: venue, booking contact, capacity, how it pays and notes                                        |
-| Individual members                               | Every row without the booking contact column, and a note that contacts are for Band, Business and Sponsor |
-| Visitors, and members whose membership has ended | The block's heading and a lock asking them to sign in or join, or to renew                                |
+| Who                                | What they see                                                                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Band, Business and Sponsor members | Every row: venue, address, booking contact, capacity, how it pays and notes                                                                 |
+| Everyone else, visitors included   | Every row without the booking contact column, and a note that contacts are for Band, Business and Sponsor, with a Sign in link for visitors |
 
-The website leaves out what someone may not see before it sends the page, so it can't be found in
-the page's code either. A preview link doesn't change this: it shows the directory only to
-members, as above.
+The website leaves out booking contacts before it sends the page to anyone who may not see them,
+so they can't be found in the page's code either. A preview link doesn't change this: it never
+shows a contact to someone who may not see it.

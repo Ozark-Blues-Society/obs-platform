@@ -28,7 +28,7 @@ const PAGES = [
     ...PREVIEW_PAGES.directory,
     title: "Directory page",
     about:
-      "Lists such as the members-only venue directory: a table people can search. See it as each kind of visitor below.",
+      "Lists such as the venue directory: a table people can search. See it as each kind of visitor below.",
   },
   {
     ...PREVIEW_PAGES.spotlight,
@@ -94,8 +94,8 @@ export default function DesignPreviewOverview() {
               venues, without booking contacts.
             </li>
             <li>
-              <Link href={DIRECTORY_VIEWS.visitor.href}>As a visitor</Link>: the title and a lock,
-              with none of the content.
+              <Link href={DIRECTORY_VIEWS.visitor.href}>As a visitor</Link>: the venues too, without
+              booking contacts, and a link to sign in.
             </li>
           </ul>
         </Prose>

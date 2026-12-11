@@ -84,9 +84,10 @@ when it doesn't slow Launch 1.
 - **M-7 Gating:** middleware/server checks for members-only pages, posts, events and files, per
   decision 0001; e2e tests for visitor vs member vs wrong level.
 - **M-8 My Account:** status, renewal date, perks, profile + email preferences, my listings.
-- **M-9 Level-gated venue directory:** names/details for all members; booking contacts for Band,
-  Business and Sponsor only (board decisions §1). Tests prove Individual members and the public can't
-  read contacts through any API. (No family memberships: the board created none.)
+- **M-9 Level-gated venue directory:** names, addresses and details for everyone (decision 0024);
+  booking contacts for Band, Business and Sponsor only (board decisions §1). Tests prove Individual
+  members and the public can't read contacts through any API. (No family memberships: the board
+  created none.)
 
 ## A — Admin
 
