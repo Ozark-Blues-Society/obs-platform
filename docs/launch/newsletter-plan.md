@@ -13,7 +13,7 @@ DNS, real people's addresses and production settings are human gates
   Netlify.
 - **Fastest first issue:** about a day, once the site is live and the list export is in hand. Set
   up the account, the DNS records and the import on day one, then paste the digest into MailerLite
-  and send. The key can come later.
+  and send. The key can come later. A list of more than 250 needs a paid plan first.
 
 ## What's built
 
@@ -44,9 +44,9 @@ for volunteers: [Monthly email digest](../volunteer-guide/monthly-digest.md) and
 1. **The MailerLite account**, in the Society's name. Choose "nonprofit" as the industry when
    signing up.
    - **Plan.** Free covers 250 subscribers, 2,500 emails a month and 2 user seats. Count the
-     members and the current list together, each address once. Past 250 on Free, sending stops
-     and the site can't add anyone either, so more means a paid plan: Comfort, from $12 a month,
-     with 3 seats.
+     members, lapsed ones too (the sync adds them all), and the current list together, each
+     address once. Past 250 on Free, sending stops and the site can't add anyone either, so more
+     means a paid plan: Comfort, from $12 a month, with 3 seats.
    - **Nonprofit discount:** 30% off any paid plan. Ask MailerLite Support for it, with proof of
      nonprofit status such as the IRS tax exemption letter, **before** buying a plan: they
      answer within 7 days, and nothing paid before they approve it is refunded.
@@ -61,14 +61,15 @@ for volunteers: [Monthly email digest](../volunteer-guide/monthly-digest.md) and
    group named exactly `Newsletter`, the name the site looks for.
    - Import only people who are still subscribed. If the export also lists people who
      unsubscribed, import them into a group of their own, then **Move to unsubscribed**, so the
-     member sync never signs them up again. They count toward the plan's limit until its month
-     resets.
+     member sync never signs them up again. They count toward the plan's limit until its billing
+     period resets.
    - Once the list is exported, stop sending from wherever the current newsletter goes out, so
      nobody gets both and no one's unsubscribe is missed.
    - These are real people's addresses: keep the file on your own computer, never on the factory
      server or in the repository.
    - An import can start a MailerLite account review, which pauses sending until it's done and
-     may ask where the list came from. Import a day or two before the first send.
+     may ask where the list came from: answer within 30 days, or MailerLite closes the account.
+     Import a day or two before the first send.
 4. **The key in Netlify.** `MAILERLITE_API_KEY` turns on the box, the switches and the sync. It
    goes straight from MailerLite into Netlify. Follow
    [runbook step 15.1](launch-runbook.md#151-mailerlite-the-newsletter-box-email-switches-member-groups-the-digest).
@@ -85,6 +86,9 @@ Also, before any issue: the Society's mailing address in the Content Studio, **S
 Send it to the imported list. Don't wait for the key:
 
 1. **Day one:** make the account, add the DNS records and import the list (steps 1 to 3 above).
+   A list of more than 250 addresses needs the paid plan before the import, since the 14-day
+   trial stops at 250 too. Ask Support for the discount first, then buy at once and pay full price
+   until the next billing period, or wait for their answer (up to 7 days).
 2. On the live site, an editor adds the mailing address and publishes at least one post with
    **Include in the monthly email digest** on.
 3. **Once MailerLite shows Authenticated:** open `/admin/digest`, choose the month and select
@@ -98,8 +102,8 @@ digest takes over from the next one.
 
 ## Your decisions
 
-- **The plan:** Free if the members and the list together fit in 250, otherwise Comfort with the
-  nonprofit discount.
+- **The plan:** Free if the members, lapsed ones too, and the list together fit in 250, otherwise
+  Comfort with the nonprofit discount.
 - **The sender and reply-to addresses.**
 - **Who writes the newsletter:** an Editor on the site with a MailerLite seat. Board decisions list
   the newsletter writer as pending.
