@@ -1,0 +1,860 @@
+# Launch runbook (Launch 1 and Launch 2)
+
+**For:** Parker, who carries out every step. Production settings, accounts, DNS and real payments
+are human gates ([`HUMAN_GATES.md`](../HUMAN_GATES.md)). Agents keep this runbook up to date and
+never run its steps. **Why:** backlog Q-5; the two launches of decision
+[0002](../decisions/0002-soft-launch-plan.md); Zeffy in place of Stripe, decision
+[0007](../decisions/0007-zeffy-payments.md); written now with placeholders, decision
+[0027](../decisions/0027-launch-prep-go-aheads.md). **Status:** draft. Values marked **FILL IN**
+aren't known yet.
+
+How to read it:
+
+- `example.org` stands for the Society's domain, and `www.example.org` for the site's address (the
+  primary domain, step 11.4). The real domain isn't written in this repository.
+- **The rehearsal site** is the develop branch deploy while it is connected to the Society's
+  services, until launch (step 4.2). Its address is never written in this repository, in pull
+  requests or in comments ([decision 0017](../decisions/0017-deploy-address-not-in-repo.md)).
+- Keys, tokens and passwords go straight from each service's dashboard into Netlify or the
+  service that needs them. Never onto the factory server, into CI, into chat, or into the
+  repository (decisions 0007 and 0027).
+- **Decide** marks a choice for Parker. Section 1 lists them all.
+
+Contents: [1 What each launch switches on](#1-what-each-launch-switches-on) ·
+[2 Timeline](#2-timeline) · [3 Accounts](#3-accounts) ·
+[4 Production environment checklist](#4-production-environment-checklist) ·
+[5 Supabase](#5-supabase-production-project) ·
+[6 Sanity](#6-sanity-production-project-and-content) ·
+[7 Email](#7-email-resend-and-email-authentication) ·
+[8 Payments go live](#8-payments-go-live-zeffy) · [9 Rehearsal](#9-the-rehearsal-dec-9) ·
+[10 Go/no-go](#10-gono-go) · [11 Launch day](#11-launch-day) · [12 Smoke tests](#12-smoke-tests) ·
+[13 The first days](#13-the-first-days) · [14 Rollback](#14-rollback) · [15 Launch 2](#15-launch-2)
+
+## 1. What each launch switches on
+
+`develop` already holds most of Launch 2 as well as Launch 1. A Launch 2 feature stays off until its
+setting is made, except the classifieds:
+
+| Feature | Launch | Switched on by |
+| --- | --- | --- |
+| Public pages: home, events, blog, sponsors, About & Volunteer, Donate, Contact, privacy and terms, 404, redirects from old addresses | 1 | the deploy and the content |
+| Sign-in, My Account, members-only content, venue directory, admin screens | 1 | the Supabase and Sanity variables (section 4) |
+| Join and renew on Zeffy, the payment webhook, the payment review list, check and cash payments written to Zeffy, Buy tickets, the Studio's ticket sale picker, Zeffy contact updates | 1 | the Zeffy variables, the webhook in Zeffy and the membership form's address (section 8) |
+| Sign-in emails, the welcome email | 1 | Resend and Supabase's email settings (section 7). Zeffy sends the receipts. |
+| Import from Zeffy (Z-2), My tickets (Z-5) | 2 | come on at Launch 1 with `ZEFFY_API_KEY`, which Launch 1 needs |
+| **Classifieds** (K-1 to K-4) | 2 | **nothing: always on.** The header and footer link them as soon as `develop` reaches `main` |
+| Renewal reminders and lapsed notes (E-2), listing expiry reminders, **and** the nightly Zeffy reconciliation and check/cash retries | 2 for the emails, 1 for the reconciliation | one switch for all of them, `CRON_SECRET` |
+| Newsletter signup box, My Account's email switches, member group sync, sending the digest | 2 | `MAILERLITE_API_KEY` (section 15.1) |
+| Member gig submissions (N-1 to N-3) | 2 | `SANITY_API_WRITE_TOKEN` (section 15.3) |
+| ClubExpress member import | 1 if the export arrived by Dec 4, otherwise 2 | backlog G-2, a human step (section 15.4) |
+
+**Decide** before the launch:
+
+1. **Classifieds in Launch 1?** Either they ship with Launch 1 (then Kelly needs an account and
+   the Moderator role, step 5.6; posters' and visitors' messages go out through Resend; listing
+   expiry reminders need `CRON_SECRET`), or the factory makes a small change that hides them until
+   Launch 2. Ask before the `develop` → `main` merge.
+2. **`CRON_SECRET` at Launch 1?** It turns on every daily job at once (README, "Daily jobs"): the
+   nightly Zeffy reconciliation (payments whose webhook was missed are applied the next morning;
+   it reads at most 30 days back), the nightly retry of check and cash payments Zeffy refused,
+   status updates, listing expiry, **and** the renewal reminders and lapsed notes that decision
+   0002 puts in Launch 2. Recommended: set it at Launch 1, once section 8 is done, because the
+   reconciliation and the retries are part of Launch 1's payments (decision 0007). If no
+   ClubExpress members are imported yet, nobody is due a renewal email for months. If they are,
+   go through step 15.2 first.
+3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on both names.
+4. **The develop deploy after launch** (step 11.8): recommended, disconnect it from the Society's
+   services.
+5. **Email volume** (step 7.3): Resend's free plan sends 100 emails a day, sign-in emails
+   included. Launch-day sign-ins may need a paid month (a money decision, architecture
+   "Known gotchas").
+6. **Who sends renewal reminders**, Zeffy or the site (step 8.6). Never both.
+7. **The ClubExpress import** (section 15.4): Launch 1 or Launch 2, depending on the export.
+
+## 2. Timeline
+
+Decision 0002's critical path. If an item slips, Parker re-decides the launch date; it never moves
+silently.
+
+| Needed by | Item | Where in this runbook |
+| --- | --- | --- |
+| Dec 1 | Stripe account and verification. **Replaced by decision 0007:** the Society's Zeffy account and Zeffy's Stripe verification, which takes days | 3, 8.1 |
+| Dec 2 | Design Approval. Approved on Dec 8 ([decision 0023](../decisions/0023-design-approval-d4.md)) | — |
+| Dec 3 | Production accounts: Supabase, Sanity, Netlify, Resend (Society-owned) | 3 |
+| Dec 4 | Content (logo, photos, About, board list, volunteer roles, events, venues, sponsors) and the ClubExpress export | 6.5, 15.4 |
+| Dec 8 | Domain and DNS access (the GoDaddy call with Diane): the Resend records, and the website's records for launch day | 7.1, 11.1 |
+| Dec 9 | Content freeze; launch rehearsal | 9 |
+| Dec 10–11 | Launch (a human gate) | 10, 11, 12 |
+
+## 3. Accounts
+
+Every account is the Society's. Creating or changing one, its plan or its billing is a human gate
+(Money and accounts).
+
+| Service | Plan | Needed for | Check |
+| --- | --- | --- | --- |
+| Supabase | Pro: free projects pause after a week idle and have no backups (architecture) | sign-in, members, payments | One production project in a US region. |
+| Sanity | The non-profit plan, or Growth ($15 per editor a month) until it's approved ([decision 0001](../decisions/0001-members-only-storage.md)) | content; the private dataset for members-only content | Who tracks the non-profit application (Sanity replies within 14 business days) and any trial's end date: FILL IN. A lapsed trial or a downgrade turns private datasets public. |
+| Netlify | The `obs-platform` site on Parker's team, until it moves to a Society account ([decision 0010](../decisions/0010-netlify-site.md)) | hosting | On Netlify's free plan each production deploy uses 15 of the month's 300 credits, and at zero every site pauses. Every variable change needs a deploy, so make changes in batches. |
+| Resend | The Society's account; the sending domain is added (decision 0027) | sign-in and site emails | Free plan: 100 emails a day (step 7.3). |
+| Zeffy | The Society's account; the membership form is built ([decision 0026](../decisions/0026-zeffy-campaigns-as-built.md)) | memberships, tickets, donations | Zeffy's Stripe verification is finished (step 8.1). The organization owner can open **Settings → Integrations**. |
+| GoDaddy | The domain and its DNS | the website and email records | Someone on the call can sign in to the account that holds the domain. |
+| MailerLite | Launch 2 | newsletters | Section 15.1. |
+
+No Stripe account is used at launch: decision 0007 replaced the Stripe live switch with section 8,
+and nothing in the site reads a Stripe key.
+
+## 4. Production environment checklist
+
+### 4.1 Netlify's environment variables
+
+Netlify → the site's configuration → **Environment variables**. The list comes from
+`lib/env/schema.ts` and the README's "Environment variables" table.
+
+- **Production values.** Give each variable a value for the **Production** deploy context.
+  Step 4.2 adds values for the develop branch, for the rehearsal.
+- **Scopes:** all of them (the default). Netlify offers scopes on Pro teams only; if they're there,
+  keep **Builds** and **Functions** ticked. The build checks every value it can see, and the proxy
+  (an edge function) reads `SUPABASE_SECRET_KEY`.
+- **Secrets:** tick **Contains secret values** for every variable marked secret below.
+- **Rotating `SUPABASE_SECRET_KEY`:** sign-in and the session refresh use it on every request, so a
+  deleted or wrong key stops everyone signing in. Rotate new key first: create it (Project Settings
+  → API Keys), set it in Netlify, deploy, check a sign-in, then delete the old key.
+- **A change needs a deploy.** `NEXT_PUBLIC_` values are built into the pages, and Netlify applies
+  any change at the next deploy.
+- **The build stops on a wrong value, not a missing one.** A value that is set but malformed, or
+  half of the Supabase pair, stops the build with the variable named (never its value). A missing
+  variable just leaves its feature off. So check each row below by hand, and let the rehearsal try
+  each feature.
+
+| Variable | Launch 1 | Production value | From |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Set | `https://<project ref>.supabase.co` | Supabase: Project Settings (the project URL) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Set | `sb_publishable_…` | Supabase: Project Settings → API Keys |
+| `SUPABASE_SECRET_KEY` (secret) | Set | `sb_secret_…`, never the legacy `service_role` key, which can't pass on visitors' addresses (step 5.2) | Supabase: Project Settings → API Keys → Secret keys |
+| `NEXT_PUBLIC_SANITY_PROJECT_ID` | Set | the Society project's ID | sanity.io/manage |
+| `NEXT_PUBLIC_SANITY_DATASET` | Set | `production` | step 6.1 |
+| `SANITY_API_READ_TOKEN` (secret) | Set | a token with the Viewer role | sanity.io/manage → API → Tokens |
+| `SANITY_API_WRITE_TOKEN` (secret) | **Not yet**: Launch 2 | an Editor token | section 15.3 |
+| `SITE_URL` | Set | `https://www.example.org`, the primary domain exactly (step 11.4) | links in emails and the digest |
+| `EMAIL_FROM` | Set (Parker has) | `noreply@mail.example.org` ([decision 0005](../decisions/0005-resend-sending-subdomain.md)), the address only | Without it, or without `RESEND_API_KEY`, the site's own emails fail, and the log names the missing variable. Sign-in emails don't depend on them (step 7.2). |
+| `RESEND_API_KEY` (secret) | Set (Parker has) | a key with sending access | Resend → API Keys |
+| `CRON_SECRET` (secret) | **Decide** (section 1) | the output of `openssl rand -hex 32` on your own machine | |
+| `ZEFFY_API_KEY` (secret) | Set | the organization's API key | Zeffy → Settings → Integrations |
+| `ZEFFY_WEBHOOK_SECRET` (secret) | Set | `whsec_…` | the same dialog (step 8.4) |
+| `MAILERLITE_API_KEY` (secret) | **Not yet**: Launch 2 | | section 15.1 |
+| `SANITY_API_HOST_STAND_IN`, `MAILERLITE_API_URL_STAND_IN`, `ZEFFY_API_URL_STAND_IN`, `MAILPIT_URL` | **Never** | | Tests and local only. The build refuses any address but this machine's anyway. |
+
+### 4.2 Values for the rehearsal site
+
+Until launch, the develop branch deploy is the rehearsal site: the "staging" of decision 0007's
+payment test (step 8.7), and where the sign-in email check (step 7.2) runs. Give the `develop`
+branch its own value for each variable above (the variable's **Branch deploys** value, or one for
+the branch `develop`), the same as production's, except:
+
+- `SITE_URL`: the rehearsal site's address (from Netlify).
+- `CRON_SECRET`: none. Netlify runs scheduled functions only on the production deploy, so the
+  daily job's checks wait for launch day (step 11.7).
+
+Then deploy `develop` again. Sections 5 to 8 point the Supabase Site URL, Sanity's CORS origins and
+Zeffy's webhook and thank-you page at the rehearsal site, and step 11.6 moves them to the domain.
+
+While it's connected, the develop deploy runs code that isn't on `main` yet against the Society's
+real data, and the preview stays unlocked (decision 0027, item 4). Step 11.8 disconnects it.
+
+## 5. Supabase production project
+
+### 5.1 Migrations
+
+From a clone of the repository on your own machine (never the factory server), at the commit being
+launched. `supabase db push` targets the local stack unless it's given `--remote`:
+
+```bash
+git switch main && git pull                 # the commit being launched
+supabase login                              # your own Supabase account, in the browser
+supabase link --project-ref <project ref>   # the production project
+supabase db push --remote --dry-run         # lists the migrations it would apply; applies nothing
+supabase db push --remote                   # asks once; answer y
+supabase migration list --remote            # every migration now shows on both sides
+```
+
+A command that reaches the database asks for its password (Project Settings → Database), or takes
+`--password`.
+
+For the rehearsal, run the same from `develop`. On launch day, run the dry run again from `main`:
+push anything new before the merge's deploy goes out. Later releases do the same, migrations first
+and then the merge, and ask the factory first if a migration removes or renames anything.
+
+**Never** against the production project:
+
+- `--include-seed`: `supabase/seed.sql` is the synthetic fixture members, who share a published
+  password.
+- `supabase db reset --remote`: it wipes the database, then loads that seed.
+- `supabase config push`: it would copy the local settings, such as the site URL
+  `http://localhost:3000` and SMTP switched off, onto the project. Set Auth in the dashboard
+  (step 5.2).
+
+The migrations also make the members-only files bucket. The level mapping starts empty, because the
+seed isn't run (step 8.3).
+
+### 5.2 Auth settings
+
+In the Supabase dashboard. The README section in brackets says why.
+
+- [ ] **Authentication → URL Configuration:** Site URL = the rehearsal site's address during the
+      rehearsal, then `https://www.example.org` at launch (step 11.6). Sign-in emails link to
+      `{{ .SiteURL }}`, so one project sends links to one address at a time. Put the same address
+      in **Redirect URLs**.
+- [ ] **Authentication → Sign In / Providers → User Signups:** **Allow new users to sign up**
+      off, **Allow anonymous sign-ins** off (README "Sign-in", No sign-ups).
+- [ ] **Authentication → Sign In / Providers → Email:** **Confirm email** on, **Secure email
+      change** on, **Secure password change** off, **Require current password when updating** off,
+      **Minimum password length** 8 (README "Passwords" and "Changing the sign-in address").
+      Confirm email must be on before `ZEFFY_API_KEY` is set: My tickets and the email switches
+      trust the session's address.
+- [ ] **Prevent use of leaked passwords** on: a Pro feature, under Authentication → Attack
+      Protection or the Email provider's settings, depending on the dashboard
+      (docs/security-review.md).
+- [ ] **Authentication → Emails:** SMTP settings (step 7.2), and the templates: paste the subject
+      and HTML of `supabase/templates/magic-link.html` into **Magic link** and of
+      `email-change.html` into **Change email address**. Turn on the **Email address changed**
+      security notification with `email-changed.html`. The subjects are in
+      `supabase/config.jsonc` (`auth.email.template` and `auth.email.notification`).
+- [ ] **Authentication → Rate Limits:** turn on **IP address forwarding** (off for new projects;
+      README "Sign-in", Rate limits per visitor), and set the email limit (step 7.3).
+- [ ] **Data API settings:** keep **Max rows** at 1000 or more. The members screen and its CSV
+      export read members in pages of 1000 and would stop short at a lower setting.
+- [ ] **Database → Extensions:** if `pg_graphql` is on, turn it off. The site uses only the REST
+      Data API (docs/security-review.md).
+- [ ] **Database → Backups:** daily backups are on (Pro keeps 7 days).
+
+### 5.3 Check from outside
+
+With the publishable key, which isn't secret:
+
+```bash
+curl -s https://<project ref>.supabase.co/auth/v1/settings -H "apikey: <publishable key>"
+```
+
+Expect `"disable_signup": true` and `"mailer_autoconfirm": false`. Then a sign-up with an address
+of yours that isn't a member must be refused with 422 `signup_disabled`, and make no account:
+
+```bash
+curl -s -X POST https://<project ref>.supabase.co/auth/v1/signup -H "apikey: <publishable key>" \
+  -H "Content-Type: application/json" -d '{"email":"<address>","password":"<long random text>"}'
+```
+
+### 5.4 The first administrator
+
+Sign-ups are off, so accounts come from joining on Zeffy, the ClubExpress import, or the dashboard.
+
+1. Authentication → Users → **Add user** → **Create new user**, with your own address and a
+   password. Tick **Auto Confirm User**: an unconfirmed account can't get a sign-in link.
+2. Sign in on the rehearsal site with that password (emailed links work once section 7 is done).
+3. In the SQL Editor, give yourself the role (README, "Member profiles and staff roles"):
+   `insert into public.user_roles (profile_id, role) select id, 'admin' from public.profiles where email = '<your address>';`
+
+### 5.5 More people with roles
+
+Each person needs an account first (step 5.4's first step, without the SQL). Then an administrator
+gives roles at `/admin/roles` ([`roles.md`](../volunteer-guide/roles.md)). The board hasn't named
+the administrators, the membership manager or the editors yet (board decisions, "People and
+roles"): FILL IN. Editors also need a Studio sign-in (step 6.3).
+
+### 5.6 Kelly, the classifieds moderator
+
+Only if the classifieds ship (section 1): an account and the **Moderator** role
+([`classifieds-moderation.md`](../volunteer-guide/classifieds-moderation.md)).
+
+## 6. Sanity production project and content
+
+### 6.1 The project and dataset
+
+- [ ] The Society's project exists, on the plan in section 3. Never copy content from the
+      development project: it's synthetic
+      ([decision 0012](../decisions/0012-dev-sanity-project.md)).
+- [ ] The `production` dataset is **private** (sanity.io/manage → Datasets).
+- [ ] A **Viewer** token for `SANITY_API_READ_TOKEN` (API → Tokens). The Editor token waits for
+      Launch 2.
+
+### 6.2 CORS origins
+
+sanity.io/manage → API → **CORS origins**: add each address that serves the Studio, with
+**Allow credentials** ticked. During the rehearsal that's the rehearsal site's address; at launch,
+`https://www.example.org` (step 11.6). Remove the rehearsal site's address after launch.
+
+### 6.3 Studio sign-in
+
+Invite each editor to the project (Members, Editor role). Each signs in at `<site>/studio` with
+their own account and checks that the Studio's content list opens. Giving the website's Editor
+role doesn't do this for them ([`content-studio.md`](../volunteer-guide/content-studio.md)).
+
+### 6.4 Is the dataset private? Check in this order
+
+1. Publish one document that isn't members-only: any public page, or Site settings.
+2. On your own machine, from a clone of the repository (after `pnpm install`):
+
+   ```bash
+   read -rs SANITY_API_READ_TOKEN && export SANITY_API_READ_TOKEN   # paste the Viewer token
+   export NEXT_PUBLIC_SANITY_PROJECT_ID=<project id> NEXT_PUBLIC_SANITY_DATASET=production
+   pnpm check:dataset
+   ```
+
+   `read -rs` keeps the token off the screen and out of the shell's history.
+
+   Exit 0, "OK: … is private", means go on. Exit 2 before step 1 is expected, and exit 2 without
+   the token proves nothing. **Exit 1 means stop**: the dataset is public. Make it private, check
+   the plan, and run it again.
+3. Only then publish members-only content.
+
+Run it again after any plan change. Consider running it daily once the site is live (decision
+0001).
+
+### 6.5 Content before the freeze
+
+The Studio is the source of each item ([`site-settings.md`](../volunteer-guide/site-settings.md)
+and the rest of the [volunteer guide](../volunteer-guide/README.md)). Until an item is filled in,
+its page shows a marked placeholder or leaves it out.
+
+- [ ] **Site settings → Home page:** the headline, introduction and photo.
+- [ ] **Site settings → Footer:** the sentence about the Society, the mailing address, the public
+      email address and phone number. FILL IN: the board hasn't sent them.
+- [ ] **Site settings → Social links** (board decisions, "The current site").
+- [ ] **Site settings → Membership:** the benefits table; the **Zeffy membership form** address
+      (step 8.2); **Zeffy sends renewal reminders** (step 8.6).
+- [ ] The sponsor form's address, once the sponsor campaign is built (decision 0026). Until then the
+      Join page's Sponsor option shows a marked placeholder.
+- [ ] **Site settings → Member perks:** the member code and the Sponsor code. The Society provides
+      them, and whoever checks codes at the merch table and the door needs the same ones.
+- [ ] **Site settings → Volunteer sign-ups:** the **Volunteer coordinator's email**, the
+      coordinator's own address or a shared Society one. FILL IN.
+- [ ] **Site settings → Donate page** (backlog P-6): the **Zeffy donation form** address (Parker has
+      it; the development dataset has had it since Dec 11), the **Introduction** and **Where your
+      gift goes**, in the board's words, including the line on the Society's nonprofit status and
+      whether gifts are tax-deductible. The donation form keeps Zeffy's own thank-you page: set no
+      redirect on it, because a redirect would open inside the frame (decision 0027).
+- [ ] Pages: About & Volunteer, and any other page the menus link to. Contact, the privacy policy
+      and the terms of use come with the site (backlog P-7): Contact shows the footer's details
+      above, and the legal text stays marked "for client review" until the Society approves it (a
+      human gate, decision 0027). The factory then removes the marks.
+- [ ] Events, venues with their directory entries (booking contacts are members-only), sponsors
+      (one Sponsor tier until the tiers arrive, board decisions §8), the board list, blog posts.
+
+### 6.6 Live updates and draft mode
+
+The first deploy with Sanity settings is the first time these run on Netlify (decision
+[0008](../decisions/0008-cache-components.md)). On the rehearsal site:
+
+1. Publish a small change in the Studio, then reload the page twice. The first load may still show
+   the old version; the second must show the new one.
+2. Open a draft in the Studio's Presentation tool: the page shows the draft.
+
+## 7. Email: Resend and email authentication
+
+### 7.1 The sending domain
+
+Follow [`resend-dns-records.md`](resend-dns-records.md): the domain `mail.example.org` in Resend,
+its records in GoDaddy (Parker adds them himself, decision 0027), until Resend shows it
+**Verified**. Until then Resend sends only from `onboarding@resend.dev`, to test addresses, so
+members would get no sign-in emails.
+
+### 7.2 Supabase sends its emails through Resend
+
+Authentication → Emails → **SMTP settings** (README, "Sign-in emails through Resend"):
+
+| Setting | Value |
+| --- | --- |
+| Host | `smtp.resend.com` |
+| Port | `465` |
+| Username | `resend` |
+| Password | a Resend API key with sending access |
+| Sender email | `noreply@mail.example.org` |
+| Sender name | `Ozark Blues Society` |
+
+**Check** (in place of the factory's local test, op-0vy.2, which can't run: the Resend key never
+goes on the factory server, decision 0027): once Resend shows the domain Verified,
+ask for a sign-in link on the rehearsal site for your own account. It arrives from
+"Ozark Blues Society", with the Society's logo at the top, and its link opens the rehearsal site.
+In Gmail, open it, choose **⋮** → **Show original**, and check that SPF and DKIM both say `PASS`.
+
+### 7.3 How many emails
+
+Turning on custom SMTP sets Supabase's email limit to 30 an hour. Past it, no sign-in email goes
+out that hour, while the form still says "Check your email", and the site logs
+`A sign-in link wasn't sent (Supabase email rate limit)`. Set **Authentication → Rate Limits** for
+a busy sign-in day, but no higher than Resend's plan can send: the free plan sends 100 emails a day
+in all, site emails and sign-in emails together.
+
+**Decide:** a paid Resend month for launch week (architecture, "Known gotchas").
+
+### 7.4 What isn't in Launch 1
+
+MailerLite's records and DMARC are Launch 2
+([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)). The site sends no
+receipts: Zeffy does (decisions 0007 and 0022).
+
+## 8. Payments go live: Zeffy
+
+This section replaces the "Stripe live switch" (decision 0007). Zeffy has no test mode, so the
+first real check is step 8.7. The Zeffy keys go on Netlify only.
+
+### 8.1 Zeffy's Stripe verification
+
+Until it's finished, Zeffy refuses the site's writes with 403 `organization_not_verified`: check
+and cash payments recorded on the members screen stay "not in Zeffy yet" (retried nightly if
+`CRON_SECRET` is set), and contact updates fail.
+
+### 8.2 The membership form
+
+Built by Parker (decision 0026): rates **Individual**, **Band** and **Business**. Sponsors get their
+own campaign, still to come.
+
+- [ ] Its **Share** address goes in production **Site settings → Membership → Zeffy membership
+      form**. Until then `/join` shows a placeholder instead of the Join buttons.
+- [ ] **Redirect to a custom thank-you page:** the rehearsal site's `/join/thanks` during the
+      rehearsal, then `https://www.example.org/join/thanks` (step 11.6).
+
+### 8.3 The level mapping
+
+A payment buys a rate, not a level. Before the first real payment, an administrator opens
+`/admin/payments`, and under **The level mapping** uses **Add a rate** for each rate: the campaign
+ID, the rate ID and its level ([`payment-review.md`](../volunteer-guide/payment-review.md)).
+
+| Campaign | Rate | Level |
+| --- | --- | --- |
+| The membership form, FILL IN its ID | Individual, FILL IN | Individual |
+| | Band, FILL IN | Band |
+| | Business, FILL IN | Business |
+| The sponsor campaign, once built | each sponsor tier | Sponsor |
+
+The IDs come from Parker's lookup (decision 0026); this runbook doesn't repeat them. A payment on a
+rate that isn't mapped waits on the review list.
+
+### 8.4 The keys and the webhook
+
+Before the first real payment, and after the level mapping (8.3):
+
+1. In Zeffy, **Settings → Integrations** (the organization owner), set up the webhook. The
+   endpoint is the site's `/api/zeffy/webhook` (the rehearsal site's first, then exactly
+   `https://www.example.org/api/zeffy/webhook`, step 11.6), and the events are
+   `payment.completed`, `payment.created`, `payment.updated` and `payment.deleted`. The site uses
+   no `contact.*` events.
+2. From the same dialog, put the API key in Netlify's `ZEFFY_API_KEY` and the webhook's signing
+   secret (`whsec_…`) in `ZEFFY_WEBHOOK_SECRET`, then deploy. Both are needed: without the secret
+   the webhook answers 503, and without the key `payment.updated` and `payment.deleted` wait,
+   because the site reads the payment again.
+3. If the signing secret is ever regenerated in Zeffy, the old one stops at once: put the new one
+   in Netlify and deploy straight away.
+
+Zeffy retries a failed delivery for 3 days, so a delivery missed while a step is half done comes
+again.
+
+### 8.5 Receipts
+
+Zeffy sends the payment receipt. Step 8.7 checks it arrives; if it doesn't, look at the receipt
+settings in Zeffy's dashboard.
+
+### 8.6 Renewal reminders: Zeffy's or the site's
+
+Zeffy's membership form has two reminders of its own, the **Yearly membership expiration
+reminder** and the **Yearly membership auto-renew reminder** (Campaigns → edit the membership form →
+**Set up automated communications**; 30 days before by default). They must match **Site settings →
+Membership → Zeffy sends renewal reminders**: switch off (the default) means both of Zeffy's off;
+switch on means both on. Otherwise members get two reminders, or none
+([`membership-emails.md`](../volunteer-guide/membership-emails.md)). Recheck whenever the switch
+changes, and before `CRON_SECRET` is set.
+
+### 8.7 The live check (decision 0007)
+
+On the rehearsal site, with the Society's keys, after 8.3 and 8.4. Use addresses of your own, never
+a member's. Zeffy has no test mode, so these are real payments, refunded afterwards.
+
+**Joining as a new member**
+
+1. Use an address of yours that has no account on the site (with Gmail, adding `+obs` before the
+   `@` makes a new address that reaches the same inbox). Signed out, open `/join` → **Join as
+   Individual** → on Zeffy's form, pay with that address, auto-renew ticked.
+2. Zeffy brings you back to `/join/thanks`: "We'll email you as soon as it's confirmed."
+3. Within a few minutes Zeffy's receipt arrives, and one welcome email from "Ozark Blues Society",
+   whose sign-in link signs you in. If no welcome email comes, stop and tell the factory what
+   Zeffy's webhook log shows for the payment. The site applies only payments whose category Zeffy
+   gives as `membership`, and decision 0026 left this first real payment to confirm that.
+4. My Account shows Individual, an end date a year from today and **Auto-renew: On**. The
+   member's page on `/admin/members` lists the Zeffy payment.
+5. At `https://www.zeffy.com/login`, signed in with the paying address, **My transactions** shows
+   **Update payment method** and **Cancel Renewal**
+   ([decision 0022](../decisions/0022-zeffy-receipts-and-manage-link.md)). Press **Cancel Renewal**.
+   Within a few minutes My Account should show **Auto-renew: Off**. If it doesn't, tell the factory
+   what Zeffy's webhook log shows for that payment (a `payment.updated` delivery, or nothing), and
+   check the nightly path on launch day (step 11.7). If you can, also tell the factory the
+   payment's `status` and `recurring.status` in Zeffy's API now: the review list's **Process
+   again** expects `stopped` after a cancelled renewal.
+6. Change the test member's phone on My Account to a US format such as `(479) 555-0123`. The Zeffy
+   contact shows it, and the function log has no "Upserting the Zeffy contact … failed" line.
+7. Refund the payment in full in Zeffy. Within a minute it's on `/admin/payments` as a refund.
+   The membership isn't removed automatically (decision 0007): close the flag as
+   [`payment-review.md`](../volunteer-guide/payment-review.md) says.
+
+**A donation** (decision 0027)
+
+8. On `/donate`, give a small amount through the form in its frame. Zeffy's own thank-you page
+   shows inside the frame, and Zeffy's receipt arrives. The site records nothing: a donation never
+   shows on `/admin/payments`. Refund it in Zeffy.
+
+**Optional**
+
+9. Renewing while signed in: as the test member, open `/join` and pay for Individual again.
+   `/join/thanks` says **Your membership is confirmed** within seconds, and My Account's end date
+   moves a year on. Refund it too, and close its flag.
+10. Record a cash payment for the test member on their `/admin/members` page. It should show as in
+    Zeffy, which proves Zeffy accepts the site's writes. Zeffy emails its confirmation to the
+    member's address. If you delete it in Zeffy afterwards, expect it on the review list.
+11. A test ticket sale on Zeffy with an add-on, an early-bird price and, if Zeffy offers one, a
+    ticket type with variants. Give it a description with two paragraphs, a bulleted list, a bold
+    word, a link and an "&".
+    - In the Studio, **Import from Zeffy** makes it a draft event. Its description keeps the
+      paragraphs and the bullets, drops the bold and the link, and shows "&", not `&amp;`. If the
+      bullets come out as plain paragraphs, tell the factory: a small fix is ready for that case.
+    - Add a venue and a category, publish, and open the event: **Buy tickets** opens the sale on
+      zeffy.com in the same tab, and the prices match Zeffy's form. If a ticket type's variants
+      show as separate prices, tell the factory.
+    - Buy one ticket as the test member, typing the address with a capital letter at checkout.
+      Within a minute My Account → **My tickets** lists it, with a link to its receipt. Change the
+      test member's phone again: Zeffy still has one contact for the address, with the new phone.
+    - Refund the ticket, delete the event, and archive the sale in Zeffy.
+
+Keep the test account for the smoke tests (section 12). Delete it afterwards if you like
+(Authentication → Users): the payments stay on record without a member.
+
+## 9. The rehearsal (Dec 9)
+
+On the rehearsal site (step 4.2), after the content freeze:
+
+- [ ] Sections 4 to 8 are done, including the dataset check (6.4) and the first administrator
+      (5.4).
+- [ ] The sign-in email check (7.2), and the live updates and draft mode (6.6).
+- [ ] The live check (8.7).
+- [ ] Every smoke test in section 12 except the domain and DNS ones.
+- [ ] A person spot-checks the home page, an event, Sign in, My Account and the volunteer form with
+      a screen reader (VoiceOver on a Mac or iPhone, NVDA on Windows): the headings and landmarks
+      lists, and each error read out when a form is sent empty. Then the same pages with a Windows
+      contrast theme on. The factory can't run these
+      ([`accessibility-review.md`](../accessibility-review.md), Limitations).
+- [ ] `/donate` with the real donation form, on a phone and a computer: the form shows in its
+      frame, its longest step fits, and Tab moves through it. Step 8.7.8 makes the one real
+      donation. Zeffy's bot check refuses the factory's headless browser, so nobody has seen the
+      form in the frame yet.
+
+## 10. Go/no-go
+
+All of these before the `develop` → `main` merge:
+
+- [ ] Every Launch 1 item in [`docs/backlog.md`](../backlog.md), and every Launch 1 fix filed since
+      (the Foreman has the open list), is merged into `develop`, and CI on `develop` is green.
+- [ ] `/design-preview` and its made-up sample content are gone (op-ise.13), or Parker accepts them
+      on the domain until they are. Decision 0024 keeps the preview until the board's round 1
+      revisions are done.
+- [ ] The privacy policy and terms of use are approved by the Society, and their "for client
+      review" marks are gone (decision 0027).
+- [ ] The old site's addresses are in the redirects map (backlog P-7). The list is still to come
+      from Diane: FILL IN. If it doesn't come, collect the old site's addresses from its menus
+      before the cutover and give them to the factory.
+- [ ] No public page shows a "Placeholder" box (`/join`, step 8.2; `/donate` and the volunteer
+      form, 6.5; the home page), except the Join page's Sponsor option until the sponsor campaign
+      is built (decision 0026).
+- [ ] Resend shows the domain Verified (7.1).
+- [ ] Zeffy's Stripe verification is finished (8.1), or Parker accepts that check and cash payments
+      wait until it is.
+- [ ] The level mapping holds the real rates (8.3).
+- [ ] The rehearsal (section 9) passed.
+- [ ] `pnpm audit` shows nothing new in a package the site serves (docs/security-review.md,
+      Dependencies).
+- [ ] The decisions in section 1 are made.
+
+## 11. Launch day
+
+### 11.1 A day before: DNS
+
+1. In GoDaddy's DNS page for `example.org`, save a copy of every record: a screenshot or an
+   export. That's the rollback copy (section 14). Keep it out of the repository.
+2. Lower the TTL of the records step 11.5 changes (the old site's records for `@` and `www`) to
+   600 seconds (10 minutes), at least a day before the switch, so the switch and any rollback
+   spread within minutes.
+
+### 11.2 Before the switch: can the old site come back?
+
+The site sends `Strict-Transport-Security: max-age=31536000`. A browser that has seen the new site
+refuses plain HTTP on that name for a year. So pointing DNS back at the old site works only if the
+old site serves HTTPS, with a valid certificate, on the same names:
+
+```bash
+curl -sI https://example.org/ | head -1
+curl -sI https://www.example.org/ | head -1
+```
+
+**Decide** if either fails: accept that a rollback means fixing forward, or have the factory send a
+short `max-age` (one day) for launch week and raise it afterwards (one line in `next.config.ts`,
+plus its end-to-end test).
+
+### 11.3 Merge and deploy
+
+1. Open a pull request from `develop` to `main`. CI must pass (`main`'s ruleset requires it).
+2. Merge it with **Create a merge commit**, not squash: a squash gives `main` commits that `develop`
+   doesn't have, and the next `develop` → `main` pull request would conflict.
+3. Netlify builds the production deploy. Check it on the site's own Netlify address (Domain
+   management lists it): `/sign-in` answers 200, `/server/app/index.html` answers 404 (Netlify's
+   Next.js adapter ran), and `/join` shows the Join buttons.
+
+### 11.4 The domain in Netlify
+
+Domain management → **Add a domain**: `www.example.org` (Netlify adds `example.org` with it). Make
+`www.example.org` the **primary domain**: with DNS outside Netlify, Netlify recommends a subdomain
+as the primary, and it redirects `example.org` to it. Every address the services are given (steps
+11.6 and 8.4) is the primary domain exactly: a webhook sent to an address that redirects may not
+arrive.
+
+### 11.5 The switch in GoDaddy
+
+Change two records. Leave every other record alone: the Resend records, and any MX or TXT record.
+
+| Type | Name | Value | TTL |
+| --- | --- | --- | --- |
+| A | `@` | `75.2.60.5` (Netlify's load balancer) | 600 seconds |
+| CNAME | `www` | the site's own Netlify address, `<site>.netlify.app` | 600 seconds |
+
+Delete any other A or AAAA record for `@` (the old site's; they're in the rollback copy). If
+GoDaddy offers an ALIAS or ANAME type for `@`, Netlify prefers it, pointing at
+`apex-loadbalancer.netlify.com`.
+
+Then wait for Netlify: Domain management shows the domain verified, and **HTTPS** shows the Let's
+Encrypt certificate. DNS can take hours to spread, up to a day. Until then some visitors still see
+the old site.
+
+### 11.6 Point the services at the domain
+
+At the switch:
+
+- [ ] Netlify: `SITE_URL` (production) is `https://www.example.org`. Deploy if it changed.
+- [ ] Supabase: Authentication → URL Configuration → Site URL and Redirect URLs =
+      `https://www.example.org`.
+- [ ] Sanity: CORS origin `https://www.example.org`, with credentials.
+- [ ] Zeffy: the webhook endpoint `https://www.example.org/api/zeffy/webhook`, and the thank-you
+      page `https://www.example.org/join/thanks`.
+
+Deliveries that reach the old site while DNS spreads fail, and Zeffy sends them again.
+
+### 11.7 Daily jobs
+
+If `CRON_SECRET` is set (section 1): Netlify → Functions → `daily-jobs` → **Run now**. Its log shows
+the summary, counts only, with the Zeffy step complete. Running it again the same day sends
+nothing twice. It then runs every day at 13:00 UTC.
+
+If step 8.7.5 left the test member's Auto-renew on (Zeffy sent no update), check the nightly path,
+which reads again the auto-renewals ending within 35 days. In the SQL Editor, for the test member
+only:
+
+```sql
+update public.profiles set expires_at = now() + interval '20 days' where email = '<test address>';
+```
+
+Then press **Run now** again. The summary's `zeffy.renewals` should show `checked` 1 and `stopped`
+1, and My Account should show **Auto-renew: Off**. The test member may get a renewal email too.
+Tell the factory what you saw.
+
+### 11.8 Disconnect the develop deploy
+
+Recommended: remove the `develop` branch values added in step 4.2 and deploy `develop` again, so
+code that isn't on `main` never touches members' data, and remove the rehearsal site from
+Sanity's CORS origins. A staging site that stays connected after launch needs its own Supabase
+project, a cost and so a decision.
+
+## 12. Smoke tests
+
+On the rehearsal site (Dec 9), then on `https://www.example.org` once the certificate is there.
+Use your own test accounts, never a member's.
+
+**The site**
+
+- [ ] `curl -sI https://www.example.org/sign-in`: 200, with `strict-transport-security:
+      max-age=31536000` exactly, `x-content-type-options: nosniff`,
+      `referrer-policy: strict-origin-when-cross-origin`,
+      `content-security-policy: frame-ancestors 'self'`, `x-frame-options: SAMEORIGIN`, and no
+      `x-powered-by`. On a `netlify.app` address the HSTS line is Netlify's own, with
+      `includeSubDomains; preload`: if that shows on the Society's domain, report it.
+- [ ] `curl -sI https://www.example.org/server/app/index.html`: 404.
+- [ ] Signed out, `curl -sI https://www.example.org/account`: 307, to `/sign-in?next=%2Faccount`.
+- [ ] `http://example.org` and `https://example.org` end at `https://www.example.org/`.
+- [ ] Each page opens, at phone width and on a computer: home, events (month and list), an event,
+      the blog, a post, sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and an
+      address that doesn't exist (the not-found page).
+- [ ] The calendar feed, `/events/feed.ics`, opens in a calendar app.
+- [ ] `/sitemap.xml` lists no members-only or draft page (backlog P-7).
+- [ ] Each address in the redirects map (P-7) leads to its new page.
+
+**Sign-in and accounts**
+
+- [ ] A sign-in link (step 7.2's check) and a password: set one at `/account/password`, sign out,
+      sign in with it. A common password such as `password1234` is refused with "That password is
+      too easy to guess" (leaked password protection, step 5.2).
+- [ ] Step 5.3's two checks.
+- [ ] Changing the sign-in address, as the test member (8.7), to another address of yours: start
+      from a fresh sign-in (within 10 minutes), ask at `/account/email`, and both emails arrive.
+      The first link says it's one of two, the second changes the address, and the old address
+      gets the "has changed" notice. In Zeffy the member's contact now has the new address, with
+      its payments, and the function log has no "Moving the Zeffy contact … failed" line.
+- [ ] Visitors' addresses reach Supabase: sign in with a password from a phone, then Supabase →
+      Logs (Auth): the `POST /token` line's `remote_addr` is the phone's own address, not a
+      Netlify one. Netlify's edge function log has no "SUPABASE_SECRET_KEY isn't set" line. Stay
+      signed in on the phone for over an hour, then open a page: the new `POST /token` line (the
+      session refresh) shows the phone's address too. If either shows a Netlify address, raise
+      **Authentication → Rate Limits** for launch day and tell the factory.
+
+**Members-only**
+
+- [ ] Signed out: a members-only event hides its location, a members-only post is locked, the
+      venue directory shows no booking contacts, and a members-only file doesn't download.
+- [ ] Signed in as the Individual test member: booking contacts are still hidden (Band and up).
+- [ ] Step 6.4's check exits 0.
+
+**Payments, email and the Studio**
+
+- [ ] The live check (8.7), on the rehearsal site.
+- [ ] One volunteer sign-up from the live page reaches the coordinator's inbox, with the volunteer
+      as Reply-To.
+- [ ] If the classifieds ship: a listing from a test member reaches the moderation queue, and a
+      message through its contact form reaches the poster.
+- [ ] Studio sign-in (6.3), live updates and draft mode (6.6). The ticket sale picker on an event
+      lists the Society's ticket sales and not the membership form.
+- [ ] `/admin/members` and its CSV export, `/admin/payments` with the level mapping, `/admin/roles`.
+
+**Speed**
+
+- [ ] Once the Society's content is in, PageSpeed Insights (Mobile) on the home page, the events
+      calendar and the blog: 90 or more each (backlog Q-2). Record the three scores. Under 90:
+      [`performance.md`](../performance.md), "What the lab numbers leave out".
+- [ ] After the first content change, the changed page's source (`view-source:`) still has its two
+      font preloads in `<head>`.
+
+## 13. The first days
+
+- [ ] Each morning, the payment review list (`/admin/payments`), and Zeffy's webhook log for
+      failed deliveries.
+- [ ] Netlify's function logs: the daily job's summary (an error every night needs a look) and any
+      email warnings. Netlify keeps function logs for at least a day, not much longer.
+- [ ] Resend's dashboard: bounces, and the day's count against the plan.
+- [ ] Supabase's Auth logs, for refused sign-ins after an announcement.
+- [ ] The first time a member who changed their sign-in address renews automatically, note whether
+      Zeffy's payment carries the old address or the new one, and tell the factory. A payment under
+      the old address waits on the review list, where **Apply to this member** credits it.
+- [ ] The Sanity non-profit application and any trial's end date (section 3).
+- [ ] Tell the factory which FILL IN values in this runbook and in the DNS guides can be filled in.
+      Values that aren't secret (record values, the sender address) can go in the repository; the
+      domain itself stays `example.org`.
+- [ ] Keep the old site's hosting until Launch 2 is settled: it's the rollback (a Society
+      decision).
+
+Launch support lasts 30 days after launch (scope).
+
+## 14. Rollback
+
+From the smallest step to the largest:
+
+**A bad deploy.** Netlify → Deploys → the last good production deploy → **Publish deploy**. That
+republishes the earlier build without a rebuild. Then **Lock to stop auto publishing**, or the next
+merge to `main` replaces it. Fix on `develop` and merge again, then unlock and publish the new
+deploy. Database migrations don't
+roll back with the code: if the bad deploy came with a migration, ask the factory whether the
+earlier code works with it.
+
+**The domain must go back to the old site.** Restore the records from the rollback copy (11.1). With
+the 600-second TTL, most visitors are back on the old site within minutes. Meanwhile:
+
+- Returning visitors may be refused the old site over plain HTTP (11.2).
+- Members can't sign in: Supabase's links point at the domain.
+- Zeffy keeps taking payments. Deliveries to the domain fail and Zeffy retries them for 3 days.
+  Once the site is back, the nightly reconciliation, if it's on, reads up to 30 days back, so the
+  payments are applied then.
+
+**The data.** Supabase → Database → **Backups** restores a daily backup (Pro keeps 7 days). The
+project is down during the restore, and everything written since the backup is lost. Zeffy
+payments since then come back through the webhook's retries and the reconciliation; anything else
+(roles, check and cash payments, profile changes) has to be redone by hand. Deleting or restoring
+data is a human gate (Destructive actions). Before a big write, such as the ClubExpress import,
+note the time.
+
+## 15. Launch 2
+
+Each of these is switched on separately, whenever it's ready.
+
+### 15.1 MailerLite: the newsletter box, email switches, member groups, the digest
+
+The README has the steps, "Newsletter signup and email switches" (Before setting the key in
+production) and "MailerLite member groups". In short:
+
+1. The MailerLite account, and its DNS records and DMARC
+   ([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)).
+2. **Double opt-in for API and integrations** on, and its confirmation email edited. The old
+   mailing list imported into the Newsletter group (scope, "Data migration").
+3. Count the members the sync will add, plus the old mailing list, against the plan's subscriber
+   limit (the free plan's was 250 when checked on 2026-11-26):
+   `select count(*) from public.profiles where level is not null and status is not null;`
+4. The README's check with one `curl` and an address of your own: it must come back `active`, and
+   no confirmation email may arrive (decision 0019). If it says `unconfirmed`, or an email
+   arrives, don't set the key.
+
+   Optional, with a test subscriber and a group they aren't in (`TOKEN` as in the README's step
+   3): the member sync's tidy-up relies on MailerLite answering this with 204 or 404. Any other
+   answer: tell the factory before setting the key.
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H "Authorization: Bearer $TOKEN" \
+     https://connect.mailerlite.com/api/subscribers/<subscriber id>/groups/<group id>
+   ```
+
+5. Set `MAILERLITE_API_KEY` and deploy. Then press **Run now** on the daily job a few times (each
+   member takes two requests), so every member is in MailerLite before they see the switches on My
+   Account. The sync runs inside the daily job, so it needs `CRON_SECRET`.
+6. The README's step 4, with the test member's address (8.7): sign up from the blog and confirm it.
+   Signed in as the test member, My Account shows **Monthly newsletter** on. If it shows off,
+   unset the key, deploy, and tell the factory.
+7. Name the newsletter's sender address in
+   [`monthly-digest.md`](../volunteer-guide/monthly-digest.md), "Sending it from MailerLite".
+
+### 15.2 Renewal reminders and lapsed notes
+
+If `CRON_SECRET` waited for Launch 2:
+
+- Step 8.6 matches Zeffy's reminders to the switch.
+- If ClubExpress members are imported and ClubExpress sends its own renewal reminders, turn those
+  off when the site's go on, or members get both.
+- The first run sends the 30-day reminder to everyone due within 30 days at once, about a tenth of
+  the members, plus the 7-day ones and the lapsed notes still due. Past Resend's daily quota, the
+  rest go the next day
+  ([decision 0006](../decisions/0006-daily-jobs-netlify-scheduled-function.md)).
+- After the first run, read its summary in Netlify's function log and spot-check Resend's
+  dashboard.
+
+### 15.3 Member gig submissions
+
+Set `SANITY_API_WRITE_TOKEN` to a token with the Editor role (the Growth and non-profit plans have
+it) and deploy. My Account then offers **Post your gigs** to active Band, Business and Sponsor
+members ([decision 0003](../decisions/0003-member-gig-submission.md)). Editors read "Gigs members
+send" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
+
+### 15.4 The ClubExpress import
+
+In Launch 1 if the export arrived by Dec 4, otherwise here. Importing the real export is a human
+step (backlog G-2): only with Parker's approval, from Parker's own machine, never the factory
+server. Use the importer from backlog G-1: a dry run first (the report, nothing written), then the
+import, against the production project named with `--allow-host`. Note the time first (section
+14). If the site's reminders are already on (`CRON_SECRET` is set), turn ClubExpress's renewal
+reminders off at the import, and expect the next daily run to send the imported members' first
+reminders at once (15.2). Otherwise turn them off when the site's go on. What members are told
+about the move is Parker's call.
+
+### 15.5 The rest
+
+- [ ] The classifieds, if they were hidden at Launch 1 (section 1).
+- [ ] The sponsor campaign (decision 0026): its tiers in the level mapping (8.3), the Join page's
+      Sponsor link, and the tiers in the Studio.
+- [ ] DMARC tightened once both senders pass (the MailerLite guide's step 7).

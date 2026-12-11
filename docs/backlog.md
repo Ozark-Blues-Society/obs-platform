@@ -168,4 +168,4 @@ Launch 1; Z-2 and Z-5 are Launch 2.
 - **Q-4 Volunteer guide** (`docs/volunteer-guide/`) with screenshots: editors, admins, treasurer.
 - **Q-5 Launch runbook:** production env checklist (the Zeffy keys go on Netlify only), DNS steps, the
   Zeffy live check (one real membership payment on staging, then a refund, decision 0007), rollback.
-  Executing it is 🧑.
+  Executing it is 🧑. In [`docs/launch/launch-runbook.md`](launch/launch-runbook.md).

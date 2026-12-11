@@ -182,7 +182,8 @@ waits for [launch](#at-launch).
 ## At launch
 
 Once the Society's content is in, measure the production home page, events calendar and blog
-with PageSpeed Insights (Mobile) or Lighthouse, and record the scores with the launch checks (Q-5):
+with PageSpeed Insights (Mobile) or Lighthouse, and record the scores with the launch checks (Q-5,
+the [launch runbook](launch/launch-runbook.md)'s smoke tests):
 `pnpm dlx lighthouse@13.7.0 <address> --only-categories=performance`. The develop deploy has no
 content yet, so its scores would say little.
 

@@ -11,6 +11,8 @@ backlog adds them.
   [`docs/security-review.md`](docs/security-review.md)
 - What the performance pass measured, what it changed and how to repeat it:
   [`docs/performance.md`](docs/performance.md)
+- How the site goes live, step by step (production settings, DNS, the Zeffy live check, rollback):
+  [`docs/launch/launch-runbook.md`](docs/launch/launch-runbook.md)
 
 ## Prerequisites
 
