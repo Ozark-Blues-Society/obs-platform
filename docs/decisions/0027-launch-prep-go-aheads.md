@@ -18,3 +18,8 @@ Status: Accepted (Parker, 2026-12-11; relayed from his laptop session and confir
 4. **The preview site stays unlocked** until launch.
 5. **Q-20261208-165647-10219 (volunteer list in the admin): option A.** The volunteer form stays as
    built; no stored volunteer list in the admin.
+6. **Q-20261211-021023-26386 (P-6 Zeffy donation form): option A.** Parker creates the donation form in
+   the Society's Zeffy account now and sends its address. An agent puts it in the development dataset's
+   Site settings (Donate page → "Zeffy donation form"). The form keeps Zeffy's own thank-you page,
+   because a redirect opens inside the embed. A real donation and refund is still a 🧑 launch step
+   (decision 0007).
