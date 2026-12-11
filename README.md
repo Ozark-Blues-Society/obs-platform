@@ -1823,15 +1823,16 @@ payments become memberships (M-5).
   email filter also matches a contact's secondary addresses, which can be someone else's, so only a
   contact whose own address is the member's counts (whatever its case), and only the payments that
   contact bought. A ticket purchase is a payment on a ticketing campaign other than the membership
-  form (Zeffy keeps the form as a ticketing campaign too, with `campaign_category` `membership`),
-  succeeded or pending, with at least one ticket. Payments are read leniently, so a value outside
-  the spec snapshot elsewhere in one doesn't hide it, and nothing else from a payment reaches the
-  page. Each server instance keeps a member's tickets for a minute, per member and address, and asks
-  Zeffy about a member once at a time; a member's request waits for Zeffy 5 seconds at most. The
-  card (`app/(site)/account/tickets-card.tsx`) streams in its own `<Suspense>` boundary. Without
-  `ZEFFY_API_KEY` there's no card, and when Zeffy fails it says the tickets can't be shown right
-  now. Tests: `lib/zeffy/my-tickets.test.ts`, `app/(site)/account/tickets-card.test.tsx` and
-  `e2e/my-tickets.spec.ts`, against the e2e stand-in for Zeffy's API ([Tests](#tests)).
+  form (Zeffy keeps the form as a ticketing campaign too; its `campaign_category` starts with
+  `membership`, whatever its case), succeeded or pending, with at least one ticket. Payments are
+  read leniently, so a value outside the spec snapshot elsewhere in one doesn't hide it, and nothing
+  else from a payment reaches the page. Each server instance keeps a member's tickets for a minute,
+  per member and address, and asks Zeffy about a member once at a time; a member's request waits for
+  Zeffy 5 seconds at most. The card (`app/(site)/account/tickets-card.tsx`) streams in its own
+  `<Suspense>` boundary. Without `ZEFFY_API_KEY` there's no card, and when Zeffy fails it says the
+  tickets can't be shown right now. Tests: `lib/zeffy/my-tickets.test.ts`,
+  `app/(site)/account/tickets-card.test.tsx` and `e2e/my-tickets.spec.ts`, against the e2e stand-in
+  for Zeffy's API ([Tests](#tests)).
 - **The level mapping.** A payment names the rate it bought, not a membership level.
   `zeffy_level_mappings` (`supabase/migrations/20261127231530_zeffy_level_mappings.sql`) maps a
   campaign and rate to a level: administrators read and change it on the payment review screen
@@ -2055,8 +2056,10 @@ emails come here.
 ### Donating
 
 `/donate` (`app/(site)/donate/page.tsx`, backlog P-6) shows what gifts pay for, beside the
-Society's Zeffy donation form embedded in the page. Zeffy takes the gift and keeps its record; the
-site stores nothing about donations.
+Society's Zeffy donation form embedded in the page. Zeffy takes the gift and keeps its record. The
+site keeps no donation record of its own, only the webhook's copy of Zeffy's message (with the
+donor's details), which the nightly reconciliation deletes 30 days after it's processed (the
+reconciliation runs once `CRON_SECRET` and `ZEFFY_API_KEY` are both set).
 
 - **A frame, no script.** The page frames the form's embed address
   (`https://www.zeffy.com/embed/donation-form/<form name>`), which `lib/join/zeffy-form.ts` rebuilds

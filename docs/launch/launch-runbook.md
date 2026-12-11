@@ -61,14 +61,18 @@ setting is made, except the classifieds:
    0002 puts in Launch 2. Recommended: set it at Launch 1, once section 8 is done, because the
    reconciliation and the retries are part of Launch 1's payments (decision 0007). If no
    ClubExpress members are imported yet, nobody is due a renewal email for months. If they are,
-   go through step 15.2 first.
+   go through step 15.2 first. If it waits, nothing deletes the payment webhook's stored
+   deliveries, which hold the buyers' details (donations and tickets too): the reconciliation
+   deletes them after 30 days (`lib/zeffy/reconcile.ts`, step 5).
 3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on both names.
 4. **The develop deploy after launch** (step 11.8): recommended, disconnect it from the Society's
    services.
 5. **Email volume** (step 7.3): Resend's free plan sends 100 emails a day, sign-in emails
    included. Launch-day sign-ins may need a paid month (a money decision, architecture
    "Known gotchas").
-6. **Who sends renewal reminders**, Zeffy or the site (step 8.6). Never both.
+6. **Who sends renewal reminders**, Zeffy or the site (step 8.6). Never both. Zeffy's reach only
+   members who paid on Zeffy or were added to its form by hand, so members imported from
+   ClubExpress would get none.
 7. **The ClubExpress import** (section 15.4): Launch 1 or Launch 2, depending on the export.
 
 ## 2. Timeline
@@ -124,8 +128,9 @@ Netlify → the site's configuration → **Environment variables**. The list com
   any change at the next deploy.
 - **The build stops on a wrong value, not a missing one.** A value that is set but malformed, or
   half of the Supabase pair, stops the build with the variable named (never its value). A missing
-  variable just leaves its feature off. So check each row below by hand, and let the rehearsal try
-  each feature.
+  variable just leaves its feature off, except the two Sanity ones, which fall back to a
+  placeholder project and the `development` dataset. So check each row below by hand, and let the
+  rehearsal try each feature.
 - **What the deploy sees:** after the deploy, open `/api/health` on it. It answers `true` or
   `false` for each service's variables below, never a value (README, "Hosting (Netlify)").
   `SITE_URL`, `CRON_SECRET` and `NEXT_PUBLIC_SANITY_DATASET` aren't in it.
@@ -326,8 +331,10 @@ its page shows a marked placeholder or leaves it out.
 - [ ] **Site settings → Social links** (board decisions, "The current site").
 - [ ] **Site settings → Membership:** the benefits table; the **Zeffy membership form** address
       (step 8.2); **Zeffy sends renewal reminders** (step 8.6).
-- [ ] The sponsor form's address, once the sponsor campaign is built (decision 0026). Until then the
-      Join page's Sponsor option shows a marked placeholder.
+- [ ] The sponsor form's **Share** address, in **Site settings → Membership → Zeffy sponsor
+      form**, once the sponsor campaign is built (decision 0026). The field takes Zeffy addresses
+      only. Until it's set, the Join page's Sponsor card shows a marked placeholder instead of its
+      button: the exception in section 10.
 - [ ] **Site settings → Member perks:** the member code and the Sponsor code. The Society provides
       them, and whoever checks codes at the merch table and the door needs the same ones.
 - [ ] **Site settings → Volunteer sign-ups:** the **Volunteer coordinator's email**, the
@@ -422,18 +429,21 @@ own campaign, still to come.
 ### 8.3 The level mapping
 
 A payment buys a rate, not a level. Before the first real payment, an administrator opens
-`/admin/payments`, and under **The level mapping** uses **Add a rate** for each rate: the campaign
+`/admin/payments`, and under **Level mapping** uses **Add a rate** for each rate: the campaign
 ID, the rate ID and its level ([`payment-review.md`](../volunteer-guide/payment-review.md)).
 
 | Campaign | Rate | Level |
 | --- | --- | --- |
-| The membership form, FILL IN its ID | Individual, FILL IN | Individual |
-| | Band, FILL IN | Band |
-| | Business, FILL IN | Business |
+| The membership form | Individual | Individual |
+| | Band | Band |
+| | Business | Business |
 | The sponsor campaign, once built | each sponsor tier | Sponsor |
 
-The IDs come from Parker's lookup (decision 0026); this runbook doesn't repeat them. A payment on a
-rate that isn't mapped waits on the review list.
+The membership form's campaign ID and its three rate IDs are in the repository (decision 0026):
+`ZEFFY_LEVEL_MAPPING` in `lib/zeffy/level-mapping.ts`, the same rows that the "Zeffy level
+mapping" section of `supabase/seed.sql` loads locally. Copy them from there; this runbook doesn't
+repeat them. The seed is never run on production (step 5.1), so **Add a rate** is how they get
+there. A payment on a rate that isn't mapped waits on the review list.
 
 ### 8.4 The keys and the webhook
 
@@ -482,8 +492,10 @@ a member's. Zeffy has no test mode, so these are real payments, refunded afterwa
 2. Zeffy brings you back to `/join/thanks`: "We'll email you as soon as it's confirmed."
 3. Within a few minutes Zeffy's receipt arrives, and one welcome email from "Ozark Blues Society",
    whose sign-in link signs you in. If no welcome email comes, stop and tell the factory what
-   Zeffy's webhook log shows for the payment. The site applies only payments whose category Zeffy
-   gives as `membership`, and decision 0026 left this first real payment to confirm that.
+   Zeffy's webhook log shows for the payment. The site applies only payments whose category starts
+   with `membership`, capitals or not (decision 0026, item 3). Even if the email comes, tell the
+   factory the `campaign_category` that log shows for the payment: decision 0026 left this first
+   real payment to confirm it's `membership`.
 4. My Account shows Individual, an end date a year from today and **Auto-renew: On**. The
    member's page on `/admin/members` lists the Zeffy payment.
 5. At `https://www.zeffy.com/login`, signed in with the paying address, **My transactions** shows
@@ -495,7 +507,9 @@ a member's. Zeffy has no test mode, so these are real payments, refunded afterwa
    payment's `status` and `recurring.status` in Zeffy's API now: the review list's **Process
    again** expects `stopped` after a cancelled renewal.
 6. Change the test member's phone on My Account to a US format such as `(479) 555-0123`. The Zeffy
-   contact shows it, and the function log has no "Upserting the Zeffy contact … failed" line.
+   contact shows it, and the function log has no "Upserting the Zeffy contact … failed" line. If
+   that line names `invalid_parameters` on `phone_number`, Zeffy refuses the format: tell the
+   factory.
 7. Refund the payment in full in Zeffy. Within a minute it's on `/admin/payments` as a refund.
    The membership isn't removed automatically (decision 0007): close the flag as
    [`payment-review.md`](../volunteer-guide/payment-review.md) says.
@@ -503,8 +517,8 @@ a member's. Zeffy has no test mode, so these are real payments, refunded afterwa
 **A donation** (decision 0027)
 
 8. On `/donate`, give a small amount through the form in its frame. Zeffy's own thank-you page
-   shows inside the frame, and Zeffy's receipt arrives. The site records nothing: a donation never
-   shows on `/admin/payments`. Refund it in Zeffy.
+   shows inside the frame, and Zeffy's receipt arrives. The site ignores the payment: a donation
+   never shows on `/admin/payments`. Refund it in Zeffy.
 
 **Optional**
 
@@ -802,14 +816,17 @@ Each of these is switched on separately, whenever it's ready.
 ### 15.1 MailerLite: the newsletter box, email switches, member groups, the digest
 
 The README has the steps, "Newsletter signup and email switches" (Before setting the key in
-production) and "MailerLite member groups". In short:
+production) and "MailerLite member groups". The overview, and the fastest way to send the first
+issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In short:
 
 1. The MailerLite account, and its DNS records and DMARC
    ([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)).
 2. **Double opt-in for API and integrations** on, and its confirmation email edited. The old
    mailing list imported into the Newsletter group (scope, "Data migration").
 3. Count the members the sync will add, plus the old mailing list, against the plan's subscriber
-   limit (the free plan's was 250 when checked on 2026-11-26):
+   limit (the free plan's was 250 when checked on 2026-11-26). Past it, Free also pauses adding
+   subscribers through the API, so the member sync and the signup box stop as well as sending.
+   Lapsed members count too, since the sync adds them:
    `select count(*) from public.profiles where level is not null and status is not null;`
 4. The README's check with one `curl` and an address of your own: it must come back `active`, and
    no confirmation email may arrive (decision 0019). If it says `unconfirmed`, or an email
@@ -850,24 +867,31 @@ If `CRON_SECRET` waited for Launch 2:
 ### 15.3 Member gig submissions
 
 Set `SANITY_API_WRITE_TOKEN` to a token with the Editor role (the Growth and non-profit plans have
-it) and deploy. My Account then offers **Post your gigs** to active Band, Business and Sponsor
-members ([decision 0003](../decisions/0003-member-gig-submission.md)). Editors read "Gigs members
-send" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
+it) and deploy. My Account's **My gigs** card then offers **Submit a gig** to active Band,
+Business and Sponsor members ([decision 0003](../decisions/0003-member-gig-submission.md)). Editors
+read "Gigs members send" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
 
 ### 15.4 The ClubExpress import
 
 In Launch 1 if the export arrived by Dec 4, otherwise here. Importing the real export is a human
 step (backlog G-2): only with Parker's approval, from Parker's own machine, never the factory
-server. Use the importer from backlog G-1: a dry run first (the report, nothing written), then the
-import, against the production project named with `--allow-host`. Note the time first (section
-14). If the site's reminders are already on (`CRON_SECRET` is set), turn ClubExpress's renewal
-reminders off at the import, and expect the next daily run to send the imported members' first
-reminders at once (15.2). Otherwise turn them off when the site's go on. What members are told
-about the move is Parker's call.
+server. Use the importer from backlog G-1, `pnpm import:clubexpress` (README, "ClubExpress
+import", and [`clubexpress-import.md`](../clubexpress-import.md)): a dry run first (the report,
+nothing written), then the import with `--write`, against the production project named with
+`--allow-host`. It reads the project's `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` from
+the shell: enter the key with `read -rs`, as in step 6.4. Note the time first (section 14). If the
+site's reminders are already on (`CRON_SECRET` is set), turn ClubExpress's renewal reminders off
+at the import, and expect the next daily run to send the imported members' first reminders at
+once (15.2). Otherwise turn them off when the site's go on. What members are told about the move
+is Parker's call.
 
 ### 15.5 The rest
 
 - [ ] The classifieds, if they were hidden at Launch 1 (section 1).
 - [ ] The sponsor campaign (decision 0026): its tiers in the level mapping (8.3), the Join page's
-      Sponsor link, and the tiers in the Studio.
+      Sponsor link (6.5), and the tiers in the Studio. Its campaign and rate IDs also go into
+      `SPONSOR_CAMPAIGN` in `lib/zeffy/level-mapping.ts` (then `pnpm fixtures:generate`): a code
+      change for the factory. With two or more tiers, a sponsor's check or cash payment can't be
+      added to Zeffy until follow-up op-podqi is built: it still counts, but waits under **Not in
+      Zeffy yet** on the member list ("more than one Zeffy rate").
 - [ ] DMARC tightened once both senders pass (the MailerLite guide's step 7).
