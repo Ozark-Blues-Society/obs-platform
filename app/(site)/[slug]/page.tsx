@@ -28,9 +28,14 @@ const loadPage = cache(async (slug: string) =>
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const page = await loadPage((await params).slug);
   if (!page) return { title: NOT_FOUND_TITLE };
-  // The title is public, like the page header that shows it. In a preview it carries edit markers.
+  // The title and intro are public, like the page header that shows them. In a preview they carry
+  // edit markers. The intro describes the page in search results and share previews.
   const title = page.title ? stegaClean(page.title).trim() : "";
-  return title ? { title: `${title} · Ozark Blues Society` } : {};
+  const intro = page.intro ? stegaClean(page.intro).trim() : "";
+  return {
+    ...(title && { title: `${title} · Ozark Blues Society` }),
+    ...(intro && { description: intro }),
+  };
 }
 
 export default function Page({ params }: PageProps<"/[slug]">) {

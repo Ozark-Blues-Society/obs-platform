@@ -8,9 +8,10 @@ and select **+** (Create) to add one.
 
 - **Page title**: the main heading. Browser tabs and search results show it too.
 - **Intro** (optional): a sentence under the title, in the blue band at the top of the page.
-  Everyone sees it, like the title, even on a members-only page, so keep anything private out of
-  it. A page that starts with a **Hero photo and headline** block opens with the hero instead, so
-  the intro doesn't show there.
+  Search engines and link previews show it too, as the page's description. Everyone sees it, like
+  the title, even on a members-only page, so keep anything private out of it. A page that starts
+  with a **Hero photo and headline** block opens with the hero instead, so the intro doesn't show
+  there, but it still describes the page in search results.
 - **Web address**: press **Generate** to make it from the title. The page lives at
   `/<web address>`, for example `/about-and-volunteer`. Use lowercase letters, numbers and
   hyphens. A few addresses belong to other parts of the site (such as `events`, `blog` or

@@ -24,7 +24,11 @@ export async function generateMetadata({ searchParams }: PageProps<"/events">): 
   // Today's month is the default: read the clock at request time only (see Calendar).
   await connection();
   const { month } = readCalendarParams(params, new Date());
-  return { title: `Events in ${monthName(month)} · Ozark Blues Society` };
+  return {
+    title: `Events in ${monthName(month)} · Ozark Blues Society`,
+    description:
+      "Concerts, jams, workshops and society gatherings: the Ozark Blues Society's calendar of blues events in Northwest Arkansas.",
+  };
 }
 
 export default function EventsPage({ searchParams }: PageProps<"/events">) {

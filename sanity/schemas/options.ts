@@ -1,6 +1,11 @@
 // Fixed choices shared by the schemas, the site and the tests. Each list's `value` is what Sanity
 // stores and the site reads; `title` is what editors see. Changing a value needs a code change (and
 // probably a content migration); changing a title doesn't.
+//
+// Imports name their files in full (".ts"): the end-to-end tests' Zeffy stand-in loads this file
+// in plain Node, through lib/members/levels.ts.
+
+import { OLD_ADDRESS_SLUGS } from "../../lib/site/redirects.ts";
 
 /** The Society's events and publishing times are in the Ozarks' time zone (Central Time). */
 export const SOCIETY_TIME_ZONE = "America/Chicago";
@@ -108,9 +113,10 @@ export const SOCIAL_PLATFORMS = [
  * First parts of web addresses that belong to the app's own routes, so a page can't use them as
  * its web address (pages live at /<web address>). A test checks that every top-level route folder
  * in app/ is listed; the rest are routes the architecture plans (docs/spec/architecture.md), and
- * /join, where the header's Join button goes (Membership Benefits & Join, M-4).
+ * /join, where the header's Join button goes (Membership Benefits & Join, M-4). The old site's
+ * addresses that redirect are added too (P-7's redirects map): a page there would never show.
  */
-export const RESERVED_PAGE_SLUGS = [
+export const RESERVED_PAGE_SLUGS: readonly string[] = [
   "account",
   "admin",
   "api",
@@ -130,7 +136,8 @@ export const RESERVED_PAGE_SLUGS = [
   "sponsors",
   "studio",
   "terms",
-] as const;
+  ...OLD_ADDRESS_SLUGS,
+];
 
 export type Option = { readonly value: string; readonly title: string };
 export type OptionValue<T extends readonly Option[]> = T[number]["value"];

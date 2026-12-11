@@ -115,6 +115,20 @@ export const FOOTER_BOTTOM_LINKS: readonly NavLink[] = [
   { label: "Terms of use", href: TERMS_PATH },
 ];
 
+/** The pages the code builds that everyone can open, as sitemap.xml lists them (app/sitemap.ts). */
+export const BUILT_IN_PAGES: readonly string[] = [
+  "/",
+  EVENTS_PATH,
+  BLOG_PATH,
+  SPONSORS_PATH,
+  JOIN_PATH,
+  DONATE_PATH,
+  CLASSIFIEDS_PATH,
+  CONTACT_PATH,
+  PRIVACY_PATH,
+  TERMS_PATH,
+];
+
 /** True when `href` is the page at `pathname`. */
 export function isCurrentPage(href: string, pathname: string | null): boolean {
   return pathname !== null && href === pathname;

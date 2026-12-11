@@ -12,7 +12,10 @@ import { CurrentSponsorsByTier } from "@/components/sponsors/current-sponsors-by
 // Sponsors are public. Reading them checks today's date and whether this is a preview, so the
 // sponsors render at request time, below the page header.
 
-export const metadata: Metadata = { title: "Sponsors · Ozark Blues Society" };
+export const metadata: Metadata = {
+  title: "Sponsors · Ozark Blues Society",
+  description: "The businesses that keep the music playing: the Ozark Blues Society's sponsors.",
+};
 
 export default function SponsorsPage() {
   return (

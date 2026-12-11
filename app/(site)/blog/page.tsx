@@ -30,7 +30,11 @@ import { NewsletterBox } from "./newsletter-box";
 export async function generateMetadata({ searchParams }: PageProps<"/blog">): Promise<Metadata> {
   // The page the list shows, which for an address past the last page is the last one.
   const { category, page } = await readBlogPage(await searchParams);
-  return { title: blogTitle(category, page) };
+  return {
+    title: blogTitle(category, page),
+    description:
+      "The Ozark Blues Society's blog, replacing the printed newsletter: every post can also go out by email.",
+  };
 }
 
 export default function BlogPage({ searchParams }: PageProps<"/blog">) {
