@@ -2261,6 +2261,26 @@ every page is a 404, and the build's manifest files are public.
 - A working deploy answers 200 for `/sign-in` and 404 for `/server/app/index.html`, a build file
   that only a deploy without the adapter publishes. (`/routes-manifest.json` is no test: the
   `[slug]` route answers it with the site's not-found page and status 200.)
+- `GET /api/health` shows which outside services the deploy is set up for, so whoever sets the
+  variables in Netlify can check that it sees them. It answers `true` or `false` for each of these,
+  and never a value or a length:
+
+  | Key                  | True when                                                         |
+  | -------------------- | ----------------------------------------------------------------- |
+  | `resend`             | `RESEND_API_KEY` is set                                           |
+  | `emailFrom`          | `EMAIL_FROM` is set to an address that isn't at `resend.dev`      |
+  | `supabase`           | `NEXT_PUBLIC_SUPABASE_URL` and `..._PUBLISHABLE_KEY` are both set |
+  | `supabaseSecretKey`  | `SUPABASE_SECRET_KEY` is set                                      |
+  | `sanity`             | `NEXT_PUBLIC_SANITY_PROJECT_ID` is set, not to the placeholder    |
+  | `sanityReadToken`    | `SANITY_API_READ_TOKEN` is set                                    |
+  | `sanityWriteToken`   | `SANITY_API_WRITE_TOKEN` is set                                   |
+  | `zeffy`              | `ZEFFY_API_KEY` is set                                            |
+  | `zeffyWebhookSecret` | `ZEFFY_WEBHOOK_SECRET` is set                                     |
+  | `mailerlite`         | `MAILERLITE_API_KEY` is set                                       |
+
+  "Set" means set to a value the site accepts (a malformed one stops the build anyway). Anyone can
+  open it, and no browser or CDN keeps a copy. A changed variable shows after the next deploy.
+
 - `curl -H 'x-nf-debug-logging: 1'` shows the cache headers Netlify's CDN otherwise keeps to
   itself: `debug-netlify-cdn-cache-control`, `debug-netlify-cache-tag`, and
   `debug-x-nf-edge-functions` when the proxy ran.

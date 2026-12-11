@@ -126,6 +126,9 @@ Netlify → the site's configuration → **Environment variables**. The list com
   half of the Supabase pair, stops the build with the variable named (never its value). A missing
   variable just leaves its feature off. So check each row below by hand, and let the rehearsal try
   each feature.
+- **What the deploy sees:** after the deploy, open `/api/health` on it. It answers `true` or
+  `false` for each service's variables below, never a value (README, "Hosting (Netlify)").
+  `SITE_URL`, `CRON_SECRET` and `NEXT_PUBLIC_SANITY_DATASET` aren't in it.
 
 | Variable | Launch 1 | Production value | From |
 | --- | --- | --- | --- |
