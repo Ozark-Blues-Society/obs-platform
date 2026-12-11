@@ -26,6 +26,12 @@ type HomeUpcomingEventsProps = {
 // usual brass focus outline is 1.85:1 there, so the Full calendar button takes an accent-light one.
 const FOCUS_ON_STAGE = "focus-visible:outline-accent-light";
 
+// A focused ticket also gets that outline around it, on the stage: the navy one inside it hardly
+// shows next to the stage's navy. It goes on the ticket's list item, which has no mask to cut it.
+const FOCUS_RING_ON_STAGE =
+  "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 " +
+  "has-[:focus-visible]:outline-accent-light";
+
 // Each ticket tears along a dashed line between its brass stub and the details, with a notch at
 // each end of the line. The stub is beside the details (5.5rem wide) wherever the ticket is 16rem
 // wide or more, as on a phone; in a narrower ticket, as at twice the text size on a phone, it's a
@@ -88,7 +94,11 @@ export function HomeUpcomingEvents({
             {events.map((event) => (
               <li
                 key={eventKey(event)}
-                className="@container drop-shadow-lg drop-shadow-primary-dark/50 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5"
+                className={cx(
+                  "@container rounded-card drop-shadow-lg drop-shadow-primary-dark/50",
+                  "motion-safe:transition-transform motion-safe:hover:-translate-y-0.5",
+                  FOCUS_RING_ON_STAGE,
+                )}
               >
                 <Ticket {...event} />
               </li>
