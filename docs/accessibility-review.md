@@ -41,8 +41,9 @@ Notes on those beads ask their authors to add their pages to the accessibility t
 
 ## Automated checks: axe-core
 
-`e2e/accessibility.spec.ts` runs axe-core 4.14.1, through `@axe-core/playwright`, on 39 states on a
-computer and 40 on a phone, once each page's streamed parts are in.
+`e2e/accessibility.spec.ts` runs axe-core 4.14.1, through `@axe-core/playwright`, on 40 states on a
+computer and 41 on a phone, once each page's streamed parts are in (the Donate page, P-6, made it 40
+and 41).
 - A test fails on any violation of a WCAG 2.0 or 2.1 level A or AA rule.
 - It also fails on a serious or critical violation of axe's best practices.
 - Other best-practice findings are listed in the test report as annotations.
@@ -57,6 +58,12 @@ What axe left for a person to decide ("needs review") was checked by hand:
 - **Frames (6 states):**
   - The video players belong to their providers (YouTube, Vimeo, Bandcamp), and each frame has a
     title.
+  - The Donate page's donation form (P-6) is Zeffy's, in a frame titled "Donation form on Zeffy".
+    What's inside it, labels and focus styles included, is Zeffy's too. While focus is inside the
+    frame, Chromium matches neither `:focus` on it nor `:focus-within` on the card around it, so
+    the page's styles can't outline it, and showing those stops is up to Zeffy. A person tries the
+    real form with the keyboard in a real browser: Zeffy's bot check keeps the factory's headless
+    browser out of it.
   - Monthly digest's preview shows the newsletter email as it is sent. It is a sandboxed frame, so
     axe can't run inside it.
 - **The calendar's ‹ and › links (4 states):** axe asks whether each link's name ("Previous month,

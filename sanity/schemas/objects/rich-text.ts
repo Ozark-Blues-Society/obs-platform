@@ -1,6 +1,23 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
 import { hrefRule, imageAltRule } from "../validation";
 
+/** A link in formatted text: components/blocks/rich-text.tsx shows it only if its address is safe. */
+export const richTextLink = defineArrayMember({
+  name: "link",
+  title: "Link",
+  type: "object",
+  fields: [
+    defineField({
+      name: "href",
+      title: "Link to",
+      type: "string",
+      description:
+        "A web address (https://…), a part of this site such as /events, or an email address (mailto:name@example.com).",
+      validation: (rule) => rule.required().custom(hrefRule),
+    }),
+  ],
+});
+
 /**
  * Formatted text (Portable Text) for post and event descriptions and the page text block: headings,
  * bold, italic, links, lists and quotes, with photos and videos between paragraphs. Pasting from
@@ -28,23 +45,7 @@ export const richText = defineType({
           { title: "Bold", value: "strong" },
           { title: "Italic", value: "em" },
         ],
-        annotations: [
-          defineArrayMember({
-            name: "link",
-            title: "Link",
-            type: "object",
-            fields: [
-              defineField({
-                name: "href",
-                title: "Link to",
-                type: "string",
-                description:
-                  "A web address (https://…), a part of this site such as /events, or an email address (mailto:name@example.com).",
-                validation: (rule) => rule.required().custom(hrefRule),
-              }),
-            ],
-          }),
-        ],
+        annotations: [richTextLink],
       },
     }),
     defineArrayMember({

@@ -190,6 +190,23 @@ export function zeffyFormRule(link: string | undefined): RuleResult {
   return "Paste the form's address from its Share button in Zeffy. It looks like https://www.zeffy.com/en-US/ticketing/your-form-name.";
 }
 
+/** The Society's donation form on Zeffy (Site settings), as the Donate page can embed it. */
+export function zeffyDonationFormRule(link: string | undefined): RuleResult {
+  if (!link || zeffyForm(link)) return true;
+  return "Paste the form's address from its Share button in Zeffy. It looks like https://www.zeffy.com/en-US/donation-form/your-form-name.";
+}
+
+/**
+ * A warning, not an error: the Donate page embeds whichever Zeffy form is in the field, and a
+ * donation form's address has /donation-form/ in it. The membership form there would take
+ * memberships from donors, and the payment webhook would make each donor a member.
+ */
+export function donationFormTypeRule(link: string | undefined): RuleResult {
+  const form = link ? zeffyForm(link) : null;
+  if (!form || form.embedUrl.startsWith("https://www.zeffy.com/embed/donation-form/")) return true;
+  return "This doesn't look like a donation form: its address has no /donation-form/ in it. Check that it's the Society's donation form, not the membership form or a ticket sale.";
+}
+
 /** A featured sponsor needs the spotlight text it shows. */
 export function spotlightTextRule(
   text: string | undefined,
