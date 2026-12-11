@@ -26,7 +26,10 @@ export function SiteFooter({ columns, settings }: SiteFooterProps) {
           <h2 className={HEADING}>Ozark Blues Society</h2>
           {about && <p>{about}</p>}
           {(mailingAddress || email || phone) && (
-            <address className="mt-3 flex flex-col gap-1 not-italic">
+            // An address too long for a phone's line breaks rather than running past the edge.
+            // Below lg the footer's grid is one auto column, which widens to fit its longest word,
+            // and every page with it: wrap-anywhere stops that (wrap-break-word doesn't).
+            <address className="mt-3 flex flex-col gap-1 not-italic wrap-anywhere">
               {mailingAddress && <p className="whitespace-pre-line">{mailingAddress}</p>}
               {email && (
                 <a href={email.href} className={LINK}>
