@@ -36,10 +36,11 @@ export default function PrivacyPage() {
           <li>
             <strong>Your account and membership.</strong> Your name and email address, and your
             phone number if you add one. Your membership level, when your membership started and
-            ends, whether it renews automatically, and a record of your payments. If you change the
-            email address you sign in with, we keep a record of the change, so a payment made under
-            your old address still reaches your membership. Your password is stored scrambled, so
-            nobody can read it, us included.
+            ends, whether it renews automatically, and a record of your payments. If you were a
+            member before this website opened, we made your account from these details in the
+            Society&rsquo;s old membership system. If you change the email address you sign in with,
+            we keep a record of the change, so a payment made under your old address still reaches
+            your membership. Your password is stored scrambled, so nobody can read it, us included.
           </li>
           <li>
             <strong>Payments.</strong> Zeffy, our payment service, takes payments for memberships,
