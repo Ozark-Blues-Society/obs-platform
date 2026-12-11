@@ -1,10 +1,21 @@
 import type { Metadata } from "next";
 import { DM_Serif_Display, Inter } from "next/font/google";
+import { SHARE_DEFAULTS, SITE_NAME } from "@/lib/site/share";
+import { publicOrigin } from "@/lib/site/site-url";
 import "./globals.css";
 
+// What every page says about itself unless it says otherwise (backlog P-7): its title and
+// description, and what a link to it shows when shared: the site's name and the logo on navy
+// (opengraph-image.jpg here; events, posts and pages with a photo use theirs instead). Next.js
+// gives a page's own title and description to the share preview too. Share images need full
+// addresses, so they start with the site's address as the site was built (publicOrigin()).
 export const metadata: Metadata = {
-  title: "Ozark Blues Society",
-  description: "The Ozark Blues Society website (in development).",
+  metadataBase: new URL(publicOrigin()),
+  title: SITE_NAME,
+  description:
+    "The Ozark Blues Society of Northwest Arkansas: blues shows, jams and events, membership, and classifieds for musicians and fans.",
+  openGraph: SHARE_DEFAULTS,
+  twitter: { card: "summary_large_image" },
 };
 
 // next/font downloads the fonts at build time and serves them from this site, so visitors'

@@ -27,9 +27,10 @@ Open **Events** and select **+** (Create).
 - **Who can see this event?**: see [Who can see it](content-studio.md#who-can-see-it). Visitors
   who can't see a members-only event still see its title and date, but not the place or details.
 - **Photo**: optional, but it makes the event page much better. It's shown at the top of the
-  event page (the calendar shows dates, not photos). Drag the circle onto the important part of
-  the photo so it crops well on phones and computers. Everyone sees it, even on a members-only
-  event, so pick one that's fine for the public.
+  event page (the calendar shows dates, not photos), and in the preview when someone shares a link
+  to the event. Drag the circle onto the important part of the photo so it crops well on phones,
+  computers and previews. Everyone sees it, even on a members-only event, so pick one that's fine
+  for the public.
 - **Description**: optional. Write it in the Studio, or paste it from Word or Google Docs and the
   formatting comes along. Add photos and videos between paragraphs, as on a page; each photo
   needs alt text.

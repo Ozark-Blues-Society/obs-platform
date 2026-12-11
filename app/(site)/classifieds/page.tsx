@@ -21,7 +21,11 @@ export async function generateMetadata({
   searchParams,
 }: PageProps<"/classifieds">): Promise<Metadata> {
   const query = await searchParams;
-  return { title: classifiedsTitle(classifiedsCategory(query.category)) };
+  return {
+    title: classifiedsTitle(classifiedsCategory(query.category)),
+    description:
+      "Find bandmates, gear, merch and a hand with the next show: Ozark Blues Society members' classifieds, reviewed before posting.",
+  };
 }
 
 export default function ClassifiedsPage({ searchParams }: PageProps<"/classifieds">) {

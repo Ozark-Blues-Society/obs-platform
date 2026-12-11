@@ -4,9 +4,10 @@ Open **Blog posts** and select **+** (Create).
 
 - **Headline**: the post's title, on blog cards and at the top of the post.
 - **Web address**: press **Generate**. The post lives at `/blog/<web address>`.
-- **Cover photo**: shown on blog cards and at the top of the post. Drag the circle onto the
-  important part of the photo so it crops well on phones and cards. Everyone sees it, even on a
-  members-only post, so pick one that's fine for the public.
+- **Cover photo**: shown on blog cards and at the top of the post, and in the preview when
+  someone shares a link to the post. Drag the circle onto the important part of the photo so it
+  crops well on phones, cards and previews. Everyone sees it, even on a members-only post, so pick
+  one that's fine for the public.
 - **Category**: Recap, Band Spotlight, Society News or Education. Readers can filter by category.
 - **Author**: optional. Pick someone from **People** (see [People](people.md)), or a team such as
   Communications Team.

@@ -20,6 +20,7 @@ import { readSchedule, upcomingOccurrences } from "@/lib/events/occurrences";
 import { activeLevel } from "@/lib/members/access";
 import { getViewer } from "@/lib/members/viewer";
 import { blockPhoto, richTextBody } from "@/lib/pages/blocks";
+import { sharePhoto } from "@/lib/site/share";
 import { eventTicketSale } from "@/lib/zeffy/ticket-sale-link";
 import { getGatedItem } from "@/sanity/content";
 import { EVENTS_PATH, eventPath } from "@/sanity/paths";
@@ -64,7 +65,8 @@ export async function generateMetadata({ params }: PageProps<"/events/[slug]">):
   if (!event) return { title: NOT_FOUND_TITLE };
   // The title is public, like the page header that shows it. In a preview it carries edit markers.
   const title = event.title ? stegaClean(event.title).trim() : "";
-  return { title: `${title || "Events"} · Ozark Blues Society` };
+  // A link to it shows the event's photo, which is public even on a members-only event.
+  return { title: `${title || "Events"} · Ozark Blues Society`, ...sharePhoto(event.image) };
 }
 
 export default function EventPage({ params }: PageProps<"/events/[slug]">) {

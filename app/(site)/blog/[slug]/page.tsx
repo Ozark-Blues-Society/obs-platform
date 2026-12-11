@@ -7,6 +7,7 @@ import { PostView } from "@/components/blog/post-view";
 import { NOT_FOUND_TITLE } from "@/components/layout/not-found-content";
 import { PageLoading } from "@/components/layout/page-loading";
 import { isPublished, POST_CONTENT, type PostContent } from "@/lib/blog/posts";
+import { sharePhoto } from "@/lib/site/share";
 import { getGatedItem } from "@/sanity/content";
 
 // A blog post (backlog P-3), at /blog/<web address>: its headline, category, date and cover photo
@@ -39,7 +40,11 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
   // The headline is public, like the page header that shows it. In a preview it carries edit
   // markers.
   const title = typeof post.title === "string" ? stegaClean(post.title).trim() : "";
-  return title ? { title: `${title} · Ozark Blues Society` } : {};
+  // A link to it shows the post's cover photo, which is public even on a members-only post.
+  return {
+    ...(title && { title: `${title} · Ozark Blues Society` }),
+    ...sharePhoto(post.coverImage),
+  };
 }
 
 export default function PostPage({ params }: PageProps<"/blog/[slug]">) {

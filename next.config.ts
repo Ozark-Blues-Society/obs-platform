@@ -1,12 +1,24 @@
 import type { NextConfig } from "next";
 import { checkEnv } from "./lib/env/schema.ts";
+import { oldAddressRedirects } from "./lib/site/redirects.ts";
 
 // `next build`, `next dev` and `next start` load this file first, after Next.js has read the .env
 // files: an environment variable that is set but invalid stops them here, with a message naming it
 // (lib/env, backlog F-4).
 checkEnv(process.env);
 
+const siteUrl = process.env.SITE_URL?.trim();
+
 const nextConfig: NextConfig = {
+  // Written into the build (lib/env/server.ts buildInfo()): which kind of deploy it is for,
+  // Netlify's CONTEXT ("production" for the main branch) or Vercel's VERCEL_ENV, and the site's
+  // address (SITE_URL) for search engines and link previews. Netlify sets CONTEXT while it builds,
+  // but not for the functions that render pages later. And the address must be the same in a
+  // prerendered page and in what renders at request time, or a page carries two share images.
+  env: {
+    DEPLOY_CONTEXT: process.env.CONTEXT || process.env.VERCEL_ENV || "",
+    SITE_ORIGIN: siteUrl ? new URL(siteUrl).origin : "",
+  },
   // Both stay on, on Netlify too (docs/decisions/0008-cache-components.md).
   cacheComponents: true,
   partialPrefetching: true,
@@ -24,6 +36,11 @@ const nextConfig: NextConfig = {
   // fallback font even on a fast connection (op-3ad.15, docs/performance.md). The <head> is stored
   // with the page, and pages Netlify rebuilds keep it too (op-3ad.17).
   reactMaxHeadersLength: 0,
+  // The old website's addresses, sent on to their new pages (lib/site/redirects.ts, backlog P-7).
+  // They run before any page, so before the Studio pages' `/<web address>` route too.
+  async redirects() {
+    return oldAddressRedirects();
+  },
   // Security headers (docs/security-review.md). They're set here because Netlify adds none of
   // them itself, and its own header rules (netlify.toml) skip server-rendered pages.
   poweredByHeader: false,

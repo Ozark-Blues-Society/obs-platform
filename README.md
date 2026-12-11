@@ -84,7 +84,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | `SANITY_API_READ_TOKEN`                | Secret      | Reads the private datasets (decision 0001)            |
 | `SANITY_API_WRITE_TOKEN`               | Secret      | Saves members' gigs as drafts (decision 0003)         |
 | `SANITY_API_HOST_STAND_IN`             | Server-only | End-to-end tests only: the stand-in for Sanity's API  |
-| `SITE_URL`                             | Server-only | The site's own address, for links in emails           |
+| `SITE_URL`                             | Server-only | The site's address: emails, sitemap, share previews   |
 | `EMAIL_FROM`                           | Server-only | The address every email is sent from (decision 0005)  |
 | `RESEND_API_KEY`                       | Secret      | Sends email through Resend; without it, Mailpit       |
 | `MAILPIT_URL`                          | Server-only | The local stack's mail catcher (local addresses only) |
@@ -1185,9 +1185,73 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
     layout.
 - **Tests.** `components/contact/contact-details.test.tsx`, `components/legal/legal-pages.test.tsx`
   and `components/layout/not-found-content.test.tsx` test the parts. `e2e/site-info-pages.spec.ts`
-  follows the footer's links, checks Contact's placeholder and the review notices, and both kinds
-  of 404 (status, title, `noindex`, header and footer). `e2e/accessibility.spec.ts` runs axe on all
-  of them, and on Contact at twice the text size on a phone.
+  follows the footer's links, checks Contact's placeholder and the review notices, both kinds of
+  404 (status, title, `noindex`, header and footer), and the title of a post, event or listing that
+  doesn't exist. `e2e/accessibility.spec.ts` runs axe on all of them, and on Contact at twice the
+  text size on a phone.
+
+## Search engines, link previews and old addresses
+
+Backlog P-7, part 2. What search engines and link previews read, and the redirects from the old
+website's addresses.
+
+- **robots.txt** (`app/robots.ts`) lets search engines in only on the production deploy, and only
+  once `SITE_URL` is set: `welcomesSearchEngines()` in `lib/site/search-engines.ts`. There it keeps
+  them out of the pages behind a sign-in, the Studio, `/api/`, `/auth/`, `/files/`, the Join page's
+  thank-you, and the calendar's months (`/events?month=`, whose ‹ › links never end); `/events` and
+  each event's page stay open. It names the sitemap. Every other copy of the site, the develop
+  deploy included, answers `Disallow: /`: its address stays out of search results (decision 0017),
+  and crawlers don't use up Netlify's monthly allowance.
+- **What the build keeps.** Netlify sets `CONTEXT` (`production` for `main`, `branch-deploy` for
+  `develop`) only while it builds, not in the functions that render pages, so `next.config.ts`
+  writes it into the build (`env.DEPLOY_CONTEXT`; Vercel's `VERCEL_ENV` on the fallback host),
+  with `SITE_URL`'s origin (`env.SITE_ORIGIN`). `buildInfo()` in `lib/env/server.ts` reads both,
+  and `publicOrigin()` (`lib/site/site-url.ts`) gives the site's address from them, or
+  `http://localhost:3000`. So a prerendered page and a request-time render agree: with two
+  addresses, a page carried two share images. Changing `SITE_URL` on Netlify needs a new deploy
+  anyway. Emails still read `SITE_URL` when they're sent (`siteUrl()`). A deploy built without
+  `SITE_URL`, such as the develop deploy today, points its share images at `localhost`, so its link
+  previews show no picture.
+- **sitemap.xml** (`app/sitemap.ts`, read at request time) lists the built-in pages
+  (`BUILT_IN_PAGES` in `lib/site/navigation.ts`), then the Studio's pages, posts and events for
+  everyone. `listPublicItems` reads as a visitor, from published documents only, with
+  `visibility.audience == "everyone"`; each item's `access` is checked again, and a scheduled
+  post waits for its time (`isPublished`). Members-only items and drafts are left out entirely,
+  not just their text. Classified listings are left out too: each lasts 60 days, and
+  `/classifieds` lists them.
+- **Link previews.** `app/layout.tsx` sets the defaults: the description, the site's name, and the
+  logo on navy as the share image (`app/opengraph-image.jpg`, 1200 x 630, made with sharp from the
+  brand intake's white logo, decision 0014; its alt text in `opengraph-image.alt.txt`), as a large
+  card. Each built-in page has its own description, and Next.js gives each page's title and
+  description to the preview too. An event's photo and a post's cover photo replace the logo
+  (`sharePhoto()` in `lib/site/share.ts`): Sanity's image CDN crops them to 1200 x 630 inside the
+  editor's crop, around their focal point, as its own image builder fits a photo. Both photos are
+  public even on members-only items. A Studio page's intro is its description. A page that sets
+  `openGraph` replaces the whole of it, so it starts from `SHARE_DEFAULTS`.
+- **Icons.** `app/favicon.ico` (48 px, an RGBA PNG inside: Next.js's build decodes only those) and
+  `app/apple-icon.png` (180 px). Before them, a browser asking for `/favicon.ico` got the site's
+  not-found page, from the Studio pages' route.
+- **The redirects map** (`lib/site/redirects.ts`): the old site's addresses (`OLD_ADDRESSES`), each
+  sent on to its new page by `redirects()` in `next.config.ts`, as permanent redirects (308)
+  before any page, on Netlify and on Vercel alike. Letter case doesn't matter. Until the Society
+  sends the old site's list (decision 0027), it holds placeholders: addresses a site like the old
+  one often has (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`), sent to the built-in
+  pages. Replace them with the real list. The file imports nothing, because `next.config.ts` loads
+  it before the build. Each old address's first part is added to `RESERVED_PAGE_SLUGS`, so no
+  Studio page can take an address that would only redirect. Addresses on another host, such as
+  the old membership service's, can't be redirected from here.
+- **At launch** (op-rla): set `SITE_URL` on Netlify before the production deploy (on the free plan,
+  every variable reaches the build and the functions), replace the redirect placeholders, and
+  check `/robots.txt` and `/sitemap.xml` on the Society's address.
+- **Tests.** `app/robots.test.ts` (both kinds of copy, and that the rules block exactly the private
+  paths and the month links `calendarHref` makes), `app/sitemap.test.ts` (what's listed, and the
+  query against groq-js), `lib/site/search-engines.test.ts` (the rule, and what `next.config.ts`
+  writes into the build), `lib/site/share.test.ts` and `lib/site/redirects.test.ts` (each old
+  address is free, reserved, and leads to a real page, never to another old address).
+  `e2e/search-and-sharing.spec.ts` reads `robots.txt`, `sitemap.xml` (and that it holds nothing
+  members-only or unpublished), the icons, each redirect, each built-in page's own description,
+  and the share tags of the home page, a Studio page and an event, in the page and in the HTML a
+  link preview reads.
 
 ## Emails (React Email)
 

@@ -136,7 +136,7 @@ Netlify → the site's configuration → **Environment variables**. The list com
 | `NEXT_PUBLIC_SANITY_DATASET` | Set | `production` | step 6.1 |
 | `SANITY_API_READ_TOKEN` (secret) | Set | a token with the Viewer role | sanity.io/manage → API → Tokens |
 | `SANITY_API_WRITE_TOKEN` (secret) | **Not yet**: Launch 2 | an Editor token | section 15.3 |
-| `SITE_URL` | Set | `https://www.example.org`, the primary domain exactly (step 11.4) | links in emails and the digest |
+| `SITE_URL` | Set | `https://www.example.org`, the primary domain exactly (step 11.4) | links in emails and the digest. robots.txt, the sitemap and link previews take it from the build, and until a production build has it, robots.txt keeps search engines out (P-7) |
 | `EMAIL_FROM` | Set (Parker has) | `noreply@mail.example.org` ([decision 0005](../decisions/0005-resend-sending-subdomain.md)), the address only | Without it, or without `RESEND_API_KEY`, the site's own emails fail, and the log names the missing variable. Sign-in emails don't depend on them (step 7.2). |
 | `RESEND_API_KEY` (secret) | Set (Parker has) | a key with sending access | Resend → API Keys |
 | `CRON_SECRET` (secret) | **Decide** (section 1) | the output of `openssl rand -hex 32` on your own machine | |
@@ -152,7 +152,8 @@ payment test (step 8.7), and where the sign-in email check (step 7.2) runs. Give
 branch its own value for each variable above (the variable's **Branch deploys** value, or one for
 the branch `develop`), the same as production's, except:
 
-- `SITE_URL`: the rehearsal site's address (from Netlify).
+- `SITE_URL`: the rehearsal site's address (from Netlify). Search engines stay out of the
+  rehearsal site anyway: robots.txt invites them only on the production deploy (decision 0017).
 - `CRON_SECRET`: none. Netlify runs scheduled functions only on the production deploy, so the
   daily job's checks wait for launch day (step 11.7).
 
@@ -556,9 +557,11 @@ All of these before the `develop` → `main` merge:
       revisions are done.
 - [ ] The privacy policy and terms of use are approved by the Society, and their "for client
       review" marks are gone (decision 0027).
-- [ ] The old site's addresses are in the redirects map (backlog P-7). The list is still to come
-      from Diane: FILL IN. If it doesn't come, collect the old site's addresses from its menus
-      before the cutover and give them to the factory.
+- [ ] The old site's addresses are in the redirects map (`lib/site/redirects.ts`, backlog P-7),
+      in place of its placeholders (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`).
+      The list is still to come from Diane: FILL IN. If it doesn't come, collect the old site's
+      addresses from its menus (and its `/sitemap.xml`, if it has one) before the cutover and give
+      them to the factory.
 - [ ] No public page shows a "Placeholder" box (`/join`, step 8.2; `/donate` and the volunteer
       form, 6.5; the home page), except the Join page's Sponsor option until the sponsor campaign
       is built (decision 0026).
@@ -634,7 +637,8 @@ the old site.
 
 At the switch:
 
-- [ ] Netlify: `SITE_URL` (production) is `https://www.example.org`. Deploy if it changed.
+- [ ] Netlify: `SITE_URL` (production) is `https://www.example.org`. Deploy if it changed:
+      robots.txt, the sitemap and link previews take it from the build.
 - [ ] Supabase: Authentication → URL Configuration → Site URL and Redirect URLs =
       `https://www.example.org`.
 - [ ] Sanity: CORS origin `https://www.example.org`, with credentials.
@@ -688,8 +692,12 @@ Use your own test accounts, never a member's.
       the blog, a post, sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and an
       address that doesn't exist (the not-found page).
 - [ ] The calendar feed, `/events/feed.ics`, opens in a calendar app.
-- [ ] `/sitemap.xml` lists no members-only or draft page (backlog P-7).
-- [ ] Each address in the redirects map (P-7) leads to its new page.
+- [ ] `/robots.txt` names `https://www.example.org/sitemap.xml` and keeps search engines out of
+      only the private paths. If it says `Disallow: /`, the production deploy was built without
+      `SITE_URL`: set it and deploy again (backlog P-7).
+- [ ] `/sitemap.xml` lists the site's pages at `https://www.example.org/`, and no members-only or
+      draft page (backlog P-7).
+- [ ] Each address in the redirects map (`lib/site/redirects.ts`) leads to its new page.
 
 **Sign-in and accounts**
 
