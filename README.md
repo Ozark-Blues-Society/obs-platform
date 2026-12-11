@@ -1953,26 +1953,49 @@ site stores nothing about donations.
 - **Tests.** `e2e/donate.spec.ts` keeps Zeffy offline and answers the embed's address with a
   stand-in page. The placeholders are unit tests (`components/donate/donate-content.test.tsx`).
 
+## ClubExpress import
+
+`scripts/import/` moves the Society's members from ClubExpress to the website (backlog G-1): it reads
+the member export (a CSV file) through a mapping config, `scripts/import/clubexpress-mapping.json`,
+and for each member makes a confirmed account (or finds the one they have), with the level and the
+expiry date ClubExpress had, recorded as one payment of kind `import`. It emails no one and writes
+nothing unless asked:
+
+```bash
+pnpm import:clubexpress export.csv            # dry run: the report, nothing written
+pnpm import:clubexpress export.csv --write    # the import; running it again changes nothing
+```
+
+It uses `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and refuses any project but a local
+stack unless `--allow-host <host>` names it. Importing the real export is a human step (backlog G-2,
+decision 0027): only on synthetic data here. [`docs/clubexpress-import.md`](docs/clubexpress-import.md)
+explains the report, the mapping and what each member gets; `record_import_payment`
+(`supabase/migrations/20261211030000_clubexpress_import.sql`) records each membership. Tests:
+`scripts/import/*.test.ts` on a synthetic export (`scripts/import/fixtures/`),
+`supabase/tests/clubexpress_import_test.sql`, and `e2e/clubexpress-import.spec.ts`, which runs the
+command against the local stack and signs an imported member in.
+
 ## Scripts
 
-| Command                  | What it does                                                       |
-| ------------------------ | ------------------------------------------------------------------ |
-| `pnpm dev`               | Start the development server on port 3000                          |
-| `pnpm build`             | Production build                                                   |
-| `pnpm start`             | Serve the production build                                         |
-| `pnpm lint`              | ESLint (Next.js core-web-vitals and TypeScript rules)              |
-| `pnpm typecheck`         | Generate Next.js route types, then `tsc --noEmit` (strict mode)    |
-| `pnpm test`              | Unit tests with Vitest, once                                       |
-| `pnpm test:watch`        | Unit tests in watch mode                                           |
-| `pnpm test:e2e`          | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
-| `pnpm guide:screenshots` | Retake the volunteer guide's screenshots (see Tests)               |
-| `pnpm test:db`           | Database tests (pgTAP) against the local Supabase stack            |
-| `pnpm fixtures:generate` | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
-| `pnpm fixtures:sanity`   | Load the Sanity fixtures into the development dataset              |
-| `pnpm check:dataset`     | Check that anonymous queries can't read the Sanity dataset         |
-| `pnpm email:preview`     | Preview the email templates at http://localhost:3030               |
-| `pnpm format`            | Format the code with Prettier                                      |
-| `pnpm format:check`      | Check formatting without writing changes                           |
+| Command                   | What it does                                                       |
+| ------------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`                | Start the development server on port 3000                          |
+| `pnpm build`              | Production build                                                   |
+| `pnpm start`              | Serve the production build                                         |
+| `pnpm lint`               | ESLint (Next.js core-web-vitals and TypeScript rules)              |
+| `pnpm typecheck`          | Generate Next.js route types, then `tsc --noEmit` (strict mode)    |
+| `pnpm test`               | Unit tests with Vitest, once                                       |
+| `pnpm test:watch`         | Unit tests in watch mode                                           |
+| `pnpm test:e2e`           | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
+| `pnpm guide:screenshots`  | Retake the volunteer guide's screenshots (see Tests)               |
+| `pnpm test:db`            | Database tests (pgTAP) against the local Supabase stack            |
+| `pnpm fixtures:generate`  | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
+| `pnpm fixtures:sanity`    | Load the Sanity fixtures into the development dataset              |
+| `pnpm import:clubexpress` | Import members from a ClubExpress export (see ClubExpress import)  |
+| `pnpm check:dataset`      | Check that anonymous queries can't read the Sanity dataset         |
+| `pnpm email:preview`      | Preview the email templates at http://localhost:3030               |
+| `pnpm format`             | Format the code with Prettier                                      |
+| `pnpm format:check`       | Check formatting without writing changes                           |
 
 ## Tests
 
@@ -2150,15 +2173,12 @@ netlify.toml    How Netlify builds the site (see Hosting (Netlify))
 proxy.ts        Runs before every request: refreshes Supabase sessions
 e2e/            Playwright end-to-end tests
 emails/         Email templates (React Email)
-scripts/        Synthetic fixtures (scripts/fixtures/) and the seed generator
+scripts/        Synthetic fixtures (scripts/fixtures/), the seed generator, the ClubExpress importer (scripts/import/)
 sanity/         Sanity client, live preview helpers, Studio structure and content schemas
 supabase/       Local Supabase config, migrations, seed and pgTAP tests
 docs/           Specs, decisions, design concept, backlog, vendors' API specs (docs/vendor/)
 tools/          Helper scripts for the agent team
 ```
-
-Later backlog items add the rest of the target layout in
-[`docs/spec/architecture.md`](docs/spec/architecture.md): the rest of `scripts/`.
 
 ## Components
 

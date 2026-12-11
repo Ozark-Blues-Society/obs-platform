@@ -1,0 +1,22 @@
+{
+  "$comment": "ClubExpress export columns -> member fields (docs/clubexpress-import.md). The column names are a best guess until the real export arrives (G-2): the dry run lists any it can't find. Staff notes have no field on purpose: members can read their own profile's notes.",
+  "columns": {
+    "memberNumber": "Member Number",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "email": "Email",
+    "phone": ["Cell Phone", "Home Phone", "Work Phone"],
+    "memberType": "Member Type",
+    "expiresOn": "Expiration Date",
+    "joinedOn": "Date Joined",
+    "autoRenew": "Auto Renew"
+  },
+  "dateFormat": "MM/DD/YYYY",
+  "levels": {
+    "Individual": "individual",
+    "Band": "band",
+    "Business": "business",
+    "Sponsor": "sponsor"
+  },
+  "yes": ["Yes", "Y", "True", "1"]
+}
