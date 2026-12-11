@@ -2,8 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { ABOUT_PAGE, PAGES, POSTS } from "./fixtures/sanity-content.mts";
 import { EVENTS } from "./fixtures/sanity-events.mts";
+import { CONTACT_DETAILS } from "./fixtures/sanity-site-settings.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
-import { blockSanity } from "./support/sanity";
+import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 
 // The accessibility pass (backlog Q-1): axe-core on the key pages, as a visitor, as members and as
 // staff, at both widths (the desktop and phone projects). The scope asks for WCAG 2.1 AA, so a test
@@ -143,15 +144,21 @@ function describe(findings: Finding[]): string {
     .join("\n");
 }
 
+/** The browser's text size: as it comes, or set to twice that (see TWICE_THE_TEXT_SIZE). */
+const TEXT_SIZES = ["the normal text size", "twice the text size"] as const;
+type TextSize = (typeof TEXT_SIZES)[number];
+
 /**
- * At twice the text size, the text a phone can't show: past the screen's edge, or past the edge of
- * a box that cuts off what doesn't fit. Text in a box that scrolls sideways, such as the admin
- * tables, can be scrolled to. Text hidden from screen readers counts when it shows, such as the
- * calendar's weekday names. Text that doesn't show is left out: hidden text, and text in a box 1px
- * wide that cuts it off (sr-only at any width, and the forms' hidden fields).
+ * At this text size, the text a phone can't show: past the screen's edge, or past the edge of a box
+ * that cuts off what doesn't fit. Text in a box that scrolls sideways, such as the admin tables, can
+ * be scrolled to. Text hidden from screen readers counts when it shows, such as the calendar's
+ * weekday names. Text that doesn't show is left out: hidden text, and text in a box 1px wide and
+ * 1px high that cuts it off (sr-only at any width, and the forms' hidden fields). A box squeezed to
+ * no width but a line high still cuts its text off, so that text counts.
  */
-async function cutOffAtTwiceTheTextSize(page: Page, where: string): Promise<Finding[]> {
-  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+async function cutOff(page: Page, where: string, size: TextSize): Promise<Finding[]> {
+  const fontSize = size === "twice the text size" ? "200%" : "";
+  await page.evaluate((value) => (document.documentElement.style.fontSize = value), fontSize);
   const found = await page.evaluate(() => {
     const width = document.documentElement.clientWidth;
     const cut: string[] = [];
@@ -173,7 +180,7 @@ async function cutOffAtTwiceTheTextSize(page: Page, where: string): Promise<Find
         scrolls ||= overflowX === "auto" || overflowX === "scroll";
         if (overflowX === "hidden" || overflowX === "clip") {
           const edges = box.getBoundingClientRect();
-          unseen ||= edges.width <= 1;
+          unseen ||= edges.width <= 1 && edges.height <= 1;
           [left, right] = [Math.max(left, edges.left), Math.min(right, edges.right)];
         }
       }
@@ -189,9 +196,9 @@ async function cutOffAtTwiceTheTextSize(page: Page, where: string): Promise<Find
   });
   await page.evaluate(() => (document.documentElement.style.fontSize = ""));
   return found.map((help) => ({
-    where: `${where} at twice the text size`,
+    where: `${where} at ${size}`,
     rule: "text-cut-off",
-    impact: "beyond WCAG",
+    impact: size === "twice the text size" ? "beyond WCAG" : "reflow",
     help,
     targets: [],
   }));
@@ -225,7 +232,7 @@ async function checkPages(
       await test.step(`${path} at twice the text size`, async () => {
         await page.goto(path);
         await settled(page);
-        findings.push(...(await cutOffAtTwiceTheTextSize(page, path)));
+        findings.push(...(await cutOff(page, path, "twice the text size")));
       });
     }
     // The same pages without the web fonts, in the fallback font.
@@ -234,7 +241,8 @@ async function checkPages(
       await test.step(`${path} at twice the text size, in the fallback font`, async () => {
         await page.goto(path);
         await settled(page);
-        findings.push(...(await cutOffAtTwiceTheTextSize(page, `${path} in the fallback font`)));
+        const where = `${path} in the fallback font`;
+        findings.push(...(await cutOff(page, where, "twice the text size")));
       });
     }
     await page.unroute(FONT_FILES);
@@ -286,6 +294,44 @@ test("a visitor's menu, dialog and error message", async ({ page }, testInfo) =>
     findings.push(...(await check(page, "/sign-in after a wrong password", testInfo)));
   });
 
+  expect(findings, describe(findings)).toEqual([]);
+});
+
+test("the footer with the Society's contact details, in a preview", async ({ page }, testInfo) => {
+  // Visitors' pages have none: the fixtures' Site settings leave them out, so Contact shows its
+  // placeholder (e2e/site-info-pages.spec.ts). A preview shows the fixtures' draft, whose email
+  // address is too long for a phone's line (finding A9 in docs/accessibility-review.md). Contact
+  // shows the details twice: in the page itself, and in the footer, as every page does.
+  const { email, phone, mailingAddress } = CONTACT_DETAILS;
+  const footer = page.getByRole("contentinfo");
+  // In a preview, the details stream in after the page's shell: wait for both copies.
+  const loaded = async () => {
+    await expect(footer.getByRole("link", { name: email })).toHaveAttribute(
+      "href",
+      `mailto:${email}`,
+    );
+    await expect(page.getByRole("main").getByRole("link", { name: email })).toBeVisible();
+    await settled(page);
+  };
+  await openSharedPreviewLink(page, "/contact");
+  await loaded();
+  await expect(footer.getByRole("link", { name: phone })).toBeVisible();
+  await expect(footer.getByText(mailingAddress.split("\n")[0])).toBeVisible();
+  const findings = await check(page, "/contact in a preview", testInfo);
+
+  if (testInfo.project.name === "phone") {
+    for (const size of TEXT_SIZES) {
+      findings.push(...(await cutOff(page, "/contact in a preview", size)));
+    }
+    // Again in the fallback font, as for the pages in TWICE_THE_TEXT_SIZE.
+    await page.route(FONT_FILES, (route) => route.abort());
+    await page.reload();
+    await loaded();
+    for (const size of TEXT_SIZES) {
+      findings.push(...(await cutOff(page, "/contact in a preview, in the fallback font", size)));
+    }
+    await page.unroute(FONT_FILES);
+  }
   expect(findings, describe(findings)).toEqual([]);
 });
 

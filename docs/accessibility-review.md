@@ -143,6 +143,12 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
     op-3ad.11, the calendar puts the month's name above its arrows at that size and shows each
     weekday's first letter, an event's details move under its date, and a word too long for a
     page's title breaks. Both pages fit, and the tests check them.
+  - Once Site settings hold the Society's email address, the footer shows it on every page, and it
+    ran past the screen's edge (finding A9): at twice the text size from about 30 characters, and
+    at the normal size from about 45 in a window 320 px wide. On a computer, a long one ran into
+    the footer's next column. Since op-3ad.21 the address breaks onto a new line where it must,
+    like the Contact page's copy. The fixtures' Site settings have no contact details, so a test
+    opens a preview, whose draft has a 57-character address, and checks it at both text sizes.
   - The check counts text that screen readers skip but people see, such as the calendar's weekday
     names and the Join page's "/year".
 
@@ -180,6 +186,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A6 | At twice the text size on a phone: the events calendar (96 px) and Join (3 px) scrolled sideways | Beyond WCAG | Fixed in op-3ad.11; tested |
 | A7 | No real screen reader or Windows contrast theme on the build server | n/a | Spot check at the launch rehearsal (runbook, op-rla) |
 | A8 | The 404 page is Next.js's default | Low | Fixed in P-7: the site's own, in its header and footer; tested |
+| A9 | The footer's email address ran past a phone's edge on every page: from about 30 characters at twice the text size (87 px), and from about 45 at the normal size in a 320 px window (25 px) | Low (1.4.10); beyond WCAG at twice the text size | Fixed in op-3ad.21 (from the P-7 review, op-bas.19); tested in a preview with a 57-character address |
 
 ## Repeating the checks
 

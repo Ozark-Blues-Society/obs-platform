@@ -12,7 +12,7 @@
  *
  * Only the home page's, the membership, the Donate page's and the volunteer fields are filled in: no
  * footer text, social links or menu links, so the header and footer stay the built-in ones that
- * other tests expect.
+ * other tests expect. A draft, which only previews show, adds the footer's contact details (below).
  */
 
 /** The home page's words, and its photo's file on Sanity's image CDN (which tests refuse). */
@@ -71,6 +71,16 @@ export const BENEFITS = [
   { text: "10% off paid Society events and other paid items", levels: ["sponsor"] },
   { text: "Venue directory: booking contacts", levels: ["band", "business", "sponsor"] },
 ];
+
+/**
+ * The footer's contact details, in the draft below. The email address is too long for a phone's
+ * line, and a line can't break inside it: it has only letters, dots and an @.
+ */
+export const CONTACT_DETAILS = {
+  email: "e2e.membershipandeventquestions@ozarkbluessociety.example",
+  phone: "(479) 555-0100",
+  mailingAddress: "E2E PO Box 0000\nFayetteville, AR",
+} as const;
 
 export const SITE_SETTINGS_DOCUMENTS = [
   {
@@ -143,4 +153,12 @@ export const SITE_SETTINGS_DOCUMENTS = [
     ],
     sponsorFormUrl: SPONSOR_FORM_URL,
   },
-];
+].flatMap((published) => [
+  published,
+  // An editor's unpublished changes, which only previews show (a shared preview link): the footer's
+  // contact details, and no sponsor form yet, as before the Society's sponsor campaign is on Zeffy
+  // (decision 0026). So in a preview, every page's footer holds the long email address
+  // (e2e/accessibility.spec.ts) and Join's Sponsor card shows its placeholder (e2e/join.spec.ts),
+  // while visitors' pages keep the built-in footer and Contact's placeholder.
+  { ...published, _id: "drafts.siteSettings", ...CONTACT_DETAILS, sponsorFormUrl: undefined },
+]);
