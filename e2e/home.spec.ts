@@ -175,3 +175,135 @@ test("Next up sits under the headline on a phone and beside it on a computer", a
     expect(nextUp!.x).toBeGreaterThanOrEqual(headline!.x + headline!.width);
   }
 });
+
+test("section 2's words right on the stage keep AA contrast under its lights", async ({ page }) => {
+  // Axe can't measure text over the stage's lights (components/home/home-upcoming-events.tsx), so
+  // this does: the background under each line of that text, photographed with the text hidden.
+  await page.goto("/");
+  const section = page.getByRole("main").getByRole("region", { name: "Upcoming events" });
+  await expect(section.getByRole("article")).toHaveCount(2);
+
+  const lines = await section.evaluate(linesOnTheStage);
+  expect(lines.map((line) => line.text)).toEqual(["On the calendar", "Upcoming events"]);
+
+  // Hide that text, and the skip link, which a capture beyond the screen can draw over the page.
+  await section.evaluate((root) => {
+    for (const box of root.querySelectorAll<HTMLElement>("[data-stage-text]")) {
+      box.style.visibility = "hidden";
+    }
+  });
+  await page.addStyleTag({ content: ".fixed { visibility: hidden !important; }" });
+  const clip = {
+    x: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.x)))),
+    y: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.y)))),
+  };
+  const right = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.x + b.width))));
+  const bottom = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.y + b.height))));
+  const photo = await page.screenshot({
+    fullPage: true,
+    scale: "css",
+    clip: { ...clip, width: right - clip.x, height: bottom - clip.y },
+  });
+
+  const ratios = await page.evaluate(lowestContrast, {
+    png: photo.toString("base64"),
+    origin: clip,
+    lines,
+  });
+  for (const [i, line] of lines.entries()) {
+    expect(ratios[i], `"${line.text}" on the stage`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+type StageLine = {
+  text: string;
+  /** The text's color, as red, green and blue from 0 to 255. */
+  color: [number, number, number];
+  /** Each line of the text, in page coordinates. */
+  boxes: { x: number; y: number; width: number; height: number }[];
+};
+
+/**
+ * The section's text whose background is the stage itself, not a ticket or a button, marked with
+ * data-stage-text so it can be hidden. Runs in the page.
+ */
+function linesOnTheStage(section: Element): StageLine[] {
+  // A box's own background hides what's behind it when it's opaque: "rgb(…)" or "rgba(…, 1)".
+  const opaque = (box: Element) => /^rgb\(|, 1\)$/.test(getComputedStyle(box).backgroundColor);
+  const lines: StageLine[] = [];
+  const texts = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+  for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+    const words = text.textContent?.trim();
+    const parent = text.parentElement;
+    if (!words || !parent?.checkVisibility({ visibilityProperty: true })) continue;
+    let backdrop: Element | null = parent;
+    while (backdrop && backdrop !== section && !opaque(backdrop)) backdrop = backdrop.parentElement;
+    if (backdrop !== section) continue;
+    const rgb = getComputedStyle(parent).color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    if (!rgb) throw new Error(`"${words}" has a color this check can't read`);
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    parent.dataset.stageText = "";
+    lines.push({
+      text: words,
+      color: [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])],
+      boxes: [...range.getClientRects()]
+        .filter((box) => box.width > 0)
+        .map((box) => ({
+          x: box.x + window.scrollX,
+          y: box.y + window.scrollY,
+          width: box.width,
+          height: box.height,
+        })),
+    });
+  }
+  return lines;
+}
+
+/**
+ * For each line, the WCAG contrast between its color and the background pixel under it that comes
+ * closest to that color. Runs in the page, which decodes the photo (a PNG at 1 pixel per CSS px).
+ */
+async function lowestContrast({
+  png,
+  origin,
+  lines,
+}: {
+  png: string;
+  origin: { x: number; y: number };
+  lines: StageLine[];
+}): Promise<number[]> {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [image.width, image.height];
+  const context = canvas.getContext("2d")!;
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, image.width, image.height).data;
+  const luminance = ([r, g, b]: number[]) => {
+    const [lr, lg, lb] = [r, g, b].map((value) => {
+      const c = value / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+  };
+  return lines.map(({ color, boxes }) => {
+    const text = luminance(color);
+    let lowest = Infinity;
+    for (const box of boxes) {
+      const [left, top] = [Math.floor(box.x - origin.x), Math.floor(box.y - origin.y)];
+      const right = Math.min(image.width, Math.ceil(box.x + box.width - origin.x));
+      const bottom = Math.min(image.height, Math.ceil(box.y + box.height - origin.y));
+      for (let y = Math.max(0, top); y < bottom; y++) {
+        for (let x = Math.max(0, left); x < right; x++) {
+          const i = (y * image.width + x) * 4;
+          const behind = luminance([pixels[i], pixels[i + 1], pixels[i + 2]]);
+          const [light, dark] = text > behind ? [text, behind] : [behind, text];
+          lowest = Math.min(lowest, (light + 0.05) / (dark + 0.05));
+        }
+      }
+    }
+    return lowest;
+  });
+}

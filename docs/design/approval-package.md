@@ -81,23 +81,21 @@ folder's headshots, which nobody has confirmed. Files from the board, if they ar
 ### Revision round 1: the home page's section 2
 
 The board asked for a more stylistic section 2, the upcoming events right under the hero ([decision
-0024](../decisions/0024-board-revision-round-1.md) §3), and Parker picks one of three options. Each
-is on its own copy of the home preview, and the preview strip there switches between them
-("Section 2, under the hero"):
+0024](../decisions/0024-board-revision-round-1.md) §3). Of three options (A, Tickets; B, Show bill;
+C, Spotlight; PR #172), Parker picked A's tickets on C's navy ([decision
+0028](../decisions/0028-home-section-2-tickets-on-navy.md)): each event is a concert ticket, its
+date on a brass stub with a tear line, on a navy stage under soft lights that carries the hero's
+look on. C's panels aren't used, so section 2 doesn't repeat the hero's Next up panel.
 
-| Path                            | Option                                                                     |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| `/design-preview/home`          | As approved: event cards in a grid                                         |
-| `/design-preview/home/option-a` | A, Tickets: each event as a concert ticket, its date on a brass stub       |
-| `/design-preview/home/option-b` | B, Show bill: a list with big serif dates on a paper band, heading beside  |
-| `/design-preview/home/option-c` | C, Spotlight: panels like the hero's Next up, on a navy stage under lights |
-
-The options are in `components/home/upcoming-events/` and take the same props, so the one he picks
-replaces the events' `CardSection` in `components/home/home-page.tsx`. Until then the real home page
-keeps the approved design. After his pick, delete the other options, the `option-*` preview pages,
-the strip's switch (`section-2-options.ts`) and `e2e/home-section-2.spec.ts`. Axe can't measure
-text over option C's stage lights; a pixel probe measured every text line at 5.43:1 or more (the
-Members only tag's own background is the lowest), so keep such a check if C is picked.
+- `HomeUpcomingEvents` (`components/home/home-upcoming-events.tsx`) is section 2 on the home page
+  and on `/design-preview/home`. The other options and the preview strip's switch are gone. Under
+  its navy band, the blog section has its own space above (`py-section`).
+- The concept's screenshots (`screenshots/01-home.png`, `screenshots/19-home-phone.png`) still show
+  section 2 as it was before this round. `screenshots/20-home-section-2-desktop.png` (1440px) and
+  `screenshots/21-home-section-2-phone.png` (390px) show it after, on `/design-preview/home`.
+- Axe can't measure text over the stage's lights, so `e2e/home.spec.ts` measures the text right on
+  the stage (the eyebrow and the heading) on the page, with the text hidden. On paper, its worst
+  case is accent-light at 4.77:1, where the glow and a beam are both at their brightest.
 
 ## How it's built
 
@@ -105,8 +103,9 @@ The sample pages only pass sample content to shared components, which P-1 (home)
 then fill from the Studio instead.
 
 - **Home** (`components/home/`): `HomeHero` (headline, two buttons and the Next up panel),
-  `CardSection` (upcoming events, latest posts), `SponsorBand` (the featured sponsor's spotlight
-  and every sponsor's logo) and `MembershipCta` (the brass band).
+  `HomeUpcomingEvents` (section 2: the upcoming events as tickets on a navy stage), `CardSection`
+  (latest posts), `SponsorBand` (the featured sponsor's spotlight and every sponsor's logo) and
+  `MembershipCta` (the brass band).
 - **Blocks** (`components/blocks/`): one component per page block, taking plain values:
 
   | Block (`_type`)       | Component                                        | Notes                                                   |

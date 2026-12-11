@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SanityImage } from "@/components/blocks/sanity-image";
 import { BlogPostCard } from "@/components/blog/blog-post-card";
-import { EventCard } from "@/components/ui/event-card";
 import {
   POST_LIST_CONTENT,
   POST_LIST_ORDER,
@@ -23,6 +22,7 @@ import { BLOG_PATH, EVENTS_PATH } from "@/sanity/paths";
 import { CardSection } from "./card-section";
 import { HomeHero } from "./home-hero";
 import { HomeSponsors } from "./home-sponsors";
+import { HomeUpcomingEvents } from "./home-upcoming-events";
 import { MembershipCta } from "./membership-cta";
 
 /** How many posts "From the blog" shows: one row of three, as in the approved design. */
@@ -30,12 +30,12 @@ const LATEST_POSTS_COUNT = 3;
 
 /**
  * The home page (backlog P-1), in the approved design (D-4): the hero with its Next up panel, the
- * upcoming events, the latest posts, the sponsors and the membership band. The words and the photo
- * at the top come from Site settings; everything else fills itself from the calendar, the blog and
- * the sponsors. Events and posts are read through sanity/content, so a members-only one shows its
- * title and date with a Members only tag, and nothing a visitor may not see. If the events or the
- * posts can't be loaded, their section says so and the rest of the page still shows. It reads the
- * request, so render it inside `<Suspense>`.
+ * upcoming events (tickets on a navy stage, decision 0028), the latest posts, the sponsors and the
+ * membership band. The words and the photo at the top come from Site settings; everything else
+ * fills itself from the calendar, the blog and the sponsors. Events and posts are read through
+ * sanity/content, so a members-only one shows its title and date with a Members only tag, and
+ * nothing a visitor may not see. If the events or the posts can't be loaded, their section says so
+ * and the rest of the page still shows. It reads the request, so render it inside `<Suspense>`.
  */
 export async function HomePage() {
   // Next.js refuses a clock read before the render is at request time.
@@ -69,10 +69,11 @@ export async function HomePage() {
           )
         }
       />
-      <CardSection
+      <HomeUpcomingEvents
         eyebrow="On the calendar"
         title="Upcoming events"
         action={{ label: "Full calendar", href: EVENTS_PATH }}
+        events={upcoming.map((event) => eventCardProps(event))}
         emptyText={
           events === null
             ? "The calendar can't be shown right now. Please try again in a few minutes."
@@ -80,14 +81,7 @@ export async function HomePage() {
               ? `Nothing${nextUp ? " else" : ""} on the calendar yet. Check back soon.`
               : undefined
         }
-        className="py-section"
-      >
-        {upcoming.map((event) => (
-          <li key={event.key}>
-            <EventCard {...eventCardProps(event)} />
-          </li>
-        ))}
-      </CardSection>
+      />
       <CardSection
         eyebrow="From the blog"
         title="News, recaps & band spotlights"
@@ -99,7 +93,8 @@ export async function HomePage() {
               ? "No posts yet. Check back soon."
               : undefined
         }
-        className="pb-section"
+        // Under the events' navy band, the blog needs its own space above.
+        className="py-section"
       >
         {posts?.map((post) => (
           <li key={post._id}>

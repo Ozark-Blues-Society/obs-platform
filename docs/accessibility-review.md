@@ -165,6 +165,10 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
     - the members-only lock's text and the blog cards' dates: 5.76:1;
     - the hero buttons: 6.68:1;
     - the page header: 9.18:1.
+- **The home page's stage lights** (section 2, decision 0028): the eyebrow and the heading sit right
+  on the navy stage, under a glow and two beams. `e2e/home.spec.ts` measures them the same way on
+  every run, at both widths, and fails under 4.5:1. The text on the tickets is on their own paper,
+  which axe measures.
 - **Forced colours (Windows contrast themes):** the site's rules for them are checked by the e2e
   tests (Sign in, Roles). A headless browser can't show a theme's colours, so the pages weren't seen
   in one (see [Limitations](#limitations)).

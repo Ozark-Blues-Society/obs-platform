@@ -117,6 +117,10 @@ Some of the prototype's pairs fail AA. Don't copy these:
 - **The focus outline on `danger-soft`** (error alerts): `focus` there is 2.84:1, under the 3:1 an
   outline needs, so a link or button inside an error alert adds
   `focus-visible:outline-primary-dark`.
+- **The focus outline over the home page's stage lights** (section 2, decision 0028): where the
+  lights are brightest, `focus` is 1.85:1, so the Full calendar button there adds
+  `focus-visible:outline-accent-light` (4.77:1 at worst), and a focused ticket gets the same
+  outline around it.
 
 ## Type
 
