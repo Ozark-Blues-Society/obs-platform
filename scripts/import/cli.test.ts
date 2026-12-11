@@ -22,24 +22,29 @@ const LOCAL = {
   SUPABASE_SECRET_KEY: "sb_secret_test",
 };
 
-/** Runs the command with a store where nobody has an account yet. */
+/** Runs the command with a store where nobody has an account yet, noting what it writes. */
 async function run(argv: string[], env: Record<string, string> = {}, failing = false) {
   let printed = "";
   const opened: string[] = [];
+  const writes: string[] = [];
   const store = (url: string, key: string): ImportStore => {
     opened.push(`${url} ${key}`);
     return {
       profilesWithEmail: async () => [],
       importPayment: async () => null,
       createAccount: async (email) => {
+        writes.push("account");
         if (failing) throw new Error("Making the account failed: 500 unexpected_failure");
         return { id: email };
       },
-      recordImport: async () => "imported",
+      recordImport: async () => {
+        writes.push("membership");
+        return "imported";
+      },
     };
   };
   const code = await runCli({ argv, env, now: NOW, store, print: (text) => (printed += text) });
-  return { code, printed, opened };
+  return { code, printed, opened, writes };
 }
 
 describe("runCli", () => {
@@ -93,6 +98,7 @@ describe("runCli", () => {
     expect(dry.code).toBe(0);
     expect(dry.printed).toContain("  10 new accounts, 0 memberships added");
     expect(dry.opened).toEqual(["http://127.0.0.1:54321 sb_secret_test"]);
+    expect(dry.writes, "a dry run writes nothing").toEqual([]);
 
     const written = await run([SAMPLE, "--write"], {
       ...LOCAL,
@@ -101,6 +107,7 @@ describe("runCli", () => {
     expect(written.code).toBe(0);
     expect(written.printed).toMatch(/^Importing 10 members\.\.\.\nClubExpress import: WRITING/);
     expect(written.printed).toContain("\nWritten\n  10 new accounts");
+    expect(written.writes).toHaveLength(20);
   });
 
   it("ends with 1 when a member failed", async () => {
@@ -127,6 +134,16 @@ describe("runCli", () => {
       1,
       "Row 2 opens a quoted field that never closes.\n",
     ]);
+
+    const encoded = join(dir, "windows-1252.csv");
+    writeFileSync(
+      encoded,
+      Uint8Array.from([...Buffer.from("Email,First Name\nx@example.com,Jos"), 0xe9, 0x0a]),
+    );
+    const notUtf8 = await run([encoded], LOCAL);
+    expect(notUtf8.code).toBe(1);
+    expect(notUtf8.printed).toMatch(/^The file isn't UTF-8 text/);
+    expect(notUtf8.opened).toEqual([]);
 
     const blocked = await run(
       [file("blocked.csv", "Email,Member Type\nx@example.com,Band\n")],

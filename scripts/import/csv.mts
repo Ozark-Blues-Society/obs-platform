@@ -21,6 +21,24 @@ export interface CsvTable {
 
 export class CsvError extends Error {}
 
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+/**
+ * The file's text, which must be UTF-8. An export saved in another encoding (Windows-1252, as
+ * older versions of Excel save "CSV") would turn every accented letter in the names it imports
+ * into "�", and the report shows no names to notice that by, so it stops instead.
+ */
+export function decodeCsv(bytes: Uint8Array): string {
+  try {
+    return UTF8.decode(bytes);
+  } catch {
+    throw new CsvError(
+      "The file isn't UTF-8 text, so accented letters in names would come out wrong. Save it as " +
+        '"CSV UTF-8" (in Excel: Save As, CSV UTF-8) and run again.',
+    );
+  }
+}
+
 const BOM = "﻿";
 
 /** Splits CSV text into rows of fields. Throws CsvError for a quote that never closes. */

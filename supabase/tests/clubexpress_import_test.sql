@@ -18,8 +18,9 @@ values
   ('00000000-0000-4000-8a20-000000000005', 'test.import.eli@example.com');
 
 -- Ada signed in before the import and wrote her first name and phone; staff left her a note. Cleo
--- joined on Zeffy before the import. Dee's profile says auto-renew without a membership (it
--- shouldn't happen; the import turns it off whatever it found).
+-- joined on Zeffy before the import, with a Zeffy payment. Dee wrote her last name, and her profile
+-- says auto-renew without a membership (it shouldn't happen; the import turns it off whatever it
+-- found).
 update public.profiles
 set first_name = 'Ada', phone = '(479) 555-0161', notes = 'Asked about the jam night.'
 where id = '00000000-0000-4000-8a20-000000000001';
@@ -29,7 +30,16 @@ set level = 'band', expires_at = '2027-06-01 17:00+00', joined_at = '2026-06-01 
   status = 'active'
 where id = '00000000-0000-4000-8a20-000000000003';
 
-update public.profiles set auto_renew = true where id = '00000000-0000-4000-8a20-000000000004';
+insert into public.payments (
+  profile_id, kind, amount_cents, paid_at, level, period_end, zeffy_payment_id
+)
+values (
+  '00000000-0000-4000-8a20-000000000003', 'zeffy', 5000, '2026-06-01 17:00+00', 'band',
+  '2027-06-01 17:00+00', 'test-import-cleo'
+);
+
+update public.profiles set auto_renew = true, last_name = 'Dunn'
+where id = '00000000-0000-4000-8a20-000000000004';
 
 -- Who can call it
 
@@ -233,7 +243,7 @@ select results_eq(
   $$,
   $$
     values ('band', '2027-06-01 17:00+00'::timestamptz, '2026-06-01 17:00+00'::timestamptz,
-      null::text, 0)
+      null::text, 1)
   $$,
   'and nothing changes for them'
 );
@@ -244,7 +254,7 @@ select results_eq(
   $$
     select outcome from public.record_import_payment(
       '00000000-0000-4000-8a20-000000000004', 'business', now() + interval '10 days',
-      now() - interval '355 days', '2020-01-05 18:00+00', 'Dee', null, null
+      now() - interval '355 days', '2020-01-05 18:00+00', 'Dee', 'Doe', null
     )
   $$,
   $$ values ('imported') $$,
@@ -253,12 +263,12 @@ select results_eq(
 
 select results_eq(
   $$
-    select status::text, auto_renew
+    select status::text, auto_renew, last_name
     from public.profiles
     where id = '00000000-0000-4000-8a20-000000000004'
   $$,
-  $$ values ('expiring', false) $$,
-  'as expiring, by the daily job''s rule, and without automatic renewal'
+  $$ values ('expiring', false, 'Dunn') $$,
+  'as expiring, by the daily job''s rule, without automatic renewal, and with her own last name'
 );
 
 select results_eq(

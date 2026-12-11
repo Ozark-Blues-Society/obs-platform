@@ -28,6 +28,8 @@ It emails nobody. Running it again changes nothing for a member already imported
 - Check `scripts/import/clubexpress-mapping.json` against the export's header row. Its column names
   are a best guess until the real export arrives. If yours differ, copy the file, change the copy,
   and pass it with `--mapping <file>`.
+- The file must be UTF-8 text. In Excel, save it as **CSV UTF-8**. The command stops at any other
+  encoding, which would garble accented letters in members' names.
 
 ## Running it
 
@@ -62,7 +64,9 @@ file.
 
 The report names rows by their number in the export, as a spreadsheet shows them (the header is row
 1), and by ClubExpress member number. It never shows a member's name, address or phone, so it can be
-kept or passed on.
+kept or passed on. Even when the mapping names the wrong column, a date it can't read shows only how
+it's written (`99-99-9999`), and member types that look like members' details are counted, not
+listed.
 
 - **Columns:** the columns it reads, the ones nothing is imported from (address, notes and so on),
   and mapped columns the file doesn't have. A missing email, member type or expiration date column
