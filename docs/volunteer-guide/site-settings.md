@@ -30,6 +30,8 @@ Its tabs:
     on: the website then sends neither email. The note 14 days after a membership ends goes out
     either way. If the switch sits in the middle, it has never been set, which counts as off. See
     [When Zeffy sends the reminders instead](membership-emails.md#when-zeffy-sends-the-reminders-instead).
+- **Donate page**: the words on the Donate page, and the address of the Society's donation form on
+  Zeffy, which the page shows. See [The Donate page](#the-donate-page) below.
 - **Member perks**: the codes members use for their perks, such as the merchandise discount. See
   [Member perk codes](#member-perk-codes) below.
 - **Menus**: menu links to things that aren't pages in the Studio, such as another website. Give
@@ -70,6 +72,30 @@ While a field is empty, the Studio shows grey words in it, and the home page sho
 the ones the board approved with the design. Without a photo, the top of the page is plain navy.
 The **Become a Member** and **See Upcoming Shows** buttons always go to the Membership page and the
 calendar.
+
+## The Donate page
+
+The Donate page shows what gifts pay for, beside the Society's donation form. The form is Zeffy's:
+Zeffy takes each gift, emails the donor a receipt and keeps the record (see
+[The treasurer's guide](treasurer.md)). The suggested amounts, one-time or monthly giving and the
+receipts are set on the form in Zeffy, not here.
+
+The **Donate page** tab holds the rest:
+
+- **Introduction**: a sentence under the page's title. While it's empty, the Studio shows grey words
+  in it, and the page shows those words.
+- **Where your gift goes**: what gifts pay for, beside the form, under the heading "Where it goes".
+  For example a sentence or two, then a bulleted list of examples with the amounts in bold
+  (**$25** buys a harmonica for a student), and a line on the Society's nonprofit status and
+  whether gifts are tax-deductible. It takes paragraphs, bulleted lists, bold, italic and links.
+  Until it's filled in, the page shows example words in a box marked **Placeholder**.
+- **Zeffy donation form**: the address of the Society's donation form on Zeffy. Copy it from the
+  form's **Share** button in Zeffy; it looks like
+  `https://www.zeffy.com/en-US/donation-form/your-form-name`. The page shows the form itself, with a
+  link under it to open the form on Zeffy. Until the address is filled in, the page shows a
+  placeholder where the form goes. The Studio won't take an address that isn't a Zeffy form's, and
+  it warns you if the form isn't a donation form: the membership form there would sign donors up as
+  members.
 
 ## Member perk codes
 

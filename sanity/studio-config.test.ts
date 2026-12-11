@@ -142,15 +142,20 @@ describe("the Presentation tool", () => {
       ],
     });
     expect(locations.page.resolve(null)).toEqual({ locations: [] });
-    // The home page's words and photo.
+    // The home page's words and photo, and the Donate page's words and form.
     expect((resolve.locations as Record<string, unknown>).siteSettings).toEqual({
-      locations: [{ title: "Home page", href: "/" }],
+      locations: [
+        { title: "Home page", href: "/" },
+        { title: "Donate page", href: "/donate" },
+      ],
     });
   });
 
-  it("finds the document behind the home page and a page, post or event address", () => {
+  it("finds the document behind the home page, the Donate page and a page, post or event address", () => {
     expect(resolve.mainDocuments).toEqual([
       { route: "/", filter: '_id == "siteSettings"' },
+      // Before /:slug, which would look for a page: no page can have the address donate.
+      { route: "/donate", filter: '_id == "siteSettings"' },
       { route: "/blog/:slug", filter: '_type == "post" && slug.current == $slug' },
       { route: "/events/:slug", filter: '_type == "event" && slug.current == $slug' },
       { route: "/:slug", filter: '_type == "page" && slug.current == $slug' },

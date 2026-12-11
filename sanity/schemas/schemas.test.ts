@@ -18,6 +18,7 @@ import { createTestWorkspace, stubClient, type Fetch } from "@/sanity/test-works
 import { documentTypes, schemaTypes } from ".";
 import { BOARD_BENEFITS } from "./board-benefits";
 import { siteSettings } from "./documents/site-settings";
+import { DONATE_PAGE_TEXT } from "./donate-page-text";
 import { HOME_PAGE_TEXT } from "./home-page-text";
 import {
   EVENT_CATEGORIES,
@@ -199,6 +200,23 @@ const VALID: Record<string, Record<string, unknown>> = {
       { _type: "socialLink", _key: "fb", platform: "facebook", url: "https://example.com/obs" },
     ],
     membershipBenefits: BOARD_BENEFITS,
+    donateIntro: "Your gift keeps the Thursday jams free.",
+    donateImpact: [
+      {
+        _type: "block",
+        _key: "d1",
+        style: "normal",
+        listItem: "bullet",
+        level: 1,
+        markDefs: [{ _type: "link", _key: "l1", href: "/events" }],
+        children: [
+          { _type: "span", _key: "s1", text: "$100", marks: ["strong"] },
+          { _type: "span", _key: "s2", text: " covers a month of ", marks: [] },
+          { _type: "span", _key: "s3", text: "free jams", marks: ["l1"] },
+        ],
+      },
+    ],
+    donationFormUrl: "https://www.zeffy.com/en-US/donation-form/give-to-the-blues",
     perkCodes: [
       {
         _type: "perkCode",
@@ -692,6 +710,57 @@ describe("Studio validation", () => {
     expect(await errors(settings("http://www.zeffy.com/en-US/ticketing/become-a-member"))).toEqual(
       expect.arrayContaining([expect.stringMatching(/^membershipFormUrl: /)]),
     );
+  });
+
+  it("accepts only a Zeffy form's address for the donation form, and warns about other kinds", async () => {
+    const settings = (donationFormUrl: string) => ({
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      donationFormUrl,
+    });
+    const donationForm = settings("https://www.zeffy.com/en-US/donation-form/give-to-the-blues");
+    expect(await errors(donationForm)).toEqual([]);
+    expect(await warnings(donationForm)).toEqual([]);
+    expect(await errors(settings("https://example.com/donate"))).toEqual([
+      expect.stringMatching(/^donationFormUrl: Paste the form's address from its Share button/),
+    ]);
+    expect(await errors(settings("http://www.zeffy.com/en-US/donation-form/give"))).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^donationFormUrl: /)]),
+    );
+    // The membership form saves, with a warning: the Donate page would take memberships.
+    const membershipForm = settings("https://www.zeffy.com/en-US/ticketing/become-a-member");
+    expect(await errors(membershipForm)).toEqual([]);
+    expect(await warnings(membershipForm)).toEqual([
+      expect.stringMatching(/^donationFormUrl: This doesn't look like a donation form/),
+    ]);
+  });
+
+  it("keeps the Donate page's words and form on a tab of their own, the sentence in grey while empty", () => {
+    type Block = { type: string; styles?: unknown; lists?: unknown; marks?: unknown };
+    type Field = { name: string; group?: string; placeholder?: string; of?: Block[] };
+    const fields = siteSettings.fields as Field[];
+    expect(siteSettings.groups).toContainEqual({ name: "donate", title: "Donate page" });
+    expect(fields.filter((field) => field.group === "donate")).toEqual([
+      expect.objectContaining({ name: "donateIntro", placeholder: DONATE_PAGE_TEXT.intro }),
+      expect.objectContaining({ name: "donateImpact" }),
+      expect.objectContaining({ name: "donationFormUrl" }),
+    ]);
+    // Paragraphs and bulleted lists with bold, italic and links: no headings under the page's
+    // "Where it goes", and no photos or videos beside the form.
+    const impact = fields.find((field) => field.name === "donateImpact");
+    expect(impact?.of).toEqual([
+      expect.objectContaining({
+        type: "block",
+        styles: [{ title: "Normal", value: "normal" }],
+        lists: [{ title: "Bulleted list", value: "bullet" }],
+        marks: expect.objectContaining({
+          decorators: [
+            { title: "Bold", value: "strong" },
+            { title: "Italic", value: "em" },
+          ],
+        }),
+      }),
+    ]);
   });
 
   it("opens Site settings on the home page's words and photo, showing the approved words while empty", () => {

@@ -1923,6 +1923,36 @@ emails come here.
   writing the profile with the service role. The timeout runs on Playwright's fake clock.
   `e2e/account.spec.ts` covers this page too for a member whose payment waits on the review list.
 
+### Donating
+
+`/donate` (`app/(site)/donate/page.tsx`, backlog P-6) shows what gifts pay for, beside the
+Society's Zeffy donation form embedded in the page. Zeffy takes the gift and keeps its record; the
+site stores nothing about donations.
+
+- **A frame, no script.** The page frames the form's embed address
+  (`https://www.zeffy.com/embed/donation-form/<form name>`), which `lib/join/zeffy-form.ts` rebuilds
+  from the form's parts. It doesn't load Zeffy's embed script: a script on the page would run as
+  this site, able to do whatever the signed-in visitor can, while a frame from zeffy.com can't
+  read or change the page. Without the script the frame keeps one height, and a long step of the
+  form scrolls inside it. The frame is titled "Donation form on Zeffy", allows `payment`, which
+  wallets such as Apple Pay and Google Pay need in a frame (Zeffy's own embed code asks for it with
+  the older `allowpaymentrequest`), and loads as it nears the screen. A link under it opens the
+  form's own page on Zeffy, for when the frame stays blank: Zeffy's bot check answers a headless
+  browser with a 403, and the frame then shows nothing (seen from the factory). The form keeps Zeffy's own thank-you page, which shows in the frame
+  (Q-20261211-021023-26386's answer): unlike the membership form, it needs no redirect.
+- **Where the words and the form's address are set.** In the Studio, **Site settings → Donate
+  page** (`donateIntro`, `donateImpact`, `donationFormUrl`), read by
+  `sanity/content/donate-page.ts`. The impact copy takes paragraphs, bulleted lists, bold, italic
+  and links. Until it's written, a box marked Placeholder shows the concept's example words: the
+  board still owes the real ones. Until the form's address is set, a placeholder takes the form's
+  place. The Studio refuses an address that isn't a Zeffy form's, and warns about one that isn't a
+  donation form's: the membership form there would make each donor a member. Decision 0027 let the
+  page go ahead with placeholders. The development dataset has the Society's real donation form
+  (Q-20261211-021023-26386, answered on 2026-12-11), and production's Site settings gets it at
+  launch (Q-5).
+- **Tests.** `e2e/donate.spec.ts` keeps Zeffy offline and answers the embed's address with a
+  stand-in page. The placeholders are unit tests (`components/donate/donate-content.test.tsx`).
+
 ## Scripts
 
 | Command                  | What it does                                                       |
@@ -2173,9 +2203,6 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 - **Account links**: Sign in and Join, or My Account, from `getCurrentUser()` inside `<Suspense>`,
   so the rest of the header is prerendered. Without Supabase settings, everyone is a visitor.
 - **The footer** shows Site settings' footer fields and the editors' footer links.
-- **Links ahead of their pages:** the header and footer link to `/events`, `/sponsors`, `/donate`
-  and `/join` (Membership Benefits & Join), which 404 until P-2, P-4, P-6 and M-4 build them.
-  Classifieds joins the menu with K-* (Launch 2).
 
 ## Next.js 16 notes
 
