@@ -3,7 +3,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { BASELINE_KEY } from "../lib/join/thanks";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
-import { MEMBERSHIP_FORM_URL, SPONSOR_FORM_URL } from "./fixtures/sanity-site-settings.mts";
+import {
+  MEMBERSHIP_FORM_URL,
+  SITE_SETTINGS_DOCUMENTS,
+  SPONSOR_FORM_URL,
+} from "./fixtures/sanity-site-settings.mts";
+import { deleteFromStandIn, openSharedPreviewLink, writeToStandIn } from "./support/sanity";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 // Membership Benefits & Join (backlog M-4) and the thank-you page after paying, against the local
@@ -214,6 +219,48 @@ test.describe("the Join page", () => {
     await expect(page.getByRole("heading", { name: "Zeffy stand-in" })).toBeVisible();
     // The one request on its way to Zeffy was the form, answered here.
     expect(toZeffy).toEqual([MEMBERSHIP_FORM_URL]);
+  });
+
+  test("shows a placeholder on the Sponsor card until there's a sponsor form, at any text size", async ({
+    page,
+    request,
+  }, testInfo) => {
+    // Site settings have one draft for the whole run, and this test writes and deletes it: run in
+    // both projects at once, one would delete it under the other. So it runs on the phone only,
+    // where the text size matters.
+    test.skip(testInfo.project.name !== "phone", "One Site settings draft: phone only");
+    // A preview of Site settings without the sponsor form, as before the Society's sponsor
+    // campaign is on Zeffy (decision 0026). Only a preview reads the draft.
+    const published = SITE_SETTINGS_DOCUMENTS.find((doc) => doc._id === "siteSettings")!;
+    const draft = { ...published, _id: "drafts.siteSettings", sponsorFormUrl: undefined };
+    await writeToStandIn(request, [{ createOrReplace: draft }]);
+    try {
+      const toZeffy = await keepOffline(page);
+      await openSharedPreviewLink(page, "/join");
+      const sponsor = levelCard(page, "Sponsor");
+      await expect(sponsor.getByText("Placeholder", { exact: true })).toBeVisible();
+      await expect(sponsor.getByRole("link")).toHaveCount(0);
+      await expect(
+        levelCard(page, "Band").getByRole("link", { name: "Join as Band (opens Zeffy)" }),
+      ).toHaveAttribute("href", MEMBERSHIP_FORM_URL);
+      // At twice the text size, the placeholder still fits the card: in Inter, and in the fallback
+      // font, which can be wider (e2e/accessibility.spec.ts).
+      for (const font of ["Inter", "the fallback font"]) {
+        if (font !== "Inter") {
+          await page.route(/\/_next\/static\/media\/[^/]+\.woff2$/, (route) => route.abort());
+          await page.reload();
+          await expect(sponsor.getByText("Placeholder", { exact: true })).toBeVisible();
+        }
+        await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+        const sideways = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(sideways, `the page scrolls sideways at twice the text size, in ${font}`).toBe(0);
+      }
+      expect(toZeffy).toEqual([]);
+    } finally {
+      await deleteFromStandIn(request, ["drafts.siteSettings"]);
+    }
   });
 
   test("greets a signed-in member with the address to pay with and where their membership stands", async ({

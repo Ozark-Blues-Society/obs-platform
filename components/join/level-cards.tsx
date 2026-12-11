@@ -143,7 +143,9 @@ function LevelCard({
       ) : (
         soon && (
           <div className="mt-auto pt-5">
-            <div className="rounded-card border-2 border-dashed border-line-strong p-4">
+            {/* A dashed rule rather than a padded box: at twice the text size on a phone, the tag
+                needs the card's whole width. */}
+            <div className="border-t-2 border-dashed border-line-strong pt-4">
               <Tag tone="accent">Placeholder</Tag>
               <p className="mt-2 text-small">
                 Sponsor sign-up opens soon. The Join button appears here once the Society&rsquo;s

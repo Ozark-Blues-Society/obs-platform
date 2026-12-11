@@ -1850,6 +1850,10 @@ payments become memberships (M-5).
   pending: once they arrive they go into `SPONSOR_CAMPAIGN`, and until then a sponsor's payment
   goes to the review list. To add the mapping to a stack seeded before it existed:
   `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
+  A stack seeded before decision 0026 also has the four synthetic rows of campaign
+  `00000000-0000-4000-8300-010000000001`. Beside the as-built rates they give A-1 two rates for a
+  level (`several_rates`), so run `supabase db reset`, or delete that campaign's rows before
+  loading the section.
 - **Payments** (M-5, `supabase/migrations/20261129223846_zeffy_payments.sql`). `payments` is the
   ledger: one row per membership payment (Zeffy's now; check, cash and imported ones later), unique
   by Zeffy's id, so a payment is never applied twice however often it arrives. A member reads their
