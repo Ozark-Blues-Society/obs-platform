@@ -7,12 +7,14 @@ import type { MembershipLevel } from "@/sanity/schemas/options";
 import {
   disputedMembershipPayment,
   donationPayment,
+  offlineMembershipPayment,
   recurringMembershipPayment,
   refundedMembershipPayment,
+  sponsorCampaign,
   ticketPayment,
 } from "./fixtures";
 import { paymentReference, zeffyEvent } from "./webhook-fixtures";
-import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
+import { MEMBERSHIP_CAMPAIGN_ID, sponsorTierMapping, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
 import { parseMembershipPayment, type MembershipPayment } from "./membership";
 import {
   AddressRefusedError,
@@ -476,6 +478,37 @@ describe("recordMembershipPayment", () => {
     });
     expect(store.calls).not.toContain("apply");
     expect(sent).toEqual([]);
+  });
+
+  it("sends a sponsor's payment to the review list until the sponsors' campaign is in the mapping, then applies it as Sponsor", async () => {
+    // Decision 0026: sponsors pay on a campaign of their own, whose ids are pending, so the
+    // Society's mapping has none of its rates yet.
+    const { store, deps } = setup();
+    const curtis = { id: "00000000-0000-4000-8100-000000000031", email: "curtis.bell@example.com" };
+    store.members.push({ ...curtis, expiresAt: null, joinedAt: null });
+    // The fixtures' Sponsor payment, on the sponsors' stand-in campaign, as if paid online.
+    const sponsor = read({ ...offlineMembershipPayment, type: "online" });
+    expect(sponsor.campaign_id).toBe(sponsorCampaign.id);
+
+    expect(await recordMembershipPayment(sponsor, deps)).toEqual({
+      outcome: "flagged",
+      reason: "unmapped_rate",
+      profileId: curtis.id,
+    });
+    expect(store.calls).not.toContain("apply");
+
+    // Once they arrive, every tier's rate buys Sponsor.
+    const tiers = sponsorTierMapping({
+      campaignId: sponsorCampaign.id,
+      rateIds: sponsorCampaign.rates.map((rate) => rate.id),
+    });
+    for (const m of tiers) store.levels.set(`${m.campaignId}/${m.rateId}`, m.level);
+    const renewal = { ...sponsor, id: "a-later-sponsor-payment" };
+    expect(await recordMembershipPayment(renewal, deps)).toMatchObject({
+      outcome: "applied",
+      profileId: curtis.id,
+    });
+    expect(store.applied).toEqual([expect.objectContaining({ level: "sponsor" })]);
   });
 
   it("makes no account for a payment it can't apply", async () => {

@@ -15,20 +15,25 @@ spotlight too, the day after its sponsorship ends.
 
 ## Sponsor tiers
 
-Every sponsor belongs to a tier. The board plans three tiers but hasn't settled them yet, so for
-now there is one, named **Sponsor**. If **Sponsor tiers** in the Studio is empty, create it first:
+Every sponsor belongs to a tier. Sponsors pay on the Society's sponsor form on Zeffy, which is
+separate from the membership form and has a rate for each tier. The tiers' names, prices and
+benefits are still to come, so for now there is one, named **Sponsor**. If **Sponsor tiers** in
+the Studio is empty, create it first:
 
 - **Tier name**: `Sponsor`. The Sponsors page lists the tier's sponsors under this name.
-- **Price per year (dollars)**: `500`. The Sponsors page shows it next to the tier's name. Leave it
-  empty to leave the price off.
+- **Price per year (dollars)**: `500`, the same as the tier's rate on Zeffy's sponsor form. The
+  Sponsors page shows it next to the tier's name. Leave it empty to leave the price off.
 - **Benefits**: one benefit per line. They show next to the tier's name too, so keep each one
   short.
 - **Logo placement**: how this tier's sponsors appear on the Sponsors page: a large logo, a logo,
   or the name only. The home page shows every sponsor's logo at the same size, whatever its tier.
 - **Order on the Sponsors page**: `1`. Tiers with lower numbers show first.
 
-When the board settles the new tiers, add them here. No code changes are needed. A tier shows on
-the Sponsors page only while it has a sponsor.
+When the tiers are settled, add each one here, named as on the sponsor form. No code changes are
+needed. A tier shows on the Sponsors page only while it has a sponsor. Each tier's rate on Zeffy
+buys a Sponsor membership: if a payment for a new rate waits on the
+[Payment review](payment-review.md#adding-a-new-rate) screen, an administrator adds the rate as
+Sponsor.
 
 ## Adding a sponsor
 

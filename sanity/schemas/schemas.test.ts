@@ -695,22 +695,25 @@ describe("Studio validation", () => {
     ]);
   });
 
-  it("accepts only a Zeffy form's address for the membership form", async () => {
-    const settings = (membershipFormUrl: string) => ({
-      _id: "drafts.siteSettings",
-      _type: "siteSettings",
-      membershipFormUrl,
-    });
-    expect(await errors(settings("https://www.zeffy.com/en-US/ticketing/become-a-member"))).toEqual(
-      [],
-    );
-    expect(await errors(settings("https://example.com/join"))).toEqual([
-      expect.stringMatching(/^membershipFormUrl: Paste the form's address from its Share button/),
-    ]);
-    expect(await errors(settings("http://www.zeffy.com/en-US/ticketing/become-a-member"))).toEqual(
-      expect.arrayContaining([expect.stringMatching(/^membershipFormUrl: /)]),
-    );
-  });
+  it.each(["membershipFormUrl", "sponsorFormUrl"])(
+    "accepts only a Zeffy form's address for %s",
+    async (field) => {
+      const settings = (link: string) => ({
+        _id: "drafts.siteSettings",
+        _type: "siteSettings",
+        [field]: link,
+      });
+      expect(
+        await errors(settings("https://www.zeffy.com/en-US/ticketing/become-a-member")),
+      ).toEqual([]);
+      expect(await errors(settings("https://example.com/join"))).toEqual([
+        `${field}: Paste the form's address from its Share button in Zeffy. It looks like https://www.zeffy.com/en-US/ticketing/your-form-name.`,
+      ]);
+      expect(
+        await errors(settings("http://www.zeffy.com/en-US/ticketing/become-a-member")),
+      ).toEqual(expect.arrayContaining([expect.stringMatching(new RegExp(`^${field}: `))]));
+    },
+  );
 
   it("accepts only a Zeffy form's address for the donation form, and warns about other kinds", async () => {
     const settings = (donationFormUrl: string) => ({

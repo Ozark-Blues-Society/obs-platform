@@ -3,8 +3,8 @@
  * (backlog M-8): a few rows of the benefits table and two member perk codes, one for every level
  * and one for Sponsor members only. Each code is a marker, so a test can check that no response
  * reaches someone who may not see it. The Join page (M-4) shows the same benefits, and links to a
- * made-up Zeffy membership form, which no test ever reaches. The home page (P-1) shows its own
- * words and photo.
+ * made-up Zeffy membership form and a made-up sponsor form (decision 0026), which no test ever
+ * reaches. The home page (P-1) shows its own words and photo.
  *
  * The volunteer coordinator's address is made up too: the volunteer form on About & Volunteer
  * (backlog P-5) emails each sign-up there, and Mailpit catches it. So is the Zeffy donation form's,
@@ -31,6 +31,8 @@ export const SPONSOR_PERK_CODE = "E2E-SPONSOR-PERK-9C4A";
 
 /** The Zeffy membership form's address: made up, and the Join page's tests keep Zeffy offline. */
 export const MEMBERSHIP_FORM_URL = "https://www.zeffy.com/en-US/ticketing/e2e-membership-form";
+/** The sponsors' Zeffy form, for the Sponsor card: made up too. */
+export const SPONSOR_FORM_URL = "https://www.zeffy.com/en-US/ticketing/e2e-sponsor-form";
 
 /** Where the volunteer form sends each sign-up: made up, and only ever reaches Mailpit. */
 export const VOLUNTEER_COORDINATOR = "e2e-volunteer-coordinator@example.com";
@@ -139,5 +141,6 @@ export const SITE_SETTINGS_DOCUMENTS = [
         levels: ["sponsor"],
       },
     ],
+    sponsorFormUrl: SPONSOR_FORM_URL,
   },
 ];

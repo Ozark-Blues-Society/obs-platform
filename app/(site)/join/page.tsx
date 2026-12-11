@@ -16,8 +16,9 @@ export const metadata: Metadata = {
 
 // Membership Benefits & Join (backlog M-4, decision 0007): the four levels with their prices
 // (lib/members/levels.ts) and benefits (Site settings), and a Join button for each that opens the
-// Society's membership form on Zeffy. Members join and renew the same way (decision 0002); My
-// Account's Renew and Join buttons and the renewal emails come here.
+// Society's membership form on Zeffy, or for Sponsor its sponsor form (decision 0026). Members join
+// and renew the same way (decision 0002); My Account's Renew and Join buttons and the renewal
+// emails come here.
 //
 // Zeffy can't tell the site who paid, so the page asks people to sign in first and pay with the
 // same email: the payment webhook (M-5) matches payments to members by that address. Zeffy's form
@@ -61,6 +62,13 @@ async function YourMembership() {
 }
 
 async function Levels() {
-  const { benefits, form, unavailable } = await loadJoinPageSettings();
-  return <LevelCards benefits={benefitsByLevel(benefits)} form={form} unavailable={unavailable} />;
+  const { benefits, form, sponsorForm, unavailable } = await loadJoinPageSettings();
+  return (
+    <LevelCards
+      benefits={benefitsByLevel(benefits)}
+      form={form}
+      sponsorForm={sponsorForm}
+      unavailable={unavailable}
+    />
+  );
 }

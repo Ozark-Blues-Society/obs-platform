@@ -22,16 +22,18 @@ import {
   disputedMembershipPayment,
   donorContact,
   listedCampaign,
+  fixtureLevelMapping,
   memberContact,
   membershipCampaign,
   offlineMembershipPayment,
   recurringMembershipPayment,
   refundedMembershipPayment,
+  sponsorCampaign,
   ticketingCampaign,
   zeffyErrors,
   zeffyList,
 } from "./fixtures";
-import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
+import { MEMBERSHIP_CAMPAIGN_ID } from "./level-mapping";
 import {
   createPaymentRequestSchema,
   updateContactRequestSchema,
@@ -350,8 +352,8 @@ describe("requests", () => {
   });
 
   it("records an offline payment: one membership rate, paid by cheque", async () => {
-    const sponsor = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "sponsor")!;
-    const [nameQuestion, emailQuestion] = membershipCampaign.questions;
+    const sponsor = fixtureLevelMapping.find((mapping) => mapping.level === "sponsor")!;
+    const [nameQuestion, emailQuestion] = sponsorCampaign.questions;
     const payment = {
       campaign_id: sponsor.campaignId,
       tickets: [

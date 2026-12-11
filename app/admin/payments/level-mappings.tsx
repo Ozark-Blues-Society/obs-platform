@@ -35,7 +35,7 @@ export function LevelMappings({
     <section aria-labelledby="level-mapping" className="mt-12">
       <h2 id="level-mapping">Level mapping</h2>
       <p className="mt-2 text-muted">
-        Which membership level each rate of the Zeffy membership form buys. A payment for a rate
+        Which membership level each rate of the Zeffy membership forms buys. A payment for a rate
         that isn&rsquo;t here goes to the review list above. A change applies to the next payments,
         not to those applied before.
       </p>

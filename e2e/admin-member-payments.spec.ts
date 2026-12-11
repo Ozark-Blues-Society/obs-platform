@@ -273,6 +273,7 @@ test("a payment recorded in Zeffy by hand for a check waiting there, flagged fir
     id: zeffyId,
     created: paid,
     amount: 5000,
+    campaign_id: band.campaignId,
     buyer: {
       ...offlineMembershipPayment.buyer,
       email: hal.email,

@@ -202,6 +202,16 @@ export const siteSettings = defineType({
         "The address of the Society's membership form on Zeffy, from the form's Share button, like https://www.zeffy.com/en-US/ticketing/your-form-name. The Join buttons on the Membership Benefits & Join page open it. Until it's filled in, the page shows a placeholder instead of the Join buttons.",
       validation: (rule) => rule.uri({ scheme: ["https"] }).custom(zeffyFormRule),
     }),
+    // Decision 0026: sponsors pay on their own Zeffy campaign, one rate per sponsor tier.
+    defineField({
+      name: "sponsorFormUrl",
+      title: "Zeffy sponsor form",
+      type: "url",
+      group: "membership",
+      description:
+        "The address of the Society's sponsor form on Zeffy (its own campaign, with a rate for each sponsor tier), from the form's Share button, like https://www.zeffy.com/en-US/ticketing/your-form-name. The Sponsor card's Join button on the Membership Benefits & Join page opens it. Until it's filled in, the Sponsor card shows a placeholder instead of the button.",
+      validation: (rule) => rule.uri({ scheme: ["https"] }).custom(zeffyFormRule),
+    }),
     // Decision 0007: the daily job (lib/jobs/daily.ts) reads it through
     // sanity/content/renewal-reminders.ts, and only true turns the site's reminders off.
     defineField({

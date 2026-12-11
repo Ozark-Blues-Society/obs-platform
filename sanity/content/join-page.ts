@@ -1,10 +1,11 @@
 // What the Membership Benefits & Join page (backlog M-4) reads from Site settings: the benefits
-// table and the address of the Society's Zeffy membership form. Both are public. Like the menus
-// (sanity/site-chrome.ts) and the sponsors, the answer is cached, one entry per perspective, and
-// Sanity Live refreshes it when editors publish. If Sanity can't be reached, the page shows the
-// levels without their benefits or a form, and a retry follows within minutes. Until Site settings
-// exists (or with no Sanity project, as on a design preview), the benefits are the board's table,
-// which Site settings starts with.
+// table, the address of the Society's Zeffy membership form, and that of its sponsor form, the
+// sponsors' own campaign (decision 0026). All are public. Like the menus (sanity/site-chrome.ts)
+// and the sponsors, the answer is cached, one entry per perspective, and Sanity Live refreshes it
+// when editors publish. If Sanity can't be reached, the page shows the levels without their
+// benefits or a form, and a retry follows within minutes. Until Site settings exists (or with no
+// Sanity project, as on a design preview), the benefits are the board's table, which Site settings
+// starts with.
 //
 // The query lists the fields it reads, so it never sends a member perk code (they're read only in
 // ./member-perks.ts).
@@ -22,7 +23,8 @@ import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from ".
 
 export const JOIN_PAGE_QUERY = defineQuery(`*[_id == "siteSettings"][0]{
   membershipBenefits[]{ _key, benefit, levels },
-  membershipFormUrl
+  membershipFormUrl,
+  sponsorFormUrl
 }`);
 
 export type JoinPageSettings = {
@@ -30,6 +32,8 @@ export type JoinPageSettings = {
   benefits: BenefitRow[];
   /** The membership form, once an editor has entered a Zeffy address the site accepts. */
   form?: ZeffyForm;
+  /** The sponsor form, where the Sponsor card's Join goes, once an editor has entered its address. */
+  sponsorForm?: ZeffyForm;
   /** Sanity couldn't be reached: the benefits and the form may exist but couldn't be loaded. */
   unavailable?: true;
 };
@@ -72,7 +76,8 @@ export function parseJoinPageSettings(data: unknown): JoinPageSettings {
     return key && benefit && levels.length > 0 ? [{ key, text: benefit, levels }] : [];
   });
   const form = zeffyForm(plain(settings.membershipFormUrl));
-  return { benefits, ...(form && { form }) };
+  const sponsorForm = zeffyForm(plain(settings.sponsorFormUrl));
+  return { benefits, ...(form && { form }), ...(sponsorForm && { sponsorForm }) };
 }
 
 /** The Join page's settings for this perspective: see the top of this file. */
