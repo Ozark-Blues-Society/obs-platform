@@ -7,8 +7,8 @@ acceptance criteria. 🧑 marks a human gate; file it with `tools/ask-human.sh` 
 Launch 1 = F-*, D-*, C-*, P-*, M-1 to M-8, A-1, A-2, E-1 (welcome only: Zeffy sends the receipts,
 decision 0007), E-5 (Resend records only, decision 0004), G-1, Z-1, Z-3, Z-4, Q-1 to Q-3, Q-5.
 Launch 2 = K-* (classifieds, incl. A-3), N-* (gig submission), E-1 (remaining), E-2 to E-4, E-5
-(MailerLite records and DMARC), G-2 if deferred, Z-2, Z-5, Q-4. Launch 2 work may run in parallel
-when it doesn't slow Launch 1.
+(MailerLite records and DMARC), G-2 if deferred, Z-2, Z-5, Q-4, and V-* (a Change Order, decision
+0024). Launch 2 work may run in parallel when it doesn't slow Launch 1.
 
 ## F — Foundation (start here)
 
@@ -113,6 +113,23 @@ when it doesn't slow Launch 1.
   decline updates the member's view.
 - **N-3 My submissions** list in My Account with status; limits (5 pending, rate limit, image limits);
   tests for level checks and drafts staying unpublished.
+
+## V — Venue director events (decision 0024 §2, Change Order, Launch 2)
+
+A paid Change Order, outside the contracted scope. Design and estimate:
+[`docs/design/venue-director-events.md`](design/venue-director-events.md). The items describe its
+package A; the answer to V-1 can change V-3 and V-4.
+
+- **V-1 🧑 Change Order in writing:** Parker puts it in writing and picks the package and the levels
+  that can be venue directors. Nothing below is built before.
+- **V-2 Venue director links:** a `venue_directors` table (member, Sanity venue) with row level
+  security and tests (no member links themselves or reads other members' links); administrators add
+  and remove links on the Roles screen. *Needs V-1.*
+- **V-3 Venue pages:** `/venues/<slug>` with the venue's public details and its upcoming public
+  events, linked from the directory and from event pages; never a booking contact or a members-only
+  event. *Needs V-1, and the public venue list (decision 0024 §1).*
+- **V-4 Directors add events** at their own venue from My Account: the N-1 form with the venue
+  fixed, reviewed like members' gigs; 20 waiting and 25 a day at their venue. *Needs V-2, V-3.*
 
 ## Z — Zeffy ticket sales (decision 0007)
 
