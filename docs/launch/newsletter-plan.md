@@ -111,7 +111,8 @@ digest takes over from the next one.
   who aren't on the old list get it too.
 
 MailerLite facts checked on 2026-12-11: [pricing](https://www.mailerlite.com/pricing), the
-[Free plan update](https://www.mailerlite.com/help/free-plan-update-faq), the
+[Free plan update](https://www.mailerlite.com/help/free-plan-update-faq), the 14-day
+[trial](https://www.mailerlite.com/help/what-is-included-in-mailerlite-s-14-day-premium-trial), the
 [nonprofit discount terms](https://www.mailerlite.com/legal/terms-for-nonprofit-discount),
 [importing](https://www.mailerlite.com/help/how-to-import-subscribers),
 [unsubscribed recipients](https://www.mailerlite.com/help/everything-about-unsubscribed-recipients)
