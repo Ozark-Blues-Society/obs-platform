@@ -8,6 +8,7 @@ import { oneYearAfter, parseMembershipPayment } from "../lib/zeffy/membership";
 import { SOCIETY_TIME_ZONE } from "../sanity/schemas/options";
 import { deleteMailerLiteRecords } from "./support/mailerlite";
 import { FIXTURE_PASSWORD } from "./support/member-files";
+import { lastNameOf } from "./support/names";
 import { SUPABASE_URL, secretKey } from "./support/supabase-auth";
 
 // A member's page on the members screen, and recording a check or cash payment there (backlog
@@ -41,10 +42,6 @@ test.afterAll(async () => {
   // Recording a payment synced the member's MailerLite groups (to the stand-in).
   await deleteMailerLiteRecords(db, { profileIds: made, addressPrefix: ADDRESS_PREFIX });
 });
-
-/** A last name of this test's own: letters only, so the search finds it as one word. */
-const lastNameOf = (testInfo: TestInfo) =>
-  `Zz${testInfo.project.name}${randomBytes(3).toString("hex").replace(/\d/g, "q")}`;
 
 /** Makes a member at the Band level whose membership ends in `expiresInDays`. */
 async function makeMember(
