@@ -43,9 +43,14 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Payments.</strong> Zeffy, our payment service, takes payments for memberships,
-            tickets and donations. Your card or bank details go to Zeffy, never to this website.
-            Zeffy tells us who paid, how much, when and for what, so we can record your membership.
-            Payments by check or cash are recorded by the Society&rsquo;s volunteers, in Zeffy too.
+            tickets and donations. Your card or bank account number goes to Zeffy, never to this
+            website. Zeffy sends the website the details of each payment: who paid, with their email
+            address and, where Zeffy has them, their phone number and postal address; how much, when
+            and for what; the card&rsquo;s type and last four digits; and any answers given on
+            Zeffy&rsquo;s form. The website keeps what Zeffy sends for 30 days, and keeps a record
+            of each membership payment (who paid, how much, when and for which level) with the
+            membership. Payments by check or cash are recorded by the Society&rsquo;s volunteers, in
+            Zeffy too.
           </li>
           <li>
             <strong>Classifieds.</strong> Listings are public: their title, description, price,
@@ -119,7 +124,11 @@ export default function PrivacyPage() {
         </p>
         <p>These services help us run the website, and handle your information only to do so:</p>
         <ul>
-          <li>Zeffy: memberships, tickets and donations, with their receipts.</li>
+          <li>
+            Zeffy: memberships, tickets and donations, with their receipts. When you change your
+            name, phone number or email address on My Account, the website changes them on Zeffy
+            too.
+          </li>
           <li>Supabase: accounts and the membership records.</li>
           <li>Netlify: hosting the website.</li>
           <li>Sanity: the website&rsquo;s pages, posts and events, and the gigs members send.</li>

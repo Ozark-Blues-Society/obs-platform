@@ -52,8 +52,9 @@ export default function TermsPage() {
         <h2>Membership</h2>
         <ul>
           <li>
-            A membership lasts a year and renews on the anniversary of the day you joined. The
-            levels, their prices and what each includes are on the{" "}
+            A membership lasts a year. Renewing before it ends adds a year from its end date, so
+            your renewal date stays the same; renewing after it has ended starts a new year from the
+            day you pay. The levels, their prices and what each includes are on the{" "}
             <Link href={JOIN_PATH}>Membership page</Link>.
           </li>
           <li>
