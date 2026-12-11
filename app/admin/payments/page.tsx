@@ -75,7 +75,7 @@ async function Review() {
           <h2 id="level-mapping">Level mapping</h2>
           <p className="mt-2 text-muted">
             Administrators keep the level mapping: which membership level each rate of the Zeffy
-            membership form buys.
+            membership forms buys.
           </p>
         </section>
       )}

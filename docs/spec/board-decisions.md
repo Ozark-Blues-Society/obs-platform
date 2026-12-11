@@ -11,7 +11,7 @@ must be asked through `tools/ask-human.sh` before building the part that depends
 | Individual | $30 / year | Fans and individual musicians |
 | Band | $50 / year | Bands and working groups |
 | Business | $100 / year | Venues and local businesses |
-| Sponsor | $500 / year | Sponsors. Gets everything Business gets, plus a Spotlight highlight. Three sponsor tiers are planned but **TBD** (see §8). |
+| Sponsor | $500 / year | Sponsors. Gets everything Business gets, plus a Spotlight highlight. Sponsor tiers are sold through their own Zeffy campaign (see §8, decision 0026). |
 
 ### Benefits by level
 
@@ -23,7 +23,7 @@ must be asked through `tools/ask-human.sh` before building the part that depends
 | Monthly newsletter | ✓ | ✓ | ✓ | ✓ |
 | Eligible for VIP drawings, All Access passes and giveaways | ✓ | ✓ | ✓ | ✓ |
 | 15% off Society merchandise (not bulk) | ✓ | ✓ | ✓ | ✓ |
-| Venue directory: venue names and details | ✓ | ✓ | ✓ | ✓ |
+| Venue directory: venue names and details | ✓ | ✓ | ✓ | ✓ (also public, decision 0024) |
 | Venue directory: booking contacts | — | ✓ | ✓ | ✓ |
 | Post gigs on the Event Calendar | — | ✓ | ✓ | ✓ |
 | Ticket pre-sales and early entry (General Admission) | — | — | ✓ | ✓ |
@@ -31,7 +31,7 @@ must be asked through `tools/ask-human.sh` before building the part that depends
 
 **How agents build these:**
 - Benefits are shown as text on the Membership Benefits & Join page, driven by this table (keep it data, not hard-coded copy).
-- **Venue directory** is level-gated at the field level: every member sees venue names and details; booking contacts are visible only to Band, Business and Sponsor. Contacts must not be readable by Individual members or the public through any API (see `docs/decisions/0001-members-only-storage.md`).
+- **Venue directory** is level-gated at the field level: venue names, addresses and details are public (decision 0024); booking contacts are visible only to Band, Business and Sponsor. Contacts must not be readable by Individual members or the public through any API (see `docs/decisions/0001-members-only-storage.md`).
 - **Drawings, passes, giveaways, merch discount, pre-sales and early entry** are benefits the Society fulfills offline. The site only lists them and shows a member perk code on My Account. No merch store, raffle system or ticketing is built (out of scope).
 - **"Post gigs on the Event Calendar"** for Band/Business/Sponsor: members submit gigs through a form that creates a draft event for an editor to approve. Complimentary add-on — see `docs/decisions/0003-member-gig-submission.md` (Launch 2).
 
@@ -65,7 +65,7 @@ Driven by the benefits table above. In short: the event calendar's members-only 
 
 ## 8. Sponsor levels
 
-The $500/year Sponsor membership exists now. **The three sponsor tiers are TBD — the board will revisit.** Build sponsor tiers as data (name, price, benefits, logo placement) so tiers can be added in the Content Studio later without code changes. Until then, use one tier, "Sponsor".
+Sponsors get their own Zeffy membership campaign with a set of sponsor tiers (board decision, recorded in decision 0026; replaces "three sponsor tiers TBD"). Every sponsor-tier rate maps to the member level "sponsor". Build sponsor tiers as data (name, price, benefits, logo placement) so tiers can be added in the Content Studio without code changes. Tier names, prices and benefits are **PENDING** from Parker; until then, use one tier, "Sponsor" ($500/year).
 
 ## 9. Target launch
 

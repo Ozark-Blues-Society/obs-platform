@@ -177,7 +177,8 @@ At `p=none`, email that pretends to come from the Society still reaches inboxes.
 stages:
 
 1. **Stay at `p=none`** until at least one real newsletter has gone out, and the step 6.3 checks
-   pass on real emails: that newsletter and a site email such as a sign-in link or a receipt.
+   pass on real emails: that newsletter and a site email such as a sign-in link or the welcome
+   email.
 2. **Check that nothing else sends as the domain.** Today only Resend and MailerLite do (the board
    said no email is used on the domain). Anything else that sends from an address at `example.org`
    or one of its subdomains (D1 covers them too), such as a mailbox on the domain or another tool,

@@ -7,7 +7,7 @@ import {
   refundedMembershipPayment,
   ticketPayment,
 } from "./fixtures";
-import { MEMBERSHIP_CAMPAIGN_ID, syntheticZeffyId } from "./level-mapping";
+import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
 import {
   autoRenews,
   currentPeriodEnd,
@@ -29,6 +29,11 @@ function read(payment: unknown): MembershipPayment {
 
 const membership = read(recurringMembershipPayment);
 
+/** The membership form's Individual rate, which recurringMembershipPayment bought. */
+const INDIVIDUAL_RATE = ZEFFY_LEVEL_MAPPING.find(
+  (mapping) => mapping.level === "individual",
+)!.rateId;
+
 describe("parseMembershipPayment", () => {
   it("reads a payment from the spec snapshot and keeps only the fields it uses", () => {
     expect(membership).toEqual({
@@ -43,7 +48,7 @@ describe("parseMembershipPayment", () => {
       buyer: { email: "jesse.carter@example.com", first_name: "Jesse", last_name: "Carter" },
       campaign_id: MEMBERSHIP_CAMPAIGN_ID,
       campaign_category: "membership",
-      items: [{ type: "ticket", rate_id: syntheticZeffyId("rate", 1), rate_title: "Individual" }],
+      items: [{ type: "ticket", rate_id: INDIVIDUAL_RATE, rate_title: "Individual" }],
       receipt_url: "https://example.com/zeffy/receipts/1",
       recurring: {
         is_recurring: true,
@@ -90,7 +95,7 @@ describe("decidePayment", () => {
     expect(decidePayment(membership)).toEqual({
       action: "apply",
       campaignId: MEMBERSHIP_CAMPAIGN_ID,
-      rateId: syntheticZeffyId("rate", 1),
+      rateId: INDIVIDUAL_RATE,
       email: "jesse.carter@example.com",
     });
   });
@@ -194,7 +199,7 @@ describe("decidePayment", () => {
     const gift = { type: "additional_donation", rate_id: null, rate_title: null };
     expect(decidePayment({ ...membership, items: [...membership.items, gift] })).toMatchObject({
       action: "apply",
-      rateId: syntheticZeffyId("rate", 1),
+      rateId: INDIVIDUAL_RATE,
     });
   });
 });

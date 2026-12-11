@@ -1,6 +1,6 @@
 # 0020 — The Society's Zeffy membership form is created before launch
 
-Status: Accepted (Parker, 2026-11-29, Q-20261129-222701-863, option A).
+Status: Accepted (Parker, 2026-11-29, Q-20261129-222701-863, option A). Amended by decision 0026 (rate names, Sponsor campaign).
 
 ## Decision
 

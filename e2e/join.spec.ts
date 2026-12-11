@@ -3,12 +3,13 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { BASELINE_KEY } from "../lib/join/thanks";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
-import { MEMBERSHIP_FORM_URL } from "./fixtures/sanity-site-settings.mts";
+import { MEMBERSHIP_FORM_URL, SPONSOR_FORM_URL } from "./fixtures/sanity-site-settings.mts";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 // Membership Benefits & Join (backlog M-4) and the thank-you page after paying, against the local
-// Supabase stack and the e2e stand-in for Sanity, whose Site settings hold three benefits and a
-// made-up address for the Society's Zeffy membership form (e2e/fixtures/sanity-site-settings.mts).
+// Supabase stack and the e2e stand-in for Sanity, whose Site settings hold three benefits and
+// made-up addresses for the Society's Zeffy membership form and its sponsor form
+// (e2e/fixtures/sanity-site-settings.mts).
 //
 // Nothing reaches Zeffy, or any other host: each test refuses every request that would leave this
 // machine, and answers the form's address with a stand-in page. A test records a payment the way
@@ -188,15 +189,22 @@ test.describe("the Join page", () => {
   test("each Join opens the Zeffy form and names the level to choose there", async ({ page }) => {
     const toZeffy = await keepOffline(page);
     await page.goto("/join");
-    for (const { title } of LEVELS) {
+    for (const { title } of LEVELS.filter((level) => level.title !== "Sponsor")) {
       const card = levelCard(page, title);
       // Zeffy can't preselect a level, so every Join goes to the same form, and the card says
-      // which option to choose on it.
+      // which option to choose on it: Zeffy names its rates like the levels (decision 0026).
       await expect(
         card.getByRole("link", { name: `Join as ${title} (opens Zeffy)` }),
       ).toHaveAttribute("href", MEMBERSHIP_FORM_URL);
       await expect(card).toContainText(`On Zeffy’s form, choose ${title}.`);
     }
+    // Sponsors have their own form, with a rate for each sponsor tier.
+    const sponsor = levelCard(page, "Sponsor");
+    await expect(
+      sponsor.getByRole("link", { name: "Join as Sponsor (opens Zeffy)" }),
+    ).toHaveAttribute("href", SPONSOR_FORM_URL);
+    await expect(sponsor).toContainText("On Zeffy’s sponsor form, choose your tier.");
+    await expect(page.getByText("Placeholder")).toHaveCount(0);
     expect(toZeffy).toEqual([]);
 
     await levelCard(page, "Band")

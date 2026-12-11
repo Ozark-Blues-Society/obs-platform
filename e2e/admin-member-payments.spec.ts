@@ -116,8 +116,8 @@ test("staff without the Administrator or Membership Manager role don't get a mem
 });
 
 test("an address that isn't a member's page is a page not found", async ({ page }) => {
-  // The heading: after the sign-in's redirect, Next.js's route announcer says it too.
-  const notFound = page.getByRole("heading", { name: "This page could not be found." });
+  // The heading: after the sign-in's redirect, Next.js's route announcer says the page's title too.
+  const notFound = page.getByRole("heading", { level: 1, name: "Page not found" });
   await signIn(page, MANAGER, `${LIST}/00000000-0000-4000-8000-00000000dead`);
   await expect(notFound).toBeVisible();
 
@@ -273,6 +273,7 @@ test("a payment recorded in Zeffy by hand for a check waiting there, flagged fir
     id: zeffyId,
     created: paid,
     amount: 5000,
+    campaign_id: band.campaignId,
     buyer: {
       ...offlineMembershipPayment.buyer,
       email: hal.email,

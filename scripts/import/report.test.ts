@@ -1,0 +1,127 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { DEFAULT_MAPPING } from "./cli.mts";
+import { parseCsv } from "./csv.mts";
+import { parseMapping } from "./mapping.mts";
+import { planImport } from "./plan.mts";
+import { formatReport, type ReportInput } from "./report.mts";
+
+const NOW = new Date("2026-12-11T18:00:00Z");
+const SAMPLE_TEXT = readFileSync(
+  new URL("./fixtures/clubexpress-sample.csv", import.meta.url),
+  "utf8",
+);
+
+function sampleReport(change: Partial<ReportInput> = {}): string {
+  const table = parseCsv(SAMPLE_TEXT);
+  const plan = planImport(table, parseMapping(readFileSync(DEFAULT_MAPPING, "utf8")), NOW);
+  return formatReport({
+    plan,
+    rowCount: table.rows.length,
+    file: "export.csv",
+    mapping: "mapping.json",
+    write: false,
+    ...change,
+  });
+}
+
+describe("formatReport", () => {
+  it("names no member: no name, address or phone from the export appears", () => {
+    const report = sampleReport({
+      results: [
+        { row: 2, memberNumber: "10001", outcome: "new_account" },
+        { row: 3, memberNumber: "10002", outcome: "has_membership" },
+        {
+          row: 4,
+          memberNumber: "10003",
+          outcome: "failed",
+          error: "Recording the membership failed: 57014 timeout",
+        },
+      ],
+    });
+    const table = parseCsv(SAMPLE_TEXT);
+    const personal = new Set([
+      "First Name",
+      "Last Name",
+      "Email",
+      "Home Phone",
+      "Cell Phone",
+      "Address 1",
+      "Notes",
+    ]);
+    const columns = table.header.flatMap((name, i) => (personal.has(name) ? [i] : []));
+    const values = table.rows.flatMap(({ cells }) => columns.map((i) => cells[i])).filter(Boolean);
+    expect(values.length).toBeGreaterThan(60);
+    for (const value of values) expect(report, value).not.toContain(value);
+    expect(report).not.toMatch(/@/);
+    expect(report).not.toMatch(/555/);
+  });
+
+  it("lists the columns it reads and leaves out, and what it would do with each row", () => {
+    const report = sampleReport({
+      results: [
+        { row: 2, memberNumber: "10001", outcome: "new_account" },
+        { row: 3, memberNumber: "10002", outcome: "already_imported", otherExpiry: true },
+        { row: 4, memberNumber: "10003", outcome: "has_membership" },
+        { row: 5, memberNumber: "10004", outcome: "shared_email" },
+        { row: 6, memberNumber: null, outcome: "failed", error: "Making the account failed: boom" },
+      ],
+    });
+    expect(report).toContain("ClubExpress import: DRY RUN, nothing was written");
+    expect(report).toContain("File: export.csv (17 rows after the header)");
+    expect(report).toContain(
+      "  Not imported (the mapping doesn't use them): Address 1, City, State, Zip, Status, Notes",
+    );
+    expect(report).toContain(
+      '  Not in the file: "Work Phone" (phone). Members are imported without it.',
+    );
+    expect(report).toContain("  17 rows: 10 can be imported, 7 can't");
+    expect(report).toContain("  By level: Individual 4, Band 2, Business 2, Sponsor 2");
+    expect(report).toContain("  By status today: active 8, expiring 1, lapsed 1");
+    expect(report).toContain(
+      '  Row 10 (member 10009): member type "Lifetime" isn\'t in the mapping',
+    );
+    expect(report).toContain('  Member types not in the mapping: "Lifetime" (1 row)');
+    expect(report).toContain(
+      "  Row 4 (member 10003): phone left out: no phone column holds a full number with its area code",
+    );
+    expect(report).toContain("ClubExpress renews 2 of these memberships by itself.");
+    expect(report).toContain("On the website (read only: --write would do this)");
+    expect(report).toContain(
+      "  1 new accounts, 0 memberships added to accounts members already had, 1 already imported, 1 not changed: already members on the website, 1 not changed: two accounts have the address, 1 failed",
+    );
+    expect(report).toContain(
+      "  Row 3 (member 10002): imported before with another expiration date: not changed.",
+    );
+    expect(report).toContain(
+      "  Row 4 (member 10003): already a member on the website: not changed. Compare the two memberships by hand.",
+    );
+    expect(report).toContain(
+      "  Row 5 (member 10004): two accounts have this address: not changed.",
+    );
+    expect(report).toContain("  Row 6: failed: Making the account failed: boom");
+  });
+
+  it("says when only the file was read, and when the mapping doesn't match the file", () => {
+    expect(sampleReport()).toContain(
+      "  Not checked: NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY isn't set, so only the file was read.",
+    );
+    expect(sampleReport({ write: true, results: [] })).toMatch(/^ClubExpress import: WRITING/);
+
+    const table = parseCsv("Email,Member Type,Member Type\nx@example.com,Band,Band\n");
+    const report = formatReport({
+      plan: planImport(table, parseMapping(readFileSync(DEFAULT_MAPPING, "utf8")), NOW),
+      rowCount: 1,
+      file: "export.csv",
+      mapping: "mapping.json",
+      write: false,
+    });
+    expect(report).toContain(
+      '  STOPPED: the file has no column "Expiration Date" (expiration date), which every member needs. Name the right column in the mapping.',
+    );
+    expect(report).toContain('  STOPPED: the file has more than one column called "Member Type".');
+    expect(report).toMatch(/Nothing can be imported until the mapping matches the file.\n$/);
+    expect(report).not.toContain("Rows");
+  });
+});

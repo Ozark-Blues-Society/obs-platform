@@ -70,8 +70,9 @@ Select a member's name in the list to open their page. It shows their email addr
 status, the day the membership ends (and whether it renews by itself) and the year they joined.
 Below that are their payments, newest first: the day each was paid, how (Zeffy, check, cash, or
 imported from the old system), the amount, the level, the day that payment made the membership run
-until, whether Zeffy has it, and who recorded a check or cash payment. **Back to the member list**
-at the top goes back to the list.
+until, whether Zeffy has it, and who recorded a check or cash payment. A payment imported from the
+old system shows the membership ClubExpress had: $0.00, because it was paid there, dated the day
+that membership year started. **Back to the member list** at the top goes back to the list.
 
 ![A member's page: their email address, phone, level, status, end date and the year they joined, the form to record a check or cash payment, and their payments below](images/member-page.png)
 

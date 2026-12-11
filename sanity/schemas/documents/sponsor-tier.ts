@@ -2,8 +2,10 @@ import { defineArrayMember, defineField, defineType } from "sanity";
 import { LOGO_PLACEMENTS, optionList } from "../options";
 
 /**
- * Sponsor tiers are data, so the board can add the three planned tiers in the Studio without code
- * changes (board-decisions §8). Until then there's one tier, "Sponsor".
+ * Sponsor tiers are data, so tiers can be added in the Studio without code changes (board-decisions
+ * §8). Sponsors pay on the Society's own Zeffy sponsor form, a rate for each tier (decision 0026),
+ * and each tier here holds that tier's name, price and benefits. Until the board's tiers arrive
+ * there's one tier, "Sponsor".
  */
 export const sponsorTier = defineType({
   name: "sponsorTier",
@@ -14,14 +16,16 @@ export const sponsorTier = defineType({
       name: "name",
       title: "Tier name",
       type: "string",
-      description: "For example Sponsor. The Sponsors page groups sponsors under this name.",
+      description:
+        "For example Sponsor: the tier's name on Zeffy's sponsor form. The Sponsors page groups sponsors under this name.",
       validation: (rule) => rule.required(),
     }),
     defineField({
       name: "pricePerYear",
       title: "Price per year (dollars)",
       type: "number",
-      description: "Optional. What the tier costs each year, in whole dollars, for example 500.",
+      description:
+        "Optional. What the tier costs each year in whole dollars, the same as its rate on Zeffy's sponsor form: for example 500.",
       validation: (rule) => rule.integer().min(0),
     }),
     defineField({

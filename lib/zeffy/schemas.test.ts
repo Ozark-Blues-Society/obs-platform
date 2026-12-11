@@ -193,7 +193,9 @@ describe("the schemas follow the spec snapshot", () => {
 });
 
 describe("the fixtures follow the schemas, with nothing left over", () => {
-  const { zeffyErrors, zeffyList, listedCampaign, ...resources } = fixtures;
+  // fixtureLevelMapping is the level mapping they sell, not a Zeffy resource.
+  const { zeffyErrors, zeffyList, listedCampaign, fixtureLevelMapping, ...resources } = fixtures;
+  void fixtureLevelMapping;
   const schemaFor = (fixture: { object: string }) =>
     ({ payment: paymentSchema, contact: contactSchema, campaign: campaignSchema })[fixture.object];
 

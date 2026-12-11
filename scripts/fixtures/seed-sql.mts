@@ -124,8 +124,8 @@ function zeffyLevelMappingSql(mappings: readonly ZeffyLevelMapping[]): string {
     .map((m) => `  (${sqlString(m.campaignId)}, ${sqlString(m.rateId)}, ${sqlString(m.level)})`)
     .join(",\n");
 
-  return `${ZEFFY_LEVEL_MAPPING_SECTION_START} The membership form's rates, from lib/zeffy/level-mapping.ts, with
--- synthetic ids. Loading it again changes nothing.
+  return `${ZEFFY_LEVEL_MAPPING_SECTION_START} The rates of the Society's Zeffy membership forms as built, from
+-- lib/zeffy/level-mapping.ts (decision 0026). Loading it again changes nothing.
 insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
 values
 ${values}

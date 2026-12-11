@@ -1,8 +1,8 @@
 -- The seed (supabase/seed.sql, generated from scripts/fixtures/) loads the fixture members as
 -- working sign-ins, with their profiles and staff roles, and their classifieds listings, plus the
--- Zeffy level mapping (lib/zeffy/level-mapping.ts). `supabase db reset` applies the seed. Fixture
--- member ids start 00000000-0000-4000-8100-, listing ids 00000000-0000-4000-8200-, synthetic Zeffy
--- ids 00000000-0000-4000-8300-.
+-- Zeffy level mapping (lib/zeffy/level-mapping.ts): the Society's membership form as built, with
+-- its real ids (decision 0026). `supabase db reset` applies the seed. Fixture member ids start
+-- 00000000-0000-4000-8100-, listing ids 00000000-0000-4000-8200-.
 begin;
 select plan(11);
 
@@ -126,13 +126,23 @@ select ok(
 
 select results_eq(
   $$
-    select m.level::text
+    select m.campaign_id, m.rate_id, m.level::text
     from public.zeffy_level_mappings m
-    where m.campaign_id like '00000000-0000-4000-8300-%' and m.rate_id like '00000000-0000-4000-8300-%'
+    -- By rate, so rows the e2e tests add under the same campaign (and remove) don't count.
+    where m.rate_id in (
+      'a0ec29d4-ba56-470f-972c-1ab3b514c19a',
+      '174f24de-2cf7-4760-8292-e40f83555c45',
+      '556b6feb-3c73-42c8-8eba-a30e2180c045'
+    )
     order by m.level
   $$,
-  $$ values ('individual'), ('band'), ('business'), ('sponsor') $$,
-  'the seed maps a rate of the synthetic Zeffy membership form to each level'
+  $$
+    values
+      ('902707e5-1b71-4bad-b582-6a6e1f7d9604', 'a0ec29d4-ba56-470f-972c-1ab3b514c19a', 'individual'),
+      ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '174f24de-2cf7-4760-8292-e40f83555c45', 'band'),
+      ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '556b6feb-3c73-42c8-8eba-a30e2180c045', 'business')
+  $$,
+  'the seed maps the Zeffy membership form''s Individual, Band and Business rates (decision 0026)'
 );
 
 select * from finish();

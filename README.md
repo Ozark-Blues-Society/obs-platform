@@ -11,6 +11,8 @@ backlog adds them.
   [`docs/security-review.md`](docs/security-review.md)
 - What the performance pass measured, what it changed and how to repeat it:
   [`docs/performance.md`](docs/performance.md)
+- How the site goes live, step by step (production settings, DNS, the Zeffy live check, rollback):
+  [`docs/launch/launch-runbook.md`](docs/launch/launch-runbook.md)
 
 ## Prerequisites
 
@@ -650,7 +652,8 @@ the command, not the token.
     `<MemberFiles>` does.
   - An address with no page streams the not-found page with status 200 (the shell is already
     sent), and Next.js adds `noindex` so search engines skip it. `e2e/pages.spec.ts` checks this
-    along with each template, the blocks and members-only pages.
+    along with each template, the blocks and members-only pages. The not-found page is P-7's (see
+    [Contact, privacy, terms and the 404 page](#contact-privacy-terms-and-the-404-page)).
 - **The blog** (backlog P-3) is at `/blog`. `app/(site)/blog/page.tsx` lists posts with
   `listGatedItems("post", POST_LIST_CONTENT, { order: POST_LIST_ORDER })`, and `selectBlogPage`
   (`lib/blog/posts.ts`) keeps the posts that are out, in the category from `?category=`, 12 to a
@@ -1149,6 +1152,42 @@ The About & Volunteer page (backlog P-5) is a page built in the Studio like any 
   the board, the field errors, a sign-up whose email reaches the coordinator with the volunteer as
   the Reply-To, the keyboard and the hidden field. It waits out the 3 seconds, and deletes its own
   `volunteer_signups` rows and emails afterwards.
+
+## Contact, privacy, terms and the 404 page
+
+Backlog P-7. The footer of every page links to the three pages along its bottom
+(`FOOTER_BOTTOM_LINKS` in `lib/site/navigation.ts`), and their addresses are in
+`RESERVED_PAGE_SLUGS`, so no page in the Studio can take them.
+
+- **Contact** (`app/(site)/contact/page.tsx`, `components/contact/contact-details.tsx`) shows the
+  Society's email address, phone number, mailing address and social links. They're the footer's
+  Site settings, read with the menus (`getSiteChrome()` through `<WithSiteChrome>`), so editors enter
+  them once, the page is prerendered, and Sanity Live refreshes it. Until one of the three ways to
+  reach the Society is filled in, a box marked Placeholder holds their place (the e2e stand-in's
+  settings have none). Every email's footer links here (decision 0005). There's no contact form:
+  the scope names none.
+- **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
+  `app/(site)/terms/page.tsx`) are template text written for what the site does, kept in the code.
+  `<LegalText>` (`components/legal/legal-text.tsx`) puts a **For client review** notice above the
+  text, and `<ToConfirm>` marks each detail the Society still has to fill in or decide, such as its
+  legal name and the refund policy. Approving legal text is Parker's (docs/HUMAN_GATES.md,
+  decision 0027): the approved wording replaces the text, the notice and the marks. The policy
+  describes the site's data handling, so a change to that (analytics, a new form, a new service)
+  changes the policy in the same pull request.
+- **The 404 page** (`components/layout/not-found-content.tsx`) says the page wasn't found and links
+  to the main places, in the site's header and footer, with the title "Page not found".
+  - `app/(site)/not-found.tsx` shows it for a `notFound()` in the site's routes: a page, post,
+    event or listing that doesn't exist. Those pages stream, so the status is already 200 by then,
+    and Next.js adds `noindex`. Their `generateMetadata` gives the title (`NOT_FOUND_TITLE`).
+  - `app/not-found.tsx` shows it for an address no route answers (two parts or more, such as an old
+    site's `/blog/2019/post`), with status 404, and for a `notFound()` outside the site's routes,
+    such as an admin screen's. It renders outside `app/(site)/`, so it wraps itself in that group's
+    layout.
+- **Tests.** `components/contact/contact-details.test.tsx`, `components/legal/legal-pages.test.tsx`
+  and `components/layout/not-found-content.test.tsx` test the parts. `e2e/site-info-pages.spec.ts`
+  follows the footer's links, checks Contact's placeholder and the review notices, and both kinds
+  of 404 (status, title, `noindex`, header and footer). `e2e/accessibility.spec.ts` runs axe on all
+  of them, and on Contact at twice the text size on a phone.
 
 ## Emails (React Email)
 
@@ -1654,9 +1693,10 @@ payments become memberships (M-5).
   at it, and fix what the test reports.
 - **No test mode.** Zeffy has no sandbox, so nothing local or in CI calls it, and its keys are
   never set there. The tests answer the client with synthetic fixtures (`lib/zeffy/fixtures.ts`:
-  the membership form, also with the category Zeffy gives the real one, a ticketing campaign, a
-  donation form, payments with auto-renew, a refund, a lost dispute and one recorded by hand,
-  contacts, and every error envelope), and a net guard in
+  the membership form, under its real ids and also with the category Zeffy gives the real one, a
+  stand-in for the sponsors' campaign, a ticketing campaign, a donation form, payments with
+  auto-renew, a refund, a lost dispute and one recorded by hand, contacts, and every error
+  envelope), and a net guard in
   `lib/zeffy/client.test.ts` fails the suite if a test opens any network connection. The webhook
   (M-5) is tested with payloads signed with a made-up `whsec_` secret.
 - **The keys.** `ZEFFY_API_KEY` (in Zeffy, **Settings → Integrations**; organization owners only)
@@ -1730,8 +1770,12 @@ payments become memberships (M-5).
   null for a change from outside the Data API, such as the seed), when, and the level before and
   after. Administrators read it, and nobody writes it through the Data API
   (`supabase/tests/zeffy_level_mapping_changes_test.sql`). The local seed fills the mapping from
-  `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
-  mapping to a stack seeded before it existed:
+  `lib/zeffy/level-mapping.ts`, which holds the Society's Zeffy forms as built (decision 0026),
+  with their real ids, which are public and need no key: the membership form's campaign and its
+  Individual, Band and Business rates. Sponsors pay on a campaign of their own, a rate for each
+  sponsor tier, and every one of its rates buys Sponsor (`sponsorTierMapping()`). Its ids are
+  pending: once they arrive they go into `SPONSOR_CAMPAIGN`, and until then a sponsor's payment
+  goes to the review list. To add the mapping to a stack seeded before it existed:
   `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
 - **Payments** (M-5, `supabase/migrations/20261129223846_zeffy_payments.sql`). `payments` is the
   ledger: one row per membership payment (Zeffy's now; check, cash and imported ones later), unique
@@ -1872,9 +1916,9 @@ payments become memberships (M-5).
   nightly reconciliation set from the latest payment's `recurring.status`. Tests:
   `app/(site)/account/account-cards.test.tsx`, `lib/account/my-account.test.ts` and
   `e2e/account.spec.ts`, which keeps Zeffy offline.
-- **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
-  production table, and Parker checks the whole flow with one real membership payment on staging,
-  refunded afterwards (decision 0007).
+- **At launch** (backlog Q-5): the same campaign and rate ids go into the staging and production
+  tables (the seed's level mapping section above, loaded on its own), and Parker checks the whole
+  flow with one real membership payment on staging, refunded afterwards (decision 0007).
 
 ### Joining and renewing
 
@@ -1893,18 +1937,23 @@ emails come here.
 - **Linked, not embedded.** Zeffy can't preselect a level from a link or an embed: its only
   documented link parameter is UTM tracking, which ticketing forms ignore. So every Join button is
   a link to the same form, and each card names the option to choose there ("On Zeffy's form, choose
-  Band"). The link reads "Join as Band (opens Zeffy)" to screen readers. Zeffy documents no event
-  for a finished payment inside its embed, and its thank-you redirect loads inside the frame. A
-  same-tab link plus the form's own redirect gives the payer Zeffy's whole page and brings them
-  back to the site.
+  Band"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
+  is the exception: sponsors have a Zeffy campaign of their own, a rate for each sponsor tier, so
+  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as Band
+  (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
+  embed, and its thank-you redirect loads inside the frame. A same-tab link plus the form's own
+  redirect gives the payer Zeffy's whole page and brings them back to the site.
 - **Where the form's address is set.** In the Studio, in **Site settings → Membership → Zeffy
   membership form** (`membershipFormUrl`). That way it changes without a code change.
   `lib/join/zeffy-form.ts` accepts only a Zeffy form's address (the Studio checks it with the same
   rule) and rebuilds the link from its parts. Until it's set, the page shows a marked placeholder
   instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy
-  account before launch (decision 0020, Q-20261129-222701-863), never an agent. It has one yearly
-  rate per level, named like the levels, and its "custom thank-you page" set to
-  `<site>/join/thanks`. Its address then goes into the development dataset's Site settings.
+  account before launch (decision 0020, Q-20261129-222701-863), never an agent. As built, it has
+  one yearly rate for each level but Sponsor, named like the levels (Individual, Band, Business),
+  and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026). Its address is in
+  the development dataset's Site settings. The sponsors' form has its own setting, **Zeffy sponsor
+  form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card shows a marked
+  placeholder instead of its Join button.
 - **Sign in first.** The payment webhook (M-5) matches a payment to a member by the email given on
   Zeffy's form. So the page asks visitors to sign in first and pay with the same email. A signed-in
   member sees the address to pay with and where their membership stands (`findMyMembership()` in
@@ -1927,26 +1976,79 @@ emails come here.
   writing the profile with the service role. The timeout runs on Playwright's fake clock.
   `e2e/account.spec.ts` covers this page too for a member whose payment waits on the review list.
 
+### Donating
+
+`/donate` (`app/(site)/donate/page.tsx`, backlog P-6) shows what gifts pay for, beside the
+Society's Zeffy donation form embedded in the page. Zeffy takes the gift and keeps its record; the
+site stores nothing about donations.
+
+- **A frame, no script.** The page frames the form's embed address
+  (`https://www.zeffy.com/embed/donation-form/<form name>`), which `lib/join/zeffy-form.ts` rebuilds
+  from the form's parts. It doesn't load Zeffy's embed script: a script on the page would run as
+  this site, able to do whatever the signed-in visitor can, while a frame from zeffy.com can't
+  read or change the page. Without the script the frame keeps one height, and a long step of the
+  form scrolls inside it. The frame is titled "Donation form on Zeffy", allows `payment`, which
+  wallets such as Apple Pay and Google Pay need in a frame (Zeffy's own embed code asks for it with
+  the older `allowpaymentrequest`), and loads as it nears the screen. A link under it opens the
+  form's own page on Zeffy, for when the frame stays blank: Zeffy's bot check answers a headless
+  browser with a 403, and the frame then shows nothing (seen from the factory). The form keeps Zeffy's own thank-you page, which shows in the frame
+  (Q-20261211-021023-26386's answer): unlike the membership form, it needs no redirect.
+- **Where the words and the form's address are set.** In the Studio, **Site settings → Donate
+  page** (`donateIntro`, `donateImpact`, `donationFormUrl`), read by
+  `sanity/content/donate-page.ts`. The impact copy takes paragraphs, bulleted lists, bold, italic
+  and links. Until it's written, a box marked Placeholder shows the concept's example words: the
+  board still owes the real ones. Until the form's address is set, a placeholder takes the form's
+  place. The Studio refuses an address that isn't a Zeffy form's, and warns about one that isn't a
+  donation form's: the membership form there would make each donor a member. Decision 0027 let the
+  page go ahead with placeholders. The development dataset has the Society's real donation form
+  (Q-20261211-021023-26386, answered on 2026-12-11), and production's Site settings gets it at
+  launch (Q-5).
+- **Tests.** `e2e/donate.spec.ts` keeps Zeffy offline and answers the embed's address with a
+  stand-in page. The placeholders are unit tests (`components/donate/donate-content.test.tsx`).
+
+## ClubExpress import
+
+`scripts/import/` moves the Society's members from ClubExpress to the website (backlog G-1): it reads
+the member export (a CSV file) through a mapping config, `scripts/import/clubexpress-mapping.json`,
+and for each member makes a confirmed account (or finds the one they have), with the level and the
+expiry date ClubExpress had, recorded as one payment of kind `import`. It emails no one and writes
+nothing unless asked:
+
+```bash
+pnpm import:clubexpress export.csv            # dry run: the report, nothing written
+pnpm import:clubexpress export.csv --write    # the import; running it again changes nothing
+```
+
+It uses `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and refuses any project but a local
+stack unless `--allow-host <host>` names it. Importing the real export is a human step (backlog G-2,
+decision 0027): only on synthetic data here. [`docs/clubexpress-import.md`](docs/clubexpress-import.md)
+explains the report, the mapping and what each member gets; `record_import_payment`
+(`supabase/migrations/20261211030000_clubexpress_import.sql`) records each membership. Tests:
+`scripts/import/*.test.ts` on a synthetic export (`scripts/import/fixtures/`),
+`supabase/tests/clubexpress_import_test.sql`, and `e2e/clubexpress-import.spec.ts`, which runs the
+command against the local stack and signs an imported member in.
+
 ## Scripts
 
-| Command                  | What it does                                                       |
-| ------------------------ | ------------------------------------------------------------------ |
-| `pnpm dev`               | Start the development server on port 3000                          |
-| `pnpm build`             | Production build                                                   |
-| `pnpm start`             | Serve the production build                                         |
-| `pnpm lint`              | ESLint (Next.js core-web-vitals and TypeScript rules)              |
-| `pnpm typecheck`         | Generate Next.js route types, then `tsc --noEmit` (strict mode)    |
-| `pnpm test`              | Unit tests with Vitest, once                                       |
-| `pnpm test:watch`        | Unit tests in watch mode                                           |
-| `pnpm test:e2e`          | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
-| `pnpm guide:screenshots` | Retake the volunteer guide's screenshots (see Tests)               |
-| `pnpm test:db`           | Database tests (pgTAP) against the local Supabase stack            |
-| `pnpm fixtures:generate` | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
-| `pnpm fixtures:sanity`   | Load the Sanity fixtures into the development dataset              |
-| `pnpm check:dataset`     | Check that anonymous queries can't read the Sanity dataset         |
-| `pnpm email:preview`     | Preview the email templates at http://localhost:3030               |
-| `pnpm format`            | Format the code with Prettier                                      |
-| `pnpm format:check`      | Check formatting without writing changes                           |
+| Command                   | What it does                                                       |
+| ------------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`                | Start the development server on port 3000                          |
+| `pnpm build`              | Production build                                                   |
+| `pnpm start`              | Serve the production build                                         |
+| `pnpm lint`               | ESLint (Next.js core-web-vitals and TypeScript rules)              |
+| `pnpm typecheck`          | Generate Next.js route types, then `tsc --noEmit` (strict mode)    |
+| `pnpm test`               | Unit tests with Vitest, once                                       |
+| `pnpm test:watch`         | Unit tests in watch mode                                           |
+| `pnpm test:e2e`           | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
+| `pnpm guide:screenshots`  | Retake the volunteer guide's screenshots (see Tests)               |
+| `pnpm test:db`            | Database tests (pgTAP) against the local Supabase stack            |
+| `pnpm fixtures:generate`  | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
+| `pnpm fixtures:sanity`    | Load the Sanity fixtures into the development dataset              |
+| `pnpm import:clubexpress` | Import members from a ClubExpress export (see ClubExpress import)  |
+| `pnpm check:dataset`      | Check that anonymous queries can't read the Sanity dataset         |
+| `pnpm email:preview`      | Preview the email templates at http://localhost:3030               |
+| `pnpm format`             | Format the code with Prettier                                      |
+| `pnpm format:check`       | Check formatting without writing changes                           |
 
 ## Tests
 
@@ -2124,15 +2226,12 @@ netlify.toml    How Netlify builds the site (see Hosting (Netlify))
 proxy.ts        Runs before every request: refreshes Supabase sessions
 e2e/            Playwright end-to-end tests
 emails/         Email templates (React Email)
-scripts/        Synthetic fixtures (scripts/fixtures/) and the seed generator
+scripts/        Synthetic fixtures (scripts/fixtures/), the seed generator, the ClubExpress importer (scripts/import/)
 sanity/         Sanity client, live preview helpers, Studio structure and content schemas
 supabase/       Local Supabase config, migrations, seed and pgTAP tests
 docs/           Specs, decisions, design concept, backlog, vendors' API specs (docs/vendor/)
 tools/          Helper scripts for the agent team
 ```
-
-Later backlog items add the rest of the target layout in
-[`docs/spec/architecture.md`](docs/spec/architecture.md): the rest of `scripts/`.
 
 ## Components
 
@@ -2177,9 +2276,6 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 - **Account links**: Sign in and Join, or My Account, from `getCurrentUser()` inside `<Suspense>`,
   so the rest of the header is prerendered. Without Supabase settings, everyone is a visitor.
 - **The footer** shows Site settings' footer fields and the editors' footer links.
-- **Links ahead of their pages:** the header and footer link to `/events`, `/sponsors`, `/donate`
-  and `/join` (Membership Benefits & Join), which 404 until P-2, P-4, P-6 and M-4 build them.
-  Classifieds joins the menu with K-* (Launch 2).
 
 ## Next.js 16 notes
 

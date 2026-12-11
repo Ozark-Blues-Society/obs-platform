@@ -10,7 +10,7 @@ Its tabs:
 - **Home page**: the words and the photo at the top of the home page, and the sentence in its
   membership band. See [The home page](#the-home-page) below.
 - **Footer**: a sentence about the Society, the mailing address, and the public email address and
-  phone number shown at the bottom of every page.
+  phone number shown at the bottom of every page and on the Contact page.
 - **Social links**: the Society's pages on Facebook, Instagram, YouTube and so on, in the order
   the footer shows them. Each link starts with `https://`.
 - **Membership**: two things for the Membership Benefits & Join page, and who sends the renewal
@@ -23,6 +23,9 @@ Its tabs:
     page's Join buttons open. Copy it from the form's **Share** button in Zeffy. Until it's filled
     in, the page shows a placeholder instead of the Join buttons. See
     [How members join and renew](joining.md).
+  - **Zeffy sponsor form**: the address of the Society's sponsor form on Zeffy, sponsors' own
+    form with a rate for each sponsor tier. The Sponsor card's Join button opens it. Copy it the
+    same way. Until it's filled in, the Sponsor card shows a placeholder instead of its button.
   - **Zeffy sends renewal reminders**: who reminds members to renew, the website or Zeffy, whose
     membership form has renewal reminders of its own. Never both: while this is off, the website
     emails each member 30 days and 7 days before their membership ends (members on auto-renew are
@@ -30,6 +33,8 @@ Its tabs:
     on: the website then sends neither email. The note 14 days after a membership ends goes out
     either way. If the switch sits in the middle, it has never been set, which counts as off. See
     [When Zeffy sends the reminders instead](membership-emails.md#when-zeffy-sends-the-reminders-instead).
+- **Donate page**: the words on the Donate page, and the address of the Society's donation form on
+  Zeffy, which the page shows. See [The Donate page](#the-donate-page) below.
 - **Member perks**: the codes members use for their perks, such as the merchandise discount. See
   [Member perk codes](#member-perk-codes) below.
 - **Menus**: menu links to things that aren't pages in the Studio, such as another website. Give
@@ -44,6 +49,15 @@ Its tabs:
 The footer of every page shows the sentence about the Society, the mailing address, the email
 address and phone number (both can be tapped on a phone), and a **Stay in touch** list of the
 social links. Anything left empty is simply left out.
+
+## The Contact page
+
+The Contact page (`/contact`) shows the Society's email address, phone number and mailing address,
+and its social links: the same ones as the footer, so there's nothing more to fill in. Anything left
+empty is left out. While the email address, phone number and mailing address are all empty, the page
+shows a box marked **Placeholder** in their place, so fill in at least one before launch. Under them
+are links to the pages that answer common questions (Membership, My Account, Events, Sponsors and
+Donate).
 
 ## The home page
 
@@ -70,6 +84,30 @@ While a field is empty, the Studio shows grey words in it, and the home page sho
 the ones the board approved with the design. Without a photo, the top of the page is plain navy.
 The **Become a Member** and **See Upcoming Shows** buttons always go to the Membership page and the
 calendar.
+
+## The Donate page
+
+The Donate page shows what gifts pay for, beside the Society's donation form. The form is Zeffy's:
+Zeffy takes each gift, emails the donor a receipt and keeps the record (see
+[The treasurer's guide](treasurer.md)). The suggested amounts, one-time or monthly giving and the
+receipts are set on the form in Zeffy, not here.
+
+The **Donate page** tab holds the rest:
+
+- **Introduction**: a sentence under the page's title. While it's empty, the Studio shows grey words
+  in it, and the page shows those words.
+- **Where your gift goes**: what gifts pay for, beside the form, under the heading "Where it goes".
+  For example a sentence or two, then a bulleted list of examples with the amounts in bold
+  (**$25** buys a harmonica for a student), and a line on the Society's nonprofit status and
+  whether gifts are tax-deductible. It takes paragraphs, bulleted lists, bold, italic and links.
+  Until it's filled in, the page shows example words in a box marked **Placeholder**.
+- **Zeffy donation form**: the address of the Society's donation form on Zeffy. Copy it from the
+  form's **Share** button in Zeffy; it looks like
+  `https://www.zeffy.com/en-US/donation-form/your-form-name`. The page shows the form itself, with a
+  link under it to open the form on Zeffy. Until the address is filled in, the page shows a
+  placeholder where the form goes. The Studio won't take an address that isn't a Zeffy form's, and
+  it warns you if the form isn't a donation form: the membership form there would sign donors up as
+  members.
 
 ## Member perk codes
 

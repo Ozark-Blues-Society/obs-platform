@@ -116,3 +116,21 @@ Against spam, the form doesn't send:
   whole website. The form tells the visitor why it didn't send theirs;
 - anything that fills in a field people never see, which only scripts do. The script is told its
   sign-up went.
+
+## Pages built into the website
+
+A few pages aren't in the Studio's list of pages, because the website makes them itself. Their
+addresses belong to them, so a page in the Studio can't use them. The footer of every page links to
+the first three.
+
+- **Contact** (`/contact`): the Society's email address, phone number and mailing address, and its
+  social links. They come from **Site settings**, the same ones the footer shows (see
+  [Site settings](site-settings.md#the-contact-page)). Every email the website sends points people
+  here, since nobody reads replies to those emails.
+- **Privacy policy** (`/privacy`) and **Terms of use** (`/terms`): template text for the Society to
+  review. Until the Society approves the wording, a box at the top says **For client review**, and
+  details the Society still has to decide are marked in brackets. The text is part of the website
+  itself, not the Studio, so changing it means changing the website's code.
+- **Page not found**: what visitors see at an address with no page, such as a mistyped address,
+  a page that was unpublished or a link to the Society's old website. It offers links to the home
+  page, the calendar, the blog, Membership and Contact.
