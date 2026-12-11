@@ -6,6 +6,7 @@ import {
   donationCampaign,
   listedCampaign,
   membershipCampaign,
+  membershipV2Campaign,
   ticketingCampaign,
 } from "./fixtures";
 import type { ZeffyCampaign } from "./schemas";
@@ -44,6 +45,11 @@ describe("toTicketSale", () => {
 
   it("leaves out the membership form, donation forms, and campaigns that can't be linked", () => {
     expect(toTicketSale(listedCampaign(membershipCampaign))).toBeNull();
+    // The category Zeffy gives the real membership form, and any other that starts with
+    // "membership", whatever its case.
+    expect(toTicketSale(listedCampaign(membershipV2Campaign))).toBeNull();
+    expect(toTicketSale(campaign({ category: "MEMBERSHIPV2" }))).toBeNull();
+    expect(toTicketSale(campaign({ category: "membership_v3" }))).toBeNull();
     expect(toTicketSale(listedCampaign(donationCampaign))).toBeNull();
     expect(toTicketSale(campaign({ is_archived: true }))).toBeNull();
     expect(toTicketSale(campaign({ deleted_at: 1795400000 }))).toBeNull();
@@ -76,6 +82,7 @@ describe("toImportableTicketSale", () => {
     });
     expect(toImportableTicketSale(campaign({ description: "" }))?.description).toBe("");
     expect(toImportableTicketSale(listedCampaign(membershipCampaign))).toBeNull();
+    expect(toImportableTicketSale(listedCampaign(membershipV2Campaign))).toBeNull();
     expect(toImportableTicketSale(campaign({ is_archived: true }))).toBeNull();
   });
 });
@@ -105,7 +112,7 @@ describe("createTicketSales", () => {
     const newer = campaign({ id: "campaign-newer", created: ticketingCampaign.created + 86400 });
     const { sales, getClient, clock } = setUp(async () => [
       older,
-      listedCampaign(membershipCampaign),
+      listedCampaign(membershipV2Campaign),
       newer,
     ]);
     expect(await sales.list()).toEqual(ok(["campaign-newer", "campaign-older"]));

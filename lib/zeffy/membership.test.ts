@@ -104,6 +104,14 @@ describe("decidePayment", () => {
     expect(decidePayment(read(offlineMembershipPayment))).toMatchObject({ action: "apply" });
   });
 
+  it("applies one whose category starts with membership, whatever its case", () => {
+    for (const campaign_category of ["Membership", "MembershipV2"]) {
+      expect(decidePayment({ ...membership, campaign_category })).toMatchObject({
+        action: "apply",
+      });
+    }
+  });
+
   it("ignores tickets and donations", () => {
     expect(decidePayment(read(ticketPayment))).toEqual({
       action: "ignore",

@@ -1,8 +1,8 @@
 // The Society's ticket sales on Zeffy (backlog Z-1): its ticketing campaigns, for the Content
 // Studio's picker (app/api/zeffy/campaigns/route.ts) and its import (Z-2,
 // app/api/zeffy/campaigns/import/route.ts). Not the membership form, which Zeffy also keeps as a
-// ticketing campaign, and not archived or deleted campaigns, or ones without a public page to link
-// to.
+// ticketing campaign (lib/zeffy/campaign-category.ts), and not archived or deleted campaigns, or
+// ones without a public page to link to.
 //
 // Zeffy allows 100 requests a minute per organization, shared with everything else the site asks
 // it. So the list is kept for a minute and fetched once at a time, however many editors open the
@@ -10,6 +10,7 @@
 // instance keeps its own copy.
 import "server-only";
 import { getRoles } from "@/lib/auth/user";
+import { isMembershipCategory } from "./campaign-category";
 import { getZeffyClient, isZeffyError, type ZeffyClient, type ZeffyClientOptions } from "./client";
 import { isZeffyId } from "./ids";
 import type { ZeffyCampaign } from "./schemas";
@@ -46,7 +47,7 @@ export type TicketSalesResult =
 
 /** A campaign as the picker lists it, or null for one it leaves out. */
 export function toTicketSale(campaign: ZeffyCampaign): TicketSale | null {
-  if (campaign.type !== "ticketing" || campaign.category === "membership") return null;
+  if (campaign.type !== "ticketing" || isMembershipCategory(campaign.category)) return null;
   if (campaign.is_archived || campaign.deleted_at !== null) return null;
   if (!campaign.url || !isTicketSaleUrl(campaign.url) || !isZeffyId(campaign.id)) return null;
   const occurrences = campaign.occurrences.filter((occurrence) => !occurrence.is_archived);

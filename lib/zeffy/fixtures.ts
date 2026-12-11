@@ -6,11 +6,11 @@
 // with @example.com addresses, and every other id comes from syntheticZeffyId(). Times are fixed
 // Unix timestamps in seconds, amounts are cents.
 //
-// What there is: the membership form (the level rates of lib/zeffy/level-mapping.ts), a stand-in
-// for the sponsors' campaign until its ids arrive (decision 0026), a concert's ticketing campaign
-// with two dates, a donation form; payments for each, among them a membership on yearly
-// auto-renew, a refunded one, a disputed one and one recorded by hand; two contacts; and an error
-// envelope for each failure the spec lists.
+// What there is: the membership form (the level rates of lib/zeffy/level-mapping.ts), also with
+// the category Zeffy gives the real one, a stand-in for the sponsors' campaign until its ids
+// arrive (decision 0026), a concert's ticketing campaign with two dates, a donation form; payments
+// for each, among them a membership on yearly auto-renew, a refunded one, a disputed one and one
+// recorded by hand; two contacts; and an error envelope for each failure the spec lists.
 import type { MembershipLevel } from "../../sanity/schemas/options.ts";
 import { LEVEL_DUES } from "../members/levels.ts";
 import {
@@ -132,6 +132,15 @@ export const membershipCampaign = {
     rate(mapping.rateId, LEVEL_TITLES[mapping.level], BOARD_PRICES[mapping.level]),
   ),
   metadata: {},
+} satisfies ZeffyCampaign;
+
+/**
+ * The membership form with the category Zeffy gives the Society's real one, "MembershipV2" (a
+ * campaign's category is a free string: lib/zeffy/campaign-category.ts).
+ */
+export const membershipV2Campaign = {
+  ...membershipCampaign,
+  category: "MembershipV2",
 } satisfies ZeffyCampaign;
 
 /** A concert on two nights, Central Time, with general admission and limited VIP seats. */
