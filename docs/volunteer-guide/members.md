@@ -154,8 +154,9 @@ member's page. It's listed at the top of the member list under **Two records**, 
 the payments not in Zeffy yet. Tell the website's technical contact.
 
 You can also record the payment in Zeffy yourself (a payment recorded by hand on the membership
-form, at the member's level and with their email address): the website notices it and marks its
-own record as in Zeffy, without extending the membership a second time. If the payment goes to the
+form at the member's level, or for a sponsor on the sponsor form at their tier, with their email
+address): the website notices it and marks its own record as in Zeffy, without extending the
+membership a second time. If the payment goes to the
 [Payment review](payment-review.md#a-check-or-cash-payment-recorded-in-zeffy-by-hand) list instead
 (recorded at a rate the level mapping doesn't have, say), processing it again there does the same.
 Until then, the website doesn't add its own record to Zeffy.
@@ -163,6 +164,6 @@ Until then, the website doesn't add its own record to Zeffy.
 ## Someone without an account
 
 A payment can be recorded here only for someone who has an account. For someone new, record the
-payment in Zeffy (by hand, on the membership form, with their email address). The website then
-makes their account, records the membership and sends them the welcome email, as it does for a
-payment made online.
+payment in Zeffy (by hand, on the membership form, or the sponsor form for a sponsor, with their
+email address). The website then makes their account, records the membership and sends them the
+welcome email, as it does for a payment made online.
