@@ -115,15 +115,32 @@ test("staff without the Administrator or Membership Manager role don't get a mem
   await expect(main.getByRole("table")).toHaveCount(0);
 });
 
-test("an address that isn't a member's page is a page not found", async ({ page }) => {
-  // The heading: after the sign-in's redirect, Next.js's route announcer says the page's title too.
-  const notFound = page.getByRole("heading", { level: 1, name: "Page not found" });
+test("an address that isn't a member's page is a page not found, in the admin menu", async ({
+  page,
+}) => {
   await signIn(page, MANAGER, `${LIST}/00000000-0000-4000-8000-00000000dead`);
-  await expect(notFound).toBeVisible();
+  await expectAdminNotFound(page);
 
   await page.goto(`${LIST}/not-a-member`);
-  await expect(notFound).toBeVisible();
+  await expectAdminNotFound(page);
 });
+
+/** The admin's own 404 page (app/admin/not-found.tsx): the admin menu, not the site's chrome. */
+async function expectAdminNotFound(page: Page) {
+  // The heading: after the sign-in's redirect, Next.js's route announcer says the page's title too.
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await expect(page).toHaveTitle("Page not found · Ozark Blues Society");
+  await expect(
+    page.getByRole("navigation", { name: "Admin" }).getByRole("link", {
+      name: "Members",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Back to the member list" }),
+  ).toHaveAttribute("href", LIST);
+}
 
 test("a membership manager records a cash payment: the year is added at once, and it waits for Zeffy", async ({
   page,
