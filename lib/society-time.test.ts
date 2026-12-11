@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   eventDateParts,
+  eventWeekday,
   formatCalendarDate,
   formatSocietyDate,
   formatSocietyLongDate,
@@ -30,6 +31,12 @@ describe("Society time", () => {
       day: "30",
       time: "11:30\u00a0PM",
     });
+  });
+
+  it("names the day of the week an event starts on in Central Time", () => {
+    // Saturday in UTC, still Friday evening in Central Time.
+    expect(eventWeekday("2026-12-05T02:00:00Z")).toBe("Fri");
+    expect(eventWeekday(new Date("2026-12-05T18:00:00Z"))).toBe("Sat");
   });
 
   it("formats a meta-line date with the year", () => {

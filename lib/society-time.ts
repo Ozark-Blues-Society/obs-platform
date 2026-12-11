@@ -31,6 +31,13 @@ export function eventDateParts(instant: string | Date) {
   };
 }
 
+const weekdayFormat = format({ weekday: "short" });
+
+/** The day of the week an event starts on, for a date badge that shows it: "Fri". */
+export function eventWeekday(instant: string | Date): string {
+  return weekdayFormat.format(new Date(instant));
+}
+
 /** A date for a meta line, such as a post's: "Oct 14, 2026". */
 export function formatSocietyDate(instant: string | Date): string {
   return dateFormat.format(new Date(instant));
