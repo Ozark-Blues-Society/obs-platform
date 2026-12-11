@@ -1,11 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
-import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EventCardProps } from "@/lib/events/cards";
-import type { UpcomingEventsProps } from "./shared";
-import { UpcomingEventsShowBill } from "./show-bill";
-import { UpcomingEventsSpotlight } from "./spotlight";
-import { UpcomingEventsTickets } from "./tickets";
+import { HomeUpcomingEvents } from "./home-upcoming-events";
 
 const CONCERT: EventCardProps = {
   title: "Delta Night: Mavis Crane Band",
@@ -41,19 +37,14 @@ const HEADING = {
   action: { label: "Full calendar", href: "/events" },
 };
 
-const LOOKS: [string, ComponentType<UpcomingEventsProps>][] = [
-  ["A, tickets", UpcomingEventsTickets],
-  ["B, show bill", UpcomingEventsShowBill],
-  ["C, spotlight", UpcomingEventsSpotlight],
-];
-
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe.each(LOOKS)("section 2, option %s", (_, Look) => {
+// Decision 0028: the home page's section 2, each event as a ticket on a navy stage.
+describe("HomeUpcomingEvents", () => {
   it("is a region named by its heading, with the eyebrow and a link to the full calendar", () => {
-    render(<Look {...HEADING} events={[CONCERT]} />);
+    render(<HomeUpcomingEvents {...HEADING} events={[CONCERT]} />);
     const section = screen.getByRole("region", { name: "Upcoming events" });
 
     expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Upcoming events");
@@ -65,7 +56,7 @@ describe.each(LOOKS)("section 2, option %s", (_, Look) => {
   });
 
   it("lists each event with its title linked as a level-3 heading, in the order given", () => {
-    render(<Look {...HEADING} events={[CONCERT, SOCIAL, JAM]} />);
+    render(<HomeUpcomingEvents {...HEADING} events={[CONCERT, SOCIAL, JAM]} />);
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
 
     expect(items).toHaveLength(3);
@@ -79,23 +70,21 @@ describe.each(LOOKS)("section 2, option %s", (_, Look) => {
   });
 
   it("shows the date and time in the Society's time zone, the venue, tags and prices", () => {
-    render(<Look {...HEADING} events={[CONCERT]} />);
+    render(<HomeUpcomingEvents {...HEADING} events={[CONCERT]} />);
     const event = screen.getByRole("article");
 
     const date = event.querySelector("time")!;
     expect(date).toHaveAttribute("dateTime", "2026-12-20T02:00:00.000Z");
-    expect(date).toHaveTextContent(/Dec/);
-    expect(date).toHaveTextContent(/19/);
-    expect(event).toHaveTextContent(/Sat/);
+    // The stub reads "Sat Dec 19", whatever order it shows them in.
+    expect(date).toHaveTextContent(/^Sat\s*Dec\s*19$/);
     // jest-dom folds the no-break space before PM into a space.
-    expect(event).toHaveTextContent(/8:00\sPM/);
-    expect(within(event).getByText(/Old Mill Music Hall/)).toBeInTheDocument();
+    expect(within(event).getByText("Old Mill Music Hall · 8:00 PM")).toBeInTheDocument();
     expect(within(event).getByText("Concert")).toBeInTheDocument();
     expect(within(event).getByText("$15 · Members $10")).toBeInTheDocument();
   });
 
   it("marks a members-only event and shows only what it's given about where it is", () => {
-    render(<Look {...HEADING} events={[SOCIAL]} />);
+    render(<HomeUpcomingEvents {...HEADING} events={[SOCIAL]} />);
     const event = screen.getByRole("article");
 
     expect(within(event).getByText("Members only")).toBeInTheDocument();
@@ -104,7 +93,7 @@ describe.each(LOOKS)("section 2, option %s", (_, Look) => {
   });
 
   it("tags a repeating event and leaves out what it isn't given", () => {
-    render(<Look {...HEADING} events={[JAM]} />);
+    render(<HomeUpcomingEvents {...HEADING} events={[JAM]} />);
     const event = screen.getByRole("article");
 
     expect(within(event).getByText("Weekly")).toBeInTheDocument();
@@ -115,7 +104,7 @@ describe.each(LOOKS)("section 2, option %s", (_, Look) => {
   it("shows two dates of the same repeating event, each once", () => {
     const error = vi.spyOn(console, "error");
     const nextWeek = { ...JAM, startsAt: "2027-01-09T01:00:00Z" };
-    render(<Look {...HEADING} events={[JAM, nextWeek]} />);
+    render(<HomeUpcomingEvents {...HEADING} events={[JAM, nextWeek]} />);
 
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(error).not.toHaveBeenCalled();
@@ -123,7 +112,11 @@ describe.each(LOOKS)("section 2, option %s", (_, Look) => {
 
   it("says why there are no events instead of an empty list", () => {
     render(
-      <Look {...HEADING} events={[]} emptyText="Nothing on the calendar yet. Check back soon." />,
+      <HomeUpcomingEvents
+        {...HEADING}
+        events={[]}
+        emptyText="Nothing on the calendar yet. Check back soon."
+      />,
     );
     const section = screen.getByRole("region", { name: "Upcoming events" });
 
@@ -132,5 +125,15 @@ describe.each(LOOKS)("section 2, option %s", (_, Look) => {
     ).toBeVisible();
     expect(within(section).queryByRole("list")).not.toBeInTheDocument();
     expect(within(section).getByRole("link", { name: /^Full calendar/ })).toBeInTheDocument();
+  });
+
+  it("keeps the stage lights, which are decoration, from screen readers", () => {
+    render(<HomeUpcomingEvents {...HEADING} events={[CONCERT]} />);
+    const section = screen.getByRole("region", { name: "Upcoming events" });
+    const lights = section.firstElementChild!;
+
+    expect(lights).toHaveAttribute("aria-hidden", "true");
+    expect(lights).toHaveTextContent(/^$/);
+    expect(lights).not.toContainElement(screen.getByRole("heading", { level: 2 }));
   });
 });
