@@ -76,6 +76,7 @@ Every Server Function is a public endpoint, so each one checks for itself:
 | `POST /api/cron/daily` | Netlify's scheduled function | `Authorization: Bearer CRON_SECRET`, compared in constant time; 503 while unset |
 | `GET /api/zeffy/campaigns` | editors, administrators | checked on every request; takes only a page number, so it isn't a proxy |
 | `GET /api/membership/status` | the signed-in member | their own row only; never cached |
+| `GET /api/health` | anyone | `true` or `false` per service setting, never a value or a length; never cached |
 | `GET /api/draft-mode/enable` | holders of a Studio preview secret | Sanity checks the secret; only paths on this site |
 | `GET /files/<id>` | members whose level allows it | session, level rules, RLS, then a 60-second signed link |
 | Members-only posts and events, the venue directory's booking contacts | members, by level | `lib/members/access.ts` (`activeLevel`, `checkAccess`, `seesBookingContacts`) on the viewer's own profile, applied by each loader; the content comes from the private dataset with the server-only token; `e2e/events.spec.ts` proves event pages, calendar files and the feed never carry a booking contact (PR #101) |
