@@ -87,9 +87,7 @@ function MembershipFacts({
     }
     return (
       <>
-        <p className="mt-3 text-sm">
-          Join the Society for members-only events and member perks.
-        </p>
+        <p className="mt-3 text-sm">Join the Society for members-only events and member perks.</p>
         <NextStep href={JOIN_PATH}>Join the Society</NextStep>
       </>
     );
