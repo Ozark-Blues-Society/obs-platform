@@ -177,9 +177,10 @@ update and before launch. GitHub's Dependabot alerts are on for the repository.
 | F6 | Newsletter box can be scripted | Medium once switched on | Fixed by op-3ad.2 |
 | F7 | Advisories in the Sanity CLI's dependencies | Low | Exception above |
 
-Production settings for the launch runbook (op-rla): IP address forwarding (with op-3ad.1), leaked
-password protection, `pg_graphql` off if unused, the headers on the live site, a long random
-`CRON_SECRET`, and `pnpm audit` before launch.
+Production settings for the [launch runbook](launch/launch-runbook.md) (op-rla), section 5.2 and
+its smoke tests: IP address forwarding (with op-3ad.1), leaked password protection, `pg_graphql`
+off if unused, the headers on the live site, a long random `CRON_SECRET`, and `pnpm audit` before
+launch.
 
 ## Repeating the checks
 
