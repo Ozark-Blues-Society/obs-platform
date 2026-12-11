@@ -8,6 +8,7 @@ import { RichText } from "@/components/blocks/rich-text";
 import { SanityImage } from "@/components/blocks/sanity-image";
 import { EventDetails, type EventVenue } from "@/components/events/event-details";
 import { TicketPrices } from "@/components/events/ticket-prices";
+import { NOT_FOUND_TITLE } from "@/components/layout/not-found-content";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageLoading } from "@/components/layout/page-loading";
 import { MemberFiles, type MemberFileLink } from "@/components/members/member-files";
@@ -60,8 +61,9 @@ const loadEvent = cache(async (slug: string) =>
 
 export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
   const event = await loadEvent((await params).slug);
+  if (!event) return { title: NOT_FOUND_TITLE };
   // The title is public, like the page header that shows it. In a preview it carries edit markers.
-  const title = event?.title ? stegaClean(event.title).trim() : "";
+  const title = event.title ? stegaClean(event.title).trim() : "";
   return { title: `${title || "Events"} · Ozark Blues Society` };
 }
 

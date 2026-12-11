@@ -650,7 +650,8 @@ the command, not the token.
     `<MemberFiles>` does.
   - An address with no page streams the not-found page with status 200 (the shell is already
     sent), and Next.js adds `noindex` so search engines skip it. `e2e/pages.spec.ts` checks this
-    along with each template, the blocks and members-only pages.
+    along with each template, the blocks and members-only pages. The not-found page is P-7's (see
+    [Contact, privacy, terms and the 404 page](#contact-privacy-terms-and-the-404-page)).
 - **The blog** (backlog P-3) is at `/blog`. `app/(site)/blog/page.tsx` lists posts with
   `listGatedItems("post", POST_LIST_CONTENT, { order: POST_LIST_ORDER })`, and `selectBlogPage`
   (`lib/blog/posts.ts`) keeps the posts that are out, in the category from `?category=`, 12 to a
@@ -1149,6 +1150,42 @@ The About & Volunteer page (backlog P-5) is a page built in the Studio like any 
   the board, the field errors, a sign-up whose email reaches the coordinator with the volunteer as
   the Reply-To, the keyboard and the hidden field. It waits out the 3 seconds, and deletes its own
   `volunteer_signups` rows and emails afterwards.
+
+## Contact, privacy, terms and the 404 page
+
+Backlog P-7. The footer of every page links to the three pages along its bottom
+(`FOOTER_BOTTOM_LINKS` in `lib/site/navigation.ts`), and their addresses are in
+`RESERVED_PAGE_SLUGS`, so no page in the Studio can take them.
+
+- **Contact** (`app/(site)/contact/page.tsx`, `components/contact/contact-details.tsx`) shows the
+  Society's email address, phone number, mailing address and social links. They're the footer's
+  Site settings, read with the menus (`getSiteChrome()` through `<WithSiteChrome>`), so editors enter
+  them once, the page is prerendered, and Sanity Live refreshes it. Until one of the three ways to
+  reach the Society is filled in, a box marked Placeholder holds their place (the e2e stand-in's
+  settings have none). Every email's footer links here (decision 0005). There's no contact form:
+  the scope names none.
+- **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
+  `app/(site)/terms/page.tsx`) are template text written for what the site does, kept in the code.
+  `<LegalText>` (`components/legal/legal-text.tsx`) puts a **For client review** notice above the
+  text, and `<ToConfirm>` marks each detail the Society still has to fill in or decide, such as its
+  legal name and the refund policy. Approving legal text is Parker's (docs/HUMAN_GATES.md,
+  decision 0027): the approved wording replaces the text, the notice and the marks. The policy
+  describes the site's data handling, so a change to that (analytics, a new form, a new service)
+  changes the policy in the same pull request.
+- **The 404 page** (`components/layout/not-found-content.tsx`) says the page wasn't found and links
+  to the main places, in the site's header and footer, with the title "Page not found".
+  - `app/(site)/not-found.tsx` shows it for a `notFound()` in the site's routes: a page, post,
+    event or listing that doesn't exist. Those pages stream, so the status is already 200 by then,
+    and Next.js adds `noindex`. Their `generateMetadata` gives the title (`NOT_FOUND_TITLE`).
+  - `app/not-found.tsx` shows it for an address no route answers (two parts or more, such as an old
+    site's `/blog/2019/post`), with status 404, and for a `notFound()` outside the site's routes,
+    such as an admin screen's. It renders outside `app/(site)/`, so it wraps itself in that group's
+    layout.
+- **Tests.** `components/contact/contact-details.test.tsx`, `components/legal/legal-pages.test.tsx`
+  and `components/layout/not-found-content.test.tsx` test the parts. `e2e/site-info-pages.spec.ts`
+  follows the footer's links, checks Contact's placeholder and the review notices, and both kinds
+  of 404 (status, title, `noindex`, header and footer). `e2e/accessibility.spec.ts` runs axe on all
+  of them, and on Contact at twice the text size on a phone.
 
 ## Emails (React Email)
 

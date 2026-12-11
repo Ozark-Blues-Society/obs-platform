@@ -42,7 +42,11 @@ const VISITOR_PAGES = [
   `/${PAGES.members.slug}`, // locked
   `/${PAGES.venues.slug}`,
   `/${ABOUT_PAGE.slug}`,
-  "/no-such-page", // the 404 page
+  "/contact",
+  "/privacy",
+  "/terms",
+  "/no-such-page", // the 404 page, for a page that doesn't exist
+  "/no-such-section/no-such-page", // and for an address no route answers
 ];
 
 /** What members see that a visitor doesn't, by who's signed in. */
@@ -77,7 +81,7 @@ const ADMIN_PAGES = [
  * and on many devices the fallback is wider than Inter: on CI's Ubuntu, DejaVu Sans (op-3ad.15).
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
-  visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join"],
+  visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/contact"],
   [INDIVIDUAL]: ["/account"],
   [ADMIN]: ["/admin/members"],
 };

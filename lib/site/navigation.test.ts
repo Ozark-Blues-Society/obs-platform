@@ -15,7 +15,7 @@ const MENU: MenuEntry[] = [
   { label: "Blues Challenge 2027", href: "/blues-challenge", placement: "events" },
   { label: "Board", href: "/board", placement: "about" },
   { label: "Venue directory", href: "/venue-directory", placement: "member-resources" },
-  { label: "Privacy policy", href: "/privacy", placement: "footer" },
+  { label: "Newsletter archive", href: "/newsletter-archive", placement: "footer" },
   { label: "Festival site", href: "https://festival.example.org/", placement: "main" },
 ];
 
@@ -65,7 +65,7 @@ describe("buildFooterNav", () => {
           { label: "Events", href: "/events" },
           { label: "Blog", href: "/blog" },
           { label: "Classifieds", href: "/classifieds" },
-          { label: "Privacy policy", href: "/privacy" },
+          { label: "Newsletter archive", href: "/newsletter-archive" },
         ],
       },
       {

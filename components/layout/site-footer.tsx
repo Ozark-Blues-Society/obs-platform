@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { NavLink } from "@/lib/site/navigation";
+import { FOOTER_BOTTOM_LINKS, type NavLink } from "@/lib/site/navigation";
 import type { FooterSettings } from "@/sanity/site-chrome";
 
 const HEADING = "mb-2 font-serif text-lg text-white";
@@ -12,7 +12,10 @@ type SiteFooterProps = {
   settings: FooterSettings;
 };
 
-/** The site footer: who the Society is, how to reach it, and the footer's links. */
+/**
+ * The site footer: who the Society is, how to reach it, the footer's links and, along the bottom,
+ * Contact and the legal pages.
+ */
 export function SiteFooter({ columns, settings }: SiteFooterProps) {
   const { about, mailingAddress, email, phone, socialLinks } = settings;
 
@@ -44,6 +47,17 @@ export function SiteFooter({ columns, settings }: SiteFooterProps) {
           ))}
           {socialLinks.length > 0 && <LinkColumn heading="Stay in touch" links={socialLinks} />}
         </nav>
+      </div>
+      <div className="mx-auto max-w-site px-gutter">
+        <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-white/15 pt-6">
+          {FOOTER_BOTTOM_LINKS.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} className={LINK}>
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
     </footer>
   );

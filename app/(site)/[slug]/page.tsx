@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { stegaClean } from "next-sanity";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { NOT_FOUND_TITLE } from "@/components/layout/not-found-content";
 import { PageLoading } from "@/components/layout/page-loading";
 import { ContentPage } from "@/components/templates/content-page";
 import { PAGE_CONTENT, type PageContent } from "@/lib/pages/blocks";
@@ -26,8 +27,9 @@ const loadPage = cache(async (slug: string) =>
 
 export async function generateMetadata({ params }: PageProps<"/[slug]">): Promise<Metadata> {
   const page = await loadPage((await params).slug);
+  if (!page) return { title: NOT_FOUND_TITLE };
   // The title is public, like the page header that shows it. In a preview it carries edit markers.
-  const title = page?.title ? stegaClean(page.title).trim() : "";
+  const title = page.title ? stegaClean(page.title).trim() : "";
   return title ? { title: `${title} · Ozark Blues Society` } : {};
 }
 

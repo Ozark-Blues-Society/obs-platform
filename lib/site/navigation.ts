@@ -5,6 +5,10 @@ import { BLOG_PATH, EVENTS_PATH } from "@/sanity/paths";
 
 export const SPONSORS_PATH = "/sponsors";
 export const DONATE_PATH = "/donate";
+/** How to reach the Society (P-7), where every email's footer sends people (decision 0005). */
+export const CONTACT_PATH = "/contact";
+export const PRIVACY_PATH = "/privacy";
+export const TERMS_PATH = "/terms";
 /** Membership Benefits & Join (M-4). */
 export const JOIN_PATH = "/join";
 export const SIGN_IN_PATH = "/sign-in";
@@ -103,6 +107,13 @@ export function buildFooterNav(
     },
   ];
 }
+
+/** The links along the bottom of the footer, on every page: Contact and the two legal pages. */
+export const FOOTER_BOTTOM_LINKS: readonly NavLink[] = [
+  { label: "Contact", href: CONTACT_PATH },
+  { label: "Privacy policy", href: PRIVACY_PATH },
+  { label: "Terms of use", href: TERMS_PATH },
+];
 
 /** True when `href` is the page at `pathname`. */
 export function isCurrentPage(href: string, pathname: string | null): boolean {
