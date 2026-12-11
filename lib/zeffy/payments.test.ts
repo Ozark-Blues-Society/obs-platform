@@ -1524,6 +1524,6 @@ describe("processZeffyEvents", () => {
 });
 
 // The membership campaign's id is what the fixtures pay into.
-it("uses the synthetic membership form", () => {
+it("uses the Society's membership form", () => {
   expect(jesse.campaign_id).toBe(MEMBERSHIP_CAMPAIGN_ID);
 });
