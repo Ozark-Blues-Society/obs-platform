@@ -40,7 +40,7 @@ describe("SiteFooter", () => {
     render(
       <SiteFooter
         columns={buildFooterNav([
-          { label: "Privacy policy", href: "/privacy", placement: "footer" },
+          { label: "Newsletter archive", href: "/newsletter-archive", placement: "footer" },
         ])}
         settings={{
           about: "A community nonprofit.",
@@ -70,7 +70,10 @@ describe("SiteFooter", () => {
       "Support",
       "Stay in touch",
     ]);
-    expect(links.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/privacy");
+    expect(links.getByRole("link", { name: "Newsletter archive" })).toHaveAttribute(
+      "href",
+      "/newsletter-archive",
+    );
     expect(links.getByRole("link", { name: "Membership" })).toHaveAttribute("href", "/join");
     expect(links.getByRole("link", { name: "Facebook" })).toHaveAttribute(
       "href",
@@ -84,6 +87,17 @@ describe("SiteFooter", () => {
     expect(screen.getByRole("heading", { name: "Ozark Blues Society" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Stay in touch" })).not.toBeInTheDocument();
     expect(screen.getByRole("contentinfo").querySelector("address")).toBeNull();
+  });
+
+  it("links Contact and the legal pages along the bottom, whatever the Studio holds", () => {
+    render(<SiteFooter columns={buildFooterNav([])} settings={EMPTY_SITE_CHROME.footer} />);
+
+    const links = within(screen.getByRole("contentinfo")).getAllByRole("link");
+    expect(links.slice(-3).map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Contact", "/contact"],
+      ["Privacy policy", "/privacy"],
+      ["Terms of use", "/terms"],
+    ]);
   });
 });
 

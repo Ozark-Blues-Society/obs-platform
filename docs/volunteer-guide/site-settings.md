@@ -10,7 +10,7 @@ Its tabs:
 - **Home page**: the words and the photo at the top of the home page, and the sentence in its
   membership band. See [The home page](#the-home-page) below.
 - **Footer**: a sentence about the Society, the mailing address, and the public email address and
-  phone number shown at the bottom of every page.
+  phone number shown at the bottom of every page and on the Contact page.
 - **Social links**: the Society's pages on Facebook, Instagram, YouTube and so on, in the order
   the footer shows them. Each link starts with `https://`.
 - **Membership**: two things for the Membership Benefits & Join page, and who sends the renewal
@@ -46,6 +46,15 @@ Its tabs:
 The footer of every page shows the sentence about the Society, the mailing address, the email
 address and phone number (both can be tapped on a phone), and a **Stay in touch** list of the
 social links. Anything left empty is simply left out.
+
+## The Contact page
+
+The Contact page (`/contact`) shows the Society's email address, phone number and mailing address,
+and its social links: the same ones as the footer, so there's nothing more to fill in. Anything left
+empty is left out. While the email address, phone number and mailing address are all empty, the page
+shows a box marked **Placeholder** in their place, so fill in at least one before launch. Under them
+are links to the pages that answer common questions (Membership, My Account, Events, Sponsors and
+Donate).
 
 ## The home page
 

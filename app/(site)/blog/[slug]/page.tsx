@@ -4,6 +4,7 @@ import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { PostView } from "@/components/blog/post-view";
+import { NOT_FOUND_TITLE } from "@/components/layout/not-found-content";
 import { PageLoading } from "@/components/layout/page-loading";
 import { isPublished, POST_CONTENT, type PostContent } from "@/lib/blog/posts";
 import { getGatedItem } from "@/sanity/content";
@@ -34,9 +35,10 @@ const loadPost = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
   const post = await loadPost((await params).slug);
+  if (!post) return { title: NOT_FOUND_TITLE };
   // The headline is public, like the page header that shows it. In a preview it carries edit
   // markers.
-  const title = typeof post?.title === "string" ? stegaClean(post.title).trim() : "";
+  const title = typeof post.title === "string" ? stegaClean(post.title).trim() : "";
   return title ? { title: `${title} · Ozark Blues Society` } : {};
 }
 

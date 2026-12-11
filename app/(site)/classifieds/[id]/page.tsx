@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { cache, Suspense } from "react";
 import { ListingView } from "@/components/classifieds/listing-view";
+import { NOT_FOUND_TITLE } from "@/components/layout/not-found-content";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageLoading } from "@/components/layout/page-loading";
 import { contactFormAction } from "@/lib/listings/contact";
@@ -30,7 +31,8 @@ export async function generateMetadata({
   params,
 }: PageProps<"/classifieds/[id]">): Promise<Metadata> {
   const listing = await loadListing((await params).id);
-  const title = listing && listing !== "unavailable" ? listing.title : "";
+  if (!listing) return { title: NOT_FOUND_TITLE };
+  const title = listing !== "unavailable" ? listing.title : "";
   return { title: [title, "Classifieds", "Ozark Blues Society"].filter(Boolean).join(" · ") };
 }
 

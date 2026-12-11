@@ -34,7 +34,7 @@ function withEditMarker(text: string): string {
 const RESULT = {
   pages: [
     { title: "Venue directory", slug: "venue-directory", menuPlacement: "member-resources" },
-    { title: "Contact", slug: "contact", menuPlacement: "about", menuOrder: null },
+    { title: "Gallery", slug: "gallery", menuPlacement: "about", menuOrder: null },
     { title: "Board", slug: "board", menuPlacement: "about", menuOrder: 2 },
     { title: "About & Volunteer", slug: "about-and-volunteer", menuPlacement: "main" },
     { title: "History", slug: "history", menuPlacement: "about", menuOrder: 1 },
@@ -75,7 +75,7 @@ describe("parseSiteChrome", () => {
       { label: "Board", href: "/board", placement: "about" },
       { label: "About & Volunteer", href: "/about-and-volunteer", placement: "main" },
       { label: "archive", href: "/archive", placement: "about" },
-      { label: "Contact", href: "/contact", placement: "about" },
+      { label: "Gallery", href: "/gallery", placement: "about" },
       { label: "Venue directory", href: "/venue-directory", placement: "member-resources" },
       { label: "Festival", href: "https://festival.example.org/", placement: "events" },
     ]);

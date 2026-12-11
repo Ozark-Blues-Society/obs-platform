@@ -17,10 +17,12 @@ content and the local stack's fixture members.
   - the home page;
   - events: month and list views, an open event and a members-only one;
   - the blog: the list, an open post and a members-only one;
-  - Sponsors, Join and its thank-you page, and Sign in;
+  - Sponsors, Donate, Join and its thank-you page, and Sign in;
   - classifieds and a listing;
   - each page template: standard, spotlight, members-only and the venue directory;
-  - About & Volunteer, and an address that doesn't exist.
+  - Contact, the privacy policy and the terms of use;
+  - About & Volunteer, and the not-found page, for a page that doesn't exist and for an address no
+    route answers.
 - **Members:**
   - My Account, with its email, password, listings and new-listing pages;
   - posts locked for another level, or for renewal;
@@ -36,14 +38,11 @@ content and the local stack's fixture members.
 - `/design-preview`, which is removed before launch (op-ise.13);
 - `/dev`.
 
-**Not built yet:** Donate (P-6, op-n4z), and Contact, Privacy, Terms and the 404 page (P-7, op-wzc).
-Notes on those beads ask their authors to add their pages to the accessibility tests.
-
 ## Automated checks: axe-core
 
-`e2e/accessibility.spec.ts` runs axe-core 4.14.1, through `@axe-core/playwright`, on 40 states on a
-computer and 41 on a phone, once each page's streamed parts are in (the Donate page, P-6, made it 40
-and 41).
+`e2e/accessibility.spec.ts` runs axe-core 4.14.1, through `@axe-core/playwright`, on 44 states on a
+computer and 45 on a phone, once each page's streamed parts are in (the Donate page, P-6, and P-7's
+pages made it 44 and 45).
 - A test fails on any violation of a WCAG 2.0 or 2.1 level A or AA rule.
 - It also fails on a serious or critical violation of axe's best practices.
 - Other best-practice findings are listed in the test report as annotations.
@@ -100,7 +99,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
   - Every page has one level-1 heading, and the headings go down in order.
   - Regions are named where a page has more than one.
 - **Page titles:** each names the page and the site.
-  - Next.js's default 404 page is the exception; P-7 builds the real one.
+  - The 404 page's is "Page not found · Ozark Blues Society" (P-7).
   - A member's admin record is titled "Member · Ozark Blues Society", which is enough to say what
     the page is.
 - **Forms:**
@@ -180,7 +179,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A5 | At twice the text size on a phone: the home hero, the sponsor spotlight and the admin member search ran past the edge or were cut off | Beyond WCAG | Fixed here; tested |
 | A6 | At twice the text size on a phone: the events calendar (96 px) and Join (3 px) scrolled sideways | Beyond WCAG | Fixed in op-3ad.11; tested |
 | A7 | No real screen reader or Windows contrast theme on the build server | n/a | Spot check at the launch rehearsal (runbook, op-rla) |
-| A8 | The 404 page is Next.js's default | Low | P-7 (op-wzc) |
+| A8 | The 404 page is Next.js's default | Low | Fixed in P-7: the site's own, in its header and footer; tested |
 
 ## Repeating the checks
 
