@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { FIXTURE_PASSWORD } from "./support/member-files";
+import { lastNameOf } from "./support/names";
 import { SUPABASE_URL, secretKey } from "./support/supabase-auth";
 
 // The members screen (backlog A-1) against the local stack, with the synthetic fixture staff. Each
@@ -73,10 +74,6 @@ async function makeMembers(
   }
   return emails;
 }
-
-/** A last name of this test's own: letters only, so the search finds it as one word. */
-const lastNameOf = (testInfo: TestInfo) =>
-  `Zz${testInfo.project.name}${randomBytes(3).toString("hex").replace(/\d/g, "q")}`;
 
 async function signIn(page: Page, email: string, path = LIST) {
   await page.goto(`/sign-in?next=${encodeURIComponent(path)}`);
