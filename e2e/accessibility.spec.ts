@@ -68,6 +68,7 @@ const MEMBER_PAGES: Record<string, string[]> = {
 const ADMIN_PAGES = [
   "/admin/members",
   "/admin/members/00000000-0000-4000-8100-000000000004", // Casey Brooks
+  "/admin/members/00000000-0000-4000-8000-00000000dead", // no such member: the admin's 404 page
   "/admin/payments",
   "/admin/roles",
   "/admin/digest",

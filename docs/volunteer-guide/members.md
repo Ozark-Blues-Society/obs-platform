@@ -74,6 +74,9 @@ until, whether Zeffy has it, and who recorded a check or cash payment. A payment
 old system shows the membership ClubExpress had: $0.00, because it was paid there, dated the day
 that membership year started. **Back to the member list** at the top goes back to the list.
 
+An address that isn't a member's page, such as a mistyped one or the page of an account that has
+been deleted, says **Page not found**, with the admin menu still there and a link back to the list.
+
 ![A member's page: their email address, phone, level, status, end date and the year they joined, the form to record a check or cash payment, and their payments below](images/member-page.png)
 
 ### A member's email address
