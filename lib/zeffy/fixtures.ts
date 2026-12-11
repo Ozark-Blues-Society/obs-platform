@@ -1,19 +1,24 @@
 // Synthetic Zeffy API data for tests. Zeffy has no sandbox or test mode, so tests never call its
 // API: they answer the client with these, which follow the spec snapshot field for field
-// (lib/zeffy/schemas.test.ts checks every one against it). Nothing here is real: the people are
-// fixture members (scripts/fixtures/members.mts) or made up, with @example.com addresses, and every
-// id comes from syntheticZeffyId(). Times are fixed Unix timestamps in seconds, amounts are cents.
+// (lib/zeffy/schemas.test.ts checks every one against it). Nothing here is real but the ids of the
+// Society's membership form and its rates (lib/zeffy/level-mapping.ts), so the seeded level mapping
+// knows the payments: the people are fixture members (scripts/fixtures/members.mts) or made up,
+// with @example.com addresses, and every other id comes from syntheticZeffyId(). Times are fixed
+// Unix timestamps in seconds, amounts are cents.
 //
-// What there is: the membership form (the four level rates of lib/zeffy/level-mapping.ts), a
-// concert's ticketing campaign with two dates, a donation form; payments for each, among them a
-// membership on yearly auto-renew, a refunded one, a disputed one and one recorded by hand; two
-// contacts; and an error envelope for each failure the spec lists.
+// What there is: the membership form (the level rates of lib/zeffy/level-mapping.ts), a stand-in
+// for the sponsors' campaign until its ids arrive (decision 0026), a concert's ticketing campaign
+// with two dates, a donation form; payments for each, among them a membership on yearly
+// auto-renew, a refunded one, a disputed one and one recorded by hand; two contacts; and an error
+// envelope for each failure the spec lists.
 import type { MembershipLevel } from "../../sanity/schemas/options.ts";
 import { LEVEL_DUES } from "../members/levels.ts";
 import {
   MEMBERSHIP_CAMPAIGN_ID,
+  sponsorTierMapping,
   syntheticZeffyId as id,
   ZEFFY_LEVEL_MAPPING,
+  type ZeffyLevelMapping,
 } from "./level-mapping.ts";
 import type {
   ZeffyAddress,
@@ -43,15 +48,15 @@ const LEVEL_TITLES = Object.fromEntries(
 
 // --- Campaigns -----------------------------------------------------------------------------------
 
-/** One rate: a ticket type, or a level on the membership form. */
+/** One rate: a ticket type, or a level on a membership form. */
 function rate(
-  n: number,
+  rateId: string,
   title: string,
   amount: number,
   changes: Partial<ZeffyRate> = {},
 ): ZeffyRate {
   return {
-    id: id("rate", n),
+    id: rateId,
     object: "rate",
     title,
     description: null,
@@ -70,7 +75,12 @@ function rate(
   };
 }
 
-/** The membership form, with a rate for each level at the board's prices (§1). */
+/** The membership form's rates in the level mapping: every level but Sponsor (decision 0026). */
+const MEMBERSHIP_RATES = ZEFFY_LEVEL_MAPPING.filter(
+  (mapping) => mapping.campaignId === MEMBERSHIP_CAMPAIGN_ID,
+);
+
+/** The membership form, with its rate for each level at the board's prices (§1). */
 export const membershipCampaign = {
   id: MEMBERSHIP_CAMPAIGN_ID,
   object: "campaign",
@@ -104,7 +114,7 @@ export const membershipCampaign = {
       type: "name",
       required: true,
       scope: "per_ticket",
-      rate_ids: ZEFFY_LEVEL_MAPPING.map((mapping) => mapping.rateId),
+      rate_ids: MEMBERSHIP_RATES.map((mapping) => mapping.rateId),
       choices: [],
     },
     {
@@ -114,12 +124,12 @@ export const membershipCampaign = {
       type: "email",
       required: true,
       scope: "per_ticket",
-      rate_ids: ZEFFY_LEVEL_MAPPING.map((mapping) => mapping.rateId),
+      rate_ids: MEMBERSHIP_RATES.map((mapping) => mapping.rateId),
       choices: [],
     },
   ],
-  rates: ZEFFY_LEVEL_MAPPING.map((mapping, index) =>
-    rate(index + 1, LEVEL_TITLES[mapping.level], BOARD_PRICES[mapping.level]),
+  rates: MEMBERSHIP_RATES.map((mapping) =>
+    rate(mapping.rateId, LEVEL_TITLES[mapping.level], BOARD_PRICES[mapping.level]),
   ),
   metadata: {},
 } satisfies ZeffyCampaign;
@@ -184,8 +194,8 @@ export const ticketingCampaign = {
     },
   ],
   rates: [
-    rate(5, "General admission", 2000, { maximum_to_buy: 10 }),
-    rate(6, "VIP", 4500, { description: "Front tables", seats: 40, maximum_to_buy: 4 }),
+    rate(id("rate", 5), "General admission", 2000, { maximum_to_buy: 10 }),
+    rate(id("rate", 6), "VIP", 4500, { description: "Front tables", seats: 40, maximum_to_buy: 4 }),
   ],
   metadata: {},
 } satisfies ZeffyCampaign;
@@ -220,6 +230,36 @@ export const donationCampaign = {
   metadata: {},
 } satisfies ZeffyCampaign;
 
+/**
+ * A stand-in for the sponsors' own membership campaign (decision 0026), whose ids are pending: one
+ * tier, Sponsor, at the board's price (board decisions §8).
+ */
+export const sponsorCampaign = {
+  ...membershipCampaign,
+  id: id("campaign", 4),
+  title: "Become a sponsor",
+  description: "Sponsor the Ozark Blues Society for a year.",
+  url: "https://example.com/zeffy/sponsors",
+  questions: membershipCampaign.questions.map((question, index) => ({
+    ...question,
+    id: id("question", 4 + index),
+    rate_ids: [id("rate", 4)],
+  })),
+  rates: [rate(id("rate", 4), LEVEL_TITLES.sponsor, BOARD_PRICES.sponsor)],
+} satisfies ZeffyCampaign;
+
+/**
+ * The level mapping the fixtures sell: the Society's (lib/zeffy/level-mapping.ts), with the
+ * sponsors' stand-in campaign until its ids arrive. Tests give a store this one.
+ */
+export const fixtureLevelMapping: readonly ZeffyLevelMapping[] = [
+  ...ZEFFY_LEVEL_MAPPING,
+  ...sponsorTierMapping({
+    campaignId: sponsorCampaign.id,
+    rateIds: sponsorCampaign.rates.map((each) => each.id),
+  }),
+];
+
 /** As GET /campaigns lists a campaign: without its questions and rates. */
 export function listedCampaign({ questions, rates, ...campaign }: ZeffyCampaign): ZeffyCampaign {
   void questions;
@@ -229,7 +269,7 @@ export function listedCampaign({ questions, rates, ...campaign }: ZeffyCampaign)
 
 // --- Payments ------------------------------------------------------------------------------------
 
-/** A payment on the membership form for one level's rate, paid online by card. */
+/** A payment on a membership form for one level's rate, paid online by card. */
 function membershipPayment(
   n: number,
   level: MembershipLevel,
@@ -237,8 +277,9 @@ function membershipPayment(
   created: number,
   changes: Partial<ZeffyPayment> = {},
 ): ZeffyPayment {
-  const mapping = ZEFFY_LEVEL_MAPPING.find((candidate) => candidate.level === level);
+  const mapping = fixtureLevelMapping.find((candidate) => candidate.level === level);
   if (!mapping) throw new Error(`No rate for ${level}`);
+  const campaign = [membershipCampaign, sponsorCampaign].find((c) => c.id === mapping.campaignId);
   const amount = BOARD_PRICES[level];
   return {
     id: id("payment", n),
@@ -252,7 +293,7 @@ function membershipPayment(
     refund_status: "none",
     refunds: [],
     dispute: null,
-    description: membershipCampaign.title,
+    description: campaign?.title ?? null,
     contact: id("contact", n),
     payment_method: { type: "card", brand: "visa", last4: "4242" },
     buyer: {
@@ -358,7 +399,10 @@ export const disputedMembershipPayment = membershipPayment(
   },
 );
 
-/** A Sponsor membership paid by cheque and recorded by hand (A-1 records these through the API). */
+/**
+ * A Sponsor membership paid by cheque and recorded by hand, on the sponsors' campaign (A-1 records
+ * these through the API).
+ */
 export const offlineMembershipPayment = membershipPayment(
   4,
   "sponsor",

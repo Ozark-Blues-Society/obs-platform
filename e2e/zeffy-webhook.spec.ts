@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext, type TestInfo } from "@playwright/test";
 import { recurringMembershipPayment } from "../lib/zeffy/fixtures";
-import { syntheticZeffyId } from "../lib/zeffy/level-mapping";
+import { ZEFFY_LEVEL_MAPPING } from "../lib/zeffy/level-mapping";
 import { oneYearAfter } from "../lib/zeffy/membership";
 import { zeffyEvent, ZEFFY_TEST_WEBHOOK_SECRET } from "../lib/zeffy/webhook-fixtures";
 import { zeffySignatureHeader } from "../lib/zeffy/webhook-signature";
@@ -19,7 +19,7 @@ const inDesktop = (testInfo: TestInfo) => testInfo.project.name === "desktop";
 const DESKTOP_ONLY = "No page: runs once, in the desktop project";
 const YEAR_S = 365 * 24 * 60 * 60;
 
-const BAND_RATE = syntheticZeffyId("rate", 2);
+const BAND_RATE = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "band")!.rateId;
 
 const admin = (): SupabaseClient =>
   createClient(SUPABASE_URL, secretKey(), {

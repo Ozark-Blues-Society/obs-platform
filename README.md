@@ -1654,8 +1654,9 @@ payments become memberships (M-5).
   at it, and fix what the test reports.
 - **No test mode.** Zeffy has no sandbox, so nothing local or in CI calls it, and its keys are
   never set there. The tests answer the client with synthetic fixtures (`lib/zeffy/fixtures.ts`:
-  the membership form, a ticketing campaign, a donation form, payments with auto-renew, a refund, a
-  lost dispute and one recorded by hand, contacts, and every error envelope), and a net guard in
+  the membership form, under its real ids, a stand-in for the sponsors' campaign, a ticketing
+  campaign, a donation form, payments with auto-renew, a refund, a lost dispute and one recorded by
+  hand, contacts, and every error envelope), and a net guard in
   `lib/zeffy/client.test.ts` fails the suite if a test opens any network connection. The webhook
   (M-5) is tested with payloads signed with a made-up `whsec_` secret.
 - **The keys.** `ZEFFY_API_KEY` (in Zeffy, **Settings → Integrations**; organization owners only)
@@ -1726,8 +1727,12 @@ payments become memberships (M-5).
   null for a change from outside the Data API, such as the seed), when, and the level before and
   after. Administrators read it, and nobody writes it through the Data API
   (`supabase/tests/zeffy_level_mapping_changes_test.sql`). The local seed fills the mapping from
-  `lib/zeffy/level-mapping.ts`, whose ids are synthetic (`00000000-0000-4000-8300-...`). To add the
-  mapping to a stack seeded before it existed:
+  `lib/zeffy/level-mapping.ts`, which holds the Society's Zeffy forms as built (decision 0026),
+  with their real ids, which are public and need no key: the membership form's campaign and its
+  Individual, Band and Business rates. Sponsors pay on a campaign of their own, a rate for each
+  sponsor tier, and every one of its rates buys Sponsor (`sponsorTierMapping()`). Its ids are
+  pending: once they arrive they go into `SPONSOR_CAMPAIGN`, and until then a sponsor's payment
+  goes to the review list. To add the mapping to a stack seeded before it existed:
   `awk '/^-- Zeffy level mapping\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
 - **Payments** (M-5, `supabase/migrations/20261129223846_zeffy_payments.sql`). `payments` is the
   ledger: one row per membership payment (Zeffy's now; check, cash and imported ones later), unique
@@ -1868,9 +1873,9 @@ payments become memberships (M-5).
   nightly reconciliation set from the latest payment's `recurring.status`. Tests:
   `app/(site)/account/account-cards.test.tsx`, `lib/account/my-account.test.ts` and
   `e2e/account.spec.ts`, which keeps Zeffy offline.
-- **At launch** (backlog Q-5): the real membership form's campaign and rate ids go into the
-  production table, and Parker checks the whole flow with one real membership payment on staging,
-  refunded afterwards (decision 0007).
+- **At launch** (backlog Q-5): the same campaign and rate ids go into the staging and production
+  tables (the seed's level mapping section above, loaded on its own), and Parker checks the whole
+  flow with one real membership payment on staging, refunded afterwards (decision 0007).
 
 ### Joining and renewing
 
@@ -1889,18 +1894,23 @@ emails come here.
 - **Linked, not embedded.** Zeffy can't preselect a level from a link or an embed: its only
   documented link parameter is UTM tracking, which ticketing forms ignore. So every Join button is
   a link to the same form, and each card names the option to choose there ("On Zeffy's form, choose
-  Band"). The link reads "Join as Band (opens Zeffy)" to screen readers. Zeffy documents no event
-  for a finished payment inside its embed, and its thank-you redirect loads inside the frame. A
-  same-tab link plus the form's own redirect gives the payer Zeffy's whole page and brings them
-  back to the site.
+  Band"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
+  is the exception: sponsors have a Zeffy campaign of their own, a rate for each sponsor tier, so
+  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as Band
+  (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
+  embed, and its thank-you redirect loads inside the frame. A same-tab link plus the form's own
+  redirect gives the payer Zeffy's whole page and brings them back to the site.
 - **Where the form's address is set.** In the Studio, in **Site settings → Membership → Zeffy
   membership form** (`membershipFormUrl`). That way it changes without a code change.
   `lib/join/zeffy-form.ts` accepts only a Zeffy form's address (the Studio checks it with the same
   rule) and rebuilds the link from its parts. Until it's set, the page shows a marked placeholder
   instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy
-  account before launch (decision 0020, Q-20261129-222701-863), never an agent. It has one yearly
-  rate per level, named like the levels, and its "custom thank-you page" set to
-  `<site>/join/thanks`. Its address then goes into the development dataset's Site settings.
+  account before launch (decision 0020, Q-20261129-222701-863), never an agent. As built, it has
+  one yearly rate for each level but Sponsor, named like the levels (Individual, Band, Business),
+  and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026). Its address is in
+  the development dataset's Site settings. The sponsors' form has its own setting, **Zeffy sponsor
+  form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card shows a marked
+  placeholder instead of its Join button.
 - **Sign in first.** The payment webhook (M-5) matches a payment to a member by the email given on
   Zeffy's form. So the page asks visitors to sign in first and pay with the same email. A signed-in
   member sees the address to pay with and where their membership stands (`findMyMembership()` in

@@ -104,10 +104,13 @@ the same check.
 
 ## Adding a new rate
 
-The level mapping says which membership level each rate of the Zeffy membership form buys. The
-Society's form has a rate for each level, named after it (Individual, Band, Business, Sponsor). If
-the Society adds a rate to the form, or replaces one to change a price, the first payment for it
-comes to the list as **Rate not in the level mapping**.
+The level mapping says which membership level each rate of the Zeffy membership forms buys. The
+Society's membership form has a rate for each level but Sponsor, named after it (Individual, Band,
+Business). Sponsors pay on a form of their own, with a rate for each sponsor tier, and every one of
+those rates buys Sponsor. If the Society adds a rate to a form, or replaces one to change a price,
+the first payment for it comes to the list as **Rate not in the level mapping**. So does a
+sponsor's payment until the sponsor form's rates are in the level mapping: choose **Sponsor** for
+it.
 
 Administrators:
 
@@ -161,7 +164,7 @@ they apply it, so they go by what Zeffy says now, not by what it said when the p
 Administrators see the whole level mapping below the list: each rate, by its id in Zeffy, with the
 level it buys.
 
-![The level mapping: four rates, each with its rate id and campaign id, the level it buys, and Save level and Remove buttons, then the Add a rate form](images/level-mapping.png)
+![The level mapping: the membership form's three rates, each with its rate id and campaign id, the level it buys, and Save level and Remove buttons, then the Add a rate form](images/level-mapping.png)
 
 - **To change a rate's level**, choose the new level beside it and select **Save level**. The change
   applies to the next payments for that rate. Memberships already recorded keep their level.

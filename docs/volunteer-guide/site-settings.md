@@ -23,6 +23,9 @@ Its tabs:
     page's Join buttons open. Copy it from the form's **Share** button in Zeffy. Until it's filled
     in, the page shows a placeholder instead of the Join buttons. See
     [How members join and renew](joining.md).
+  - **Zeffy sponsor form**: the address of the Society's sponsor form on Zeffy, sponsors' own
+    form with a rate for each sponsor tier. The Sponsor card's Join button opens it. Copy it the
+    same way. Until it's filled in, the Sponsor card shows a placeholder instead of its button.
   - **Zeffy sends renewal reminders**: who reminds members to renew, the website or Zeffy, whose
     membership form has renewal reminders of its own. Never both: while this is off, the website
     emails each member 30 days and 7 days before their membership ends (members on auto-renew are

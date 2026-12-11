@@ -16,7 +16,8 @@ and where the settings are, so you can answer their questions.
 3. **Join.** Each level has a **Join** button. It opens the Society's membership form on Zeffy.
    Zeffy can't be told which level was pressed, so the page says which option to choose on the form
    ("On Zeffy's form, choose Band"). On the form, members can choose whether their membership renews
-   by itself each year.
+   by itself each year. Sponsors have a form of their own on Zeffy, with a rate for each sponsor
+   tier: the Sponsor card's **Join** button opens it, and they choose their tier there.
 4. **After paying,** Zeffy sends them back to the website's thank-you page. If they're signed in,
    it shows their membership as soon as the payment has been recorded, usually within seconds.
    Otherwise it says the website will email them once it's confirmed. Their membership then shows on
@@ -43,14 +44,20 @@ Zeffy** link.
   `https://www.zeffy.com/en-US/ticketing/your-form-name`. Paste it in and press **Publish**. Until
   it's filled in, the Membership page shows a placeholder saying online joining opens soon,
   instead of the Join buttons.
+- **The sponsor form's address:** **Site settings → Membership → Zeffy sponsor form**, copied the
+  same way from the sponsor form's **Share** button. Until it's filled in, the Sponsor card shows a
+  placeholder saying sponsor sign-up opens soon, instead of its Join button.
 - **The benefits:** **Site settings → Membership → Membership benefits** (see
   [Site settings](site-settings.md)).
 - **The prices** are set on Zeffy's form, one option per level. The website shows them too, so when
   the board changes a price, change it on the Zeffy form and ask the website's developers to change
-  it on the website. Keep the form's options named like the levels (Individual, Band, Business,
-  Sponsor), because the Membership page tells members which one to choose.
-- **The thank-you page:** in Zeffy's campaign editor, the membership form's setting to send payers
-  to a custom thank-you page should point to the website's `/join/thanks` page.
+  it on the website. Keep the form's options named like the levels (Individual, Band and Business),
+  because the Membership page tells members which one to choose. The sponsor tiers' names, prices
+  and benefits are in the Studio too (see [Sponsor tiers](sponsors.md#sponsor-tiers)): keep them the
+  same as on the sponsor form.
+- **The thank-you page:** in Zeffy's campaign editor, the setting to send payers to a custom
+  thank-you page should point to the website's `/join/thanks` page, on the membership form and on
+  the sponsor form.
 
 ## Questions members ask
 
@@ -62,7 +69,7 @@ Zeffy** link.
   Membership page tell them that we have their payment and are checking it, so they don't need to pay
   again.
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
-  **Band** for a band.
+  **Band** for a band. Sponsors choose their sponsor tier on the sponsor form.
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the
   [member list](members.md#recording-a-check-or-cash-payment), and Zeffy emails them its
   confirmation.

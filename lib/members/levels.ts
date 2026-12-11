@@ -1,8 +1,9 @@
 // The membership levels with their yearly dues and who each is for, as the board set them
 // (docs/spec/board-decisions.md §1), for the Membership Benefits & Join page (backlog M-4). The
 // benefits of each level are content, in Site settings; the prices are here, not in Sanity, because
-// the Society charges them on its Zeffy membership form, one rate per level (decision 0007). A price
-// change means changing the form's rate in Zeffy first, then this file.
+// the Society charges them on Zeffy (decision 0007): on its membership form, one rate per level,
+// and Sponsor on its sponsor form (decision 0026). A price change means changing the form's rate in
+// Zeffy first, then this file.
 //
 // Plain Node can load this file (lib/zeffy/fixtures.ts takes its prices from here), so it imports
 // only the levels, by relative path.

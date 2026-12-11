@@ -6,8 +6,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { createZeffyClient } from "./client";
-import { membershipCampaign, offlineMembershipPayment, zeffyErrors, zeffyList } from "./fixtures";
-import { MEMBERSHIP_CAMPAIGN_ID, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
+import {
+  fixtureLevelMapping,
+  offlineMembershipPayment,
+  sponsorCampaign,
+  zeffyErrors,
+  zeffyList,
+} from "./fixtures";
 import { parseMembershipPayment } from "./membership";
 import {
   GENERATE_TAX_RECEIPT,
@@ -30,12 +35,12 @@ const spec = JSON.parse(
 const API = `${spec.servers[0].url}/api/v1`;
 
 const rateOf = (level: string) => {
-  const mapping = ZEFFY_LEVEL_MAPPING.find((each) => each.level === level);
+  const mapping = fixtureLevelMapping.find((each) => each.level === level);
   if (!mapping) throw new Error(`No rate for ${level}`);
   return { campaignId: mapping.campaignId, rateId: mapping.rateId };
 };
 
-/** The member offlineMembershipPayment is for: a Sponsor who paid by cheque. */
+/** The member offlineMembershipPayment is for: a Sponsor who paid by cheque (sponsorCampaign). */
 const CURTIS: OfflineMember = {
   id: "00000000-0000-4000-8100-000000000031",
   email: offlineMembershipPayment.buyer.email ?? "",
@@ -140,11 +145,11 @@ function zeffyAnswering(...answers: (Response | Error)[]) {
   };
 }
 
-const campaignAnswer = () => answer(200, membershipCampaign);
+const campaignAnswer = () => answer(200, sponsorCampaign);
 const createdAnswer = () => answer(201, offlineMembershipPayment);
 
 describe("writeOfflinePaymentToZeffy", () => {
-  it("writes a check to the membership form at the level's rate, and stores Zeffy's id", async () => {
+  it("writes a check to the level's membership form at its rate, and stores Zeffy's id", async () => {
     const { store, calls } = memoryStore();
     const { zeffy, sent } = zeffyAnswering(campaignAnswer(), createdAnswer());
 
@@ -154,15 +159,15 @@ describe("writeOfflinePaymentToZeffy", () => {
     });
 
     expect(sent.map(({ method, url }) => `${method} ${url}`)).toEqual([
-      `GET ${API}/campaigns/${MEMBERSHIP_CAMPAIGN_ID}`,
+      `GET ${API}/campaigns/${sponsorCampaign.id}`,
       `POST ${API}/payments`,
     ]);
     const body = sent[1].body;
     expect(createPaymentRequestSchema.strict().safeParse(body).success).toBe(true);
     const { rateId } = rateOf("sponsor");
-    const [nameQuestion, emailQuestion] = membershipCampaign.questions;
+    const [nameQuestion, emailQuestion] = sponsorCampaign.questions;
     expect(body).toStrictEqual({
-      campaign_id: MEMBERSHIP_CAMPAIGN_ID,
+      campaign_id: sponsorCampaign.id,
       tickets: [
         {
           rate_id: rateId,
@@ -217,7 +222,7 @@ describe("writeOfflinePaymentToZeffy", () => {
       expect.objectContaining({
         attendees: [
           {
-            answers: [{ question_id: membershipCampaign.questions[1].id, answer: CURTIS.email }],
+            answers: [{ question_id: sponsorCampaign.questions[1].id, answer: CURTIS.email }],
           },
         ],
       }),
@@ -319,7 +324,7 @@ describe("writeOfflinePaymentToZeffy", () => {
     ["no rate for the level", { rates: [] }, "no_rate"],
     [
       "more than one rate for the level",
-      { rates: [rateOf("sponsor"), { campaignId: MEMBERSHIP_CAMPAIGN_ID, rateId: "x" }] },
+      { rates: [rateOf("sponsor"), { campaignId: sponsorCampaign.id, rateId: "x" }] },
       "several_rates",
     ],
   ])("with %s, asks Zeffy nothing", async (_what, setup, problem) => {
@@ -346,7 +351,7 @@ describe("writeOfflinePaymentToZeffy", () => {
       detail: null,
     });
     expect(sent.map(({ method, url }) => `${method} ${url}`)).toEqual([
-      `GET ${API}/campaigns/${MEMBERSHIP_CAMPAIGN_ID}`,
+      `GET ${API}/campaigns/${sponsorCampaign.id}`,
     ]);
     expect(store.handRecordedOnReview).toHaveBeenCalledWith(CURTIS.id, "sponsor");
     expect(calls.notInZeffy).toEqual(["hand_recorded"]);
@@ -464,7 +469,7 @@ describe("writeOfflinePaymentToZeffy", () => {
       expect(sent).toHaveLength(1);
       const url = new URL(sent[0].url);
       expect(`${sent[0].method} ${url.origin}${url.pathname}`).toBe(`GET ${API}/payments`);
-      expect(url.searchParams.get("campaign")).toBe(MEMBERSHIP_CAMPAIGN_ID);
+      expect(url.searchParams.get("campaign")).toBe(sponsorCampaign.id);
       // From a day before it was paid (it was recorded later), in Zeffy's Unix seconds.
       expect(url.searchParams.get("created[gte]")).toBe(
         String(Date.parse("2026-11-26T18:00:00Z") / 1000),

@@ -9,8 +9,7 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import { LEVEL_DUES } from "../lib/members/levels";
-import { recurringMembershipPayment } from "../lib/zeffy/fixtures";
-import { ZEFFY_LEVEL_MAPPING } from "../lib/zeffy/level-mapping";
+import { fixtureLevelMapping, recurringMembershipPayment } from "../lib/zeffy/fixtures";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
 import { parseMembershipPayment, type MembershipPayment } from "../lib/zeffy/membership";
 import { createPaymentStore } from "../lib/zeffy/payment-store";
@@ -75,7 +74,7 @@ async function recordPayment(
   const zeffyId = `e2e-my-account-${randomBytes(6).toString("hex")}`;
   const paidAt = new Date(Date.parse(member.expiresAt) - 365 * DAY);
   const dues = LEVEL_DUES.find((each) => each.level === membership.level)!;
-  const rate = ZEFFY_LEVEL_MAPPING.find((each) => each.level === membership.level)!;
+  const rate = fixtureLevelMapping.find((each) => each.level === membership.level)!;
   const online = membership.paidBy === "zeffy";
   // The fields of Zeffy's payment that the ledger keeps: a card payment on the membership form,
   // renewing each year or not, or the check, entered in Zeffy by hand.
