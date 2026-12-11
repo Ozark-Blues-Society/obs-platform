@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import RootNotFound, { metadata as rootMetadata } from "@/app/not-found";
 import SiteNotFound, { metadata as siteMetadata } from "@/app/(site)/not-found";
+import AdminNotFound from "@/app/admin/not-found";
 import { NOT_FOUND_TITLE, NotFoundContent } from "./not-found-content";
 
 // The site's layout reads the session and Sanity on the server; here it only marks where it is.
@@ -48,5 +49,19 @@ describe("the 404 pages", () => {
     expect(
       within(screen.getByTestId("site-layout")).getByRole("heading", { level: 1 }),
     ).toHaveTextContent("Page not found");
+  });
+
+  it("but the admin screens' one stays in the admin layout, with a way back to the member list", () => {
+    render(<AdminNotFound />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Page not found");
+    expect(screen.getByText("This page could not be found.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to the member list" })).toHaveAttribute(
+      "href",
+      "/admin/members",
+    );
+    // The admin layout supplies the menu and the <main> landmark.
+    expect(screen.queryByTestId("site-layout")).not.toBeInTheDocument();
+    expect(screen.queryByRole("main")).not.toBeInTheDocument();
   });
 });

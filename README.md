@@ -1188,15 +1188,19 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
     event or listing that doesn't exist. Those pages stream, so the status is already 200 by then,
     and Next.js adds `noindex`. Their `generateMetadata` gives the title (`NOT_FOUND_TITLE`).
   - `app/not-found.tsx` shows it for an address no route answers (two parts or more, such as an old
-    site's `/blog/2019/post`), with status 404, and for a `notFound()` outside the site's routes,
-    such as an admin screen's. It renders outside `app/(site)/`, so it wraps itself in that group's
-    layout.
+    site's `/blog/2019/post`, or `/admin/no-such-screen`), with status 404. It renders outside
+    `app/(site)/`, so it wraps itself in that group's layout.
+  - `app/admin/not-found.tsx` is the admin screens' own: a `notFound()` there, such as a member's
+    page for a member who doesn't exist, keeps the admin menu, says "Page not found" and links back
+    to the member list. The member page's `generateMetadata` gives the title (`NOT_FOUND_TITLE`).
 - **Tests.** `components/contact/contact-details.test.tsx`, `components/legal/legal-pages.test.tsx`
   and `components/layout/not-found-content.test.tsx` test the parts. `e2e/site-info-pages.spec.ts`
   follows the footer's links, checks Contact's placeholder and the review notices, both kinds of
   404 (status, title, `noindex`, header and footer), and the title of a post, event or listing that
-  doesn't exist. `e2e/accessibility.spec.ts` runs axe on all of them, and on Contact at twice the
-  text size on a phone.
+  doesn't exist. `app/admin/members/[id]/page.test.ts` tests the member page's title, and
+  `e2e/admin-member-payments.spec.ts` the admin's 404 for a member who doesn't exist (heading,
+  title, admin menu). `e2e/accessibility.spec.ts` runs axe on all of them, and on Contact at twice
+  the text size on a phone.
 
 ## Search engines, link previews and old addresses
 
