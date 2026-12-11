@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { welcomesSearchEngines } from "./search-engines";
 
@@ -21,6 +23,17 @@ describe("welcomesSearchEngines", () => {
     vi.stubEnv("DEPLOY_CONTEXT", context);
     vi.stubEnv("SITE_ORIGIN", siteUrl);
     expect(welcomesSearchEngines()).toBe(expected);
+  });
+});
+
+describe("buildInfo", () => {
+  it("spells out both process.env reads, so the build replaces them with values", () => {
+    // Read another way (destructuring process.env, say), both can stay unset in the build and
+    // when a page renders, and production's robots.txt then turns every search engine away. The
+    // other tests set both values by hand, so only this one would notice.
+    const source = readFileSync(join(process.cwd(), "lib/env/server.ts"), "utf8");
+    expect(source).toMatch(/\bprocess\.env\.DEPLOY_CONTEXT\b/);
+    expect(source).toMatch(/\bprocess\.env\.SITE_ORIGIN\b/);
   });
 });
 

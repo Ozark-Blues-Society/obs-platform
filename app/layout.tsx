@@ -6,7 +6,7 @@ import "./globals.css";
 
 // What every page says about itself unless it says otherwise (backlog P-7): its title and
 // description, and what a link to it shows when shared: the site's name and the logo on navy
-// (opengraph-image.jpg here; events, posts and pages with a photo use theirs instead). Next.js
+// (opengraph-image.jpg here; events and posts with a photo use theirs instead). Next.js
 // gives a page's own title and description to the share preview too. Share images need full
 // addresses, so they start with the site's address as the site was built (publicOrigin()).
 export const metadata: Metadata = {
