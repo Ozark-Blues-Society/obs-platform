@@ -41,9 +41,9 @@ Order adds three things:
   email address, picks the venue from the published venues and selects **Add**. The list shows each
   director with their venue, and a **Remove** link.
 - The links are kept in Supabase, in a new table `venue_directors` (the member, the Sanity venue,
-  who added the link and when), with row level security. A member reads only their own links, and
-  only administrators add, read and remove them. Tests prove that a member can't make themselves a
-  director, or see who directs other venues.
+  who added the link and when), with row level security. A member reads only their own links;
+  administrators read all of them, and only they add and remove links. Tests prove that a member
+  can't make themselves a director, or see who directs other venues.
 - They aren't kept in Sanity. Any editor can change content there, and who works where is personal
   data, which stays out of content.
 - On every event a director sends, the website checks the link, the membership, and that the venue
@@ -80,17 +80,23 @@ Order adds three things:
 ## Approval flow
 
 **Package A (recommended): an editor reviews each event.** A director's event arrives in the
-Studio's **Member submissions** as a draft, marked as sent by the venue's director, and every
-editor gets the email they get for members' gigs. An editor publishes or declines it. Why: every
-published event also goes on the calendar, its feed and the home page, where the soonest one-off
-event becomes **Next up**. Decision 0003 already keeps members from publishing directly, and
-editors know this review.
+Studio's **Member submissions** as a draft, marked as sent by the venue's director, and the
+editors get the email they get for members' gigs, once per sitting (below). An editor publishes or
+declines it. Why: every published event also goes on the calendar, its feed and the home page,
+where the soonest one-off event becomes **Next up**. Decision 0003 already keeps members from
+publishing directly, and editors know this review.
 
 **Package B: events go live at once.** An event at the director's own venue is published as soon
 as they send it: on the calendar, on the venue's page, and perhaps as the home page's **Next up**.
-Editors get an email about each one and can change or unpublish it in the Studio. The director can
-take their own event off the calendar from My Account. This changes decision 0003's rule for
-directors at their own venue.
+Editors get an email, once per sitting (below), and can change or unpublish any of them in the
+Studio. The director can take their own event off the calendar from My Account. This changes
+decision 0003's rule for directors at their own venue.
+
+**The editors' email, once per sitting.** A member's gig emails every editor. A director can send
+20 events in one sitting: 20 emails for each editor, while Resend's free plan sends 100 emails a
+day, sign-in emails included. So a director's event emails the editors only when none of the
+director's other events at that venue is waiting for an editor (A and C: the count the limit of 20
+already makes), or only for their first event at that venue in an hour (B). No extra hours.
 
 ## How this relates to member gig submission (decision 0003)
 
@@ -129,12 +135,12 @@ Hours, each including tests, review and the volunteer guide. No new service and 
 - **B**: venue pages, and events go live at once. The 6 more hours publish the event, let the
   director take it down from My Account, and tell the editors.
 - **C**, the smallest: no venue pages. A venue's section is the calendar showing only that venue's
-  events (`/events?venue=…`), linked from the directory. An editor reviews each event.
+  public events (`/events?venue=…`), linked from the directory. An editor reviews each event.
 
 ## Launch
 
-Launch 2 (label `launch-2`). Launch 1 is today, 2026-12-11, and nothing is built before the Change
-Order is in writing.
+Launch 2 (label `launch-2`). Launch 1 is on 2026-12-11 (decision 0002), and nothing is built
+before the Change Order is in writing.
 
 ## Epic and beads
 
@@ -146,7 +152,8 @@ Epic op-zn0r4, **V — Venue director events**, in [the backlog](../backlog.md) 
 - **V-3** op-zn0r4.3: venue pages. It also waits for op-ajiwq, which makes the venue list public.
 - **V-4** op-zn0r4.4: directors add events. It needs V-2 and V-3.
 
-The beads describe package A. V-1's notes say what changes in them for B or C, or for any level.
+The beads describe package A. V-1's description says what changes in them for B or C, or for any
+level.
 
 ## Open questions for Parker
 
