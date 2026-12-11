@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   OTHER_FEATURED_SPONSORS_QUERY,
   dateInSocietyTimeZone,
+  donationFormTypeRule,
   featuredSponsorRule,
   hrefRule,
   imageAltRule,
@@ -16,6 +17,7 @@ import {
   videoProvider,
   videoUrlRule,
   visibilityLevelsRule,
+  zeffyDonationFormRule,
   zeffyFormRule,
 } from "./validation";
 
@@ -256,6 +258,46 @@ describe("zeffyFormRule", () => {
       "http://www.zeffy.com/en-US/ticketing/become-a-member",
     ]) {
       expect(zeffyFormRule(link), link).toMatch(/^Paste the form's address from its Share button/);
+    }
+  });
+});
+
+describe("zeffyDonationFormRule and donationFormTypeRule", () => {
+  const DONATION_FORM = "https://www.zeffy.com/en-US/donation-form/give-to-the-blues";
+
+  it("accepts an empty field and a Zeffy donation form's address", () => {
+    for (const link of [
+      undefined,
+      DONATION_FORM,
+      "https://www.zeffy.com/embed/donation-form/give-to-the-blues",
+    ]) {
+      expect(zeffyDonationFormRule(link), link).toBe(true);
+      expect(donationFormTypeRule(link), link).toBe(true);
+    }
+  });
+
+  it("asks for the form's Share address for anything else, with a donation form's example", () => {
+    for (const link of [
+      "https://www.zeffy.com/login",
+      "https://example.com/en-US/donation-form/give-to-the-blues",
+      "http://www.zeffy.com/en-US/donation-form/give-to-the-blues",
+    ]) {
+      expect(zeffyDonationFormRule(link), link).toBe(
+        "Paste the form's address from its Share button in Zeffy. It looks like https://www.zeffy.com/en-US/donation-form/your-form-name.",
+      );
+      // Already refused: no second message about the kind of form.
+      expect(donationFormTypeRule(link), link).toBe(true);
+    }
+  });
+
+  it("warns about another kind of Zeffy form, such as the membership form", () => {
+    for (const link of [
+      "https://www.zeffy.com/en-US/ticketing/become-a-member",
+      "https://www.zeffy.com/embed/ticketing/thursday-blues-jam",
+      "https://www.zeffy.com/en-US/peer-to-peer/donation-form",
+    ]) {
+      expect(zeffyDonationFormRule(link), link).toBe(true);
+      expect(donationFormTypeRule(link), link).toMatch(/^This doesn't look like a donation form/);
     }
   });
 });

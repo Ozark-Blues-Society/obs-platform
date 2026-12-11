@@ -1960,26 +1960,79 @@ emails come here.
   writing the profile with the service role. The timeout runs on Playwright's fake clock.
   `e2e/account.spec.ts` covers this page too for a member whose payment waits on the review list.
 
+### Donating
+
+`/donate` (`app/(site)/donate/page.tsx`, backlog P-6) shows what gifts pay for, beside the
+Society's Zeffy donation form embedded in the page. Zeffy takes the gift and keeps its record; the
+site stores nothing about donations.
+
+- **A frame, no script.** The page frames the form's embed address
+  (`https://www.zeffy.com/embed/donation-form/<form name>`), which `lib/join/zeffy-form.ts` rebuilds
+  from the form's parts. It doesn't load Zeffy's embed script: a script on the page would run as
+  this site, able to do whatever the signed-in visitor can, while a frame from zeffy.com can't
+  read or change the page. Without the script the frame keeps one height, and a long step of the
+  form scrolls inside it. The frame is titled "Donation form on Zeffy", allows `payment`, which
+  wallets such as Apple Pay and Google Pay need in a frame (Zeffy's own embed code asks for it with
+  the older `allowpaymentrequest`), and loads as it nears the screen. A link under it opens the
+  form's own page on Zeffy, for when the frame stays blank: Zeffy's bot check answers a headless
+  browser with a 403, and the frame then shows nothing (seen from the factory). The form keeps Zeffy's own thank-you page, which shows in the frame
+  (Q-20261211-021023-26386's answer): unlike the membership form, it needs no redirect.
+- **Where the words and the form's address are set.** In the Studio, **Site settings → Donate
+  page** (`donateIntro`, `donateImpact`, `donationFormUrl`), read by
+  `sanity/content/donate-page.ts`. The impact copy takes paragraphs, bulleted lists, bold, italic
+  and links. Until it's written, a box marked Placeholder shows the concept's example words: the
+  board still owes the real ones. Until the form's address is set, a placeholder takes the form's
+  place. The Studio refuses an address that isn't a Zeffy form's, and warns about one that isn't a
+  donation form's: the membership form there would make each donor a member. Decision 0027 let the
+  page go ahead with placeholders. The development dataset has the Society's real donation form
+  (Q-20261211-021023-26386, answered on 2026-12-11), and production's Site settings gets it at
+  launch (Q-5).
+- **Tests.** `e2e/donate.spec.ts` keeps Zeffy offline and answers the embed's address with a
+  stand-in page. The placeholders are unit tests (`components/donate/donate-content.test.tsx`).
+
+## ClubExpress import
+
+`scripts/import/` moves the Society's members from ClubExpress to the website (backlog G-1): it reads
+the member export (a CSV file) through a mapping config, `scripts/import/clubexpress-mapping.json`,
+and for each member makes a confirmed account (or finds the one they have), with the level and the
+expiry date ClubExpress had, recorded as one payment of kind `import`. It emails no one and writes
+nothing unless asked:
+
+```bash
+pnpm import:clubexpress export.csv            # dry run: the report, nothing written
+pnpm import:clubexpress export.csv --write    # the import; running it again changes nothing
+```
+
+It uses `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY`, and refuses any project but a local
+stack unless `--allow-host <host>` names it. Importing the real export is a human step (backlog G-2,
+decision 0027): only on synthetic data here. [`docs/clubexpress-import.md`](docs/clubexpress-import.md)
+explains the report, the mapping and what each member gets; `record_import_payment`
+(`supabase/migrations/20261211030000_clubexpress_import.sql`) records each membership. Tests:
+`scripts/import/*.test.ts` on a synthetic export (`scripts/import/fixtures/`),
+`supabase/tests/clubexpress_import_test.sql`, and `e2e/clubexpress-import.spec.ts`, which runs the
+command against the local stack and signs an imported member in.
+
 ## Scripts
 
-| Command                  | What it does                                                       |
-| ------------------------ | ------------------------------------------------------------------ |
-| `pnpm dev`               | Start the development server on port 3000                          |
-| `pnpm build`             | Production build                                                   |
-| `pnpm start`             | Serve the production build                                         |
-| `pnpm lint`              | ESLint (Next.js core-web-vitals and TypeScript rules)              |
-| `pnpm typecheck`         | Generate Next.js route types, then `tsc --noEmit` (strict mode)    |
-| `pnpm test`              | Unit tests with Vitest, once                                       |
-| `pnpm test:watch`        | Unit tests in watch mode                                           |
-| `pnpm test:e2e`          | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
-| `pnpm guide:screenshots` | Retake the volunteer guide's screenshots (see Tests)               |
-| `pnpm test:db`           | Database tests (pgTAP) against the local Supabase stack            |
-| `pnpm fixtures:generate` | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
-| `pnpm fixtures:sanity`   | Load the Sanity fixtures into the development dataset              |
-| `pnpm check:dataset`     | Check that anonymous queries can't read the Sanity dataset         |
-| `pnpm email:preview`     | Preview the email templates at http://localhost:3030               |
-| `pnpm format`            | Format the code with Prettier                                      |
-| `pnpm format:check`      | Check formatting without writing changes                           |
+| Command                   | What it does                                                       |
+| ------------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`                | Start the development server on port 3000                          |
+| `pnpm build`              | Production build                                                   |
+| `pnpm start`              | Serve the production build                                         |
+| `pnpm lint`               | ESLint (Next.js core-web-vitals and TypeScript rules)              |
+| `pnpm typecheck`          | Generate Next.js route types, then `tsc --noEmit` (strict mode)    |
+| `pnpm test`               | Unit tests with Vitest, once                                       |
+| `pnpm test:watch`         | Unit tests in watch mode                                           |
+| `pnpm test:e2e`           | Playwright end-to-end tests (desktop and 390px phone, in Chromium) |
+| `pnpm guide:screenshots`  | Retake the volunteer guide's screenshots (see Tests)               |
+| `pnpm test:db`            | Database tests (pgTAP) against the local Supabase stack            |
+| `pnpm fixtures:generate`  | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
+| `pnpm fixtures:sanity`    | Load the Sanity fixtures into the development dataset              |
+| `pnpm import:clubexpress` | Import members from a ClubExpress export (see ClubExpress import)  |
+| `pnpm check:dataset`      | Check that anonymous queries can't read the Sanity dataset         |
+| `pnpm email:preview`      | Preview the email templates at http://localhost:3030               |
+| `pnpm format`             | Format the code with Prettier                                      |
+| `pnpm format:check`       | Check formatting without writing changes                           |
 
 ## Tests
 
@@ -2157,15 +2210,12 @@ netlify.toml    How Netlify builds the site (see Hosting (Netlify))
 proxy.ts        Runs before every request: refreshes Supabase sessions
 e2e/            Playwright end-to-end tests
 emails/         Email templates (React Email)
-scripts/        Synthetic fixtures (scripts/fixtures/) and the seed generator
+scripts/        Synthetic fixtures (scripts/fixtures/), the seed generator, the ClubExpress importer (scripts/import/)
 sanity/         Sanity client, live preview helpers, Studio structure and content schemas
 supabase/       Local Supabase config, migrations, seed and pgTAP tests
 docs/           Specs, decisions, design concept, backlog, vendors' API specs (docs/vendor/)
 tools/          Helper scripts for the agent team
 ```
-
-Later backlog items add the rest of the target layout in
-[`docs/spec/architecture.md`](docs/spec/architecture.md): the rest of `scripts/`.
 
 ## Components
 
@@ -2210,9 +2260,6 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 - **Account links**: Sign in and Join, or My Account, from `getCurrentUser()` inside `<Suspense>`,
   so the rest of the header is prerendered. Without Supabase settings, everyone is a visitor.
 - **The footer** shows Site settings' footer fields and the editors' footer links.
-- **Links ahead of their pages:** the header and footer link to `/events`, `/sponsors`, `/donate`
-  and `/join` (Membership Benefits & Join), which 404 until P-2, P-4, P-6 and M-4 build them.
-  Classifieds joins the menu with K-* (Launch 2).
 
 ## Next.js 16 notes
 

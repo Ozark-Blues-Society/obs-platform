@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { benefitsByLevel } from "@/lib/join/benefits";
 import { LevelCards } from "./level-cards";
 
-const FORM = { url: "https://www.zeffy.com/en-US/ticketing/become-a-member" };
+const FORM = {
+  url: "https://www.zeffy.com/en-US/ticketing/become-a-member",
+  embedUrl: "https://www.zeffy.com/embed/ticketing/become-a-member",
+};
 const BENEFITS = benefitsByLevel([
   {
     key: "classifieds",

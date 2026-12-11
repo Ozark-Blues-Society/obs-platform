@@ -5,25 +5,35 @@ describe("zeffyForm", () => {
   it("takes a form's address as Zeffy's Share button gives it", () => {
     expect(zeffyForm("https://www.zeffy.com/en-US/ticketing/become-a-member-2027")).toEqual({
       url: "https://www.zeffy.com/en-US/ticketing/become-a-member-2027",
+      embedUrl: "https://www.zeffy.com/embed/ticketing/become-a-member-2027",
     });
     expect(zeffyForm("  https://zeffy.com/fr-CA/ticketing/devenir-membre  ")).toEqual({
       url: "https://www.zeffy.com/fr-CA/ticketing/devenir-membre",
+      embedUrl: "https://www.zeffy.com/embed/ticketing/devenir-membre",
+    });
+    // A donation form (P-6), as Zeffy's help center writes the language.
+    expect(zeffyForm("https://www.zeffy.com/en-us/donation-form/give-to-the-blues")).toEqual({
+      url: "https://www.zeffy.com/en-us/donation-form/give-to-the-blues",
+      embedUrl: "https://www.zeffy.com/embed/donation-form/give-to-the-blues",
     });
   });
 
   it("takes an embed's address, and links to the form's own page", () => {
     expect(zeffyForm("https://www.zeffy.com/embed/ticketing/become-a-member-2027")).toEqual({
       url: "https://www.zeffy.com/en-US/ticketing/become-a-member-2027",
+      embedUrl: "https://www.zeffy.com/embed/ticketing/become-a-member-2027",
     });
   });
 
   it("builds the link from the form's parts, leaving off anything after them", () => {
+    const form = {
+      url: "https://www.zeffy.com/en-US/ticketing/become-a-member",
+      embedUrl: "https://www.zeffy.com/embed/ticketing/become-a-member",
+    };
     expect(
       zeffyForm("https://www.zeffy.com/en-US/ticketing/become-a-member?modal=true#rates"),
-    ).toEqual({ url: "https://www.zeffy.com/en-US/ticketing/become-a-member" });
-    expect(zeffyForm("https://www.zeffy.com/en-US/ticketing/become-a-member/")).toEqual({
-      url: "https://www.zeffy.com/en-US/ticketing/become-a-member",
-    });
+    ).toEqual(form);
+    expect(zeffyForm("https://www.zeffy.com/en-US/ticketing/become-a-member/")).toEqual(form);
   });
 
   it("refuses anything that isn't a form on zeffy.com over https", () => {

@@ -7,8 +7,15 @@ import {
   optionTitle,
 } from "../options";
 import { BOARD_BENEFITS } from "../board-benefits";
+import { DONATE_PAGE_TEXT } from "../donate-page-text";
 import { HOME_PAGE_TEXT } from "../home-page-text";
-import { hrefRule, zeffyFormRule } from "../validation";
+import { richTextLink } from "../objects/rich-text";
+import {
+  donationFormTypeRule,
+  hrefRule,
+  zeffyDonationFormRule,
+  zeffyFormRule,
+} from "../validation";
 
 /** One document (a singleton, see sanity.config.ts) for settings used across the whole site. */
 export const siteSettings = defineType({
@@ -20,6 +27,7 @@ export const siteSettings = defineType({
     { name: "footer", title: "Footer" },
     { name: "social", title: "Social links" },
     { name: "membership", title: "Membership" },
+    { name: "donate", title: "Donate page" },
     { name: "perks", title: "Member perks" },
     { name: "menus", title: "Menus" },
     { name: "volunteers", title: "Volunteer sign-ups" },
@@ -203,6 +211,51 @@ export const siteSettings = defineType({
       group: "membership",
       description:
         "Who reminds members to renew: the website or Zeffy, whose membership form has renewal reminders of its own (on Zeffy, in the form's Set up automated communications). Never both. While this is off, the website emails each member 30 days and 7 days before their membership ends (members on auto-renew are told it renews by itself), and Zeffy's reminders must be turned off. Turn this on only while Zeffy's are on: the website then sends neither email. The note 14 days after a membership ends goes out either way.",
+    }),
+    // Backlog P-6: the Donate page reads these through sanity/content/donate-page.ts.
+    defineField({
+      name: "donateIntro",
+      title: "Introduction",
+      type: "text",
+      rows: 2,
+      group: "donate",
+      placeholder: DONATE_PAGE_TEXT.intro,
+      description:
+        "A sentence under the Donate page's title. While it's empty, the page shows the words in grey.",
+    }),
+    defineField({
+      name: "donateImpact",
+      title: "Where your gift goes",
+      type: "array",
+      group: "donate",
+      description:
+        "Beside the donation form: what gifts pay for, with a few examples, such as $25 buys a harmonica for a student (bold the amounts), and a line on the Society's nonprofit status and whether gifts are tax-deductible. Until it's filled in, the page shows example words in a box marked Placeholder.",
+      of: [
+        defineArrayMember({
+          type: "block",
+          styles: [{ title: "Normal", value: "normal" }],
+          lists: [{ title: "Bulleted list", value: "bullet" }],
+          marks: {
+            decorators: [
+              { title: "Bold", value: "strong" },
+              { title: "Italic", value: "em" },
+            ],
+            annotations: [richTextLink],
+          },
+        }),
+      ],
+    }),
+    defineField({
+      name: "donationFormUrl",
+      title: "Zeffy donation form",
+      type: "url",
+      group: "donate",
+      description:
+        "The address of the Society's donation form on Zeffy, from the form's Share button, like https://www.zeffy.com/en-US/donation-form/your-form-name. The Donate page shows the form. Until it's filled in, the page shows a placeholder instead.",
+      validation: (rule) => [
+        rule.uri({ scheme: ["https"] }).custom(zeffyDonationFormRule),
+        rule.custom(donationFormTypeRule).warning(),
+      ],
     }),
     // Members-only (board-decisions §1, §5 and §6): sanity/content/member-perks.ts reads these for
     // My Account, for members with an active membership at the levels ticked, and nothing else

@@ -35,6 +35,7 @@ const VISITOR_PAGES = [
   "/sponsors",
   "/join",
   "/join/thanks",
+  "/donate",
   "/sign-in",
   "/classifieds",
   `/${PAGES.standard.slug}`,
@@ -81,7 +82,7 @@ const ADMIN_PAGES = [
  * and on many devices the fallback is wider than Inter: on CI's Ubuntu, DejaVu Sans (op-3ad.15).
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
-  visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/contact"],
+  visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
   [INDIVIDUAL]: ["/account"],
   [ADMIN]: ["/admin/members"],
 };

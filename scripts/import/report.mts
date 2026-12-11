@@ -1,0 +1,201 @@
+/**
+ * The import's report, as text for the terminal. It names rows by their number in the export (and
+ * the ClubExpress member number), never by a member's name, address or phone: the report can then
+ * be read, kept or passed on without carrying anyone's details.
+ */
+import { MEMBERSHIP_LEVELS, optionTitle } from "../../sanity/schemas/options.ts";
+import { FIELDS } from "./mapping.mts";
+import type { ImportPlan, MembershipStatus, Skip, Warning } from "./plan.mts";
+import type { MemberResult, Outcome } from "./run.mts";
+
+export function describeSkip(skip: Skip): string {
+  switch (skip.code) {
+    case "no_email":
+      return "no email address, which members sign in with";
+    case "bad_email":
+      return "the email address isn't a valid one";
+    case "same_email":
+      return `the same email address as row ${skip.rows.join(", ")}: one address signs in one person`;
+    case "no_member_type":
+      return "no member type";
+    case "unmapped_member_type":
+      return `member type "${skip.memberType}" isn't in the mapping`;
+    case "no_expiry":
+      return "no expiration date";
+    case "bad_expiry":
+      return `the expiration date "${skip.value}" isn't a date in the mapping's format`;
+  }
+}
+
+export function describeWarning(warning: Warning): string {
+  switch (warning.code) {
+    case "phone_left_out":
+      return "phone left out: no phone column holds a full number with its area code";
+    case "no_first_name":
+      return "no first name";
+    case "name_cut":
+      return "a name longer than 100 characters was cut";
+    case "no_join_date":
+      return "no join date: joined on the day this membership year started";
+    case "bad_join_date":
+      return `the join date "${warning.value}" isn't a date in the mapping's format: joined on the day this membership year started`;
+    case "join_date_later":
+      return "the join date is after the expiration date or today: joined on the day this membership year started";
+    case "auto_renew":
+      return "ClubExpress renews this membership by itself: imported with automatic renewal off";
+    case "expires_far_ahead":
+      return "the membership ends more than two years from now: check the expiration date";
+  }
+}
+
+const OUTCOMES: Record<Outcome, string> = {
+  new_account: "new accounts",
+  existing_account: "memberships added to accounts members already had",
+  already_imported: "already imported",
+  has_membership: "not changed: already members on the website",
+  shared_email: "not changed: two accounts have the address",
+  failed: "failed",
+};
+
+const rowName = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
+  memberNumber ? `Row ${row} (member ${memberNumber})` : `Row ${row}`;
+
+const countBy = <T,>(items: readonly T[], key: (item: T) => string) => {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(key(item), (counts.get(key(item)) ?? 0) + 1);
+  return counts;
+};
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export interface ReportInput {
+  plan: ImportPlan;
+  /** Rows the file has, blank ones aside. */
+  rowCount: number;
+  file: string;
+  mapping: string;
+  write: boolean;
+  /** What each member got (or would get, on a dry run); undefined when the database wasn't read. */
+  results?: readonly MemberResult[];
+}
+
+export function formatReport({
+  plan,
+  rowCount,
+  file,
+  mapping,
+  write,
+  results,
+}: ReportInput): string {
+  const lines: string[] = [];
+  const section = (title: string) => lines.push("", title);
+
+  lines.push(
+    write
+      ? "ClubExpress import: WRITING to the website's database"
+      : "ClubExpress import: DRY RUN, nothing was written",
+    `File: ${file} (${plural(rowCount, "row")} after the header)`,
+    `Mapping: ${mapping}`,
+  );
+
+  const { columns } = plan;
+  section("Columns");
+  lines.push(
+    `  Read: ${columns.read.join(", ") || "none"}`,
+    `  Not imported (the mapping doesn't use them): ${columns.unmapped.join(", ") || "none"}`,
+  );
+  for (const { field, column } of columns.missing) {
+    const label = FIELDS[field].label;
+    lines.push(
+      FIELDS[field].required
+        ? `  STOPPED: the file has no column "${column}" (${label}), which every member needs. Name the right column in the mapping.`
+        : `  Not in the file: "${column}" (${label}). Members are imported without it.`,
+    );
+  }
+  for (const column of columns.duplicated) {
+    lines.push(`  STOPPED: the file has more than one column called "${column}".`);
+  }
+  if (plan.blocked) {
+    lines.push("", "Nothing can be imported until the mapping matches the file.");
+    return `${lines.join("\n")}\n`;
+  }
+
+  const { members, skipped } = plan;
+  section("Rows");
+  lines.push(
+    `  ${plural(rowCount, "row")}: ${members.length} can be imported, ${skipped.length} can't`,
+  );
+  const levels = countBy(members, (member) => member.level);
+  lines.push(
+    `  By level: ${MEMBERSHIP_LEVELS.map(
+      ({ value }) => `${optionTitle(MEMBERSHIP_LEVELS, value)} ${levels.get(value) ?? 0}`,
+    ).join(", ")}`,
+  );
+  const statuses = countBy(members, (member) => member.status);
+  const order: MembershipStatus[] = ["active", "expiring", "lapsed"];
+  lines.push(`  By status today: ${order.map((s) => `${s} ${statuses.get(s) ?? 0}`).join(", ")}`);
+
+  if (skipped.length > 0) {
+    section("Not imported (fix the row in the export, or the mapping, and run again)");
+    for (const each of skipped) lines.push(`  ${rowName(each)}: ${describeSkip(each.skip)}`);
+    const unmapped = countBy(
+      skipped.flatMap(({ skip }) => (skip.code === "unmapped_member_type" ? [skip] : [])),
+      (skip) => skip.memberType,
+    );
+    if (unmapped.size > 0) {
+      lines.push(
+        `  Member types not in the mapping: ${[...unmapped]
+          .map(([memberType, n]) => `"${memberType}" (${plural(n, "row")})`)
+          .join(", ")}`,
+      );
+    }
+  }
+
+  const warned = members.filter((member) => member.warnings.length > 0);
+  if (warned.length > 0) {
+    section("Imported with a change");
+    for (const member of warned) {
+      for (const warning of member.warnings) {
+        lines.push(`  ${rowName(member)}: ${describeWarning(warning)}`);
+      }
+    }
+    const autoRenew = members.filter((member) =>
+      member.warnings.some((warning) => warning.code === "auto_renew"),
+    );
+    if (autoRenew.length > 0) {
+      lines.push(
+        `  ClubExpress renews ${plural(autoRenew.length, "of these memberships", "of these memberships")} by itself. On the website they renew on Zeffy, so decide how these members hear that.`,
+      );
+    }
+  }
+
+  section(write ? "Written" : "On the website (read only: --write would do this)");
+  if (!results) {
+    lines.push(
+      "  Not checked: NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY isn't set, so only the file was read.",
+    );
+    return `${lines.join("\n")}\n`;
+  }
+  const outcomes = countBy(results, (result) => result.outcome);
+  lines.push(
+    `  ${(Object.keys(OUTCOMES) as Outcome[])
+      .map((outcome) => `${outcomes.get(outcome) ?? 0} ${OUTCOMES[outcome]}`)
+      .join(", ")}`,
+  );
+  for (const result of results) {
+    if (result.outcome === "has_membership") {
+      lines.push(
+        `  ${rowName(result)}: already a member on the website: not changed. Compare the two memberships by hand.`,
+      );
+    } else if (result.outcome === "shared_email") {
+      lines.push(`  ${rowName(result)}: two accounts have this address: not changed.`);
+    } else if (result.otherExpiry) {
+      lines.push(
+        `  ${rowName(result)}: imported before with another expiration date: not changed.`,
+      );
+    } else if (result.outcome === "failed") {
+      lines.push(`  ${rowName(result)}: failed: ${result.error ?? "unknown error"}`);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
