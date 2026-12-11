@@ -1,6 +1,6 @@
 # 0009 — Anyone can contact a classifieds poster through a site form
 
-Status: Accepted (Parker, 2026-11-27, Q-20261127-194828-27977, option B).
+Status: Accepted (Parker, 2026-11-27, Q-20261127-194828-27977, option B). Phone numbers amended by decision 0025.
 
 ## Decision
 
@@ -16,7 +16,7 @@ Because the form is open to visitors, it needs anti-spam measures without adding
 
 No CAPTCHA service (that would be a new third party; ask Parker first if one becomes necessary).
 
-**Phone numbers:** the question's option B said phone numbers would become public. Parker hasn't said
+**Phone numbers:** superseded by decision 0025 (a phone number a poster shows is public). Original text: the question's option B said phone numbers would become public. Parker hasn't said
 so explicitly, so until he does, a phone number a poster chose to show stays visible to signed-in
 people only.
 
