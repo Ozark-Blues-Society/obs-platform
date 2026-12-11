@@ -1654,8 +1654,9 @@ payments become memberships (M-5).
   at it, and fix what the test reports.
 - **No test mode.** Zeffy has no sandbox, so nothing local or in CI calls it, and its keys are
   never set there. The tests answer the client with synthetic fixtures (`lib/zeffy/fixtures.ts`:
-  the membership form, a ticketing campaign, a donation form, payments with auto-renew, a refund, a
-  lost dispute and one recorded by hand, contacts, and every error envelope), and a net guard in
+  the membership form, also with the category Zeffy gives the real one, a ticketing campaign, a
+  donation form, payments with auto-renew, a refund, a lost dispute and one recorded by hand,
+  contacts, and every error envelope), and a net guard in
   `lib/zeffy/client.test.ts` fails the suite if a test opens any network connection. The webhook
   (M-5) is tested with payloads signed with a made-up `whsec_` secret.
 - **The keys.** `ZEFFY_API_KEY` (in Zeffy, **Settings → Integrations**; organization owners only)
@@ -1666,7 +1667,10 @@ payments become memberships (M-5).
   input (`sanity/components/zeffy-campaign-input.tsx`) lists the Society's ticketing campaigns from
   `GET /api/zeffy/campaigns` (`app/api/zeffy/campaigns/route.ts`), ten a page. The route answers
   only editors and administrators, by their website sign-in, which the embedded Studio's requests
-  carry. It leaves out the membership form, archived campaigns and ones without a public page, and
+  carry. It leaves out the membership form, archived campaigns and ones without a public page. The
+  membership form is any campaign whose category starts with `membership`, whatever its case: Zeffy
+  gives the real one `MembershipV2` (`isMembershipCategory()` in `lib/zeffy/campaign-category.ts`,
+  which every category check uses: My tickets and the membership rules too). It
   keeps Zeffy's list for a minute per server instance (`lib/zeffy/ticket-sales.ts`), asking Zeffy
   nothing after a 429 until its `Retry-After` has passed. Its answer holds each campaign's id,
   title, web address and dates, never the key. Without `ZEFFY_API_KEY` it answers 503

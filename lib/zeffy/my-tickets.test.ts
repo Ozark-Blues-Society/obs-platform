@@ -136,6 +136,10 @@ describe("toMyTicket", () => {
 
   it.each([
     ["the membership form, a ticketing campaign too", recurringMembershipPayment],
+    [
+      "the membership form under a category like the real one's",
+      { ...ticketPayment, campaign_category: "MembershipV2" },
+    ],
     ["a donation", donationPayment],
     ["a payment on another kind of form", purchase({ campaign_type: "donation_form" })],
     ["a failed payment", purchase({ status: "failed" })],

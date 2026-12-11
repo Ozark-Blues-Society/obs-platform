@@ -2,8 +2,9 @@
 // "Zeffy → Supabase"). Plain rules with no server code: the webhook and the nightly reconciliation
 // put every payment through them, and the tests run them on fixtures.
 //
-// - Only payments on a membership campaign count (campaign_category "membership"). Donations and
-//   tickets are none of this code's business.
+// - Only payments on a membership campaign count (a campaign_category that starts with
+//   "membership", whatever the case: lib/zeffy/campaign-category.ts). Donations and tickets are
+//   none of this code's business.
 // - A payment refunded in full, or whose dispute the Society lost, goes to the admin review list
 //   and changes no membership: an administrator or membership manager decides about access.
 // - Otherwise only a payment that went through counts (status "succeeded").
@@ -25,6 +26,7 @@
 // 28.
 import { z } from "zod";
 import { societyInstant, societyWallClock } from "@/lib/society-time";
+import { isMembershipCategory } from "./campaign-category";
 
 /**
  * The fields of a Zeffy payment (lib/zeffy/schemas.ts's paymentSchema) that decide what it does to a
@@ -109,7 +111,7 @@ function membershipItems(payment: MembershipPayment) {
 
 /** What this payment can do to a membership, from the payment alone. */
 export function decidePayment(payment: MembershipPayment): PaymentDecision {
-  if (payment.campaign_category !== "membership") {
+  if (!isMembershipCategory(payment.campaign_category)) {
     return { action: "ignore", why: "not a membership" };
   }
   if (payment.refund_status === "full") {

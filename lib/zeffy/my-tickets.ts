@@ -11,11 +11,11 @@
 // buyer. Whatever else Zeffy answers is dropped.
 //
 // A ticket purchase is a payment on a ticket sale (campaign_type "ticketing") that isn't the
-// membership form, which Zeffy keeps as a ticketing campaign too (campaign_category "membership").
-// It went through or is pending, and it has at least one ticket. My Account shows its ticket sale's
-// title, the day it was bought, its tickets by rate ("2 × General admission"), a refund, and Zeffy's
-// receipt when there is one. Nothing else from the payment: not the attendees' answers, the
-// buyer's address or the card.
+// membership form, which Zeffy keeps as a ticketing campaign too (its campaign_category starts with
+// "membership": lib/zeffy/campaign-category.ts). It went through or is pending, and it has at least
+// one ticket. My Account shows its ticket sale's title, the day it was bought, its tickets by rate
+// ("2 × General admission"), a refund, and Zeffy's receipt when there is one. Nothing else from the
+// payment: not the attendees' answers, the buyer's address or the card.
 //
 // Zeffy allows 100 requests a minute per organization, shared with the webhook, the nightly
 // reconciliation, the Studio's picker and the ticket prices. So each server instance keeps a
@@ -26,6 +26,7 @@ import "server-only";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/user";
 import { ACCOUNT_PATH } from "@/lib/site/navigation";
+import { isMembershipCategory } from "./campaign-category";
 import type { ZeffyClient, ZeffyClientOptions } from "./client";
 import { getZeffyReadClient } from "./read-client";
 import type { ZeffyContact } from "./schemas";
@@ -147,7 +148,7 @@ function instant(seconds: number): string | null {
  * ticket sale, on the membership form, failed (or a status Zeffy may add later), or without tickets.
  */
 export function toMyTicket(payment: TicketPayment): MyTicket | null {
-  if (payment.campaign_type !== "ticketing" || payment.campaign_category === "membership") {
+  if (payment.campaign_type !== "ticketing" || isMembershipCategory(payment.campaign_category)) {
     return null;
   }
   if (payment.status !== "succeeded" && payment.status !== "pending") return null;

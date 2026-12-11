@@ -9,6 +9,7 @@ import {
   donationCampaign,
   listedCampaign,
   membershipCampaign,
+  membershipV2Campaign,
   ticketingCampaign,
   zeffyErrors,
   zeffyList,
@@ -145,8 +146,9 @@ describe("who can have the list", () => {
 
 describe("the list", () => {
   it("holds each ticket sale's id, title, public page and dates, and nothing else", async () => {
+    // The membership form, with the category Zeffy gives the real one, isn't a ticket sale.
     zeffy.answers.push(
-      page([listedCampaign(membershipCampaign), listedCampaign(ticketingCampaign)]),
+      page([listedCampaign(membershipV2Campaign), listedCampaign(ticketingCampaign)]),
     );
     const { body } = await get();
     expect(body).toEqual({
