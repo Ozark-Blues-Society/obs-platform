@@ -9,6 +9,7 @@ vi.mock("@/sanity/content/directory", () => ({ listDirectory }));
 const OLD_MILL: DirectoryEntry = {
   id: "entry-old-mill",
   venue: "Old Mill Music Hall",
+  address: "410 Mill Street, Riverbend",
   capacity: "350",
   pay: "Door split or guarantee",
   notes: "Sound tech provided",
@@ -31,11 +32,7 @@ describe("VenueDirectory", () => {
   beforeEach(() => listDirectory.mockReset());
 
   it("shows Band, Business and Sponsor members every venue with its booking contact", async () => {
-    await directory({
-      access: { allowed: true },
-      contacts: true,
-      entries: [OLD_MILL, BLUEBIRD, COURTHOUSE],
-    });
+    await directory({ contacts: true, visitor: false, entries: [OLD_MILL, BLUEBIRD, COURTHOUSE] });
 
     expect(screen.getByRole("heading", { level: 2, name: "Venues" })).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Venues" });
@@ -43,24 +40,25 @@ describe("VenueDirectory", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Venue", "Booking contact", "Capacity", "Pays", "Notes"]);
+    ).toEqual(["Venue", "Address", "Booking contact", "Capacity", "Pays", "Notes"]);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
       [
         "Old Mill Music Hall",
+        "410 Mill Street, Riverbend",
         "Sam Ortega · booking@example.com · (479) 555-0100",
         "350",
         "Door split or guarantee",
         "Sound tech provided",
       ],
-      ["The Bluebird Lounge", "(479) 555-0177", "", "", "Acoustic and duos only"],
-      ["Courthouse Square Stage", "", "", "", ""],
+      ["The Bluebird Lounge", "", "(479) 555-0177", "", "", "Acoustic and duos only"],
+      ["Courthouse Square Stage", "", "", "", "", ""],
     ]);
     expect(screen.queryByText(/Booking contacts are for/)).not.toBeInTheDocument();
   });
 
   it("searches the rows, booking contacts included", async () => {
-    await directory({ access: { allowed: true }, contacts: true, entries: [OLD_MILL, BLUEBIRD] });
+    await directory({ contacts: true, visitor: false, entries: [OLD_MILL, BLUEBIRD] });
     fireEvent.change(screen.getByRole("searchbox", { name: "Search the directory" }), {
       target: { value: "ortega" },
     });
@@ -73,10 +71,10 @@ describe("VenueDirectory", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 2");
   });
 
-  it("shows Individual members the venues without a contact column, and who sees contacts", async () => {
+  it("shows members without contacts the venues without a contact column, and who sees contacts", async () => {
     const { container } = await directory({
-      access: { allowed: true },
       contacts: false,
+      visitor: false,
       entries: [{ ...OLD_MILL, contact: undefined }],
     });
 
@@ -85,59 +83,79 @@ describe("VenueDirectory", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["Venue", "Capacity", "Pays", "Notes"]);
+    ).toEqual(["Venue", "Address", "Capacity", "Pays", "Notes"]);
     expect(within(table).getByRole("rowheader")).toHaveTextContent("Old Mill Music Hall");
     expect(
       screen.getByText(/^Booking contacts are for Band, Business and Sponsor members\./),
-    ).toBeInTheDocument();
+    ).toHaveTextContent(
+      /^Booking contacts are for Band, Business and Sponsor members\. Compare membership levels$/,
+    );
     expect(screen.getByRole("link", { name: "Compare membership levels" })).toHaveAttribute(
       "href",
       "/join",
     );
+    // Signed in already: no Sign in link.
+    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
     expect(container).not.toHaveTextContent("Sam Ortega");
   });
 
   it("never shows a contact column without contacts, even if an entry has one", async () => {
     // The loader leaves contacts out for Individual members; this is the component's own guard.
-    const { container } = await directory({
-      access: { allowed: true },
-      contacts: false,
-      entries: [OLD_MILL],
-    });
+    const { container } = await directory({ contacts: false, visitor: false, entries: [OLD_MILL] });
     expect(screen.queryByRole("columnheader", { name: "Booking contact" })).toBeNull();
     expect(container).not.toHaveTextContent("Sam Ortega");
     expect(container).not.toHaveTextContent("booking@example.com");
   });
 
-  it("asks a visitor to sign in, and brings them back to the page, or to join", async () => {
+  it("shows a visitor every venue, and offers to sign in and come back for contacts", async () => {
     await directory(
-      { access: { allowed: false, reason: "sign-in" }, contacts: false, entries: [] },
+      {
+        contacts: false,
+        visitor: true,
+        entries: [{ ...OLD_MILL, contact: undefined }, COURTHOUSE],
+      },
       "/about",
     );
-    expect(screen.getByRole("heading", { level: 2, name: "Venues" })).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Venues" });
     expect(
-      screen.getByRole("heading", { level: 3, name: "This directory is for members" }),
-    ).toBeInTheDocument();
+      within(table)
+        .getAllByRole("rowheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Old Mill Music Hall", "Courthouse Square Stage"]);
+    expect(screen.queryByRole("columnheader", { name: "Booking contact" })).toBeNull();
+    expect(screen.getByRole("searchbox", { name: "Search the directory" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Booking contacts are for Band, Business and Sponsor members\./),
+    ).toHaveTextContent(
+      /^Booking contacts are for Band, Business and Sponsor members\. Sign in to see them\. Compare membership levels$/,
+    );
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/sign-in?next=%2Fabout",
     );
-    expect(screen.getByRole("link", { name: "Join now" })).toHaveAttribute("href", "/join");
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-  });
-
-  it("asks a member whose membership has ended to renew", async () => {
-    await directory({ access: { allowed: false, reason: "renew" }, contacts: false, entries: [] });
-    expect(screen.getByRole("heading", { name: "Your membership has ended" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Renew" })).toHaveAttribute("href", "/join");
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Compare membership levels" })).toHaveAttribute(
+      "href",
+      "/join",
+    );
+    // No lock: the directory is open to everyone (decision 0024).
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
   });
 
   it("says so when the directory has no venues yet", async () => {
-    await directory({ access: { allowed: true }, contacts: true, entries: [] });
+    await directory({ contacts: true, visitor: false, entries: [] });
     expect(screen.getByRole("heading", { level: 2, name: "Venues" })).toBeInTheDocument();
     expect(screen.getByText("No venues in the directory yet. Check back soon.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Booking contacts are for/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the note about contacts when there are no venues yet", async () => {
+    await directory({ contacts: false, visitor: true, entries: [] }, "/venues");
+    expect(screen.getByText("No venues in the directory yet. Check back soon.")).toBeVisible();
+    expect(screen.getByText(/^Booking contacts are for/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in?next=%2Fvenues",
+    );
   });
 });

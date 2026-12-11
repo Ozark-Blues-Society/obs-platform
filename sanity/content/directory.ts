@@ -1,14 +1,13 @@
-// The venue directory (backlog M-9): venues that book blues, for members with an active
-// membership, with each venue's booking contact for Band, Business and Sponsor members only
-// (board-decisions §1). Its rows are Directory entries, which sit in the private dataset with the
-// rest of the members-only content and are read here, on the server, with the read token
+// The venue directory (backlog M-9): venues that book blues, with their addresses and details for
+// everyone, and each venue's booking contact for Band, Business and Sponsor members only
+// (board-decisions §1, decision 0024). Its rows are Directory entries, which sit in the private
+// dataset because of those contacts and are read here, on the server, with the read token
 // (decision 0001).
 //
-// As for pages, posts and events (./index.ts), who sees what is decided twice. The query returns
-// no entries unless $memberLevel is an active member's level, and it selects the booking contact
-// only for the levels in BOOKING_CONTACT_LEVELS, so a contact never leaves Sanity for anyone else.
-// Then this module checks the answer again before handing it on. A request from someone without
-// an active membership doesn't reach Sanity at all.
+// As for pages, posts and events (./index.ts), who sees a contact is decided twice. The query
+// selects the booking contact only when $memberLevel, an active member's level or null, is one of
+// BOOKING_CONTACT_LEVELS, so a contact never leaves Sanity for anyone else. Then this module
+// checks the answer again before handing it on.
 //
 // Read Directory entries only here: never with `...`, and never through another document's query
 // (a page's blocks, an event's venue). Either would skip these rules. Event pages and the
@@ -17,26 +16,20 @@
 import "server-only";
 import { stegaClean } from "next-sanity";
 import { connection } from "next/server";
-import {
-  activeLevel,
-  BOOKING_CONTACT_LEVELS,
-  checkAccess,
-  seesBookingContacts,
-  type Access,
-} from "@/lib/members/access";
+import { activeLevel, BOOKING_CONTACT_LEVELS, seesBookingContacts } from "@/lib/members/access";
 import { getViewer } from "@/lib/members/viewer";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 import { isConfigured } from "../env";
 import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from "../live";
 
 /**
- * Directory entries with a venue, as an active member at $memberLevel may see them: none for
- * null, and the booking contact only for the levels that see it. No server code, so tests run it
- * with groq-js.
+ * Directory entries with a venue, as someone whose active membership level is $memberLevel (null
+ * for anyone without one) may see them: everything but the booking contact for everyone, and the
+ * contact only for the levels that see it. No server code, so tests run it with groq-js.
  */
-export const DIRECTORY_QUERY = `*[_type == "directoryEntry" && $memberLevel != null && defined(venue)]{
+export const DIRECTORY_QUERY = `*[_type == "directoryEntry" && defined(venue)]{
   _id,
-  "venue": venue->{ name },
+  "venue": venue->{ name, address },
   capacity,
   pay,
   notes,
@@ -50,6 +43,8 @@ export type DirectoryEntry = {
   id: string;
   /** The venue's name. */
   venue: string;
+  /** The venue's address, as event pages show it. */
+  address?: string;
   capacity?: string;
   pay?: string;
   notes?: string;
@@ -58,11 +53,11 @@ export type DirectoryEntry = {
 };
 
 export type VenueDirectory = {
-  /** Whether the viewer may see the rows, and if not, why: what the lock should say. */
-  access: Access;
   /** Whether the rows carry booking contacts: for Band, Business and Sponsor members. */
   contacts: boolean;
-  /** The rows by venue name. Empty unless access.allowed. */
+  /** Whether nobody is signed in, so the note about booking contacts can offer to sign in. */
+  visitor: boolean;
+  /** The rows by venue name, for everyone. */
   entries: DirectoryEntry[];
 };
 
@@ -97,13 +92,15 @@ export function parseDirectory(data: unknown, withContacts: boolean): DirectoryE
   const entries = (Array.isArray(data) ? data : []).flatMap((item): DirectoryEntry[] => {
     const entry = fields(item);
     const id = typeof entry?._id === "string" ? stegaClean(entry._id) : "";
-    const venue = text(fields(entry?.venue)?.name);
+    const place = fields(entry?.venue);
+    const venue = text(place?.name);
     if (!id || !venue) return [];
     const contact = withContacts ? contactOf(entry?.bookingContact) : undefined;
     return [
       {
         id,
         venue,
+        address: text(place?.address),
         capacity: text(entry?.capacity),
         pay: text(entry?.pay),
         notes: text(entry?.notes),
@@ -114,36 +111,29 @@ export function parseDirectory(data: unknown, withContacts: boolean): DirectoryE
   return entries.sort((a, b) => byName.compare(stegaClean(a.venue), stegaClean(b.venue)));
 }
 
-/** "Members" as a page's visibility: an active membership at any level. */
-const MEMBERS = { audience: "members" };
-
 /**
- * The venue directory as this viewer may see it: no rows without an active membership (with the
- * reason, for the lock), and booking contacts only for Band, Business and Sponsor members. It
- * reads the session, so call it inside a <Suspense> boundary.
+ * The venue directory as this viewer may see it: every row for everyone, and booking contacts
+ * only for Band, Business and Sponsor members with an active membership. It reads the session, so
+ * call it inside a <Suspense> boundary.
  */
 export async function listDirectory(): Promise<VenueDirectory> {
-  // At request time only: the rows never end up in a prerendered page.
+  // At request time only: whether the rows carry contacts depends on who is asking.
   await connection();
   const viewer = await getViewer();
-  const now = new Date();
-  // The same rule as a members-only page: allowed exactly when there's an active level, and
-  // otherwise the reason (sign in, join or renew) for the lock.
-  const access = checkAccess(MEMBERS, viewer, now);
-  const level = activeLevel(viewer, now);
-  if (level === null) return { access, contacts: false, entries: [] };
-
+  const level = activeLevel(viewer, new Date());
   const contacts = seesBookingContacts(level);
-  if (!isConfigured) return { access, contacts, entries: [] };
+  const visitor = viewer.kind === "visitor";
+  if (!isConfigured) return { contacts, visitor, entries: [] };
   const data = await fetchForLevel(level, await getDynamicFetchOptions());
-  return { access, contacts, entries: parseDirectory(data, contacts) };
+  return { contacts, visitor, entries: parseDirectory(data, contacts) };
 }
 
 // Not exported, so nothing can ask for another level's rows: listDirectory works out the level
-// from the session. Its arguments are the cache key, so each level gets its own entry, never a
-// person. Sanity Live refreshes the entries when editors publish.
+// from the session. Its arguments are the cache key, so each level (and null, for everyone
+// without an active membership) gets its own entry, never a person. Sanity Live refreshes the
+// entries when editors publish.
 async function fetchForLevel(
-  memberLevel: MembershipLevel,
+  memberLevel: MembershipLevel | null,
   { perspective, stega }: DynamicFetchOptions,
 ): Promise<unknown> {
   "use cache";

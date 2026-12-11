@@ -66,26 +66,6 @@ describe("MembersOnlyLock", () => {
     expect(screen.getByRole("heading", { name: "This event is for members" })).toBeVisible();
     expect(screen.getByText("Sign in or join to see it.")).toBeVisible();
   });
-
-  it("locks the venue directory as a block, under its heading", () => {
-    render(
-      <MembersOnlyLock
-        reason="sign-in"
-        visibility={MEMBERS}
-        thing="directory"
-        returnTo="/venues"
-        headingLevel={3}
-      />,
-    );
-    expect(
-      screen.getByRole("heading", { level: 3, name: "This directory is for members" }),
-    ).toBeVisible();
-    expect(screen.getByText("Sign in or join to see it.")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/sign-in?next=%2Fvenues",
-    );
-  });
 });
 
 describe("levelTitles", () => {

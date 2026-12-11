@@ -3,8 +3,8 @@
  * (sanity/schemas/documents/), and the import that writes them to a development dataset (bead
  * op-4nd.1). `pnpm fixtures:sanity` runs it (./sanity-import.mts).
  *
- * - Each fixture venue becomes a public venue (name, address, map link) and a members-only
- *   directoryEntry with the rest (`<venue id>-directory`).
+ * - Each fixture venue becomes a public venue (name, address, map link) and a directoryEntry with
+ *   the rest (`<venue id>-directory`): public details, and a booking contact for Band and up.
  * - Each fixture event becomes an event. Its start is `startsInDays` days after today's date in
  *   Central Time, at `startTime` there, stored in UTC; a repeat runs until the date `untilInDays`
  *   days after today.

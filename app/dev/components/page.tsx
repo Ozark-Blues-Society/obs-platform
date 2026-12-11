@@ -172,7 +172,7 @@ export default function ComponentsPage() {
 
         <Section title="Lock overlay">
           <LockOverlay
-            description="Sign in to see the venue directory, or join for $30 a year."
+            description="Sign in to see this page, or join for $30 a year."
             headingLevel={3}
           />
         </Section>

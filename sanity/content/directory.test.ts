@@ -76,8 +76,11 @@ async function run(query: string, params: Record<string, unknown>): Promise<unkn
 }
 
 describe("DIRECTORY_QUERY", () => {
-  it("returns no entries at all without an active member's level", async () => {
-    await expect(run(DIRECTORY_QUERY, { memberLevel: null })).resolves.toEqual([]);
+  it("gives everyone without an active membership what Individual members get", async () => {
+    // The venues, their addresses and details are public (decision 0024).
+    const result = await run(DIRECTORY_QUERY, { memberLevel: null });
+    expect(result).toEqual(await run(DIRECTORY_QUERY, { memberLevel: "individual" }));
+    expect(result).toHaveLength(2);
   });
 
   it("gives Individual members the venues and their details, with no booking contact", async () => {
@@ -85,7 +88,7 @@ describe("DIRECTORY_QUERY", () => {
     expect(result).toEqual([
       {
         _id: "entry-old-mill",
-        venue: { name: "Old Mill Music Hall" },
+        venue: { name: "Old Mill Music Hall", address: "1 Mill St" },
         capacity: "350",
         pay: "Door split",
         notes: "Sound tech provided",
@@ -93,7 +96,7 @@ describe("DIRECTORY_QUERY", () => {
       },
       {
         _id: "entry-bluebird",
-        venue: { name: "The Bluebird Lounge" },
+        venue: { name: "The Bluebird Lounge", address: "2 Elm St" },
         capacity: "80",
         pay: null,
         notes: null,
@@ -122,15 +125,15 @@ describe("DIRECTORY_QUERY", () => {
     }
   });
 
-  it("gives an unknown level no contacts", async () => {
-    for (const memberLevel of ["family", "Band", ""]) {
+  it("gives no level, or an unknown one, no contacts", async () => {
+    for (const memberLevel of [null, "family", "Band", ""]) {
       const result = await run(DIRECTORY_QUERY, { memberLevel });
-      expect(JSON.stringify(result), memberLevel).not.toContain(CONTACT_MARKER);
+      expect(JSON.stringify(result), String(memberLevel)).not.toContain(CONTACT_MARKER);
     }
   });
 
-  it("takes only the venue's name from the venue", () => {
-    expect(DIRECTORY_QUERY).toContain('"venue": venue->{ name }');
+  it("takes only the venue's name and address from the venue", () => {
+    expect(DIRECTORY_QUERY).toContain('"venue": venue->{ name, address }');
     expect(DIRECTORY_QUERY).not.toContain("...");
   });
 });
@@ -156,7 +159,7 @@ describe("an event's venue", () => {
 describe("parseDirectory", () => {
   const entry = (overrides: object = {}) => ({
     _id: "entry-1",
-    venue: { name: "Old Mill Music Hall" },
+    venue: { name: "Old Mill Music Hall", address: "410 Mill Street, Riverbend" },
     capacity: "350",
     pay: "Door split",
     notes: "Sound tech provided",
@@ -169,7 +172,7 @@ describe("parseDirectory", () => {
       [
         entry({ _id: "e-3", venue: { name: "the Riverside Tap" } }),
         entry({ _id: "e-1", venue: { name: "Bluebird Lounge" } }),
-        entry({ _id: "e-2", venue: { name: "Old Mill Music Hall" } }),
+        entry({ _id: "e-2" }),
       ],
       true,
     );
@@ -177,6 +180,7 @@ describe("parseDirectory", () => {
     expect(rows[1]).toEqual({
       id: "e-2",
       venue: "Old Mill Music Hall",
+      address: "410 Mill Street, Riverbend",
       capacity: "350",
       pay: "Door split",
       notes: "Sound tech provided",
@@ -188,6 +192,17 @@ describe("parseDirectory", () => {
     const [row] = parseDirectory([entry()], false);
     expect(row.contact).toBeUndefined();
     expect(JSON.stringify(row)).not.toContain("Sam Ortega");
+    expect(row.address).toBe("410 Mill Street, Riverbend");
+  });
+
+  it("has no address for a venue without one", () => {
+    for (const address of [undefined, null, " ", 12]) {
+      const [row] = parseDirectory(
+        [entry({ venue: { name: "Old Mill Music Hall", address } })],
+        true,
+      );
+      expect(row.address, String(address)).toBeUndefined();
+    }
   });
 
   it("has no contact for an entry whose contact is empty", () => {
@@ -229,6 +244,13 @@ describe("parseDirectory", () => {
   });
 });
 
+/** An answer from Sanity with a booking contact in it, as if the query had selected one. */
+const OLD_MILL_ANSWER = {
+  _id: "entry-old-mill",
+  venue: { name: "Old Mill Music Hall", address: "1 Mill St" },
+  bookingContact: { name: "Sam Ortega" },
+};
+
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 const member = (level: "individual" | "band" | "sponsor" | null, expiresAt: string | null) =>
@@ -246,43 +268,49 @@ describe("listDirectory", () => {
     mocks.getDynamicFetchOptions.mockResolvedValue({ perspective: "published", stega: false });
   });
 
-  it("doesn't ask Sanity for anyone without an active membership, and says why", async () => {
-    const cases: [Viewer, string][] = [
-      [{ kind: "visitor" }, "sign-in"],
-      [member(null, null), "join"],
-      [member("band", inDays(-1)), "renew"],
-      [member("sponsor", new Date(Date.now() - 1000).toISOString()), "renew"],
+  it("gives everyone without an active membership the rows, never a contact", async () => {
+    const cases: [Viewer, boolean][] = [
+      [{ kind: "visitor" }, true],
+      [member(null, null), false],
+      [member("band", inDays(-1)), false],
+      [member("sponsor", new Date(Date.now() - 1000).toISOString()), false],
     ];
-    for (const [viewer, reason] of cases) {
+    // Even if Sanity sent a contact: the loader drops it again.
+    mocks.sanityFetch.mockResolvedValue({ data: [OLD_MILL_ANSWER] });
+    for (const [viewer, visitor] of cases) {
       mocks.getViewer.mockResolvedValueOnce(viewer);
-      await expect(listDirectory()).resolves.toEqual({
-        access: { allowed: false, reason },
+      const directory = await listDirectory();
+      expect(directory, JSON.stringify(viewer)).toEqual({
         contacts: false,
-        entries: [],
+        visitor,
+        entries: [{ id: "entry-old-mill", venue: "Old Mill Music Hall", address: "1 Mill St" }],
+      });
+      expect(JSON.stringify(directory)).not.toContain("Sam Ortega");
+    }
+    // Asked as nobody's level: the query then selects no contact.
+    expect(mocks.sanityFetch).toHaveBeenCalledTimes(cases.length);
+    for (const [args] of mocks.sanityFetch.mock.calls) {
+      expect(args).toEqual({
+        query: DIRECTORY_QUERY,
+        params: { memberLevel: null },
+        perspective: "published",
+        stega: false,
       });
     }
-    expect(mocks.sanityFetch).not.toHaveBeenCalled();
     expect(mocks.connection).toHaveBeenCalledTimes(cases.length);
   });
 
   it("asks Sanity with the member's level, and keeps the contacts for Band and up", async () => {
     mocks.getViewer.mockResolvedValue(member("band", inDays(30)));
-    mocks.sanityFetch.mockResolvedValue({
-      data: [
-        {
-          _id: "entry-old-mill",
-          venue: { name: "Old Mill Music Hall" },
-          bookingContact: { name: "Sam Ortega" },
-        },
-      ],
-    });
+    mocks.sanityFetch.mockResolvedValue({ data: [OLD_MILL_ANSWER] });
     await expect(listDirectory()).resolves.toEqual({
-      access: { allowed: true },
       contacts: true,
+      visitor: false,
       entries: [
         {
           id: "entry-old-mill",
           venue: "Old Mill Music Hall",
+          address: "1 Mill St",
           capacity: undefined,
           pay: undefined,
           notes: undefined,
@@ -300,17 +328,10 @@ describe("listDirectory", () => {
 
   it("drops contacts for an Individual member even if Sanity sent some", async () => {
     mocks.getViewer.mockResolvedValue(member("individual", inDays(30)));
-    mocks.sanityFetch.mockResolvedValue({
-      data: [
-        {
-          _id: "entry-old-mill",
-          venue: { name: "Old Mill Music Hall" },
-          bookingContact: { name: "Sam Ortega" },
-        },
-      ],
-    });
+    mocks.sanityFetch.mockResolvedValue({ data: [OLD_MILL_ANSWER] });
     const directory = await listDirectory();
     expect(directory.contacts).toBe(false);
+    expect(directory.visitor).toBe(false);
     expect(directory.entries).toHaveLength(1);
     expect(JSON.stringify(directory)).not.toContain("Sam Ortega");
     expect(mocks.sanityFetch).toHaveBeenCalledWith(
@@ -323,8 +344,8 @@ describe("listDirectory", () => {
     mocks.getDynamicFetchOptions.mockResolvedValue({ perspective: "drafts", stega: true });
     mocks.sanityFetch.mockResolvedValue({ data: [] });
     await expect(listDirectory()).resolves.toEqual({
-      access: { allowed: true },
       contacts: true,
+      visitor: false,
       entries: [],
     });
     expect(mocks.sanityFetch).toHaveBeenCalledWith({
@@ -337,10 +358,16 @@ describe("listDirectory", () => {
 
   it("reads nothing without a Sanity project", async () => {
     mocks.isConfigured = false;
-    mocks.getViewer.mockResolvedValue(member("band", inDays(30)));
+    mocks.getViewer.mockResolvedValueOnce(member("band", inDays(30)));
     await expect(listDirectory()).resolves.toEqual({
-      access: { allowed: true },
       contacts: true,
+      visitor: false,
+      entries: [],
+    });
+    mocks.getViewer.mockResolvedValueOnce({ kind: "visitor" });
+    await expect(listDirectory()).resolves.toEqual({
+      contacts: false,
+      visitor: true,
       entries: [],
     });
     expect(mocks.sanityFetch).not.toHaveBeenCalled();

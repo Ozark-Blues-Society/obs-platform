@@ -203,7 +203,6 @@ describe("ANONYMOUS_QUERY", () => {
         { _id: "e1", _type: "event" },
         { _id: "g1", _type: "page" },
         { _id: "d1", _type: "directoryEntry" },
-        { _id: "d2", _type: "directoryEntry" },
       ],
       bookingContacts: 1,
     });

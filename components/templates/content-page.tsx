@@ -39,8 +39,8 @@ export type ContentPageItem = GatedItem<"page", PageContent>;
  * Otherwise each block becomes its component (lib/pages/blocks.ts says which are left out). A
  * hero that opens the page takes the page header's place, so its headline is the page's heading;
  * a Band Spotlight's says so above it. On a Directory page, tables get a search box. The venue
- * directory's rows are for members only, whoever can see the page (components/blocks/
- * venue-directory.tsx).
+ * directory's booking contacts are for Band, Business and Sponsor members only, whoever can see
+ * the page (components/blocks/venue-directory.tsx).
  */
 export function ContentPage({ page }: { page: ContentPageItem }) {
   const template = pageTemplate(page.template);

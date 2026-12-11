@@ -1,6 +1,6 @@
 import { BookingContactsNotice } from "@/components/members/booking-contacts-notice";
-import { MembersOnlyLock } from "@/components/members/members-only-lock";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { SIGN_IN_PATH } from "@/lib/site/navigation";
 import { listDirectory, type DirectoryContact } from "@/sanity/content/directory";
 import { TableBlock } from "./list-blocks";
 
@@ -13,12 +13,12 @@ function contactText(contact: DirectoryContact | undefined): string {
 
 /**
  * A page's venue directory: a table block that fills itself from the Studio's Directory entries
- * (backlog M-9), searchable, as in the approved concept's Directory page. Members with an active
- * membership see the venues and their details, and Band, Business and Sponsor members their
- * booking contacts too. Individual members get a note saying who sees contacts, and anyone else a
- * lock, whoever can see the page. sanity/content/directory.ts leaves out on the server whatever
- * the viewer may not see, so it never reaches this component. It reads the request, so render it
- * inside `<Suspense>`.
+ * (backlog M-9), searchable, as in the approved concept's Directory page. Everyone sees the venues,
+ * their addresses and details (decision 0024), and Band, Business and Sponsor members with an
+ * active membership their booking contacts too. Anyone else gets a note saying who sees contacts,
+ * with a way to sign in for visitors. sanity/content/directory.ts leaves contacts out on the
+ * server for everyone else, so they never reach this component. It reads the request, so render
+ * it inside `<Suspense>`.
  */
 export async function VenueDirectory({
   heading,
@@ -28,24 +28,13 @@ export async function VenueDirectory({
   /** This page's path, for coming back after signing in. */
   returnTo: string;
 }) {
-  const { access, contacts, entries } = await listDirectory();
+  const { contacts, visitor, entries } = await listDirectory();
 
-  if (!access.allowed) {
-    return (
-      <div>
-        <SectionHeading title={heading} />
-        <MembersOnlyLock
-          reason={access.reason}
-          visibility={{ audience: "members" }}
-          thing="directory"
-          returnTo={returnTo}
-          headingLevel={3}
-        />
-      </div>
-    );
-  }
-
-  const notice = contacts ? undefined : <BookingContactsNotice />;
+  const notice = contacts ? undefined : (
+    <BookingContactsNotice
+      signInHref={visitor ? `${SIGN_IN_PATH}?next=${encodeURIComponent(returnTo)}` : undefined}
+    />
+  );
   if (entries.length === 0) {
     return (
       <div>
@@ -56,9 +45,17 @@ export async function VenueDirectory({
     );
   }
 
-  const columns = ["Venue", ...(contacts ? [CONTACT_COLUMN] : []), "Capacity", "Pays", "Notes"];
+  const columns = [
+    "Venue",
+    "Address",
+    ...(contacts ? [CONTACT_COLUMN] : []),
+    "Capacity",
+    "Pays",
+    "Notes",
+  ];
   const rows = entries.map((entry) => [
     entry.venue,
+    entry.address ?? "",
     ...(contacts ? [contactText(entry.contact)] : []),
     entry.capacity ?? "",
     entry.pay ?? "",

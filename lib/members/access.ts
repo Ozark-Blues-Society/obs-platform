@@ -46,7 +46,7 @@ export function activeLevel(viewer: Viewer, now: Date): MembershipLevel | null {
 
 /**
  * The levels whose members see the venue directory's booking contacts (board-decisions §1):
- * Band, Business and Sponsor. Every active member sees the venues and their details.
+ * Band, Business and Sponsor. Everyone sees the venues and their details (decision 0024).
  */
 export const BOOKING_CONTACT_LEVELS = [
   "band",

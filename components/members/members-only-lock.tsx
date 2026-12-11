@@ -3,12 +3,12 @@ import { LockOverlay } from "@/components/ui/lock-overlay";
 import type { LockReason, Visibility } from "@/lib/members/access";
 import { MEMBERSHIP_LEVELS } from "@/sanity/schemas/options";
 
-type Thing = "page" | "post" | "event" | "directory";
+type Thing = "page" | "post" | "event";
 
 /**
- * What someone who can't see a members-only page, post or event, or the venue directory, gets
- * instead (decision 0001, backlog M-7 and M-9), worded for why: `access.reason` from
- * sanity/content's loaders. It takes no content: the server never fetched it.
+ * What someone who can't see a members-only page, post or event gets instead (decision 0001,
+ * backlog M-7), worded for why: `access.reason` from sanity/content's loaders. It takes no
+ * content: the server never fetched it.
  * - sign-in: a visitor. Sign in (and come back to `returnTo`), or join.
  * - join: signed in, never a member. Join.
  * - renew: the membership has ended. Renew.
@@ -19,16 +19,14 @@ export function MembersOnlyLock({
   visibility,
   thing,
   returnTo,
-  headingLevel = 2,
 }: {
   reason: LockReason;
   visibility: Visibility;
   thing: Thing;
   /** This page's path, for coming back after signing in. */
   returnTo: string;
-  headingLevel?: 2 | 3;
 }) {
-  const common = { ...lockWords(reason, visibility, thing), headingLevel, joinHref: "/join" };
+  const common = { ...lockWords(reason, visibility, thing), joinHref: "/join" };
 
   switch (reason) {
     case "sign-in":

@@ -597,9 +597,10 @@ the command, not the token.
     without one.
   - Pages, posts and events carry `visibility`: `audience` is `everyone`, `members` or `levels`,
     with `levels` holding membership levels. M-7 gates on it on the server (decision 0001).
-  - Venues are public: event pages and the ICS feed show them. Directory details and the
-    `bookingContact` object live on `directoryEntry`. Select `bookingContact` only for Band,
-    Business and Sponsor members (M-9), and never fetch directory entries with `...`.
+  - Venues are public: event pages, the ICS feed and the venue directory show them. Directory
+    details (public too, decision 0024) and the `bookingContact` object live on `directoryEntry`.
+    Select `bookingContact` only for Band, Business and Sponsor members (M-9), and never fetch
+    directory entries with `...`.
   - Site settings is a singleton (document ID `siteSettings`, registered under
     `document.singletons` in `sanity.config.ts`). Its benefits table starts as board-decisions §1,
     and its **Zeffy sends renewal reminders** switch starts off (the daily job reads it).
@@ -744,25 +745,27 @@ const post = await getGatedItem("post", slug, "{ excerpt, body }");
 **The venue directory** (backlog M-9) is read with `listDirectory()` in `sanity/content/directory.ts`,
 whatever page shows it (`components/blocks/venue-directory.tsx`):
 
-- Its rows, the Directory entries, go only to members whose membership is active. For anyone else
-  the loader doesn't ask Sanity, and the query itself returns no entries when `$memberLevel` is null.
+- Its rows, the Directory entries, go to everyone: each venue's name and address, and the entry's
+  capacity, pay and notes (decision 0024). `$memberLevel` is the viewer's active membership level,
+  or null for anyone without one.
 - The query selects an entry's booking contact only when `$memberLevel` is in
   `BOOKING_CONTACT_LEVELS` (`lib/members/access.ts`: Band, Business and Sponsor, board-decisions §1),
-  and the loader drops contacts again for every other level.
+  and the loader drops contacts again for every other level and for null. Everyone without
+  contacts gets a note saying who sees them, with a Sign in link for visitors.
 - A venue holds only public fields (name, address, map link), so an event that dereferences
   `venue->` can't reach a contact. Read Directory entries only through `listDirectory()`: never with
   `...`, and never from another document's query.
 
-**Checking the dataset is private.** `pnpm check:dataset` asks Sanity, without a token, for
-anything in the dataset named in `.env.local`, and fails (exit 1) if it gets any of it back, naming
-members-only pages, posts, events and Directory entries and counting booking contacts. Sanity
-answers an anonymous query on a private dataset with 200 and an empty result, so the check reads the
-result, not the status. With `SANITY_API_READ_TOKEN` set, it also confirms there is published
-content to find; it exits 2 when it can't tell. It counts only documents whose IDs have no dot:
-Sanity never shows the others (its own system documents, drafts) to anyone without a token, even
-in a public dataset, so on a new dataset the check exits 2 until something is published. Run it
-when a dataset is created or the plan changes: a lapsed trial or a downgrade turns private
-datasets public. The launch runbook (Q-5) runs it against production.
+**Checking the dataset is private.** `pnpm check:dataset` asks Sanity, without a token, for anything
+in the dataset named in `.env.local`, and fails (exit 1) if it gets any of it back, naming
+members-only pages, posts and events and Directory entries with a booking contact, and counting
+booking contacts. Sanity answers an anonymous query on a private dataset with 200 and an empty
+result, so the check reads the result, not the status. With `SANITY_API_READ_TOKEN` set, it also
+confirms there is published content to find; it exits 2 when it can't tell. It counts only documents
+whose IDs have no dot: Sanity never shows the others (its own system documents, drafts) to anyone
+without a token, even in a public dataset, so on a new dataset the check exits 2 until something is
+published. Run it when a dataset is created or the plan changes: a lapsed trial or a downgrade turns
+private datasets public. The launch runbook (Q-5) runs it against production.
 
 ### Members-only files
 

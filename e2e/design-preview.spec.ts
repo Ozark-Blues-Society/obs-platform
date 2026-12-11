@@ -73,7 +73,7 @@ test("the directory's search keeps the venues that match", async ({ page }) => {
   await expect(table.getByRole("row")).toHaveCount(6);
 });
 
-test("booking contacts reach Band members and up only; visitors get none of the directory", async ({
+test("booking contacts reach Band members and up only; visitors get the venues too", async ({
   page,
 }) => {
   await page.goto("/design-preview/directory");
@@ -89,10 +89,16 @@ test("booking contacts reach Band members and up only; visitors get none of the 
 
   const visitor = await page.request.get("/design-preview/directory/visitor");
   const visitorHtml = await visitor.text();
-  expect(visitorHtml).not.toContain("Old Mill Music Hall");
+  expect(visitorHtml).toContain("Old Mill Music Hall");
+  expect(visitorHtml).toContain("410 Mill Street, Riverbend");
   expect(visitorHtml).not.toContain("555-0142");
+  expect(visitorHtml).not.toContain("booking@example.com");
 
   await page.goto("/design-preview/directory/visitor");
-  await expect(page.getByRole("heading", { name: "This page is for members" })).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Venues" }).getByRole("row")).toHaveCount(6);
+  await expect(page.getByRole("columnheader", { name: "Booking contact" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/sign-in?next=%2Fdesign-preview%2Fdirectory",
+  );
 });
