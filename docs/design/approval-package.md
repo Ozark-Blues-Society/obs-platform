@@ -84,14 +84,15 @@ The board asked for a more stylistic section 2, the upcoming events right under 
 0024](../decisions/0024-board-revision-round-1.md) §3). Of three options (A, Tickets; B, Show bill;
 C, Spotlight; PR #172), Parker picked A's tickets on C's navy ([decision
 0028](../decisions/0028-home-section-2-tickets-on-navy.md)): each event is a concert ticket, its
-date on a brass stub with a tear line, on a navy stage under soft lights that carries the hero's look
-on. C's panels aren't used, so section 2 doesn't repeat the hero's Next up panel.
+date on a brass stub with a tear line, on a navy stage under soft lights that carries the hero's
+look on. C's panels aren't used, so section 2 doesn't repeat the hero's Next up panel.
 
 - `HomeUpcomingEvents` (`components/home/home-upcoming-events.tsx`) is section 2 on the home page
   and on `/design-preview/home`. The other options and the preview strip's switch are gone. Under
   its navy band, the blog section has its own space above (`py-section`).
 - The concept's screenshots (`screenshots/01-home.png`, `screenshots/19-home-phone.png`) still show
-  section 2 as it was before this round.
+  section 2 as it was before this round. `screenshots/20-home-section-2-desktop.png` (1440px) and
+  `screenshots/21-home-section-2-phone.png` (390px) show it after, on `/design-preview/home`.
 - Axe can't measure text over the stage's lights, so `e2e/home.spec.ts` measures the text right on
   the stage (the eyebrow and the heading) on the page, with the text hidden. On paper, its worst
   case is accent-light at 4.77:1, where the glow and a beam are both at their brightest.
