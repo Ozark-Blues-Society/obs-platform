@@ -78,6 +78,27 @@ folder's headshots, which nobody has confirmed. Files from the board, if they ar
 - **Revision rounds:** make the changes in the components (below), not in the sample pages, so the
   real home page and pages get them too. Note each round's requests on op-i9b.
 
+### Revision round 1: the home page's section 2
+
+The board asked for a more stylistic section 2, the upcoming events right under the hero ([decision
+0024](../decisions/0024-board-revision-round-1.md) §3), and Parker picks one of three options. Each
+is on its own copy of the home preview, and the preview strip there switches between them
+("Section 2, under the hero"):
+
+| Path                            | Option                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `/design-preview/home`          | As approved: event cards in a grid                                         |
+| `/design-preview/home/option-a` | A, Tickets: each event as a concert ticket, its date on a brass stub       |
+| `/design-preview/home/option-b` | B, Show bill: a list with big serif dates on a paper band, heading beside  |
+| `/design-preview/home/option-c` | C, Spotlight: panels like the hero's Next up, on a navy stage under lights |
+
+The options are in `components/home/upcoming-events/` and take the same props, so the one he picks
+replaces the events' `CardSection` in `components/home/home-page.tsx`. Until then the real home page
+keeps the approved design. After his pick, delete the other options, the `option-*` preview pages,
+the strip's switch (`section-2-options.ts`) and `e2e/home-section-2.spec.ts`. Axe can't measure
+text over option C's stage lights; a pixel probe measured every text line at 5.43:1 or more (the
+Members only tag's own background is the lowest), so keep such a check if C is picked.
+
 ## How it's built
 
 The sample pages only pass sample content to shared components, which P-1 (home) and C-2 (pages)
