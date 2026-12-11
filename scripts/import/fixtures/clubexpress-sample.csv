@@ -1,0 +1,19 @@
+Member Number,First Name,Last Name,Email,Home Phone,Cell Phone,Address 1,City,State,Zip,Member Type,Status,Date Joined,Expiration Date,Auto Renew,Notes
+10001,Lucinda,Marsh,lucinda.marsh@example.com,(479) 555-0141,,101 Sample Rd,Fayetteville,AR,72701,Individual,Active,03/14/2019,03/31/2027,No,
+10002,Theo,Banks,THEO.BANKS@Example.com,,479-555-0142,102 Sample Rd,Fayetteville,AR,72701,Band,Active,6/1/2021,6/30/2027,Yes,Renews by card every June
+10003,Marisol,Ortega,marisol.ortega@example.com,555-0143,,103 Sample Rd,Rogers,AR,72756,Business,Active,01/05/2020,12/20/2026,No,
+10004,Gus,Whitaker,gus.whitaker@example.com,,(479) 555-0144 x12,104 Sample Rd,Bentonville,AR,72712,Sponsor,Active,02/02/2018,02/28/2027,No,"Staff note: owes $50, call first"
+10005,Ines,Calloway,ines.calloway@example.com,4795550145,,105 Sample Rd,Springdale,AR,72764,Individual,Expired,05/10/2015,05/31/2024,No,
+10006,"Wendell ""Dell""",Price-Hale,wendell.pricehale@example.com,+1 479 555 0146,,"106 Sample Rd, Apt 4",Fayetteville,AR,72701,Band,Active,,08/15/2027,No,
+10007,Rae,Lindell,,(479) 555-0147,,107 Sample Rd,Rogers,AR,72756,Individual,Active,04/04/2022,04/30/2027,No,
+10008,Cyrus,Dunmore,cyrus.dunmore@example,,,108 Sample Rd,Rogers,AR,72756,Individual,Active,04/04/2022,04/30/2027,No,
+10009,Opal,Fenwick,opal.fenwick@example.com,,,109 Sample Rd,Lowell,AR,72745,Lifetime,Active,07/07/2010,12/31/2099,No,
+10010,Silas,Grove,silas.grove@example.com,,,110 Sample Rd,Lowell,AR,72745,Individual,Active,09/09/2023,,No,
+10011,Nell,Ashby,nell.ashby@example.com,,,111 Sample Rd,Lowell,AR,72745,Band,Active,10/10/2022,2027-10-31,No,
+10012,Mabel,Quarry,shared.household@example.com,,,112 Sample Rd,Siloam Springs,AR,72761,Individual,Active,11/11/2021,11/30/2027,No,
+10013,Amos,Quarry,Shared.Household@example.com,,,112 Sample Rd,Siloam Springs,AR,72761,Individual,Active,11/11/2021,11/30/2027,No,
+10014,,Okafor,j.okafor@example.com,,,114 Sample Rd,Fayetteville,AR,72701,Business,Active,01/15/2024,01/31/2027,No,
+
+10015,Fern,Tolliver,fern.tolliver@example.com,,,115 Sample Rd,Fayetteville,AR,72701,individual,Active,12/01/2026,11/30/2027,Y,
+10016,Basil,Rourke,basil.rourke@example.com,479-555-0150 / 479-555-0151,,116 Sample Rd,Rogers,AR,72756,Sponsor,Active,03/03/2025,03/31/2029,No,
+10017,Della,Mayhew,della.mayhew@example.com,,,117 Sample Rd,Rogers,AR,72756,Individual,Active,01/20/2027,01/31/2027,No,

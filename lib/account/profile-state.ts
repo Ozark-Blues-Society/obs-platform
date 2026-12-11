@@ -54,7 +54,7 @@ export function readProfileForm(formData: FormData): ProfileValues {
 }
 
 /** On one line, with single spaces and no control characters, trimmed. */
-function tidy(text: string): string {
+export function tidy(text: string): string {
   return text
     .replace(/\s+/g, " ")
     .replace(/\p{Cc}/gu, "")
@@ -69,7 +69,8 @@ const length = (text: string) => [...text].length;
 const EXTENSION = /\s*(?:x|ext\.?)\s*\d{1,6}$/i;
 const PHONE_CHARACTERS = /^\+?[\d ().-]+$/;
 
-function isPhoneNumber(phone: string): boolean {
+/** Whether a tidied phone number passes the form's check. The ClubExpress import uses it too. */
+export function isPhoneNumber(phone: string): boolean {
   const number = phone.replace(EXTENSION, "");
   const digits = number.replace(/\D/g, "").length;
   return PHONE_CHARACTERS.test(number) && digits >= 10 && digits <= 15;

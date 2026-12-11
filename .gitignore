@@ -30,3 +30,8 @@ next-env.d.ts
 # Playwright
 blob-report/
 playwright/.cache/
+
+# A ClubExpress export holds members' personal details (G-2): keep it outside the repository. The
+# synthetic test exports live in scripts/import/fixtures/.
+/scripts/import/*.csv
+/*.csv
