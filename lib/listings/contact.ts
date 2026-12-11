@@ -108,9 +108,9 @@ export async function sendContactMessage(
     const posterProfile = (posterData ?? null) as PosterRow | null;
     const to = typeof posterProfile?.email === "string" ? posterProfile.email : "";
     if (!to) throw new Error("the poster's profile has no email address");
-    // The same rule as the page (lib/listings/public.ts contactFor): a signed-in viewer gets the
-    // number of a poster who asked for calls, and a visitor, who may not see it, writes instead.
-    if (viewer && listing.contact_pref === "phone" && profilePhone(posterProfile?.phone)) {
+    // The same rule as the page (lib/listings/public.ts contactFor): everyone, signed in or not,
+    // gets the number of a poster who asked for calls (decision 0025), so nobody writes instead.
+    if (listing.contact_pref === "phone" && profilePhone(posterProfile?.phone)) {
       return fail(CONTACT_MESSAGES.byPhone);
     }
     poster = posterName(posterProfile?.first_name, posterProfile?.last_name);

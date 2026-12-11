@@ -3,8 +3,8 @@ import type { ComponentProps } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { categoryTitle, formatPrice } from "@/lib/listings/moderation-state";
-import { listingPath, type ListingDetail } from "@/lib/listings/public-state";
-import { CLASSIFIEDS_PATH, SIGN_IN_PATH, telHref } from "@/lib/site/navigation";
+import type { ListingDetail } from "@/lib/listings/public-state";
+import { CLASSIFIEDS_PATH, telHref } from "@/lib/site/navigation";
 import { formatSocietyDate } from "@/lib/society-time";
 import { ContactForm } from "./contact-form";
 
@@ -16,9 +16,9 @@ type ListingViewProps = {
 
 /**
  * A live listing's own page (backlog K-3): its category, title, price, photo and details, who
- * posted it and when, and how to reach the poster (decision 0009). The poster's email address
- * never reaches the page: anyone writes through the site. A poster's phone number reaches it only
- * for a signed-in viewer, when the poster asked for calls.
+ * posted it and when, and how to reach the poster. The poster's email address never reaches the
+ * page: anyone writes through the site (decision 0009). A poster who asked for calls shows their
+ * phone number instead, to every viewer, signed in or not (decision 0025).
  *
  * Members write titles and details, and a long web address is common in classifieds, so both wrap
  * anywhere rather than widen the page.
@@ -96,22 +96,7 @@ function ContactPoster({ listing, contact }: ListingViewProps) {
     }
     case "message":
       return (
-        <>
-          {listing.contact.phoneForMembers && (
-            <p className="mt-2">
-              {who} prefers phone calls.{" "}
-              <Link href={`${SIGN_IN_PATH}?next=${encodeURIComponent(listingPath(listing.id))}`}>
-                Sign in
-              </Link>{" "}
-              to see their number, or write to them here.
-            </p>
-          )}
-          <ContactForm
-            action={contact}
-            poster={listing.poster}
-            defaults={listing.contact.defaults}
-          />
-        </>
+        <ContactForm action={contact} poster={listing.poster} defaults={listing.contact.defaults} />
       );
   }
 }

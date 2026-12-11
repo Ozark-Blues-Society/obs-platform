@@ -21,7 +21,8 @@ import {
 // only, but it also shows members their own and moderators every listing, so each read here asks
 // for live ones itself (supabase/migrations/20261126210923_listings.sql). Nobody may read other
 // members' profiles, so the posters' names, and the phone number of a poster who asked for calls,
-// come through the service role; the number reaches only a signed-in viewer's page (decision 0009).
+// come through the service role. That number is public: it reaches every viewer's page, signed in
+// or not (decision 0025, which amends 0009). Nothing else on the profile is.
 // No poster's email address is read here: only the contact form's server code reads one, to send
 // the message (lib/listings/contact.ts).
 
@@ -100,7 +101,7 @@ export async function getLiveListing(id: string): Promise<ListingDetail | null> 
   const row = data as PageRow;
 
   const own = viewer !== null && viewer.id === row.profile_id;
-  // The number is read to know whether there is one; contactFor gives it to signed-in viewers only.
+  // The poster has no need of their own number; every other viewer gets it (decision 0025).
   const wantsPhone = row.contact_pref === "phone" && !own;
   const [poster, photo, defaults] = await Promise.all([
     readPoster(row.profile_id, wantsPhone),
@@ -122,10 +123,10 @@ export function contactFor(
   defaults: ContactDefaults,
 ): ListingContact {
   if (viewer?.id === row.profile_id) return { kind: "own" };
-  // A poster may take the number off their profile after posting: then the site passes messages on.
-  const callable = row.contact_pref === "phone" && phone !== null;
-  if (callable && viewer) return { kind: "phone", phone };
-  return { kind: "message", phoneForMembers: callable, defaults };
+  // The number shows to everyone, signed in or not (decision 0025). A poster may take it off their
+  // profile after posting: then the site passes messages on.
+  if (row.contact_pref === "phone" && phone !== null) return { kind: "phone", phone };
+  return { kind: "message", defaults };
 }
 
 /**

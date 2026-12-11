@@ -255,18 +255,24 @@ describe("sendContactMessage", () => {
     expect(sent()).toEqual([]);
   });
 
-  it("follows a poster who asked for calls for signed-in viewers, who see the number, but lets visitors write", async () => {
+  it("follows a poster who asked for calls: everyone sees the number (decision 0025), so nobody writes", async () => {
     db.listing = { id: LISTING_ID, profile_id: POSTER_ID, title: TITLE, contact_pref: "phone" };
-    db.poster = {
-      email: POSTER_EMAIL,
-      first_name: "Lou",
-      last_name: "Tate",
-      phone: "479-555-0142",
-    };
-    db.signedIn = true;
-    expect(await send()).toMatchObject({ message: CONTACT_MESSAGES.byPhone });
+    const poster = { email: POSTER_EMAIL, first_name: "Lou", last_name: "Tate" };
+    db.poster = { ...poster, phone: "479-555-0142" };
+    for (const signedIn of [false, true]) {
+      db.signedIn = signedIn;
+      expect(await send()).toEqual({
+        status: "error",
+        field: null,
+        message: CONTACT_MESSAGES.byPhone,
+        values: SENDER,
+      });
+    }
+    expect(recorded()).toEqual([]);
     expect(sent()).toEqual([]);
 
+    // A poster who has taken the number off their profile since gets messages again.
+    db.poster = { ...poster, phone: " " };
     db.signedIn = false;
     expect(await send()).toMatchObject({ status: "sent" });
     expect(sent()).toHaveLength(1);

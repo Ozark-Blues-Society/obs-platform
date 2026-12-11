@@ -136,7 +136,7 @@ function detail(overrides: Partial<ListingDetail> = {}): ListingDetail {
   return {
     ...AMP,
     photo: null,
-    contact: { kind: "message", phoneForMembers: false, defaults: NO_DEFAULTS },
+    contact: { kind: "message", defaults: NO_DEFAULTS },
     ...overrides,
   };
 }
@@ -186,45 +186,28 @@ describe("ListingView", () => {
     expect(region.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
-  it("tells a visitor that a poster who asked for calls shows members the number", () => {
-    render(
-      <ListingView
-        listing={detail({
-          contact: { kind: "message", phoneForMembers: true, defaults: NO_DEFAULTS },
-        })}
-        contact={vi.fn()}
-      />,
-    );
-    const region = within(contactRegion());
-    expect(contactRegion()).toHaveTextContent(
-      "Marcus L. prefers phone calls. Sign in to see their number, or write to them here.",
-    );
-    expect(region.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      `/sign-in?next=${encodeURIComponent(`/classifieds/${AMP.id}`)}`,
-    );
-    expect(region.getByRole("textbox", { name: "Your message to Marcus L." })).toBeInTheDocument();
-  });
-
   it("tells the poster it's their listing, with no form", () => {
     render(<ListingView listing={detail({ contact: { kind: "own" } })} contact={vi.fn()} />);
     expect(contactRegion()).toHaveTextContent("This is your listing.");
     expect(within(contactRegion()).queryByRole("textbox")).not.toBeInTheDocument();
   });
 
-  it("gives a signed-in viewer the number of a poster who asked for calls, as a link to call", () => {
+  it("gives the number of a poster who asked for calls as a link to call, with no form", () => {
+    // The same for every viewer, signed in or not (decision 0025): nothing asks them to sign in.
     render(
       <ListingView
         listing={detail({ contact: { kind: "phone", phone: "(479) 555-0142" } })}
         contact={vi.fn()}
       />,
     );
+    const region = within(contactRegion());
     expect(contactRegion()).toHaveTextContent("Marcus L. asked to be contacted by phone:");
-    expect(within(contactRegion()).getByRole("link", { name: "(479) 555-0142" })).toHaveAttribute(
+    expect(region.getByRole("link", { name: "(479) 555-0142" })).toHaveAttribute(
       "href",
       "tel:4795550142",
     );
-    expect(within(contactRegion()).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(region.getAllByRole("link")).toHaveLength(1);
+    expect(region.queryByRole("textbox")).not.toBeInTheDocument();
   });
 });
 

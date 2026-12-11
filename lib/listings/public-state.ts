@@ -24,19 +24,18 @@ export type PublicListing = {
 export type ContactDefaults = { name: string; email: string };
 
 /**
- * How the viewer can reach a listing's poster (decision 0009), chosen on the server, so a visitor's
- * page never holds a phone number:
+ * How the viewer can reach a listing's poster, chosen on the server:
  * - own: the viewer posted it;
- * - phone: the poster asked for calls, at the number on their profile, and the viewer is signed in
- *   (numbers show to signed-in people only);
- * - message: anyone else writes through the site, which emails the message on; the poster's
- *   address stays private. `phoneForMembers` when the poster asked for calls but the viewer, a
- *   visitor, may not see the number.
+ * - phone: the poster asked for calls, at the number on their profile. The number is public:
+ *   everyone sees it, signed in or not (decision 0025);
+ * - message: the poster chose email, or took the number off their profile since, so anyone writes
+ *   through the site, which emails the message on (decision 0009); the poster's address stays
+ *   private.
  */
 export type ListingContact =
   | { kind: "own" }
   | { kind: "phone"; phone: string }
-  | { kind: "message"; phoneForMembers: boolean; defaults: ContactDefaults };
+  | { kind: "message"; defaults: ContactDefaults };
 
 /** A listing's own page adds its photo and how the viewer can reach the poster. */
 export type ListingDetail = PublicListing & {
