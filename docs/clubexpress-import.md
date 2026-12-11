@@ -65,8 +65,9 @@ file.
 The report names rows by their number in the export, as a spreadsheet shows them (the header is row
 1), and by ClubExpress member number. It never shows a member's name, address or phone, so it can be
 kept or passed on. Even when the mapping names the wrong column, a date it can't read shows only how
-it's written (`99-99-9999`), and member types that look like members' details are counted, not
-listed.
+it's written (`99-99-9999`), member types that look like members' details are counted, not listed,
+and member numbers show only when every one looks like a member number (digits, maybe after a few
+letters, such as `10001`): otherwise the report says so and names rows by their number alone.
 
 - **Columns:** the columns it reads, the ones nothing is imported from (address, notes and so on),
   and mapped columns the file doesn't have. A missing email, member type or expiration date column

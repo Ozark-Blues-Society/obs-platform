@@ -5,7 +5,12 @@ import { DEFAULT_MAPPING } from "./cli.mts";
 import { parseCsv } from "./csv.mts";
 import { parseMapping, type Mapping } from "./mapping.mts";
 import { planImport } from "./plan.mts";
-import { canNameMemberTypes, formatReport, type ReportInput } from "./report.mts";
+import {
+  canNameMemberTypes,
+  canShowMemberNumbers,
+  formatReport,
+  type ReportInput,
+} from "./report.mts";
 
 const NOW = new Date("2026-12-11T18:00:00Z");
 const SAMPLE_TEXT = readFileSync(
@@ -79,6 +84,12 @@ describe("formatReport", () => {
     expect(dates).toContain(
       "  Row 2 (member 10001): the expiration date isn't a date in the mapping's format: it's written like \"aaaaaaa.aaaaa@aaaaaaa.aaa\"",
     );
+    // A join date is read only on a row that can be imported, so swap it alone.
+    const joined = report({ joinedOn: "Last Name" });
+    for (const value of values) expect(joined, value).not.toContain(value);
+    expect(joined).toContain(
+      "  Row 2 (member 10001): the join date isn't a date in the mapping's format (it's written like \"aaaaa\"): joined on the day this membership year started",
+    );
     // A date written another way still shows how: 2027-10-31 in an MM/DD/YYYY export.
     expect(report({})).toContain(
       "  Row 12 (member 10011): the expiration date isn't a date in the mapping's format: it's written like \"9999-99-99\"",
@@ -93,6 +104,20 @@ describe("formatReport", () => {
     expect(report({ memberType: "Last Name" })).toContain(
       "  Row 2 (member 10001): the member type isn't in the mapping",
     );
+
+    // Names, addresses or phones where the member numbers should be: rows go by number alone.
+    for (const memberNumber of personal) {
+      const numbers = report({ memberNumber });
+      for (const value of values) expect(numbers, `${memberNumber}: ${value}`).not.toContain(value);
+      expect(numbers).toContain(
+        "  Member numbers not shown: they don't all look like member numbers (digits, maybe after a few letters).",
+      );
+      expect(numbers).not.toContain("(member ");
+    }
+    expect(report({ memberNumber: "Email" })).toContain(
+      "  Row 9: the email address isn't a valid one",
+    );
+    expect(report({})).not.toContain("Member numbers not shown");
   });
 
   it("names member types a member type column holds, each on its rows", () => {
@@ -117,6 +142,20 @@ describe("formatReport", () => {
     expect(canNameMemberTypes(new Map([["479-555-0141", 1]]))).toBe(false);
     const many = new Map(Array.from({ length: 11 }, (_, i) => [`Type ${"abcdefghijk"[i]}`, 30]));
     expect(canNameMemberTypes(many)).toBe(false);
+  });
+
+  it("shows member numbers only when every one looks like a member number", () => {
+    expect(canShowMemberNumbers(["10001", "OBS-1234", "A 7", "123456789", null])).toBe(true);
+    for (const value of [
+      "Marsh",
+      "lucinda.marsh@example.com",
+      "(479) 555-0141",
+      "479-555-0142",
+      "4795550141",
+      "101 Sample Rd",
+    ]) {
+      expect(canShowMemberNumbers(["10001", value]), value).toBe(false);
+    }
   });
 
   it("lists the columns it reads and leaves out, and what it would do with each row", () => {

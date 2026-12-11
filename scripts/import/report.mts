@@ -30,6 +30,16 @@ export function canNameMemberTypes(types: ReadonlyMap<string, number>): boolean 
   return plausible && (types.size === 1 || (types.size <= 10 && types.size * 2 <= rows));
 }
 
+/**
+ * Whether rows can be named by member number: only when every one looks like a member number,
+ * digits after at most a few letters ("10001", "OBS-1234"). A mapping that names the wrong column
+ * would put a member's name, address or phone beside every row instead: then rows go by their
+ * number in the export alone.
+ */
+export function canShowMemberNumbers(numbers: readonly (string | null)[]): boolean {
+  return numbers.every((number) => number === null || /^[A-Za-z]{0,4}[- ]?\d{1,9}$/.test(number));
+}
+
 export function describeSkip(skip: Skip, nameMemberType = true): string {
   switch (skip.code) {
     case "no_email":
@@ -81,9 +91,6 @@ const OUTCOMES: Record<Outcome, string> = {
   failed: "failed",
 };
 
-const rowName = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
-  memberNumber ? `Row ${row} (member ${memberNumber})` : `Row ${row}`;
-
 const countBy = <T,>(items: readonly T[], key: (item: T) => string) => {
   const counts = new Map<string, number>();
   for (const item of items) counts.set(key(item), (counts.get(key(item)) ?? 0) + 1);
@@ -113,6 +120,11 @@ export function formatReport({
 }: ReportInput): string {
   const lines: string[] = [];
   const section = (title: string) => lines.push("", title);
+  const showNumbers = canShowMemberNumbers(
+    [...plan.members, ...plan.skipped, ...(results ?? [])].map((each) => each.memberNumber),
+  );
+  const rowName = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
+    memberNumber && showNumbers ? `Row ${row} (member ${memberNumber})` : `Row ${row}`;
 
   lines.push(
     write
@@ -138,6 +150,11 @@ export function formatReport({
   }
   for (const column of columns.duplicated) {
     lines.push(`  STOPPED: the file has more than one column called "${column}".`);
+  }
+  if (!showNumbers) {
+    lines.push(
+      "  Member numbers not shown: they don't all look like member numbers (digits, maybe after a few letters). Check that the mapping's memberNumber names the right column.",
+    );
   }
   if (plan.blocked) {
     lines.push("", "Nothing can be imported until the mapping matches the file.");
