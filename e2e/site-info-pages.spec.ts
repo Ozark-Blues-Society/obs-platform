@@ -80,3 +80,22 @@ test("an address with no page shows the 404 page, in the site's header and foote
     );
   }
 });
+
+test("a post, event or listing that doesn't exist says so in the tab's title too", async ({
+  page,
+}) => {
+  // Each of these routes finds nothing and shows the 404 page; their titles come from their own
+  // generateMetadata, which says "Page not found" too (backlog Q-1, finding A8).
+  for (const path of [
+    "/blog/e2e-no-such-post",
+    "/events/e2e-no-such-event",
+    "/classifieds/00000000-0000-4000-8000-00000000dead", // a listing id no listing has
+  ]) {
+    await page.goto(path);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Page not found" }),
+      path,
+    ).toBeVisible();
+    await expect(page, path).toHaveTitle("Page not found · Ozark Blues Society");
+  }
+});

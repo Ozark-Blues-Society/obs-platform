@@ -1185,9 +1185,10 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
     layout.
 - **Tests.** `components/contact/contact-details.test.tsx`, `components/legal/legal-pages.test.tsx`
   and `components/layout/not-found-content.test.tsx` test the parts. `e2e/site-info-pages.spec.ts`
-  follows the footer's links, checks Contact's placeholder and the review notices, and both kinds
-  of 404 (status, title, `noindex`, header and footer). `e2e/accessibility.spec.ts` runs axe on all
-  of them, and on Contact at twice the text size on a phone.
+  follows the footer's links, checks Contact's placeholder and the review notices, both kinds of
+  404 (status, title, `noindex`, header and footer), and the title of a post, event or listing that
+  doesn't exist. `e2e/accessibility.spec.ts` runs axe on all of them, and on Contact at twice the
+  text size on a phone.
 
 ## Search engines, link previews and old addresses
 
