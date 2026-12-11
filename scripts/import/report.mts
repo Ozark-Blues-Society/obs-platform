@@ -8,7 +8,39 @@ import { FIELDS } from "./mapping.mts";
 import type { ImportPlan, MembershipStatus, Skip, Warning } from "./plan.mts";
 import type { MemberResult, Outcome } from "./run.mts";
 
-export function describeSkip(skip: Skip): string {
+/**
+ * What a cell the import couldn't read looks like, never what it says: letters as "a", digits as
+ * "9" ("99.99.9999"), enough to see a date written another way. A mapping that names the wrong
+ * column can put a member's address or name in that cell, and the report names no one.
+ */
+export function shape(value: string): string {
+  const masked = [...value.replace(/\p{L}/gu, "a").replace(/\p{N}/gu, "9")];
+  return masked.length > 30 ? `${masked.slice(0, 30).join("")}...` : masked.join("");
+}
+
+/**
+ * Whether the member types that aren't in the mapping can be named, given how many rows each is
+ * on. A member type column holds a few types, each on many rows. A mapping that names the wrong
+ * column (names, addresses, phones) gives a different value on nearly every row instead: then the
+ * report counts them and names none.
+ */
+export function canNameMemberTypes(types: ReadonlyMap<string, number>): boolean {
+  const rows = [...types.values()].reduce((sum, n) => sum + n, 0);
+  const plausible = [...types.keys()].every((type) => !/@|\d{4}/.test(type));
+  return plausible && (types.size === 1 || (types.size <= 10 && types.size * 2 <= rows));
+}
+
+/**
+ * Whether rows can be named by member number: only when every one looks like a member number,
+ * digits after at most a few letters ("10001", "OBS-1234"). A mapping that names the wrong column
+ * would put a member's name, address or phone beside every row instead: then rows go by their
+ * number in the export alone.
+ */
+export function canShowMemberNumbers(numbers: readonly (string | null)[]): boolean {
+  return numbers.every((number) => number === null || /^[A-Za-z]{0,4}[- ]?\d{1,9}$/.test(number));
+}
+
+export function describeSkip(skip: Skip, nameMemberType = true): string {
   switch (skip.code) {
     case "no_email":
       return "no email address, which members sign in with";
@@ -19,11 +51,13 @@ export function describeSkip(skip: Skip): string {
     case "no_member_type":
       return "no member type";
     case "unmapped_member_type":
-      return `member type "${skip.memberType}" isn't in the mapping`;
+      return nameMemberType
+        ? `member type "${skip.memberType}" isn't in the mapping`
+        : "the member type isn't in the mapping";
     case "no_expiry":
       return "no expiration date";
     case "bad_expiry":
-      return `the expiration date "${skip.value}" isn't a date in the mapping's format`;
+      return `the expiration date isn't a date in the mapping's format: it's written like "${shape(skip.value)}"`;
   }
 }
 
@@ -38,7 +72,7 @@ export function describeWarning(warning: Warning): string {
     case "no_join_date":
       return "no join date: joined on the day this membership year started";
     case "bad_join_date":
-      return `the join date "${warning.value}" isn't a date in the mapping's format: joined on the day this membership year started`;
+      return `the join date isn't a date in the mapping's format (it's written like "${shape(warning.value)}"): joined on the day this membership year started`;
     case "join_date_later":
       return "the join date is after the expiration date or today: joined on the day this membership year started";
     case "auto_renew":
@@ -56,9 +90,6 @@ const OUTCOMES: Record<Outcome, string> = {
   shared_email: "not changed: two accounts have the address",
   failed: "failed",
 };
-
-const rowName = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
-  memberNumber ? `Row ${row} (member ${memberNumber})` : `Row ${row}`;
 
 const countBy = <T,>(items: readonly T[], key: (item: T) => string) => {
   const counts = new Map<string, number>();
@@ -89,6 +120,11 @@ export function formatReport({
 }: ReportInput): string {
   const lines: string[] = [];
   const section = (title: string) => lines.push("", title);
+  const showNumbers = canShowMemberNumbers(
+    [...plan.members, ...plan.skipped, ...(results ?? [])].map((each) => each.memberNumber),
+  );
+  const rowName = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
+    memberNumber && showNumbers ? `Row ${row} (member ${memberNumber})` : `Row ${row}`;
 
   lines.push(
     write
@@ -115,6 +151,11 @@ export function formatReport({
   for (const column of columns.duplicated) {
     lines.push(`  STOPPED: the file has more than one column called "${column}".`);
   }
+  if (!showNumbers) {
+    lines.push(
+      "  Member numbers not shown: they don't all look like member numbers (digits, maybe after a few letters). Check that the mapping's memberNumber names the right column.",
+    );
+  }
   if (plan.blocked) {
     lines.push("", "Nothing can be imported until the mapping matches the file.");
     return `${lines.join("\n")}\n`;
@@ -137,16 +178,24 @@ export function formatReport({
 
   if (skipped.length > 0) {
     section("Not imported (fix the row in the export, or the mapping, and run again)");
-    for (const each of skipped) lines.push(`  ${rowName(each)}: ${describeSkip(each.skip)}`);
     const unmapped = countBy(
       skipped.flatMap(({ skip }) => (skip.code === "unmapped_member_type" ? [skip] : [])),
       (skip) => skip.memberType,
     );
-    if (unmapped.size > 0) {
+    const named = canNameMemberTypes(unmapped);
+    for (const each of skipped) {
+      lines.push(`  ${rowName(each)}: ${describeSkip(each.skip, named)}`);
+    }
+    if (unmapped.size > 0 && named) {
       lines.push(
         `  Member types not in the mapping: ${[...unmapped]
           .map(([memberType, n]) => `"${memberType}" (${plural(n, "row")})`)
           .join(", ")}`,
+      );
+    } else if (unmapped.size > 0) {
+      const rows = [...unmapped.values()].reduce((sum, n) => sum + n, 0);
+      lines.push(
+        `  Member types not in the mapping: ${plural(unmapped.size, "different value")} on ${plural(rows, "row")}, not listed: they look like members' details, not member types. Check that the mapping's memberType names the right column.`,
       );
     }
   }

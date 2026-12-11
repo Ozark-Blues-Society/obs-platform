@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isPhoneNumber, PHONE_MAX_LENGTH } from "../../lib/account/profile-state.ts";
 import { DEFAULT_MAPPING } from "./cli.mts";
 import { parseCsv } from "./csv.mts";
 import { parseMapping, type Mapping } from "./mapping.mts";
@@ -177,6 +178,35 @@ describe("planImport", () => {
     const [member] = plan(`${HEADER}\na@example.com,Band,1/31/2027,A,,Jan 2020\n`).members;
     expect(member.warnings).toEqual([{ code: "bad_join_date", value: "Jan 2020" }]);
     expect(member.joinedAt).toEqual(member.paidAt);
+  });
+
+  it("keeps the year's start for a join date after the expiration date, though before today", () => {
+    const [member] = plan(`${HEADER}\na@example.com,Band,6/30/2026,A,,8/1/2026\n`).members;
+    expect(member.warnings).toEqual([{ code: "join_date_later" }]);
+    expect(member.joinedAt).toEqual(member.paidAt);
+  });
+
+  it("dates joining no later than now: joined today, before noon, is now", () => {
+    const morning = new Date("2026-12-11T15:00:00Z"); // 9 a.m. Central Time
+    const [member] = planImport(
+      parseCsv(`${HEADER}\na@example.com,Band,6/30/2027,A,,12/11/2026\n`),
+      mapping(),
+      morning,
+    ).members;
+    expect(member.warnings).toEqual([]);
+    expect(iso(member.paidAt)).toBe("2026-07-01T17:00:00.000Z");
+    expect(member.joinedAt).toEqual(morning);
+  });
+
+  it("leaves out a phone longer than the database takes, though the form's check passes it", () => {
+    const long = `479-555-0141${".".repeat(30)}`;
+    expect([...long].length).toBeGreaterThan(PHONE_MAX_LENGTH);
+    expect(isPhoneNumber(long)).toBe(true);
+    const [member] = plan(
+      `${HEADER}\na@example.com,Band,1/31/2027,A,,1/1/2026,,${long},(479) 555-0161\n`,
+    ).members;
+    expect(member.phone).toBe("(479) 555-0161");
+    expect(member.warnings).toEqual([]);
   });
 });
 

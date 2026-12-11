@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { CsvError, parseCsv } from "./csv.mts";
+import { CsvError, decodeCsv, parseCsv } from "./csv.mts";
 import { MappingError, parseMapping } from "./mapping.mts";
 import { planImport } from "./plan.mts";
 import { formatReport } from "./report.mts";
@@ -76,7 +76,7 @@ export async function runCli({
   let rowCount;
   try {
     const mapping = parseMapping(readFileSync(mappingFile, "utf8"));
-    const table = parseCsv(readFileSync(file, "utf8"));
+    const table = parseCsv(decodeCsv(readFileSync(file)));
     rowCount = table.rows.length;
     plan = planImport(table, mapping, now);
   } catch (cause) {

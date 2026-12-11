@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { CsvError, parseCsv, parseCsvRows } from "./csv.mts";
+import { CsvError, decodeCsv, parseCsv, parseCsvRows } from "./csv.mts";
 
 describe("parseCsvRows", () => {
   it("splits fields on commas and rows on CRLF, LF or CR", () => {
@@ -57,5 +57,21 @@ describe("parseCsv", () => {
   it("refuses a file without a header", () => {
     expect(() => parseCsv("")).toThrow(new CsvError("The file has no header row."));
     expect(() => parseCsv("\n\nEmail\n")).toThrow(CsvError);
+  });
+});
+
+describe("decodeCsv", () => {
+  it("reads UTF-8, byte order mark or not", () => {
+    const text = "First Name\nJosé\n";
+    const bytes = new TextEncoder().encode(text);
+    expect(decodeCsv(bytes)).toBe(text);
+    expect(decodeCsv(Uint8Array.from([0xef, 0xbb, 0xbf, ...bytes]))).toBe(text);
+  });
+
+  it("refuses another encoding, which would garble accented letters in names", () => {
+    // "José" as Windows-1252 writes it: é is the one byte 0xE9.
+    const bytes = Uint8Array.from([...new TextEncoder().encode("First Name\nJos"), 0xe9, 0x0a]);
+    expect(() => decodeCsv(bytes)).toThrow(CsvError);
+    expect(() => decodeCsv(bytes)).toThrow(/^The file isn't UTF-8 text/);
   });
 });
