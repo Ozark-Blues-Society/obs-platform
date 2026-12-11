@@ -105,7 +105,12 @@ test.describe("an active member", () => {
       mimeType: "image/png",
       buffer: PHOTO,
     });
-    await main.getByLabel("By phone, at (479) 555-0119").check();
+    // The choice says the number will be public (decision 0025).
+    const byPhone = main.getByLabel("By phone, at (479) 555-0119");
+    await expect(byPhone).toHaveAccessibleName(
+      /Your number will be shown publicly: anyone who views the listing sees it, members or not\.$/,
+    );
+    await byPhone.check();
     await main.getByRole("button", { name: "Submit for review" }).click();
 
     await expect(main.getByRole("status")).toContainText(

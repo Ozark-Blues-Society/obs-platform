@@ -994,7 +994,9 @@ do what, and `e2e/listings.spec.ts` tests the form.
   keeps serving a replaced photo until it expires.
 - **Contact preference:** `email`, where people write through the website and the poster's address
   stays private (see [Public listings](#public-listings)), or `phone`, the number on the poster's
-  profile. The form offers phone only when the profile has a number.
+  profile, which the live listing shows to everyone, signed in or not (decision 0025). The form
+  offers phone only when the profile has a number, and its phone choice says the number will be
+  shown publicly.
 - **The fixture listings** (`scripts/fixtures/listings.mts`) are the seed's last section. To load
   them into a database that got the migration with `supabase migration up` (no reset), run
   `awk '/^-- Classifieds listings\./,0' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
@@ -1078,8 +1080,11 @@ filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `st
   address, read with the service role and never returned to the page, with the address the sender
   gave as the Reply-To, so the poster answers with Reply (`emails/listing-message.tsx`;
   `getEmailSender()` sends it: Mailpit locally and in the tests). A signed-in member's name and
-  address are filled in. A poster who chose phone shows the number from their profile to signed-in
-  people only; a visitor is told to sign in for it, or writes instead.
+  address are filled in. A poster who chose phone shows everyone the number from their profile,
+  signed in or not (decision 0025, which amends 0009), and gets no messages through the site
+  (`sendContactMessage` turns them down). If they take the number off their profile, people write
+  instead. Row level security is unchanged: profiles stay unreadable to visitors and other members,
+  and the number comes through the service role with the poster's name.
 - **Decision 0009's checks against spam, with no third party:**
   - a hidden field (`website`) that people never see and scripts fill in: the script is told the
     message went, and nothing goes;

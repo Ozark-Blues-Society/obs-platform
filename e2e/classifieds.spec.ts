@@ -7,7 +7,7 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // The public classifieds (backlog K-3) against the local Supabase stack and Mailpit: the live
 // listings by category, a listing's page, and writing to its poster, whose address stays private.
 // Viewing is public; posting needs an active membership (board-decisions §7); anyone can write to a
-// poster (decision 0009).
+// poster (decision 0009), or sees the number of one who asked for calls (decision 0025).
 //
 // The list's checks use the seeded fixture listings (scripts/fixtures/listings.mts). Every other
 // test makes the members and the live listing it needs, and deletes them afterwards (with their
@@ -371,7 +371,7 @@ test.describe("a listing's page", () => {
     });
   });
 
-  test("a poster who asked for calls shows members the number, and visitors the form", async ({
+  test("a poster who asked for calls shows everyone the number, signed in or not, and no form", async ({
     page,
     request,
   }, testInfo) => {
@@ -382,21 +382,26 @@ test.describe("a listing's page", () => {
         body: "Two weekends before the show.",
         contact_pref: "phone",
       });
-      expect(await everythingSent(request, listing.path)).not.toContain(POSTER_PHONE);
-      await page.goto(listing.path);
+      // The number is public (decision 0025); the poster's email address still never shows.
+      const sent = await everythingSent(request, listing.path);
+      expect(sent).toContain(POSTER_PHONE);
+      expect(sent).not.toContain(poster.email);
+
       const contact = page.getByRole("region", { name: "Contact the poster" });
-      await expect(contact).toContainText(
-        "Lou T. prefers phone calls. Sign in to see their number, or write to them here.",
-      );
-      await expect(contact.getByRole("textbox", { name: "Your message to Lou T." })).toBeVisible();
+      const expectTheNumber = async () => {
+        await expect(contact).toContainText("Lou T. asked to be contacted by phone:");
+        await expect(contact.getByRole("link", { name: POSTER_PHONE })).toHaveAttribute(
+          "href",
+          "tel:4795550142",
+        );
+        await expect(contact.getByRole("textbox")).toHaveCount(0);
+        await expect(contact.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+      };
+      await page.goto(listing.path);
+      await expectTheNumber();
 
       await signIn(page, sender.email, listing.path);
-      await expect(contact).toContainText("Lou T. asked to be contacted by phone:");
-      await expect(contact.getByRole("link", { name: POSTER_PHONE })).toHaveAttribute(
-        "href",
-        "tel:4795550142",
-      );
-      await expect(contact.getByRole("textbox")).toHaveCount(0);
+      await expectTheNumber();
     });
   });
 

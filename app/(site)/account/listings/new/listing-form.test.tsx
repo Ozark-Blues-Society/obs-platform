@@ -141,13 +141,16 @@ describe("ListingForm", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers phone contact at the profile's number, and sends the choice", async () => {
+  it("offers phone contact at the profile's number, says it's public, and sends the choice", async () => {
     const props = setup({ phone: "(479) 555-0119" });
     expect(screen.getByLabelText(/By email, through this website/)).toBeChecked();
     fillIn();
-    fireEvent.click(
-      screen.getByLabelText("By phone, at (479) 555-0119 (the number on your profile)."),
+    // The number shows to everyone who views the listing (decision 0025), and the choice says so.
+    const byPhone = screen.getByLabelText(
+      "By phone, at (479) 555-0119 (the number on your profile). Your number will be shown publicly: anyone who views the listing sees it, members or not.",
     );
+    expect(byPhone).not.toBeChecked();
+    fireEvent.click(byPhone);
     await submit();
     await waitFor(() =>
       expect(props.submit).toHaveBeenCalledWith(expect.objectContaining({ contactPref: "phone" })),

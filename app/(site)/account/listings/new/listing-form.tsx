@@ -211,7 +211,11 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
               value: "email",
               label: "By email, through this website. Your address stays private.",
             },
-            { value: "phone", label: `By phone, at ${phone} (the number on your profile).` },
+            // The number is public once the listing is live (decision 0025), so the choice says so.
+            {
+              value: "phone",
+              label: `By phone, at ${phone} (the number on your profile). Your number will be shown publicly: anyone who views the listing sees it, members or not.`,
+            },
           ].map((choice) => (
             <label key={choice.value} className="flex items-start gap-2">
               <input

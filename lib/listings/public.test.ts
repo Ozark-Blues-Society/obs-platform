@@ -178,18 +178,30 @@ describe("getLiveListing", () => {
     expect(db.calls).toContainEqual(["member", "listings", "gt", "expires_at", expect.any(String)]);
   });
 
-  it("lets a visitor write, with an empty form, and never gives them the number", async () => {
+  it("lets a visitor write to a poster who chose email, with an empty form, and never reads the number", async () => {
     db.signedIn = false;
-    db.listing = { ...ROW, contact_pref: "phone" };
 
     const listing = await getLiveListing(LISTING_ID);
 
     expect(listing).toMatchObject({
       poster: "Lou T.",
       photo: null,
-      contact: { kind: "message", phoneForMembers: true, defaults: { name: "", email: "" } },
+      contact: { kind: "message", defaults: { name: "", email: "" } },
     });
     expect(JSON.stringify(listing)).not.toContain("555-0142");
+    expect(adminSelects()).toEqual(["first_name, last_name"]);
+    expect(db.calls.some((call) => call[0] === "member" && call[1] === "profiles")).toBe(false);
+  });
+
+  it("gives a visitor the number of a poster who asked for calls: it's public (decision 0025)", async () => {
+    db.signedIn = false;
+    db.listing = { ...ROW, contact_pref: "phone" };
+
+    expect(await getLiveListing(LISTING_ID)).toMatchObject({
+      poster: "Lou T.",
+      contact: { kind: "phone", phone: "(479) 555-0142" },
+    });
+    expect(adminSelects()).toEqual(["first_name, last_name, phone"]);
     expect(db.calls.some((call) => call[0] === "member" && call[1] === "profiles")).toBe(false);
   });
 
@@ -205,16 +217,14 @@ describe("getLiveListing", () => {
   it("lets everyone write when the poster asked for calls but has no number any more", async () => {
     db.listing = { ...ROW, contact_pref: "phone" };
     db.profile = { first_name: "Lou", last_name: "Tate", phone: " " };
-    expect((await getLiveListing(LISTING_ID))?.contact).toMatchObject({
-      kind: "message",
-      phoneForMembers: false,
-    });
+    expect((await getLiveListing(LISTING_ID))?.contact).toMatchObject({ kind: "message" });
+    db.signedIn = false;
+    expect((await getLiveListing(LISTING_ID))?.contact).toMatchObject({ kind: "message" });
   });
 
   it("fills in a signed-in viewer's own name and address for a poster who chose email", async () => {
     expect((await getLiveListing(LISTING_ID))?.contact).toEqual({
       kind: "message",
-      phoneForMembers: false,
       defaults: { name: "Jo Ames", email: "jo.ames@example.com" },
     });
     expect(adminSelects()).toEqual(["first_name, last_name"]);
@@ -233,7 +243,7 @@ describe("getLiveListing", () => {
     db.profileError = { code: "57014", message: "timeout" };
     expect(await getLiveListing(LISTING_ID)).toMatchObject({
       poster: null,
-      contact: { kind: "message", phoneForMembers: false },
+      contact: { kind: "message" },
     });
   });
 
@@ -277,26 +287,28 @@ describe("contactFor and profilePhone", () => {
   const empty = { name: "", email: "" };
 
   it("picks how the viewer reaches the poster", () => {
-    expect(contactFor(row, null, "(479) 555-0142", empty)).toEqual({
-      kind: "message",
-      phoneForMembers: true,
-      defaults: empty,
-    });
+    // A poster who asked for calls: the number, for a visitor as for a member (decision 0025).
+    for (const who of [null, viewer]) {
+      expect(contactFor(row, who, "(479) 555-0142", who ? defaults : empty)).toEqual({
+        kind: "phone",
+        phone: "(479) 555-0142",
+      });
+    }
     expect(contactFor(row, { ...viewer, id: POSTER_ID }, "(479) 555-0142", defaults)).toEqual({
       kind: "own",
     });
-    expect(contactFor(row, viewer, "(479) 555-0142", defaults)).toEqual({
-      kind: "phone",
-      phone: "(479) 555-0142",
-    });
-    expect(contactFor(row, viewer, null, defaults)).toEqual({
+    // No number on the profile any more, or a poster who chose email: everyone writes.
+    expect(contactFor(row, viewer, null, defaults)).toEqual({ kind: "message", defaults });
+    expect(contactFor(row, null, null, empty)).toEqual({ kind: "message", defaults: empty });
+    const byEmail = { ...row, contact_pref: "email" as const };
+    expect(contactFor(byEmail, viewer, "(479) 555-0142", defaults)).toEqual({
       kind: "message",
-      phoneForMembers: false,
       defaults,
     });
-    expect(
-      contactFor({ ...row, contact_pref: "email" }, viewer, "(479) 555-0142", defaults),
-    ).toEqual({ kind: "message", phoneForMembers: false, defaults });
+    expect(contactFor(byEmail, null, "(479) 555-0142", empty)).toEqual({
+      kind: "message",
+      defaults: empty,
+    });
   });
 
   it("reads a profile's number, or none", () => {

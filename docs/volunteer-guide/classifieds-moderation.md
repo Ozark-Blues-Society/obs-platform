@@ -14,9 +14,9 @@ administrator gives the Moderator role on the [Roles](roles.md) screen.
 **Waiting for review** lists the listings no moderator has decided on yet, oldest first. Each one
 shows its category, who sent it (first name and last initial) and when, its title and price, its
 photo, what the poster wrote, and how people should contact the poster: by email through the
-website (their address stays private) or by phone. Read the listing and look at the photo the way a
-visitor would: an approved listing appears on the classifieds with this title, text, price and
-photo.
+website (their address stays private) or by phone (an approved listing shows everyone the number on
+the poster's profile). Read the listing and look at the photo the way a visitor would: an approved
+listing appears on the classifieds with this title, text, price and photo.
 
 ![A listing waiting for review: its category (Musicians wanted), who sent it and when, its title and text, how to contact the poster, and the Approve and Reject buttons](images/classifieds-listing.png)
 
@@ -77,7 +77,8 @@ address.
 Anyone can write to a poster from the listing's page, members or not (decision 0009). They give
 their name, their email address and a message, and the website emails it to the poster, who can
 simply reply. The poster's own address stays private until they reply. If the poster chose
-**phone**, people who are signed in see the phone number on the poster's profile instead.
+**phone**, everyone sees the phone number on the poster's profile instead, members or not (decision
+0025), and nobody writes to them through the website.
 
 Because anyone can write, the website keeps spam down without any outside service: each email
 address or internet connection can send up to 10 messages a day, and each listing can get up to 20.
