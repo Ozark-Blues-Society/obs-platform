@@ -183,6 +183,8 @@ test("the import makes each member's account with the export's membership, once,
       }),
       row("Cass", { number: "90003", type: "Sponsor", expires: exportDate(100), autoRenew: "Yes" }),
       row("Dov", { number: "90004", type: "Lifetime" }),
+      // Ended 6 years ago: past the Society's 5-year record limit (decision 0033).
+      row("Edda", { number: "90005", joined: "05/10/2015", expires: exportDate(-6 * 366) }),
     ];
     const csv = writeExport(dir, rows);
     const admin = adminClient();
@@ -203,10 +205,13 @@ test("the import makes each member's account with the export's membership, once,
     const dry = runImport(csv);
     expect(dry.code, dry.output).toBe(0);
     expect(dry.output).toContain("ClubExpress import: DRY RUN, nothing was written");
-    expect(dry.output).toContain("4 rows: 3 can be imported, 1 can't");
+    expect(dry.output).toContain(
+      "5 rows: 3 can be imported, 1 can't, 1 left out (ended more than 5 years ago)",
+    );
     expect(dry.output).toContain(
       'Row 5 (member 90004): member type "Lifetime" isn\'t in the mapping',
     );
+    expect(dry.output).toContain("Left out: the membership ended more than 5 years ago");
     expect(dry.output).toContain("  3 new accounts, 0 memberships added");
     expect(dry.output, "the report names no one").not.toContain(prefix);
     expect(await members()).toEqual([]);
@@ -215,7 +220,9 @@ test("the import makes each member's account with the export's membership, once,
     expect(written.code, written.output).toBe(0);
     expect(written.output).toContain("\nWritten\n  3 new accounts");
 
-    const [avis, bram, cass] = await members();
+    const accounts = await members();
+    expect(accounts, "none for a row that can't be imported or is left out").toHaveLength(3);
+    const [avis, bram, cass] = accounts;
     expect(
       [avis, bram, cass].map((m) => [
         m.email,

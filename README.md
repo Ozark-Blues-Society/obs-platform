@@ -2154,8 +2154,8 @@ reconciliation runs once `CRON_SECRET` and `ZEFFY_API_KEY` are both set).
 `scripts/import/` moves the Society's members from ClubExpress to the website (backlog G-1): it reads
 the member export (a CSV file) through a mapping config, `scripts/import/clubexpress-mapping.json`,
 and for each member makes a confirmed account (or finds the one they have), with the level and the
-expiry date ClubExpress had, recorded as one payment of kind `import`. It emails no one and writes
-nothing unless asked:
+expiry date ClubExpress had, recorded as one payment of kind `import`. Anyone whose membership ended
+more than 5 years ago is left out (decision 0033). It emails no one and writes nothing unless asked:
 
 ```bash
 pnpm import:clubexpress export.csv            # dry run: the report, nothing written

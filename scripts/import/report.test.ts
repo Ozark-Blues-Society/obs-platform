@@ -169,14 +169,16 @@ describe("formatReport", () => {
       ],
     });
     expect(report).toContain("ClubExpress import: DRY RUN, nothing was written");
-    expect(report).toContain("File: export.csv (17 rows after the header)");
+    expect(report).toContain("File: export.csv (18 rows after the header)");
     expect(report).toContain(
       "  Not imported (the mapping doesn't use them): Address 1, City, State, Zip, Status, Notes",
     );
     expect(report).toContain(
       '  Not in the file: "Work Phone" (phone). Members are imported without it.',
     );
-    expect(report).toContain("  17 rows: 10 can be imported, 7 can't");
+    expect(report).toContain(
+      "  18 rows: 10 can be imported, 7 can't, 1 left out (ended more than 5 years ago)",
+    );
     expect(report).toContain("  By level: Individual 4, Band 2, Business 2, Sponsor 2");
     expect(report).toContain("  By status today: active 8, expiring 1, lapsed 1");
     expect(report).toContain(
@@ -201,6 +203,44 @@ describe("formatReport", () => {
       "  Row 5 (member 10004): two accounts have this address: not changed.",
     );
     expect(report).toContain("  Row 6: failed: Making the account failed: boom");
+  });
+
+  it("lists the rows left out by the 5-year limit, and when the first lapsed member reaches it", () => {
+    const report = sampleReport();
+    expect(report).toContain(
+      "\nLeft out: the membership ended more than 5 years ago (decision 0033)\n  Row 20\n",
+    );
+    // Row 6's membership ended on May 31, 2024, the only lapsed one.
+    expect(report).toContain(
+      "  The first lapsed member's records have to be deleted by May 31, 2029, unless they renew: 5 years after the membership ended (decision 0033)",
+    );
+
+    const dated = (...expires: string[]) => {
+      const table = parseCsv(
+        `Email,Member Type,Expiration Date\n${expires.map((date, i) => `m${i}@example.com,Band,${date}`).join("\n")}\n`,
+      );
+      return formatReport({
+        plan: planImport(table, parseMapping(readFileSync(DEFAULT_MAPPING, "utf8")), NOW),
+        rowCount: table.rows.length,
+        file: "export.csv",
+        mapping: "mapping.json",
+        write: false,
+      });
+    };
+    const several = dated("2/1/2025", "3/1/2022", "1/1/2020", "1/1/2024", "1/1/2015", "1/1/2027");
+    expect(several).toContain(
+      "  6 rows: 4 can be imported, 0 can't, 2 left out (ended more than 5 years ago)",
+    );
+    expect(several).toContain("(decision 0033)\n  Rows 4, 6\n");
+    expect(several).toContain("have to be deleted by March 1, 2027, unless they renew");
+
+    // Nobody lapsed, nobody left out: only the count says so.
+    const current = dated("1/1/2027");
+    expect(current).toContain(
+      "  1 row: 1 can be imported, 0 can't, 0 left out (ended more than 5 years ago)",
+    );
+    expect(current).not.toContain("Left out:");
+    expect(current).not.toContain("have to be deleted");
   });
 
   it("says when only the file was read, and when the mapping doesn't match the file", () => {

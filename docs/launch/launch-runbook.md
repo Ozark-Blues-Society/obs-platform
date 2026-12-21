@@ -951,6 +951,11 @@ at the import, and expect the next daily run to send the imported members' first
 once (15.2). Otherwise turn them off when the site's go on. What members are told about the move
 is Parker's call.
 
+The import leaves out anyone whose membership ended more than 5 years ago
+([decision 0033](../decisions/0033-five-year-record-limit.md)). The former members it does bring in
+reach that limit one by one, and the website doesn't delete their records yet: tell the factory the
+date the report gives for the first of them, so that follow-up op-0vy.77 is live by then.
+
 ### 15.5 The rest
 
 - [ ] The classifieds, if they were hidden at Launch 1 (section 1).

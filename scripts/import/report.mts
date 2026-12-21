@@ -3,9 +3,16 @@
  * the ClubExpress member number), never by a member's name, address or phone: the report can then
  * be read, kept or passed on without carrying anyone's details.
  */
+import { formatCalendarDate } from "../../lib/society-time.ts";
 import { MEMBERSHIP_LEVELS, optionTitle } from "../../sanity/schemas/options.ts";
 import { FIELDS } from "./mapping.mts";
-import type { ImportPlan, MembershipStatus, Skip, Warning } from "./plan.mts";
+import {
+  RECORD_YEARS,
+  type ImportPlan,
+  type MembershipStatus,
+  type Skip,
+  type Warning,
+} from "./plan.mts";
 import type { MemberResult, Outcome } from "./run.mts";
 
 /**
@@ -161,10 +168,10 @@ export function formatReport({
     return `${lines.join("\n")}\n`;
   }
 
-  const { members, skipped } = plan;
+  const { members, skipped, leftOut } = plan;
   section("Rows");
   lines.push(
-    `  ${plural(rowCount, "row")}: ${members.length} can be imported, ${skipped.length} can't`,
+    `  ${plural(rowCount, "row")}: ${members.length} can be imported, ${skipped.length} can't, ${leftOut.length} left out (ended more than ${RECORD_YEARS} years ago)`,
   );
   const levels = countBy(members, (member) => member.level);
   lines.push(
@@ -175,6 +182,15 @@ export function formatReport({
   const statuses = countBy(members, (member) => member.status);
   const order: MembershipStatus[] = ["active", "expiring", "lapsed"];
   lines.push(`  By status today: ${order.map((s) => `${s} ${statuses.get(s) ?? 0}`).join(", ")}`);
+  const [firstLimit] = members
+    .filter((member) => member.status === "lapsed")
+    .map((member) => member.recordLimit)
+    .sort();
+  if (firstLimit) {
+    lines.push(
+      `  The first lapsed member's records have to be deleted by ${formatCalendarDate(firstLimit)}, unless they renew: ${RECORD_YEARS} years after the membership ended (decision 0033)`,
+    );
+  }
 
   if (skipped.length > 0) {
     section("Not imported (fix the row in the export, or the mapping, and run again)");
@@ -198,6 +214,11 @@ export function formatReport({
         `  Member types not in the mapping: ${plural(unmapped.size, "different value")} on ${plural(rows, "row")}, not listed: they look like members' details, not member types. Check that the mapping's memberType names the right column.`,
       );
     }
+  }
+
+  if (leftOut.length > 0) {
+    section(`Left out: the membership ended more than ${RECORD_YEARS} years ago (decision 0033)`);
+    lines.push(`  ${leftOut.length === 1 ? "Row" : "Rows"} ${leftOut.join(", ")}`);
   }
 
   const warned = members.filter((member) => member.warnings.length > 0);
