@@ -570,9 +570,6 @@ All of these before the `develop` → `main` merge:
 
 - [ ] Every Launch 1 item in [`docs/backlog.md`](../backlog.md), and every Launch 1 fix filed since
       (the Foreman has the open list), is merged into `develop`, and CI on `develop` is green.
-- [ ] `/design-preview` and its made-up sample content are gone (op-ise.13), or Parker accepts them
-      on the domain until they are. Decision 0024 keeps the preview until the board's round 1
-      revisions are done.
 - [ ] The privacy policy and terms of use are approved by the Society, and their "for client
       review" marks are gone (decision 0027).
 - [ ] The old site's addresses are in the redirects map (`lib/site/redirects.ts`, backlog P-7),

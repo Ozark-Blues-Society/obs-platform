@@ -122,9 +122,9 @@ sections win.
 ## Brand and content
 
 The board hasn't sent its files yet. Under decision 0014, brand assets from the current site stand in:
-the D-4 Design Approval package uses them now, and the board's files replace them if they arrive.
-Commit only optimized copies of the files actually used, never the whole intake folder, and nothing
-from its `people/` folder.
+the D-4 Design Approval package used them, the site keeps the logo and colors, and the board's files
+replace them if they arrive. Commit only optimized copies of the files actually used, never the
+whole intake folder, and nothing from its `people/` folder.
 
 | Item | From the current site | Still needed from the board |
 | --- | --- | --- |

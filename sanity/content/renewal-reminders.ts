@@ -2,7 +2,7 @@
 // (lib/jobs/daily.ts): while it's on, Zeffy's renewal reminders replace the site's, so members don't
 // get both, and the job sends none. It's off until an editor turns it on and publishes, so the site
 // sends its reminders while Site settings doesn't have it (or doesn't exist, or there's no Sanity
-// project, as on a design preview).
+// project).
 //
 // The job runs once a day, outside any page request, so this reads published content with the
 // server's client, without preview markers. It asks Sanity's API rather than its CDN, so a change

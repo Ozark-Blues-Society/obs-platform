@@ -3,8 +3,8 @@
 // the calendar, the blog and the sponsors. These fields are public. Like the Join page's settings
 // (./join-page.ts), the answer is cached, one entry per perspective, and Sanity Live refreshes it
 // when editors publish. A field left empty shows the board's approved words (HOME_PAGE_TEXT), and so
-// does the whole page until Site settings exists, with no Sanity project (as on a design preview),
-// or if Sanity can't be reached, when a retry follows within minutes.
+// does the whole page until Site settings exists, with no Sanity project, or if Sanity can't be
+// reached, when a retry follows within minutes.
 //
 // The query lists the fields it reads, so it never sends a member perk code (they're read only in
 // ./member-perks.ts).

@@ -4,8 +4,7 @@
 // and the sponsors, the answer is cached, one entry per perspective, and Sanity Live refreshes it
 // when editors publish. If Sanity can't be reached, the page shows the levels without their
 // benefits or a form, and a retry follows within minutes. Until Site settings exists (or with no
-// Sanity project, as on a design preview), the benefits are the board's table, which Site settings
-// starts with.
+// Sanity project), the benefits are the board's table, which Site settings starts with.
 //
 // The query lists the fields it reads, so it never sends a member perk code (they're read only in
 // ./member-perks.ts).

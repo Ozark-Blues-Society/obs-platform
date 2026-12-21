@@ -69,7 +69,7 @@ and desktop widths. The gallery exists in development only: a production build a
 
 D-4 (the Design Approval package) added the home page's sections (`components/home/`), a
 component for each page block (`components/blocks/`) and `PageTemplate`
-(`components/templates/`), which the sample pages at `/design-preview` use.
+(`components/templates/`), which the home page (P-1) and the Studio's pages (C-2) use.
 [`approval-package.md`](approval-package.md) maps each Sanity block type to its component and
 says how the four templates differ.
 

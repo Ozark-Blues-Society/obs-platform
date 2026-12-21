@@ -35,7 +35,7 @@ content and the local stack's fixture members.
 
 **Not checked:**
 - the Content Studio, which is Sanity's own interface;
-- `/design-preview`, which is removed before launch (op-ise.13);
+- `/design-preview`, which was removed before launch (op-ise.13);
 - `/dev`.
 
 ## Automated checks: axe-core

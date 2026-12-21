@@ -5,8 +5,8 @@
 //
 // An empty sentence shows the built-in one (DONATE_PAGE_TEXT). Empty impact copy, or no form address
 // the site accepts, leaves the page to show its marked placeholders. Until Site settings exists, or
-// with no Sanity project (as on a design preview), that's the whole page. If Sanity can't be reached,
-// the page says the form can't be shown right now, and a retry follows within minutes.
+// with no Sanity project, that's the whole page. If Sanity can't be reached, the page says the form
+// can't be shown right now, and a retry follows within minutes.
 //
 // The query lists the fields it reads, so it never sends a member perk code (they're read only in
 // ./member-perks.ts).

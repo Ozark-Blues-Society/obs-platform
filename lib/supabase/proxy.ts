@@ -25,8 +25,8 @@ let warnedUnconfigured = false;
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const config = readSupabaseConfig();
   if (!config) {
-    // Public pages still work without Supabase (for example a design preview deploy); sign-in and
-    // My Account report the missing configuration when they're used.
+    // Public pages still work without Supabase; sign-in and My Account report the missing
+    // configuration when they're used.
     if (!warnedUnconfigured) {
       warnedUnconfigured = true;
       console.warn("Supabase isn't configured, so sessions are not refreshed. See .env.example.");
