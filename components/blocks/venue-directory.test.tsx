@@ -9,6 +9,7 @@ vi.mock("@/sanity/content/directory", () => ({ listDirectory }));
 const OLD_MILL: DirectoryEntry = {
   id: "entry-old-mill",
   venue: "Old Mill Music Hall",
+  slug: "old-mill-music-hall",
   address: "410 Mill Street, Riverbend",
   capacity: "350",
   pay: "Door split or guarantee",
@@ -23,7 +24,7 @@ const BLUEBIRD: DirectoryEntry = {
 };
 const COURTHOUSE: DirectoryEntry = { id: "entry-courthouse", venue: "Courthouse Square Stage" };
 
-async function directory(result: Directory, returnTo = "/venues") {
+async function directory(result: Directory, returnTo = "/venue-directory") {
   listDirectory.mockResolvedValueOnce(result);
   return render(await VenueDirectory({ heading: "Venues", returnTo }));
 }
@@ -55,6 +56,28 @@ describe("VenueDirectory", () => {
       ["Courthouse Square Stage", "", "", "", "", ""],
     ]);
     expect(screen.queryByText(/Booking contacts are for/)).not.toBeInTheDocument();
+  });
+
+  it("links each venue's name to its page, if it has a web address (backlog V-3)", async () => {
+    await directory({ contacts: false, visitor: true, entries: [OLD_MILL, BLUEBIRD] });
+    const table = screen.getByRole("table", { name: "Venues" });
+    const [oldMill, bluebird] = within(table).getAllByRole("rowheader");
+    expect(within(oldMill).getByRole("link", { name: "Old Mill Music Hall" })).toHaveAttribute(
+      "href",
+      "/venues/old-mill-music-hall",
+    );
+    // Made before venues had web addresses: no page yet, so no link.
+    expect(bluebird).toHaveTextContent("The Bluebird Lounge");
+    expect(within(bluebird).queryByRole("link")).not.toBeInTheDocument();
+    // The search still finds a linked row by its name, and keeps the link.
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search the directory" }), {
+      target: { value: "old mill" },
+    });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByRole("link", { name: "Old Mill Music Hall" })).toHaveAttribute(
+      "href",
+      "/venues/old-mill-music-hall",
+    );
   });
 
   it("searches the rows, booking contacts included", async () => {
@@ -150,12 +173,12 @@ describe("VenueDirectory", () => {
   });
 
   it("keeps the note about contacts when there are no venues yet", async () => {
-    await directory({ contacts: false, visitor: true, entries: [] }, "/venues");
+    await directory({ contacts: false, visitor: true, entries: [] }, "/venue-directory");
     expect(screen.getByText("No venues in the directory yet. Check back soon.")).toBeVisible();
     expect(screen.getByText(/^Booking contacts are for/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "/sign-in?next=%2Fvenues",
+      "/sign-in?next=%2Fvenue-directory",
     );
   });
 });

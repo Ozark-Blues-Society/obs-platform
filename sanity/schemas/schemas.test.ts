@@ -167,6 +167,7 @@ const VALID: Record<string, Record<string, unknown>> = {
   venue: {
     _type: "venue",
     name: "Old Mill Music Hall",
+    slug: slug("old-mill-music-hall"),
     address: "410 Mill Street, Riverbend",
     mapUrl: "https://example.com/map/old-mill-music-hall",
   },
@@ -319,7 +320,7 @@ describe("the content model", () => {
       fields: { name: string; type: { description?: string; fields?: Compiled["fields"] } }[];
     };
     const venue = schema.get("venue") as Compiled;
-    expect(venue.fields.map((field) => field.name)).toEqual(["name", "address", "mapUrl"]);
+    expect(venue.fields.map((field) => field.name)).toEqual(["name", "slug", "address", "mapUrl"]);
     const entry = schema.get("directoryEntry") as Compiled;
     const booking = entry.fields.find((field) => field.name === "bookingContact");
     expect(booking?.type.fields?.map((field) => field.name)).toEqual(["name", "email", "phone"]);
@@ -361,7 +362,7 @@ describe("Studio validation", () => {
     ["post", ["title", "slug", "category", "excerpt", "body", "visibility", "publishedAt"]],
     ["sponsor", ["name", "tier"]],
     ["sponsorTier", ["name", "logoPlacement"]],
-    ["venue", ["name", "address"]],
+    ["venue", ["name", "slug", "address"]],
     ["directoryEntry", ["venue"]],
     ["person", ["name"]],
   ])("requires the %s fields editors must fill in", async (type, required) => {
@@ -436,6 +437,35 @@ describe("Studio validation", () => {
     ]);
     expect(await errors({ ...VALID.post, slug: slug("Fall Fest") })).toEqual([
       expect.stringMatching(/^slug: Use only lowercase letters, numbers and hyphens/),
+    ]);
+  });
+
+  it("gives each venue a web address for its page, made from its name (backlog V-3)", async () => {
+    type SlugField = {
+      name: string;
+      type: { description?: string; options?: { source?: string } };
+    };
+    const field = (schema.get("venue") as { fields: SlugField[] }).fields.find(
+      (each) => each.name === "slug",
+    );
+    expect(field?.type.options?.source).toBe("name");
+    expect(field?.type.description).toContain("for example /venues/old-mill-music-hall");
+    expect(field?.type.description).toContain("Press Generate to make it from the name.");
+
+    const taken: Fetch = (query, params) => {
+      if (query.includes("slug.current == $slug")) {
+        expect(params).toMatchObject({ docType: "venue", slug: "old-mill-music-hall" });
+        return false;
+      }
+      return defaultFetch(query, params);
+    };
+    expect(await errors(VALID.venue, taken)).toEqual(["slug: Slug is already in use"]);
+    expect(await errors({ ...VALID.venue, slug: slug("Old Mill") })).toEqual([
+      expect.stringMatching(/^slug: Use only lowercase letters, numbers and hyphens/),
+    ]);
+    // Venue pages live under /venues, so no page can have that address.
+    expect(await errors({ ...VALID.page, slug: slug("venues") })).toEqual([
+      "slug: The website already uses /venues for something else. Choose a different web address.",
     ]);
   });
 

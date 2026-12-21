@@ -123,7 +123,7 @@ describe("the Presentation tool", () => {
   type Resolver = { resolve: (doc: { title?: string; slug?: string } | null) => unknown };
   const locations = resolve.locations as Record<string, Resolver>;
 
-  it("knows where pages, posts and events appear on the site", () => {
+  it("knows where pages, posts, events and venues appear on the site", () => {
     expect(
       locations.page.resolve({ title: "About & Volunteer", slug: "about-and-volunteer" }),
     ).toEqual({
@@ -141,6 +141,15 @@ describe("the Presentation tool", () => {
         { title: "Events calendar", href: "/events" },
       ],
     });
+    // A venue is named by its name; its page is /venues/<web address> (backlog V-3).
+    expect(locations.venue.resolve({ title: "Old Mill Music Hall", slug: "old-mill" })).toEqual({
+      locations: [{ title: "Old Mill Music Hall", href: "/venues/old-mill" }],
+    });
+    expect(locations.venue.resolve({ title: "The Bluebird Lounge" })).toEqual({ locations: [] });
+    expect((resolve.locations as Record<string, { select?: unknown }>).venue.select).toEqual({
+      title: "name",
+      slug: "slug.current",
+    });
     expect(locations.page.resolve(null)).toEqual({ locations: [] });
     // The home page's words and photo, and the Donate page's words and form.
     expect((resolve.locations as Record<string, unknown>).siteSettings).toEqual({
@@ -151,13 +160,14 @@ describe("the Presentation tool", () => {
     });
   });
 
-  it("finds the document behind the home page, the Donate page and a page, post or event address", () => {
+  it("finds the document behind the home page, the Donate page and a page, post, event or venue address", () => {
     expect(resolve.mainDocuments).toEqual([
       { route: "/", filter: '_id == "siteSettings"' },
       // Before /:slug, which would look for a page: no page can have the address donate.
       { route: "/donate", filter: '_id == "siteSettings"' },
       { route: "/blog/:slug", filter: '_type == "post" && slug.current == $slug' },
       { route: "/events/:slug", filter: '_type == "event" && slug.current == $slug' },
+      { route: "/venues/:slug", filter: '_type == "venue" && slug.current == $slug' },
       { route: "/:slug", filter: '_type == "page" && slug.current == $slug' },
     ]);
   });

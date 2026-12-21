@@ -23,7 +23,14 @@ vi.mock("../env", () => ({
 }));
 vi.mock("@/lib/members/viewer", () => ({ getViewer: mocks.getViewer }));
 
-const { DIRECTORY_QUERY, listDirectory, parseDirectory } = await import("./directory");
+const {
+  DIRECTORY_QUERY,
+  VENUE_DETAILS_QUERY,
+  getVenueDetails,
+  listDirectory,
+  parseDirectory,
+  parseVenueDetails,
+} = await import("./directory");
 
 /** In every booking contact field: no answer for someone who may not see contacts holds it. */
 const CONTACT_MARKER = "CONTACT-ONLY-91c4";
@@ -39,7 +46,14 @@ function withEditMarker(text: string): string {
 }
 
 const DATASET = [
-  { _id: "venue-old-mill", _type: "venue", name: "Old Mill Music Hall", address: "1 Mill St" },
+  {
+    _id: "venue-old-mill",
+    _type: "venue",
+    name: "Old Mill Music Hall",
+    slug: { _type: "slug", current: "old-mill-music-hall" },
+    address: "1 Mill St",
+  },
+  // No web address yet, so no page of its own (backlog V-3).
   { _id: "venue-bluebird", _type: "venue", name: "The Bluebird Lounge", address: "2 Elm St" },
   {
     _id: "entry-old-mill",
@@ -88,7 +102,7 @@ describe("DIRECTORY_QUERY", () => {
     expect(result).toEqual([
       {
         _id: "entry-old-mill",
-        venue: { name: "Old Mill Music Hall", address: "1 Mill St" },
+        venue: { name: "Old Mill Music Hall", address: "1 Mill St", slug: "old-mill-music-hall" },
         capacity: "350",
         pay: "Door split",
         notes: "Sound tech provided",
@@ -96,7 +110,7 @@ describe("DIRECTORY_QUERY", () => {
       },
       {
         _id: "entry-bluebird",
-        venue: { name: "The Bluebird Lounge", address: "2 Elm St" },
+        venue: { name: "The Bluebird Lounge", address: "2 Elm St", slug: null },
         capacity: "80",
         pay: null,
         notes: null,
@@ -132,9 +146,80 @@ describe("DIRECTORY_QUERY", () => {
     }
   });
 
-  it("takes only the venue's name and address from the venue", () => {
-    expect(DIRECTORY_QUERY).toContain('"venue": venue->{ name, address }');
+  it("takes only the venue's name, address and web address from the venue", () => {
+    expect(DIRECTORY_QUERY).toContain('"venue": venue->{ name, address, "slug": slug.current }');
     expect(DIRECTORY_QUERY).not.toContain("...");
+  });
+});
+
+describe("VENUE_DETAILS_QUERY", () => {
+  const dataset = [
+    ...DATASET,
+    // A second entry for the Old Mill, made later by mistake: the page takes the first one.
+    {
+      _id: "entry-old-mill-again",
+      _type: "directoryEntry",
+      _createdAt: "2026-12-02T00:00:00Z",
+      venue: { _type: "reference", _ref: "venue-old-mill" },
+      capacity: "999",
+      bookingContact: { name: `Someone else ${CONTACT_MARKER}` },
+    },
+  ].map((doc) =>
+    doc._id === "entry-old-mill" ? { ...doc, _createdAt: "2026-12-01T00:00:00Z" } : doc,
+  );
+  const details = async (params: Record<string, unknown>) =>
+    (await evaluate(parse(VENUE_DETAILS_QUERY), { dataset, params })).get();
+
+  it("gives a venue's page its entry's public details, and never the booking contact", async () => {
+    // The same for everyone: it takes no level, and a level passed anyway changes nothing.
+    for (const memberLevel of [undefined, null, "band", "sponsor"]) {
+      const result = await details({ venue: "venue-old-mill", memberLevel });
+      expect(result, String(memberLevel)).toEqual({
+        capacity: "350",
+        pay: "Door split",
+        notes: "Sound tech provided",
+      });
+      expect(JSON.stringify(result)).not.toContain(CONTACT_MARKER);
+    }
+    expect(VENUE_DETAILS_QUERY).not.toContain("bookingContact");
+    expect(VENUE_DETAILS_QUERY).not.toContain("...");
+  });
+
+  it("gives nothing for a venue without an entry, or for an entry's own ID", async () => {
+    expect(await details({ venue: "venue-riverside" })).toBeNull();
+    expect(await details({ venue: "entry-old-mill" })).toBeNull();
+    expect(await details({ venue: "venue-bluebird" })).toEqual({
+      capacity: "80",
+      pay: null,
+      notes: null,
+    });
+  });
+});
+
+describe("parseVenueDetails", () => {
+  it("takes the capacity, pay and notes only, whatever else Sanity sent", () => {
+    const parsed = parseVenueDetails({
+      capacity: "350",
+      pay: "Door split",
+      notes: withEditMarker("Sound tech provided"),
+      bookingContact: { name: "Sam Ortega" },
+      venue: { name: "Old Mill Music Hall" },
+    });
+    expect(parsed).toEqual({
+      capacity: "350",
+      pay: "Door split",
+      notes: withEditMarker("Sound tech provided"),
+    });
+    expect(JSON.stringify(parsed)).not.toContain("Sam Ortega");
+  });
+
+  it("leaves out what's blank, and gives null when nothing is left", () => {
+    expect(parseVenueDetails({ capacity: "80", pay: " ", notes: null })).toEqual({
+      capacity: "80",
+    });
+    for (const data of [null, undefined, {}, { capacity: "  " }, "350", [{ capacity: "350" }]]) {
+      expect(parseVenueDetails(data), JSON.stringify(data)).toBeNull();
+    }
   });
 });
 
@@ -193,6 +278,22 @@ describe("parseDirectory", () => {
     expect(row.contact).toBeUndefined();
     expect(JSON.stringify(row)).not.toContain("Sam Ortega");
     expect(row.address).toBe("410 Mill Street, Riverbend");
+  });
+
+  it("keeps the venue's web address without edit markers, and none when it has none", () => {
+    const [row] = parseDirectory(
+      [entry({ venue: { name: "Old Mill Music Hall", slug: withEditMarker("old-mill") } })],
+      true,
+    );
+    expect(row.slug).toBe("old-mill");
+    for (const slug of [undefined, null, " ", 12]) {
+      const [other] = parseDirectory(
+        [entry({ venue: { name: "Old Mill Music Hall", slug } })],
+        true,
+      );
+      expect(other.slug, String(slug)).toBeUndefined();
+      expect(other).not.toHaveProperty("slug");
+    }
   });
 
   it("has no address for a venue without one", () => {
@@ -370,6 +471,45 @@ describe("listDirectory", () => {
       visitor: true,
       entries: [],
     });
+    expect(mocks.sanityFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("getVenueDetails", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.isConfigured = true;
+    mocks.getDynamicFetchOptions.mockResolvedValue({ perspective: "published", stega: false });
+  });
+
+  it("asks Sanity for the venue's details only, at request time, the same for everyone", async () => {
+    mocks.sanityFetch.mockResolvedValue({
+      data: { capacity: "350", bookingContact: { name: "Sam Ortega" } },
+    });
+    await expect(getVenueDetails("venue-old-mill")).resolves.toEqual({ capacity: "350" });
+    expect(mocks.sanityFetch).toHaveBeenCalledWith({
+      query: VENUE_DETAILS_QUERY,
+      params: { venue: "venue-old-mill" },
+      perspective: "published",
+      stega: false,
+    });
+    expect(mocks.connection).toHaveBeenCalledTimes(1);
+    // Nobody's session is read: no level, so no contact, can come into it.
+    expect(mocks.getViewer).not.toHaveBeenCalled();
+  });
+
+  it("follows a preview's perspective", async () => {
+    mocks.getDynamicFetchOptions.mockResolvedValue({ perspective: "drafts", stega: true });
+    mocks.sanityFetch.mockResolvedValue({ data: null });
+    await expect(getVenueDetails("venue-old-mill")).resolves.toBeNull();
+    expect(mocks.sanityFetch).toHaveBeenCalledWith(
+      expect.objectContaining({ perspective: "drafts", stega: true }),
+    );
+  });
+
+  it("reads nothing without a Sanity project", async () => {
+    mocks.isConfigured = false;
+    await expect(getVenueDetails("venue-old-mill")).resolves.toBeNull();
     expect(mocks.sanityFetch).not.toHaveBeenCalled();
   });
 });

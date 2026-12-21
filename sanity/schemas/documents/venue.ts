@@ -1,9 +1,12 @@
 import { defineField, defineType } from "sanity";
+import { slugField } from "../fields";
+import { venuePath } from "../../paths";
 
 /**
  * A place where events happen. Everything here is public: event pages, the calendar and its ICS
- * feed show it, and so does the venue directory. Booking contacts are members-only, so they live
- * in directoryEntry, never here (board-decisions §1, decision 0001, M-9).
+ * feed show it, the venue directory does too, and so does the venue's own page at
+ * /venues/<web address> (backlog V-3). Booking contacts are members-only, so they live in
+ * directoryEntry, never here (board-decisions §1, decision 0001, M-9).
  */
 export const venue = defineType({
   name: "venue",
@@ -17,13 +20,14 @@ export const venue = defineType({
       description: "The venue's name, for example Old Mill Music Hall.",
       validation: (rule) => rule.required(),
     }),
+    slugField({ path: venuePath, example: "old-mill-music-hall", source: "name" }),
     defineField({
       name: "address",
       title: "Address",
       type: "text",
       rows: 2,
       description:
-        "Street address and town, shown on public event pages and in the venue directory. Booking contacts don't go here: add them to the venue's Directory entry, where only Band, Business and Sponsor members see them.",
+        "Street address and town, shown on the venue's page, on public event pages and in the venue directory. Booking contacts don't go here: add them to the venue's Directory entry, where only Band, Business and Sponsor members see them.",
       validation: (rule) => rule.required(),
     }),
     defineField({

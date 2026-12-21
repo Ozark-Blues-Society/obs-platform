@@ -11,14 +11,22 @@ type SearchableTableProps = {
   caption: string;
   columns: readonly string[];
   rows: readonly (readonly string[])[];
+  /** The page each row's first cell links to, if it has one, in the rows' order. */
+  links?: readonly (string | undefined)[];
   /** The search box's label: "Search the directory". */
   searchLabel: string;
 };
 
 /** A table with a search box above it that keeps only the rows containing what's typed. */
-export function SearchableTable({ caption, columns, rows, searchLabel }: SearchableTableProps) {
+export function SearchableTable({
+  caption,
+  columns,
+  rows,
+  links,
+  searchLabel,
+}: SearchableTableProps) {
   const [query, setQuery] = useState("");
-  const allRows = stringRows(rows);
+  const allRows = stringRows(rows, links);
   const search = query.trim().toLowerCase();
   const shown = search
     ? allRows.filter((row) => row.cells.some((cell) => cell.toLowerCase().includes(search)))

@@ -33,21 +33,24 @@ export function imageField(options: {
 }
 
 /**
- * The end of a document's web address, made from its title. Sanity's slug type rejects one that
- * another document of the same type already uses.
+ * The end of a document's web address, made from its title (or, for a venue, its name). Sanity's
+ * slug type rejects one that another document of the same type already uses.
  */
 export function slugField(options: {
   /** Where a document with this slug lives on the site (sanity/paths.ts). */
   path: (slug: string) => string;
   example: string;
   reserved?: readonly string[];
+  /** The field Generate makes the web address from: the title, unless the type has a name. */
+  source?: "title" | "name";
 }) {
+  const source = options.source ?? "title";
   return defineField({
     name: "slug",
     title: "Web address",
     type: "slug",
-    description: `The last part of the web address, for example ${options.path(options.example)}. Press Generate to make it from the title. Changing it later breaks links people have saved.`,
-    options: { source: "title", maxLength: 96 },
+    description: `The last part of the web address, for example ${options.path(options.example)}. Press Generate to make it from the ${source}. Changing it later breaks links people have saved.`,
+    options: { source, maxLength: 96 },
     validation: (rule) => rule.required().custom(slugRule(options.reserved)),
   });
 }

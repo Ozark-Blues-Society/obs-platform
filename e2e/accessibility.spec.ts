@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { ABOUT_PAGE, PAGES, POSTS } from "./fixtures/sanity-content.mts";
-import { EVENTS } from "./fixtures/sanity-events.mts";
+import { ABOUT_PAGE, JUKE_JOINT, PAGES, POSTS } from "./fixtures/sanity-content.mts";
+import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { CONTACT_DETAILS } from "./fixtures/sanity-site-settings.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { blockSanity, openSharedPreviewLink } from "./support/sanity";
@@ -43,6 +43,8 @@ const VISITOR_PAGES = [
   `/${PAGES.spotlight.slug}`,
   `/${PAGES.members.slug}`, // locked
   `/${PAGES.venues.slug}`,
+  `/venues/${VENUES.open.slug}`, // a venue's page, with its events
+  `/venues/${JUKE_JOINT.slug}`, // and with its directory details
   `/${ABOUT_PAGE.slug}`,
   "/contact",
   "/privacy",

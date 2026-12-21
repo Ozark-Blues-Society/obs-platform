@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { descriptionBlocks, gigDrafts, gigSlug } from "./gig-documents";
+import { descriptionBlocks, gigDrafts, gigSlug, venueSlug } from "./gig-documents";
 import type { GigDetails } from "./gig-state";
 
 const MEMBER = { profileId: "00000000-0000-4000-8100-000000000019", name: "Marcus Lane" };
@@ -80,6 +80,8 @@ describe("gigDrafts", () => {
       _id: `drafts.${IDS.venue}`,
       _type: "venue",
       name: "The Blue Room",
+      // Its page's web address (backlog V-3), from the name the member typed.
+      slug: { _type: "slug", current: "the-blue-room" },
       address: "12 Main Street\nEureka Springs",
       mapUrl: "https://maps.example.com/blue-room",
     });
@@ -153,6 +155,23 @@ describe("gigSlug", () => {
     expect(slug.endsWith("-2027-01-09")).toBe(true);
     const long = gigSlug("x".repeat(200), "2027-01-09");
     expect(long).toBe(`${"x".repeat(85)}-2027-01-09`);
+  });
+});
+
+describe("venueSlug", () => {
+  it("makes a venue's web address from its name, as the Studio's slug rule wants", () => {
+    expect(venueSlug("The Blue Room")).toBe("the-blue-room");
+    expect(venueSlug("  Café Brûlé & Bar!  ")).toBe("cafe-brule-and-bar");
+    expect(venueSlug("Riverbend Public Library, Room B")).toBe("riverbend-public-library-room-b");
+    expect(venueSlug("Joe's Juke Joint")).toBe("joe-s-juke-joint");
+  });
+
+  it("stays within 96 characters, never ends with a hyphen, and is never empty", () => {
+    const long = venueSlug(`${"Blues ".repeat(20)}Hall`);
+    expect(long.length).toBeLessThanOrEqual(96);
+    expect(long).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    expect(venueSlug("!!!")).toBe("venue");
+    expect(venueSlug("🎸🎶")).toBe("venue");
   });
 });
 

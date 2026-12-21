@@ -2,12 +2,19 @@
 import { evaluate, parse } from "groq-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { monthRange } from "@/lib/society-time";
+import { listQuery } from "@/sanity/content/gated-query";
 
 const mocks = vi.hoisted(() => ({ listGatedItems: vi.fn() }));
 vi.mock("@/sanity/content", () => ({ listGatedItems: mocks.listGatedItems }));
 
-const { EVENT_LIST_CONTENT, EVENT_WINDOW_FILTER, loadEventOccurrences, loadUpcomingEvents } =
-  await import("./load");
+const {
+  EVENT_LIST_CONTENT,
+  EVENT_WINDOW_FILTER,
+  VENUE_EVENTS_FILTER,
+  loadEventOccurrences,
+  loadUpcomingEvents,
+  loadVenueEvents,
+} = await import("./load");
 
 /** Appends an invisible edit marker, as Sanity's stega encoding does in a preview. */
 function withEditMarker(text: string): string {
@@ -236,5 +243,91 @@ describe("loadUpcomingEvents", () => {
     ]);
     // The revue, and the jam's 13 Tuesdays up to its last date, February 23.
     expect(await loadUpcomingEvents(now)).toHaveLength(14);
+  });
+});
+
+describe("loadVenueEvents", () => {
+  const OLD_MILL = "venue-old-mill";
+  const jam = listed("jam", {
+    start: "2026-11-25T01:00:00Z", // Tuesdays at 7 PM
+    recurrence: { frequency: "weekly", until: "2026-12-29" },
+    category: "jam",
+  });
+  const revue = listed("revue", { start: "2026-12-11T01:30:00Z" }); // Thursday, December 10
+
+  it("asks for the venue's events for everyone, over the same year as the upcoming lists", async () => {
+    const now = new Date("2026-12-01T15:00:00Z");
+    await loadVenueEvents(now, OLD_MILL);
+    await loadUpcomingEvents(now);
+    const [venue, upcoming] = mocks.listGatedItems.mock.calls;
+    expect(venue).toEqual([
+      "event",
+      EVENT_LIST_CONTENT,
+      {
+        filter: `(${EVENT_WINDOW_FILTER}) && (${VENUE_EVENTS_FILTER})`,
+        order: "start asc",
+        params: { ...upcoming[2].params, venue: OLD_MILL },
+      },
+    ]);
+    expect(VENUE_EVENTS_FILTER).toContain('visibility.audience == "everyone"');
+  });
+
+  it("lists every date, soonest first, and can stop after a few", async () => {
+    mocks.listGatedItems.mockResolvedValue([jam, revue]);
+    // 8:30 PM on Tuesday, December 8: that evening's jam started at 7 and runs to 9.
+    const now = new Date("2026-12-09T02:30:00Z");
+    expect((await loadVenueEvents(now, OLD_MILL)).map((date) => date.key)).toEqual([
+      "jam@2026-12-09T01:00:00.000Z",
+      "revue@2026-12-11T01:30:00.000Z",
+      "jam@2026-12-16T01:00:00.000Z",
+      "jam@2026-12-23T01:00:00.000Z",
+      "jam@2026-12-30T01:00:00.000Z",
+    ]);
+    const two = await loadVenueEvents(now, OLD_MILL, { count: 2 });
+    expect(two.map((date) => date.key)).toEqual([
+      "jam@2026-12-09T01:00:00.000Z",
+      "revue@2026-12-11T01:30:00.000Z",
+    ]);
+    expect(two[0]).toMatchObject({ href: "/events/jam", locked: false, membersOnly: false });
+  });
+
+  it("never finds a members-only event, or one somewhere else, whoever is asking", async () => {
+    // The query sanity/content sends, run with groq-js, Sanity's own GROQ engine.
+    await loadVenueEvents(new Date("2026-12-01T15:00:00Z"), OLD_MILL);
+    const [[, content, { filter, order, params }]] = mocks.listGatedItems.mock.calls;
+    const query = listQuery("event", content, { filter, order });
+    const event = (id: string, audience: string, venue: string | null, extra: object = {}) => ({
+      _id: id,
+      _type: "event",
+      slug: { _type: "slug", current: id },
+      start: "2026-12-12T02:00:00Z",
+      recurrence: { frequency: "none" },
+      visibility: { audience, levels: audience === "levels" ? ["band"] : [] },
+      ...(venue && { venue: { _type: "reference", _ref: venue } }),
+      ...extra,
+    });
+    const dataset = [
+      { _id: OLD_MILL, _type: "venue", name: "Old Mill Music Hall" },
+      { _id: "venue-bluebird", _type: "venue", name: "The Bluebird Lounge" },
+      event("open-show", "everyone", OLD_MILL),
+      event("members-social", "members", OLD_MILL),
+      event("band-night", "levels", OLD_MILL),
+      event("elsewhere", "everyone", "venue-bluebird"),
+      event("nowhere", "everyone", null),
+      event("long-gone", "everyone", OLD_MILL, { start: "2025-01-01T02:00:00Z" }),
+      event("weekly-open", "everyone", OLD_MILL, {
+        start: "2026-09-01T00:00:00Z",
+        recurrence: { frequency: "weekly" },
+      }),
+    ];
+    for (const memberLevel of [null, "individual", "band", "sponsor"]) {
+      const found = await (
+        await evaluate(parse(query), { dataset, params: { ...params, memberLevel } })
+      ).get();
+      expect(
+        found.map((item: { slug: string }) => item.slug),
+        String(memberLevel),
+      ).toEqual(["weekly-open", "open-show"]);
+    }
   });
 });

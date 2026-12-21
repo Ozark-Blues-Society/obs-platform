@@ -43,6 +43,7 @@ setting is made, except the classifieds:
 | Sign-in emails, the welcome email | 1 | Resend and Supabase's email settings (section 7). Zeffy sends the receipts. |
 | Import from Zeffy (Z-2), My tickets (Z-5) | 2 | come on at Launch 1 with `ZEFFY_API_KEY`, which Launch 1 needs |
 | **Classifieds** (K-1 to K-4) | 2 | **nothing: always on.** The header and footer link them as soon as `develop` reaches `main` |
+| Venue pages (V-3) | 2 | **nothing: always on.** A venue has its page once it has a web address in the Studio (section 15.5) |
 | Renewal reminders and lapsed notes (E-2), listing expiry reminders, **and** the nightly Zeffy reconciliation and check/cash retries | 2 for the emails, 1 for the reconciliation | one switch for all of them, `CRON_SECRET` |
 | Newsletter signup box, My Account's email switches, member group sync, sending the digest | 2 | `MAILERLITE_API_KEY` (section 15.1) |
 | Member gig submissions (N-1 to N-3) | 2 | `SANITY_API_WRITE_TOKEN` (section 15.3) |
@@ -893,3 +894,9 @@ is Parker's call.
       added to Zeffy until follow-up op-podqi is built: it still counts, but waits under **Not in
       Zeffy yet** on the member list ("more than one Zeffy rate").
 - [ ] DMARC tightened once both senders pass (the MailerLite guide's step 7).
+- [ ] Venue pages (backlog V-3): venues made before them have no web address, so they have no
+      page yet. First look through **Venues** in the Studio for a private address, such as a
+      member's home used for a members' event: a venue with a web address is public and in the
+      sitemap, so take such a venue off its events (leave their venue empty) and delete it. Then
+      open each of the others, press **Generate** next to **Web address**, and publish it
+      ("Venues" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md#venues)).

@@ -153,6 +153,12 @@ export const DIRECTORY = {
     riverbend: "2 E2E Avenue, Rogers",
     courthouse: "3 E2E Square, Bentonville",
   },
+  /** The venues' web addresses: each has a page at /venues/<slug> (backlog V-3). */
+  slugs: {
+    jukeJoint: "e2e-juke-joint",
+    riverbend: "e2e-riverbend-hall",
+    courthouse: "e2e-courthouse-stage",
+  },
   /** The Juke Joint's booking contact. */
   contact: {
     name: `E2E booker ${BOOKING_CONTACT_MARKER}`,
@@ -168,6 +174,7 @@ export const DIRECTORY = {
 /** The Juke Joint's venue (its name is DIRECTORY.venues.jukeJoint), which an event is at too. */
 export const JUKE_JOINT = {
   id: "venue-e2e-juke-joint",
+  slug: DIRECTORY.slugs.jukeJoint,
   address: DIRECTORY.addresses.jukeJoint,
 } as const;
 
@@ -473,8 +480,11 @@ const BOARD_DOCUMENTS = [BOARD[1], BOARD[2], BOARD[0]].map((person) => ({
   ...(person.order !== undefined && { boardOrder: person.order }),
 }));
 
-/** A public venue, as events and the directory point at it. */
-function venue(id: string, name: string, address: string) {
+/**
+ * A public venue, as events and the directory point at it. With a web address (`slug`), it has
+ * a page (backlog V-3); without one, it's like a venue made before venue pages.
+ */
+function venue(id: string, name: string, address: string, slug?: string) {
   return {
     _id: id,
     _type: "venue",
@@ -482,6 +492,7 @@ function venue(id: string, name: string, address: string) {
     _updatedAt: daysFromNow(-1),
     _rev: "e2e",
     name,
+    ...(slug && { slug: { _type: "slug", current: slug } }),
     address,
     mapUrl: "https://maps.example.com/e2e",
   };
@@ -501,9 +512,19 @@ function directoryEntry(id: string, venueId: string | null, fields: object) {
 }
 
 const DIRECTORY_DOCUMENTS = [
-  venue(JUKE_JOINT.id, DIRECTORY.venues.jukeJoint, JUKE_JOINT.address),
-  venue("venue-e2e-riverbend", DIRECTORY.venues.riverbend, DIRECTORY.addresses.riverbend),
-  venue("venue-e2e-courthouse", DIRECTORY.venues.courthouse, DIRECTORY.addresses.courthouse),
+  venue(JUKE_JOINT.id, DIRECTORY.venues.jukeJoint, JUKE_JOINT.address, JUKE_JOINT.slug),
+  venue(
+    "venue-e2e-riverbend",
+    DIRECTORY.venues.riverbend,
+    DIRECTORY.addresses.riverbend,
+    DIRECTORY.slugs.riverbend,
+  ),
+  venue(
+    "venue-e2e-courthouse",
+    DIRECTORY.venues.courthouse,
+    DIRECTORY.addresses.courthouse,
+    DIRECTORY.slugs.courthouse,
+  ),
   directoryEntry("directory-entry-e2e-juke-joint", JUKE_JOINT.id, {
     capacity: "150",
     pay: `E2E door split ${DIRECTORY_MARKER}`,

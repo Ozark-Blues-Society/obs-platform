@@ -52,8 +52,33 @@ describe("EventDetails", () => {
     );
   });
 
+  it("links the venue's name to the venue's page, when it has one (backlog V-3)", () => {
+    const { unmount } = render(
+      <EventDetails
+        startsAt={START}
+        locked={false}
+        venue={{ ...VENUE, href: "/venues/old-mill-music-hall" }}
+      />,
+    );
+    expect(within(facts()).getByRole("link", { name: "Old Mill Music Hall" })).toHaveAttribute(
+      "href",
+      "/venues/old-mill-music-hall",
+    );
+    unmount();
+    render(<EventDetails startsAt={START} locked={false} venue={{ ...VENUE, href: null }} />);
+    expect(facts()).toHaveTextContent("Old Mill Music Hall");
+    expect(within(facts()).queryByRole("link", { name: "Old Mill Music Hall" })).toBeNull();
+  });
+
   it("hides the place of a locked event and offers no calendar file", () => {
-    render(<EventDetails startsAt={START} locked venue={VENUE} price="Free" />);
+    render(
+      <EventDetails
+        startsAt={START}
+        locked
+        venue={{ ...VENUE, href: "/venues/old-mill-music-hall" }}
+        price="Free"
+      />,
+    );
     expect(facts()).toHaveTextContent("Location visible to members");
     expect(facts()).not.toHaveTextContent("Old Mill");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();

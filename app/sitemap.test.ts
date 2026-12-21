@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILT_IN_PAGES } from "@/lib/site/navigation";
 import { listQuery } from "@/sanity/content/gated-query";
 
-const mocks = vi.hoisted(() => ({ listPublicItems: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listPublicItems: vi.fn(), listVenuePages: vi.fn() }));
 vi.mock("@/sanity/content", () => ({ listPublicItems: mocks.listPublicItems }));
+vi.mock("@/sanity/content/venue-pages", () => ({ listVenuePages: mocks.listVenuePages }));
 
 const { default: sitemap } = await import("./sitemap");
 
@@ -35,10 +36,17 @@ const ITEMS: Record<string, object[]> = {
   event: [item("event", "fall-fest", true), item("event", "members-social", false)],
 };
 
+/** Venues are public: every one with a web address has a page (backlog V-3). */
+const VENUE_PAGES = [
+  { slug: "old-mill-music-hall", updatedAt: UPDATED },
+  { slug: "the-bluebird-lounge" },
+];
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("SITE_ORIGIN", ORIGIN);
   mocks.listPublicItems.mockImplementation(async (type: string) => ITEMS[type]);
+  mocks.listVenuePages.mockResolvedValue(VENUE_PAGES);
 });
 
 afterEach(() => {
@@ -46,13 +54,16 @@ afterEach(() => {
 });
 
 describe("sitemap.xml", () => {
-  it("lists the built-in pages, then the pages, posts and events everyone can see", async () => {
+  it("lists the built-in pages, then the pages, posts and events everyone can see, then the venues", async () => {
     expect((await sitemap()).map((entry) => entry.url)).toEqual([
       ...BUILT_IN_PAGES.map((path) => `${ORIGIN}${path}`),
       `${ORIGIN}/about-and-volunteer`,
       `${ORIGIN}/blog/fall-fest-recap`,
       `${ORIGIN}/events/fall-fest`,
+      `${ORIGIN}/venues/old-mill-music-hall`,
+      `${ORIGIN}/venues/the-bluebird-lounge`,
     ]);
+    expect(mocks.listVenuePages).toHaveBeenCalledWith();
   });
 
   it("gives each Studio item the time it last changed", async () => {
@@ -63,6 +74,10 @@ describe("sitemap.xml", () => {
     expect(entries.find((entry) => entry.url === `${ORIGIN}/contact`)).toEqual({
       url: `${ORIGIN}/contact`,
     });
+    expect(entries.filter((entry) => entry.url.includes("/venues/"))).toEqual([
+      { url: `${ORIGIN}/venues/old-mill-music-hall`, lastModified: UPDATED },
+      { url: `${ORIGIN}/venues/the-bluebird-lounge` },
+    ]);
   });
 
   it("reads as a visitor, asking for items for everyone", async () => {

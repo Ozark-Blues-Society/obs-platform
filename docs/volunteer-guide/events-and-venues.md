@@ -1,7 +1,8 @@
 # Events and venues
 
-Add an event once and it shows on the calendar, on its own event page and on the home page. Band,
-Business and Sponsor members can send their gigs too: see [Gigs members send](#gigs-members-send).
+Add an event once and it shows on the calendar, on its own event page, on its venue's page and on
+the home page. Band, Business and Sponsor members can send their gigs too: see
+[Gigs members send](#gigs-members-send).
 
 ## Adding an event
 
@@ -19,8 +20,8 @@ Open **Events** and select **+** (Create).
   each month (the last Friday, say), since most months have no fifth one. The calendar shows every
   date up to and including the last date, which has to be after the first date.
 - **Venue**: pick the venue from the list. If it isn't there yet, create it right there and fill
-  in its name, address and map link. Leave the venue empty for a private gathering whose address
-  goes out by email.
+  in its name, web address (press **Generate**), address and map link: see [Venues](#venues).
+  Leave the venue empty for a private gathering whose address goes out by email.
 - **Category**: Concert, Jam, Workshop or Society. Visitors can filter the calendar by category.
 - **Price**: what visitors pay, as you'd say it: `$15`, `Free`, or `$10 at the door`.
 - **Members' price**: optional, for example `$10`. Signed-in members see it highlighted.
@@ -167,6 +168,7 @@ to members" instead of the venue.
 
 Every event has its own page at `/events/<web address>`. It opens with the event's photo, then
 shows the date and time, the venue with its address and map link, the prices and the description.
+The venue's name links to [the venue's page](#the-venues-page).
 A member who is signed in sees their price highlighted. A repeating event's page says how it
 repeats and lists its next dates.
 
@@ -180,11 +182,43 @@ description. They can't add it to a calendar.
 
 ## Venues
 
-A venue holds a name, an address and a map link, typed once and reused by every event there.
-Open **Venues** to fix a typo or add a map link; every event at that venue picks up the change.
+A venue holds a name, a web address, an address and a map link, typed once and reused by every
+event there. Open **Venues** to fix a typo or add a map link; every event at that venue picks up
+the change.
+
+- **Name**: the venue's name, as event pages and the calendar show it.
+- **Web address**: press **Generate** to make it from the name. The venue's page lives at
+  `/venues/<web address>`. No two venues can have the same one.
+- **Address** and **Map link**: shown on the venue's page, on its events' pages and in the
+  [venue directory](#the-venue-directory).
 
 Everything on a venue is public, so never put booking contacts there. They go in the venue's
-directory entry, where only Band, Business and Sponsor members see them.
+directory entry, where only Band, Business and Sponsor members see them. For the same reason,
+don't make a venue for a private gathering: leave the event's venue empty, and send the address
+by email.
+
+Venues made before venue pages came along have no web address yet, so they have no page and
+nothing links to one. Open each one, press **Generate** next to **Web address**, and select
+**Publish**. The Studio won't publish any other change to a venue until it has a web address.
+
+### The venue's page
+
+Every published venue has its own page at `/venues/<web address>`, the same for everyone. It
+shows:
+
+- the venue's name, address and map link;
+- the capacity, how it pays and notes from its directory entry, if it has one;
+- its coming events that everyone can see, soonest first: every date of a repeating event, up to
+  a year ahead and at most the next 30 dates, each linking to its event page, with a link to the
+  full calendar.
+
+Event pages and the venue directory link the venue's name to its page. The page is listed for
+search engines, and a link to it shows the venue's name and address.
+
+It never shows a booking contact, not even to Band, Business and Sponsor members: contacts stay in
+the venue directory. It never lists a members-only event either, not even to members who can see
+the event: only members may know where one happens, and the page is the same for everyone. A
+venue that's only a draft has no page until you publish it; a preview from the Studio shows it.
 
 ## Gigs members send
 
@@ -212,8 +246,10 @@ don't leave a gig waiting that you won't publish. The website also keeps each me
 least 30 seconds apart, and takes at most ten from them in a day.
 
 If the member's venue wasn't on the list, they typed in its name, address and, perhaps, a map
-link, and the website made the venue as a draft too. Open it from the event's **Venue** field,
-check it, and publish it first: the Studio publishes the event only once its venue is published.
+link, and the website made the venue as a draft too, with a web address made from the name. Open
+it from the event's **Venue** field, check it (if the Studio says another venue has that web
+address already, change it), and publish it first: the Studio publishes the event only once its
+venue is published.
 If the venue is in the Studio already under another name, pick that one in the event's **Venue**
 field instead, and delete the new venue's draft.
 
@@ -250,9 +286,10 @@ waiting. To put it back, select **Publish** again.
 The venue directory is a list of venues that book blues, open to everyone, with who to contact for
 members. Each row is a **Directory entry**:
 
-- **Venue**: pick the venue, or create it there. The row shows the venue's name and address, and
-  the rows are in order of venue name. An entry with no venue picked doesn't show.
-- **Capacity**, **How it pays** and **Notes**: details everyone sees.
+- **Venue**: pick the venue, or create it there. The row shows the venue's name, linked to
+  [its page](#the-venues-page), and its address, and the rows are in order of venue name. An
+  entry with no venue picked doesn't show.
+- **Capacity**, **How it pays** and **Notes**: details everyone sees, here and on the venue's page.
 - **Booking contact** (name, email and phone): only **Band, Business and Sponsor** members see
   these, while their membership is active. Individual members and visitors never do.
 

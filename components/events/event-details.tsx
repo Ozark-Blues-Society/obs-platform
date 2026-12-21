@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,7 +10,13 @@ import {
   formatSocietyShortDate,
 } from "@/lib/society-time";
 
-export type EventVenue = { name: string; address?: string | null; mapUrl?: string | null };
+export type EventVenue = {
+  name: string;
+  address?: string | null;
+  mapUrl?: string | null;
+  /** The venue's own page (/venues/<web address>), once the venue has a web address. */
+  href?: string | null;
+};
 
 type EventDetailsProps = {
   /** The first (or only) start, as an ISO 8601 instant. */
@@ -96,7 +103,9 @@ export function EventDetails({
         ) : (
           venue && (
             <Detail term="Where">
-              <p className="font-semibold">{venue.name}</p>
+              <p className="font-semibold">
+                {venue.href ? <Link href={venue.href}>{venue.name}</Link> : venue.name}
+              </p>
               {venue.address && <p className="text-small">{venue.address}</p>}
               {mapUrl && (
                 <p className="text-small">

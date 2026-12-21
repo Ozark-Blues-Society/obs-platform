@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { OLD_ADDRESSES } from "../lib/site/redirects";
-import { DRAFT_MARKER, MEMBERS_ONLY_MARKER, PAGES, POSTS } from "./fixtures/sanity-content.mts";
-import { EVENTS, EVENT_PHOTOS } from "./fixtures/sanity-events.mts";
+import {
+  DRAFT_MARKER,
+  JUKE_JOINT,
+  MEMBERS_ONLY_MARKER,
+  PAGES,
+  POSTS,
+} from "./fixtures/sanity-content.mts";
+import { DRAFT_VENUE, EVENTS, EVENT_PHOTOS, VENUES } from "./fixtures/sanity-events.mts";
 import { blockSanity } from "./support/sanity";
 
 // What search engines and link previews read (backlog P-7): robots.txt, sitemap.xml, the icons,
@@ -44,6 +50,9 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
     `/${PAGES.standard.slug}`,
     `/blog/${POSTS.public.slug}`,
     `/events/${EVENTS.concert.slug}`,
+    // Venues are public: each has a page (backlog V-3).
+    `/venues/${VENUES.open.slug}`,
+    `/venues/${JUKE_JOINT.slug}`,
   ]) {
     expect(paths, path).toContain(path);
   }
@@ -54,6 +63,7 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
     `/blog/${POSTS.bandUp.slug}`,
     `/blog/${POSTS.scheduled.slug}`,
     `/events/${EVENTS.social.slug}`,
+    `/venues/${DRAFT_VENUE.slug}`,
   ]) {
     expect(paths, path).not.toContain(path);
   }

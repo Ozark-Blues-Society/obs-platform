@@ -135,6 +135,7 @@ export const RESERVED_PAGE_SLUGS: readonly string[] = [
   "sponsors",
   "studio",
   "terms",
+  "venues", // each venue's page, /venues/<web address> (V-3)
   ...OLD_ADDRESS_SLUGS,
 ];
 
