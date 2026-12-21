@@ -56,6 +56,7 @@ describe("primaryDomainRedirect", () => {
     // The production deploy's own addresses, where it's checked before the domains point to it.
     "a-site.netlify.app",
     "0123456789abcdef--a-site.netlify.app",
+    "a-site.vercel.app",
   ])("leaves %s alone", (host) => {
     expect(sentTo(visit(`https://${host}/events`, host))).toBeNull();
   });
