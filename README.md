@@ -382,7 +382,7 @@ them in the Supabase dashboard (Authentication → Emails → SMTP settings):
 | Port         | `465`                                           |
 | Username     | `resend`                                        |
 | Password     | a Resend API key with sending access            |
-| Sender email | `noreply@mail.<Society domain>` (decision 0005) |
+| Sender email | `noreply@mail.<primary domain>` (decision 0005) |
 | Sender name  | `Ozark Blues Society`                           |
 
 The address is on the `mail.` subdomain chosen in
@@ -1251,7 +1251,8 @@ website's addresses.
   pages. Replace them with the real list. The file imports nothing, because `next.config.ts` loads
   it before the build. Each old address's first part is added to `RESERVED_PAGE_SLUGS`, so no
   Studio page can take an address that would only redirect. Addresses on another host, such as
-  the old membership service's, can't be redirected from here.
+  the old membership service's, can't be redirected from here. The map lists paths, never a domain,
+  so it works on all of the Society's domains ("Hosting (Netlify)").
 - **At launch** (op-rla): set `SITE_URL` on Netlify before the production deploy (on the free plan,
   every variable reaches the build and the functions), replace the redirect placeholders, and
   check `/robots.txt` and `/sitemap.xml` on the Society's address.
@@ -1324,7 +1325,7 @@ lands in Mailpit (see "Sending" below).
   sends them. It works in Route Handlers. Links in an email must be absolute, so every template
   takes the site's address as `siteUrl` (the `SITE_URL` setting). The sender's address isn't in the
   templates: every email leaves from `EMAIL_FROM` with the name "Ozark Blues Society" (decision
-  0005: `noreply@mail.<Society domain>`, `onboarding@resend.dev` in test mode). With
+  0005: `noreply@mail.<primary domain>`, `onboarding@resend.dev` in test mode). With
   `RESEND_API_KEY` set, emails go through Resend, with an idempotency key when the caller gives one
   (Resend then delivers a repeat of it within 24 hours only once). Without it, they go to Mailpit at
   `MAILPIT_URL` (in `.env.example`), next to the sign-in emails, and never leave the machine;
@@ -1474,8 +1475,8 @@ renewal emails are Launch 2, decision 0002). In Netlify's environment variables:
 | --------------------- | ------------------------------------------------------------------ |
 | `CRON_SECRET`         | A long random secret, such as the output of `openssl rand -hex 32` |
 | `SUPABASE_SECRET_KEY` | The Supabase project's secret key (Project Settings → API Keys)    |
-| `SITE_URL`            | `https://<Society domain>`                                         |
-| `EMAIL_FROM`          | `noreply@mail.<Society domain>` (decision 0005)                    |
+| `SITE_URL`            | `https://<primary domain>`                                         |
+| `EMAIL_FROM`          | `noreply@mail.<primary domain>` (decision 0005)                    |
 | `RESEND_API_KEY`      | A Resend API key with sending access                               |
 | `MAILERLITE_API_KEY`  | Optional: turns on the MailerLite group sync (below)               |
 
@@ -2279,6 +2280,14 @@ every page is a 404, and the build's manifest files are public.
   ([decision 0017](docs/decisions/0017-deploy-address-not-in-repo.md)): agents that need it for a
   deploy check read it from Netlify or local, untracked config. `main` is production. Pull requests
   get no deploy preview.
+- **One primary domain** ([decision 0032](docs/decisions/0032-domains-and-society-email.md)). The
+  Society's other domains, and every `www` name, are Netlify domain aliases that answer with a 301
+  to the same page on the primary. Netlify does that itself only for the primary's own `www` name,
+  and its rule for the others would have to name them in this public repository. So
+  `lib/site/primary-domain.ts` does it, called first in `proxy.ts`: on the production deploy, any
+  domain but `SITE_URL`'s goes there, except the site's `netlify.app` addresses. The Host header
+  decides under `next start`, so a build made with `CONTEXT=production` and a made-up `SITE_URL`
+  shows it locally: `curl -sI -H 'Host: alias-one.example.org' http://localhost:3000/sign-in`.
 - Cache Components and Partial Prefetching work on Netlify
   ([decision 0008](docs/decisions/0008-cache-components.md)).
 - A working deploy answers 200 for `/sign-in` and 404 for `/server/app/index.html`, a build file
@@ -2326,7 +2335,7 @@ components/     Shared UI: components/ui/ (buttons, cards, form fields, modal…
 lib/            Server and shared code: Supabase clients, sign-in helpers, sending email, the daily jobs, the MailerLite sync, the Zeffy client
 netlify/        Netlify Functions: the daily jobs' schedule (netlify/functions/)
 netlify.toml    How Netlify builds the site (see Hosting (Netlify))
-proxy.ts        Runs before every request: refreshes Supabase sessions
+proxy.ts        Runs before every request: sends other domains to the primary one, refreshes Supabase sessions
 e2e/            Playwright end-to-end tests
 emails/         Email templates (React Email)
 scripts/        Synthetic fixtures (scripts/fixtures/), the seed generator, the ClubExpress importer (scripts/import/)
