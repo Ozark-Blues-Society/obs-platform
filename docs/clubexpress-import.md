@@ -15,6 +15,9 @@ member in it:
 - gives the account the member's level and expiration date, and records that membership as one
   payment, shown as **Imported** on the member's page in the admin.
 
+It leaves out anyone whose membership ended more than 5 years ago: the Society keeps its records for
+at most 5 years after a membership ends (decision 0033).
+
 It emails nobody. Running it again changes nothing for a member already imported.
 
 ## Before you start
@@ -73,11 +76,16 @@ letters, such as `10001`): otherwise the report says so and names rows by their 
   and mapped columns the file doesn't have. A missing email, member type or expiration date column
   stops everything: `STOPPED`.
 - **Rows:** how many can be imported, by level and by status today (active, expiring within 30 days,
-  or lapsed).
+  or lapsed), and how many are left out. If any are lapsed, it also gives the date the first of them
+  reaches the 5-year limit: keep that date (see "After the import").
 - **Not imported**, with the reason: no email address or an invalid one; two rows with the same
   address (one address signs in one person, so a person decides whose it is); a member type that
   isn't in the mapping (the list of such types follows); no expiration date, or one not written in
   the mapping's date format.
+- **Left out**: the rows whose membership ended more than 5 years ago, by number. There's nothing to
+  fix in them, whatever else is wrong. If the list is longer than you expect, or a current member is
+  on it, check their expiration date in the export, and that the mapping's `expiresOn` names the
+  right column.
 - **Imported with a change**: a phone number left out because no phone column held a full number
   with its area code (My Account's form would refuse it); no first name; a name cut to 100
   characters; a missing, unreadable or impossible join date (the member then joins on the day their
@@ -120,6 +128,9 @@ letters, such as `10001`): otherwise the report says so and names rows by their 
 - Renewal reminders go out 30 and 7 days before each membership ends, and the lapsed note 14 days
   after, as for every member. A membership that ended more than 20 days before the import gets no
   lapsed note.
+- The records of a lapsed member who never renews have to be deleted 5 years after their membership
+  ended (decision 0033). The website doesn't do that yet: tell the factory the date the report gives
+  for the first of them, so that follow-up op-0vy.77 is live by then.
 
 ## The mapping config
 

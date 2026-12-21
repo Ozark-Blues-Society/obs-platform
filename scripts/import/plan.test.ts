@@ -9,6 +9,7 @@ import {
   endOfDay,
   parseDate,
   planImport,
+  recordLimit,
   statusAt,
   yearStart,
   type PlannedMember,
@@ -59,6 +60,8 @@ describe("planImport on the sample export", () => {
       { row: 13, memberNumber: "10012", skip: { code: "same_email", rows: [14] } },
       { row: 14, memberNumber: "10013", skip: { code: "same_email", rows: [13] } },
     ]);
+    // Orrin Vance's membership ended in 2019.
+    expect(result.leftOut).toEqual([20]);
   });
 
   it("keeps names and phones My Account accepts, and warns about what it changed", () => {
@@ -207,6 +210,59 @@ describe("planImport", () => {
     ).members;
     expect(member.phone).toBe("(479) 555-0161");
     expect(member.warnings).toEqual([]);
+  });
+});
+
+describe("the Society's 5-year record limit (decision 0033)", () => {
+  const at = (now: string, ...expires: string[]) =>
+    planImport(
+      parseCsv(
+        `${HEADER}\n${expires.map((date, i) => `m${i}@example.com,Band,${date},M,,1/1/2010`).join("\n")}\n`,
+      ),
+      mapping(),
+      new Date(now),
+    );
+  const imported = (result: ReturnType<typeof at>) => result.members.map((m) => m.row);
+
+  it("leaves out a membership that ended more than 5 years ago, and no other", () => {
+    const result = at(
+      "2026-12-11T18:00:00Z",
+      "12/10/2021", // 5 years and a day
+      "12/11/2021", // 5 years today
+      "12/12/2021",
+      "12/11/2020",
+      "12/11/2027",
+    );
+    expect(result.leftOut).toEqual([2, 5]);
+    expect(imported(result)).toEqual([3, 4, 6]);
+    expect(result.skipped).toEqual([]);
+    // Someone inside the limit keeps their join date, however long ago it was.
+    expect(result.members.map((m) => iso(m.joinedAt).slice(0, 10))).toEqual(
+      Array(3).fill("2010-01-01"),
+    );
+  });
+
+  it("counts the days on the Society's calendar, not UTC's", () => {
+    // 9 p.m. on December 11 in Arkansas is December 12 in UTC.
+    expect(at("2026-12-12T03:00:00Z", "12/11/2021").leftOut).toEqual([]);
+    expect(at("2026-12-12T06:00:00Z", "12/11/2021").leftOut).toEqual([2]);
+  });
+
+  it("dates the limit 5 years after the last day, February 29 as February 28", () => {
+    expect(recordLimit({ year: 2024, month: 5, day: 31 })).toBe("2029-05-31");
+    expect(recordLimit({ year: 2024, month: 2, day: 29 })).toBe("2029-02-28");
+    expect(at("2029-02-28T18:00:00Z", "2/29/2024").leftOut).toEqual([]);
+    expect(at("2029-03-01T18:00:00Z", "2/29/2024").leftOut).toEqual([2]);
+    expect(at("2026-12-11T18:00:00Z", "5/31/2024").members[0].recordLimit).toBe("2029-05-31");
+  });
+
+  it("leaves the row out whatever else is wrong with it, and its address doesn't count as shared", () => {
+    const result = plan(
+      `${HEADER}\n,Band,1/31/2015\nx@example.com,Student,1/31/2015\na@example.com,Band,1/31/2015\nA@example.com,Band,1/31/2027,A,,1/1/2026\n`,
+    );
+    expect(result.leftOut).toEqual([2, 3, 4]);
+    expect(result.skipped).toEqual([]);
+    expect(imported(result)).toEqual([5]);
   });
 });
 

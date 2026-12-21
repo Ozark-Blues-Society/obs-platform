@@ -17,3 +17,4 @@ Member Number,First Name,Last Name,Email,Home Phone,Cell Phone,Address 1,City,St
 10015,Fern,Tolliver,fern.tolliver@example.com,,,115 Sample Rd,Fayetteville,AR,72701,individual,Active,12/01/2026,11/30/2027,Y,
 10016,Basil,Rourke,basil.rourke@example.com,479-555-0150 / 479-555-0151,,116 Sample Rd,Rogers,AR,72756,Sponsor,Active,03/03/2025,03/31/2029,No,
 10017,Della,Mayhew,della.mayhew@example.com,,,117 Sample Rd,Rogers,AR,72756,Individual,Active,01/20/2027,01/31/2027,No,
+10018,Orrin,Vance,orrin.vance@example.com,(479) 555-0152,,118 Sample Rd,Lowell,AR,72745,Individual,Expired,06/15/2012,06/30/2019,No,
