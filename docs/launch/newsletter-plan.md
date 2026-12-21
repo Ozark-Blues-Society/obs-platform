@@ -1,19 +1,22 @@
 # Newsletter plan
 
 **For:** Parker. **Why:** decision [0024](../decisions/0024-board-revision-round-1.md) §5.
-**Status:** the website's part is built and tested. Everything left is a human step: accounts,
-DNS, real people's addresses and production settings are human gates
+**Status:** the website's part is built and tested, and the plan is decided (decision
+[0031](../decisions/0031-newsletter-plan.md), December 21, 2026). Everything left is a human step:
+accounts, DNS, real people's addresses and production settings are human gates
 ([`HUMAN_GATES.md`](../HUMAN_GATES.md)).
 
 **In short:**
 
+- **Decided:** the plan (Free, until the list reaches 250), the sender, the reply-to address and who
+  writes it ([the decisions](#the-decisions)). **Still open:** the date of the first issue.
 - **Built:** the blog's signup box, the member sync to MailerLite, the two email switches on My
   Account, and the Monthly digest screen that makes each issue.
 - **Left:** the MailerLite account, its DNS records, importing the current list, and the key in
   Netlify.
 - **Fastest first issue:** about a day, once the site is live and the list export is in hand. Set
   up the account, the DNS records and the import on day one, then paste the digest into MailerLite
-  and send. The key can come later. A list of more than 250 needs a paid plan first.
+  and send. The key can come later.
 
 ## What's built
 
@@ -43,19 +46,26 @@ for volunteers: [Monthly email digest](../volunteer-guide/monthly-digest.md) and
 
 1. **The MailerLite account**, in the Society's name. Choose "nonprofit" as the industry when
    signing up.
-   - **Plan.** Free covers 250 subscribers, 2,500 emails a month and 2 user seats. Count the
-     members, lapsed ones too (the sync adds them all), and the current list together, each
-     address once. Past 250 on Free, sending stops and the site can't add anyone either, so more
-     means a paid plan: Comfort, from $12 a month, with 3 seats.
+   - **Plan:** Free, until the list reaches 250. It covers 250 subscribers, 2,500 emails a month
+     and 2 user seats. Past 250, sending stops and the site can't add anyone either.
+   - **When to revisit it.** Count before the import, and again before the key (step 4): the current
+     list and the members, lapsed ones too (the sync adds them all), each address once. If a step
+     would take the list past 250, Parker revisits the plan before that step. The paid plan would
+     be Comfort, from $12 a month, with 3 seats.
    - **Nonprofit discount:** 30% off any paid plan. Ask MailerLite Support for it, with proof of
      nonprofit status such as the IRS tax exemption letter, **before** buying a plan: they
      answer within 7 days, and nothing paid before they approve it is refunded.
-   - **Sender:** an address at the Society's main domain, such as `news@`, not at `mail.` (that's
-     Resend's, decision [0005](../decisions/0005-resend-sending-subdomain.md)). **Reply-to:** an
-     address someone reads, since nothing on the domain receives email.
-2. **DNS records.** Three MailerLite records and one DMARC record in GoDaddy: about 10 minutes,
-   then usually up to a day before MailerLite shows **Authenticated**. Step by step:
-   [`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md).
+   - **Sender:** a no-reply address on the Society's primary domain (decision
+     [0032](../decisions/0032-domains-and-society-email.md)), not at `mail.` (that's Resend's,
+     decision [0005](../decisions/0005-resend-sending-subdomain.md)). Parker has the real address:
+     it's never written in this repository (decision
+     [0017](../decisions/0017-deploy-address-not-in-repo.md)).
+   - **Reply-to:** the Society's email, the **Contact email** in the Content Studio (**Site
+     settings** → **Footer**). MailerLite needs it entered too, or replies go to the no-reply
+     address, which nobody reads.
+2. **DNS records.** Three MailerLite records and one DMARC record in GoDaddy, on the primary domain
+   only: about 10 minutes, then usually up to a day before MailerLite shows **Authenticated**. Step
+   by step: [`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md).
 3. **Import the current list.** The board's mailing list export is still pending. In MailerLite:
    **Subscribers** → **Add subscribers** → **Import from a CSV or TXT file**, and add them to a
    group named exactly `Newsletter`, the name the site looks for.
@@ -78,17 +88,24 @@ for volunteers: [Monthly email digest](../volunteer-guide/monthly-digest.md) and
    The sync runs in the daily job, so it needs `CRON_SECRET` too. It reaches today's members once
    they're imported from ClubExpress ([`clubexpress-import.md`](../clubexpress-import.md)).
 
-Also, before any issue: the Society's mailing address in the Content Studio, **Site settings** →
-**Footer**. MailerLite asks for it in every newsletter, and the digest's footer shows it.
+Also, before any issue:
+
+- The Society's mailing address in the Content Studio, **Site settings** → **Footer**. MailerLite
+  asks for it in every newsletter, and the digest's footer shows it.
+- The writer needs the Editor role on the site ([Roles](../volunteer-guide/roles.md)) and one of
+  Free's two MailerLite seats. The guide to train them with is
+  [Monthly email digest](../volunteer-guide/monthly-digest.md).
 
 ## The fastest way to send the first issue
 
-Send it to the imported list. Don't wait for the key:
+The date is decided later (decision 0031). When it is, send to the imported list. Don't wait for
+the key:
 
 1. **Day one:** make the account, add the DNS records and import the list (steps 1 to 3 above).
-   A list of more than 250 addresses needs the paid plan before the import, since the 14-day
-   trial stops at 250 too. Ask Support for the discount first, then buy at once and pay full price
-   until the next billing period, or wait for their answer (up to 7 days).
+   If the list alone is over 250 addresses, revisit the plan before the import, since the 14-day
+   trial stops at 250 too. A paid plan then means asking Support for the discount first, and either
+   buying at once, at full price until the next billing period, or waiting for their answer (up to
+   7 days).
 2. On the live site, an editor adds the mailing address and publishes at least one post with
    **Include in the monthly email digest** on.
 3. **Once MailerLite shows Authenticated:** open `/admin/digest`, choose the month and select
@@ -100,15 +117,17 @@ Members who aren't on the old list get the next issue: once the key is set, the 
 the list. No posts on the live site yet? Write the first issue in MailerLite's own editor, and the
 digest takes over from the next one.
 
-## Your decisions
+## The decisions
 
-- **The plan:** Free if the members, lapsed ones too, and the list together fit in 250, otherwise
-  Comfort with the nonprofit discount.
-- **The sender and reply-to addresses.**
-- **Who writes the newsletter:** an Editor on the site with a MailerLite seat. Board decisions list
-  the newsletter writer as pending.
-- **The first issue:** to the old list as soon as it's ready (above), or after the key, so members
-  who aren't on the old list get it too.
+Parker's answers, December 21, 2026 (decision [0031](../decisions/0031-newsletter-plan.md)):
+
+| Question | Answer |
+| --- | --- |
+| The plan | Free until the list reaches 250 subscribers, then revisit. Ask Support for the nonprofit discount before buying. |
+| The sender | A no-reply address on the Society's primary domain. Parker has it. |
+| The reply-to | The Society's email, as set in Site settings. |
+| Who writes it | Someone the Society already has. Parker trains them. |
+| The first issue | The date is decided later. It can go to the old list as soon as that's ready (above), or wait for the key, so members who aren't on the old list get it too. |
 
 MailerLite facts checked on 2026-12-11: [pricing](https://www.mailerlite.com/pricing), the
 [Free plan update](https://www.mailerlite.com/help/free-plan-update-faq), the 14-day

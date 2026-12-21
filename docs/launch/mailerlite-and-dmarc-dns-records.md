@@ -17,17 +17,21 @@ from the Society's domain. Step 7 tightens it once both senders pass. Adding rec
 The Resend records ([`resend-dns-records.md`](resend-dns-records.md), added on the Dec 8 call)
 should already be in place. This guide doesn't change them.
 
-In the examples, `example.org` stands for the Society's domain and `news@example.org` for the
-newsletter's sender address.
+In the examples, `example.org` stands for the Society's primary domain (`primary.example.org` in the
+[launch runbook](launch-runbook.md)) and `no-reply@example.org` for the newsletter's sender address.
+Parker has the real ones: they're never written here (decision
+[0032](../decisions/0032-domains-and-society-email.md)). The Society's other two domains get none of
+these records.
 
 ## 1. In MailerLite: add the sending domain
 
 Whoever sets up the Society's MailerLite account:
 
 - **Sending domain:** under **Account settings** → **Domains** → **Sending domains**, click
-  **+ Add sending domain** and enter the sender address: FILL IN, an address at the main domain,
-  such as `news@example.org`. Not an address at `mail.example.org`: that subdomain is Resend's
-  (decision 0005). MailerLite advises against no-reply addresses.
+  **+ Add sending domain** and enter the sender address: a no-reply address at the primary domain,
+  such as `no-reply@example.org` (decision [0031](../decisions/0031-newsletter-plan.md)). Not an
+  address at `mail.example.org`: that subdomain is Resend's (decision 0005). MailerLite advises
+  against no-reply addresses, so the reply-to address below matters.
 - **Setup:** choose **Authenticate manually**, pick GoDaddy, and copy the three values into step 2.
   Then M1, M2, M3 and D1 all go in during the step 5 session. MailerLite also offers to add the
   records in GoDaddy for you: skip that, because steps 4 and 5 assume the records aren't there yet
@@ -36,10 +40,9 @@ Whoever sets up the Society's MailerLite account:
   doesn't require it, and DMARC passes without it (step 3). It adds three more records on a new
   subdomain, and turning it off later breaks the links in every newsletter sent while it was on. It
   can be added later if newsletters have trouble reaching inboxes.
-- **Reply-to address:** nothing on the domain receives email (board decisions), so replies to the
-  sender address reach no one. Under **Account settings** → **Default settings**, tick
-  **Use a custom reply-to address** and enter an address someone reads: FILL IN, such as the
-  Society's shared email once it exists.
+- **Reply-to address:** replies to the sender address reach no one. Under **Account settings** →
+  **Default settings**, tick **Use a custom reply-to address** and enter the Society's email, the
+  **Contact email** in the Content Studio's Site settings (decision 0031).
 
 DNS values aren't secret, since anyone can look them up. MailerLite's API key (for the site's group
 sync, backlog E-3) is a secret and never goes in this guide or the repo.
@@ -82,7 +85,7 @@ default (relaxed) rules, `send.mail.example.org` matches `mail.example.org`, bec
 | Sender                                         | From address               | DKIM signs as                             | SPF checks                                     | Passes DMARC through |
 | ---------------------------------------------- | -------------------------- | ----------------------------------------- | ---------------------------------------------- | -------------------- |
 | Resend: sign-in, welcome and other site emails | `noreply@mail.example.org` | `mail.example.org` (Resend's DKIM record) | `send.mail.example.org` (Resend's return path) | DKIM and SPF         |
-| MailerLite: newsletters                        | `news@example.org`         | `example.org` (M1)                        | a MailerLite domain                            | DKIM                 |
+| MailerLite: newsletters                        | `no-reply@example.org`     | `example.org` (M1)                        | a MailerLite domain                            | DKIM                 |
 
 Add the value exactly as shown:
 
