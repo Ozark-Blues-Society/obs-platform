@@ -10,8 +10,11 @@ aren't known yet.
 
 How to read it:
 
-- `example.org` stands for the Society's domain, and `www.example.org` for the site's address (the
-  primary domain, step 11.4). The real domain isn't written in this repository.
+- The Society owns three domains ([decision 0032](../decisions/0032-domains-and-society-email.md)).
+  `primary.example.org` stands for the primary one, which is the site's address, without `www`.
+  `alias-one.example.org` and `alias-two.example.com` stand for the other two. They and every `www`
+  name only send visitors on to the primary (step 11.4). The real domains are never written in this
+  repository: Parker has them.
 - **The rehearsal site** is the develop branch deploy while it is connected to the Society's
   services, until launch (step 4.2). Its address is never written in this repository, in pull
   requests or in comments ([decision 0017](../decisions/0017-deploy-address-not-in-repo.md)).
@@ -90,7 +93,7 @@ silently.
 | Dec 2 | Design Approval. Approved on Dec 8 ([decision 0023](../decisions/0023-design-approval-d4.md)) | — |
 | Dec 3 | Production accounts: Supabase, Sanity, Netlify, Resend (Society-owned) | 3 |
 | Dec 4 | Content (logo, photos, About, board list, volunteer roles, events, venues, sponsors) and the ClubExpress export | 6.5, 15.4 |
-| Dec 8 | Domain and DNS access (the GoDaddy call with Diane): the Resend records, and the website's records for launch day | 7.1, 11.1 |
+| Dec 8 | Domain and DNS access, for all three domains (the GoDaddy call with Diane): the Resend records on the primary domain, and the website's records for launch day on each | 7.1, 11.1 |
 | Dec 9 | Content freeze; launch rehearsal | 9 |
 | Dec 10–11 | Launch (a human gate) | 10, 11, 12 |
 
@@ -106,7 +109,7 @@ Every account is the Society's. Creating or changing one, its plan or its billin
 | Netlify | The `obs-platform` site on Parker's team, until it moves to a Society account ([decision 0010](../decisions/0010-netlify-site.md)) | hosting | On Netlify's free plan each production deploy uses 15 of the month's 300 credits, and at zero every site pauses. Every variable change needs a deploy, so make changes in batches. |
 | Resend | The Society's account; the sending domain is added (decision 0027) | sign-in and site emails | Free plan: 100 emails a day (step 7.3). |
 | Zeffy | The Society's account; the membership form is built ([decision 0026](../decisions/0026-zeffy-campaigns-as-built.md)) | memberships, tickets, donations | Zeffy's Stripe verification is finished (step 8.1). The organization owner can open **Settings → Integrations**. |
-| GoDaddy | The domain and its DNS | the website and email records | Someone on the call can sign in to the account that holds the domain. |
+| GoDaddy | The three domains and their DNS (decision 0032) | the website's records on all three, the email records on the primary only | Someone on the call can sign in to the account, or accounts, that hold them. |
 | MailerLite | Launch 2 | newsletters | Section 15.1. |
 
 No Stripe account is used at launch: decision 0007 replaced the Stripe live switch with section 8,
@@ -148,8 +151,8 @@ Netlify → the site's configuration → **Environment variables**. The list com
 | `NEXT_PUBLIC_SANITY_DATASET` | Set | `production` | step 6.1 |
 | `SANITY_API_READ_TOKEN` (secret) | Set | a token with the Viewer role | sanity.io/manage → API → Tokens |
 | `SANITY_API_WRITE_TOKEN` (secret) | **Not yet**: Launch 2 | an Editor token | section 15.3 |
-| `SITE_URL` | Set | `https://www.example.org`, the primary domain exactly (step 11.4) | links in emails and the digest. robots.txt, the sitemap and link previews take it from the build, and until a production build has it, robots.txt keeps search engines out (P-7) |
-| `EMAIL_FROM` | Set (Parker has) | `noreply@mail.example.org` ([decision 0005](../decisions/0005-resend-sending-subdomain.md)), the address only | Without it, or without `RESEND_API_KEY`, the site's own emails fail, and the log names the missing variable. Sign-in emails don't depend on them (step 7.2). |
+| `SITE_URL` | Set | `https://primary.example.org`, the primary domain exactly, without `www` (step 11.4) | links in emails and the digest. robots.txt, the sitemap, link previews and the redirect from the other domains take it from the build. Until a production build has it, robots.txt keeps search engines out (P-7) and the other domains don't redirect |
+| `EMAIL_FROM` | Set (Parker has) | `noreply@mail.primary.example.org` ([decision 0005](../decisions/0005-resend-sending-subdomain.md)), the address only | Without it, or without `RESEND_API_KEY`, the site's own emails fail, and the log names the missing variable. Sign-in emails don't depend on them (step 7.2). |
 | `RESEND_API_KEY` (secret) | Set (Parker has) | a key with sending access | Resend → API Keys |
 | `CRON_SECRET` (secret) | **Decide** (section 1) | the output of `openssl rand -hex 32` on your own machine | |
 | `ZEFFY_API_KEY` (secret) | Set | the organization's API key | Zeffy → Settings → Integrations |
@@ -170,7 +173,8 @@ the branch `develop`), the same as production's, except:
   daily job's checks wait for launch day (step 11.7).
 
 Then deploy `develop` again. Sections 5 to 8 point the Supabase Site URL, Sanity's CORS origins and
-Zeffy's webhook and thank-you page at the rehearsal site, and step 11.6 moves them to the domain.
+Zeffy's webhook and thank-you page at the rehearsal site, and step 11.6 moves them to the primary
+domain.
 
 While it's connected, the develop deploy runs code that isn't on `main` yet against the Society's
 real data, and the preview stays unlocked (decision 0027, item 4). Step 11.8 disconnects it.
@@ -215,9 +219,9 @@ seed isn't run (step 8.3).
 In the Supabase dashboard. The README section in brackets says why.
 
 - [ ] **Authentication → URL Configuration:** Site URL = the rehearsal site's address during the
-      rehearsal, then `https://www.example.org` at launch (step 11.6). Sign-in emails link to
+      rehearsal, then `https://primary.example.org` at launch (step 11.6). Sign-in emails link to
       `{{ .SiteURL }}`, so one project sends links to one address at a time. Put the same address
-      in **Redirect URLs**.
+      in **Redirect URLs**, and none of the other domains (decision 0032).
 - [ ] **Authentication → Sign In / Providers → User Signups:** **Allow new users to sign up**
       off, **Allow anonymous sign-ins** off (README "Sign-in", No sign-ups).
 - [ ] **Authentication → Sign In / Providers → Email:** **Confirm email** on, **Secure email
@@ -294,7 +298,8 @@ Only if the classifieds ship (section 1): an account and the **Moderator** role
 
 sanity.io/manage → API → **CORS origins**: add each address that serves the Studio, with
 **Allow credentials** ticked. During the rehearsal that's the rehearsal site's address; at launch,
-`https://www.example.org` (step 11.6). Remove the rehearsal site's address after launch.
+`https://primary.example.org` (step 11.6). The Studio never opens on the other domains, so they
+don't go here (decision 0032). Remove the rehearsal site's address after launch.
 
 ### 6.3 Studio sign-in
 
@@ -330,8 +335,9 @@ and the rest of the [volunteer guide](../volunteer-guide/README.md)). Until an i
 its page shows a marked placeholder or leaves it out.
 
 - [ ] **Site settings → Home page:** the headline, introduction and photo.
-- [ ] **Site settings → Footer:** the sentence about the Society, the mailing address, the public
-      email address and phone number. FILL IN: the board hasn't sent them.
+- [ ] **Site settings → Footer:** the **Contact email** is the Society's email with the spelling
+      Parker gave, in place of the older address (decision 0032). Also the sentence about the
+      Society, the mailing address and the phone number. FILL IN: the board hasn't sent them.
 - [ ] **Site settings → Social links** (board decisions, "The current site").
 - [ ] **Site settings → Membership:** the benefits table; the **Zeffy membership form** address
       (step 8.2); **Zeffy sends renewal reminders** (step 8.6).
@@ -370,10 +376,11 @@ The first deploy with Sanity settings is the first time these run on Netlify (de
 
 ### 7.1 The sending domain
 
-Follow [`resend-dns-records.md`](resend-dns-records.md): the domain `mail.example.org` in Resend,
-its records in GoDaddy (Parker adds them himself, decision 0027), until Resend shows it
-**Verified**. Until then Resend sends only from `onboarding@resend.dev`, to test addresses, so
-members would get no sign-in emails.
+Follow [`resend-dns-records.md`](resend-dns-records.md): the domain `mail.primary.example.org` in
+Resend, its records in the primary domain's DNS in GoDaddy (Parker adds them himself, decision
+0027), until Resend shows it **Verified**. Until then Resend sends only from
+`onboarding@resend.dev`, to test addresses, so members would get no sign-in emails. The site sends
+nothing from the other two domains, so they get no Resend records (decision 0032).
 
 ### 7.2 Supabase sends its emails through Resend
 
@@ -385,7 +392,7 @@ Authentication → Emails → **SMTP settings** (README, "Sign-in emails through
 | Port | `465` |
 | Username | `resend` |
 | Password | a Resend API key with sending access |
-| Sender email | `noreply@mail.example.org` |
+| Sender email | `noreply@mail.primary.example.org` |
 | Sender name | `Ozark Blues Society` |
 
 **Check** (in place of the factory's local test, op-0vy.2, which can't run: the Resend key never
@@ -429,7 +436,7 @@ own campaign, still to come.
 - [ ] Its **Share** address goes in production **Site settings → Membership → Zeffy membership
       form**. Until then `/join` shows a placeholder instead of the Join buttons.
 - [ ] **Redirect to a custom thank-you page:** the rehearsal site's `/join/thanks` during the
-      rehearsal, then `https://www.example.org/join/thanks` (step 11.6).
+      rehearsal, then `https://primary.example.org/join/thanks` (step 11.6).
 
 ### 8.3 The level mapping
 
@@ -456,7 +463,7 @@ Before the first real payment, and after the level mapping (8.3):
 
 1. In Zeffy, **Settings → Integrations** (the organization owner), set up the webhook. The
    endpoint is the site's `/api/zeffy/webhook` (the rehearsal site's first, then exactly
-   `https://www.example.org/api/zeffy/webhook`, step 11.6), and the events are
+   `https://primary.example.org/api/zeffy/webhook`, step 11.6), and the events are
    `payment.completed`, `payment.created`, `payment.updated` and `payment.deleted`. The site uses
    no `contact.*` events.
 2. From the same dialog, put the API key in Netlify's `ZEFFY_API_KEY` and the webhook's signing
@@ -581,6 +588,7 @@ All of these before the `develop` → `main` merge:
       the factory applies it, takes the marks off and changes the page's "Last updated" date.
 - [ ] The old site's addresses are in the redirects map (`lib/site/redirects.ts`, backlog P-7),
       in place of its placeholders (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`).
+      The map lists paths, never a domain, so it works on all three domains (decision 0032).
       The list is still to come from Diane: FILL IN. If it doesn't come, collect the old site's
       addresses from its menus (and its `/sitemap.xml`, if it has one) before the cutover and give
       them to the factory.
@@ -588,6 +596,7 @@ All of these before the `develop` → `main` merge:
       form, 6.5; the home page), except the Join page's Sponsor option until the sponsor campaign
       is built (decision 0026).
 - [ ] Resend shows the domain Verified (7.1).
+- [ ] Someone can sign in to GoDaddy for all three domains, and step 11.1 is done for each.
 - [ ] Zeffy's Stripe verification is finished (8.1), or Parker accepts that check and cash payments
       wait until it is.
 - [ ] The level mapping holds the real rates (8.3).
@@ -600,11 +609,13 @@ All of these before the `develop` → `main` merge:
 
 ### 11.1 A day before: DNS
 
-1. In GoDaddy's DNS page for `example.org`, save a copy of every record: a screenshot or an
-   export. That's the rollback copy (section 14). Keep it out of the repository.
-2. Lower the TTL of the records step 11.5 changes (the old site's records for `@` and `www`) to
-   600 seconds (10 minutes), at least a day before the switch, so the switch and any rollback
-   spread within minutes.
+For each of the three domains:
+
+1. In GoDaddy's DNS page for the domain, save a copy of every record, and of the **Forwarding**
+   settings if the domain forwards somewhere: a screenshot or an export. That's the rollback copy
+   (section 14). Keep it out of the repository.
+2. Lower the TTL of the records step 11.5 changes (`@` and `www`) to 600 seconds (10 minutes), at
+   least a day before the switch, so the switch and any rollback spread within minutes.
 
 ### 11.2 Before the switch: can the old site come back?
 
@@ -613,11 +624,13 @@ refuses plain HTTP on that name for a year. So pointing DNS back at the old site
 old site serves HTTPS, with a valid certificate, on the same names:
 
 ```bash
-curl -sI https://example.org/ | head -1
-curl -sI https://www.example.org/ | head -1
+for name in {,www.}primary.example.org {,www.}alias-one.example.org {,www.}alias-two.example.com; do
+  curl -s -o /dev/null -w "$name: %{http_code}\n" "https://$name/"
+done
 ```
 
-**Decide** if either fails: accept that a rollback means fixing forward, or have the factory send a
+A 000 means the name didn't answer over HTTPS. **Decide** if that's the primary domain, or a name
+the old site answers on: accept that a rollback means fixing forward, or have the factory send a
 short `max-age` (one day) for launch week and raise it afterwards (one line in `next.config.ts`,
 plus its end-to-end test).
 
@@ -630,42 +643,71 @@ plus its end-to-end test).
    management lists it): `/sign-in` answers 200, `/server/app/index.html` answers 404 (Netlify's
    Next.js adapter ran), and `/join` shows the Join buttons.
 
-### 11.4 The domain in Netlify
+### 11.4 The three domains in Netlify
 
-Domain management → **Add a domain**: `www.example.org` (Netlify adds `example.org` with it). Make
-`www.example.org` the **primary domain**: with DNS outside Netlify, Netlify recommends a subdomain
-as the primary, and it redirects `example.org` to it. Every address the services are given (steps
-11.6 and 8.4) is the primary domain exactly: a webhook sent to an address that redirects may not
-arrive.
+Do this right before step 11.5. Once the primary domain is here, Netlify calls the daily job at it
+(if `CRON_SECRET` is set), and until DNS moves that's still the old site.
+
+Domain management → **Production domains**. All six names go on this one site:
+
+1. **Add domain** → **Add a domain you already own**: `primary.example.org`. It becomes the
+   **primary domain**. Netlify adds `www.primary.example.org` with it, and redirects that name to
+   the primary itself.
+2. **Add domain alias**, for `alias-one.example.org`, `www.alias-one.example.org`,
+   `alias-two.example.com` and `www.alias-two.example.com` (skip a `www` name that Netlify has
+   added already).
+
+Netlify may advise `www` as the primary, because DNS is outside Netlify: a bare name can't use the
+nearest-server routing of its CDN. Decision 0032 chose the bare name, and that works too.
+
+**The 301s.** Netlify redirects only the primary's own `www` name. On an alias it shows the site as
+it is, so the site does the rest: on the production deploy, any domain but `SITE_URL`'s gets a 301
+to the same page there (`lib/site/primary-domain.ts`). The real domains stay out of the repository
+that way, and an old address keeps its path, so the redirects map works from any domain. It needs
+`SITE_URL` to be exactly the primary domain when the deploy is built (section 4.1).
+
+Every address the services are given (steps 11.6 and 8.4) is the primary domain exactly: a webhook
+sent to an address that redirects may not arrive.
 
 ### 11.5 The switch in GoDaddy
 
-Change two records. Leave every other record alone: the Resend records, and any MX or TXT record.
+The same two records in each of the three domains, the primary first. Leave every other record
+alone: the Resend records, and any MX or TXT record.
 
 | Type | Name | Value | TTL |
 | --- | --- | --- | --- |
 | A | `@` | `75.2.60.5` (Netlify's load balancer) | 600 seconds |
 | CNAME | `www` | the site's own Netlify address, `<site>.netlify.app` | 600 seconds |
 
-Delete any other A or AAAA record for `@` (the old site's; they're in the rollback copy). If
-GoDaddy offers an ALIAS or ANAME type for `@`, Netlify prefers it, pointing at
-`apex-loadbalancer.netlify.com`.
+- **If GoDaddy won't let you edit `@`,** the domain forwards somewhere or is connected to another
+  site, and GoDaddy locks its records
+  ([forwarding](https://www.godaddy.com/help/remove-my-domain-forwarding-19979),
+  [connections](https://www.godaddy.com/help/remove-a-connection-from-my-domain-32079)). Delete the
+  forwarding (**DNS** → **Forwarding**) or remove the connection first.
+- Delete any other A or AAAA record for `@` (the old site's, or a parking page's; they're in the
+  rollback copy). If GoDaddy offers an ALIAS or ANAME type for `@`, Netlify prefers it, pointing at
+  `apex-loadbalancer.netlify.com`.
 
-Then wait for Netlify: Domain management shows the domain verified, and **HTTPS** shows the Let's
-Encrypt certificate. DNS can take hours to spread, up to a day. Until then some visitors still see
-the old site.
+**Then the certificate.** DNS can take hours to spread, up to a day. Until then some visitors still
+see the old site. Domain management shows each name verified as its records arrive, and **HTTPS**
+shows one Let's Encrypt certificate for the whole site. It covers only the names whose DNS already
+pointed at Netlify when it was issued, so check that it lists all six. If one is missing after its
+DNS has spread, select **Renew certificate**. Until a name is on it, browsers warn visitors who open
+that name over HTTPS.
 
-### 11.6 Point the services at the domain
+### 11.6 Point the services at the primary domain
 
-At the switch:
+At the switch, and only ever the primary domain: no `www` name and neither of the other two
+(decision 0032).
 
-- [ ] Netlify: `SITE_URL` (production) is `https://www.example.org`. Deploy if it changed:
-      robots.txt, the sitemap and link previews take it from the build.
+- [ ] Netlify: `SITE_URL` (production) is `https://primary.example.org`. Deploy if it changed:
+      robots.txt, the sitemap, link previews and the other domains' redirect take it from the build.
 - [ ] Supabase: Authentication → URL Configuration → Site URL and Redirect URLs =
-      `https://www.example.org`.
-- [ ] Sanity: CORS origin `https://www.example.org`, with credentials.
-- [ ] Zeffy: the webhook endpoint `https://www.example.org/api/zeffy/webhook`, and the thank-you
-      page `https://www.example.org/join/thanks`.
+      `https://primary.example.org`.
+- [ ] Sanity: CORS origin `https://primary.example.org`, with credentials.
+- [ ] Resend: nothing to change. Its one domain is `mail.primary.example.org` (step 7.1).
+- [ ] Zeffy: the webhook endpoint `https://primary.example.org/api/zeffy/webhook`, and the thank-you
+      page `https://primary.example.org/join/thanks`.
 
 Deliveries that reach the old site while DNS spreads fail, and Zeffy sends them again.
 
@@ -696,30 +738,44 @@ project, a cost and so a decision.
 
 ## 12. Smoke tests
 
-On the rehearsal site (Dec 9), then on `https://www.example.org` once the certificate is there.
+On the rehearsal site (Dec 9), then on `https://primary.example.org` once the certificate is there.
 Use your own test accounts, never a member's.
 
 **The site**
 
-- [ ] `curl -sI https://www.example.org/sign-in`: 200, with `strict-transport-security:
+- [ ] `curl -sI https://primary.example.org/sign-in`: 200, with `strict-transport-security:
       max-age=31536000` exactly, `x-content-type-options: nosniff`,
       `referrer-policy: strict-origin-when-cross-origin`,
       `content-security-policy: frame-ancestors 'self'`, `x-frame-options: SAMEORIGIN`, and no
       `x-powered-by`. On a `netlify.app` address the HSTS line is Netlify's own, with
       `includeSubDomains; preload`: if that shows on the Society's domain, report it.
-- [ ] `curl -sI https://www.example.org/server/app/index.html`: 404.
-- [ ] Signed out, `curl -sI https://www.example.org/account`: 307, to `/sign-in?next=%2Faccount`.
-- [ ] `http://example.org` and `https://example.org` end at `https://www.example.org/`.
+- [ ] `curl -sI https://primary.example.org/server/app/index.html`: 404.
+- [ ] Signed out, `curl -sI https://primary.example.org/account`: 307, to
+      `/sign-in?next=%2Faccount`.
+- [ ] `http://primary.example.org` goes to `https://primary.example.org/`.
+- [ ] The other five names each answer `301 https://primary.example.org/events?month=2027-01`:
+
+      ```bash
+      for name in www.primary.example.org {,www.}alias-one.example.org {,www.}alias-two.example.com
+      do
+        curl -s -o /dev/null -w "$name: %{http_code} %{redirect_url}\n" \
+          "https://$name/events?month=2027-01"
+      done
+      ```
+
+      A 200 means that domain shows its own copy of the site: check that `SITE_URL` is the primary
+      domain, then deploy again. A 000 means its DNS or certificate isn't ready (step 11.5).
 - [ ] Each page opens, at phone width and on a computer: home, events (month and list), an event,
       the blog, a post, sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and an
       address that doesn't exist (the not-found page).
 - [ ] The calendar feed, `/events/feed.ics`, opens in a calendar app.
-- [ ] `/robots.txt` names `https://www.example.org/sitemap.xml` and keeps search engines out of
+- [ ] `/robots.txt` names `https://primary.example.org/sitemap.xml` and keeps search engines out of
       only the private paths. If it says `Disallow: /`, the production deploy was built without
       `SITE_URL`: set it and deploy again (backlog P-7).
-- [ ] `/sitemap.xml` lists the site's pages at `https://www.example.org/`, and no members-only or
-      draft page (backlog P-7).
-- [ ] Each address in the redirects map (`lib/site/redirects.ts`) leads to its new page.
+- [ ] `/sitemap.xml` lists the site's pages at `https://primary.example.org/`, and no members-only
+      or draft page (backlog P-7).
+- [ ] Each address in the redirects map (`lib/site/redirects.ts`) leads to its new page, from the
+      primary domain and from each of the other two (decision 0032).
 
 **Sign-in and accounts**
 
@@ -779,8 +835,8 @@ Use your own test accounts, never a member's.
       the old address waits on the review list, where **Apply to this member** credits it.
 - [ ] The Sanity non-profit application and any trial's end date (section 3).
 - [ ] Tell the factory which FILL IN values in this runbook and in the DNS guides can be filled in.
-      Values that aren't secret (record values, the sender address) can go in the repository; the
-      domain itself stays `example.org`.
+      Values that aren't secret, such as record values, can go in the repository. The real domains,
+      and addresses at them, never do (decision 0032).
 - [ ] Keep the old site's hosting until Launch 2 is settled: it's the rollback (a Society
       decision).
 
@@ -797,11 +853,14 @@ deploy. Database migrations don't
 roll back with the code: if the bad deploy came with a migration, ask the factory whether the
 earlier code works with it.
 
-**The domain must go back to the old site.** Restore the records from the rollback copy (11.1). With
-the 600-second TTL, most visitors are back on the old site within minutes. Meanwhile:
+**The domains must go back to the old site.** Restore each domain's records, and its forwarding,
+from the rollback copy (11.1). With the 600-second TTL, most visitors are back on the old site
+within minutes. Meanwhile:
 
 - Returning visitors may be refused the old site over plain HTTP (11.2).
-- Members can't sign in: Supabase's links point at the domain.
+- Browsers remember a 301. Someone who came by one of the other domains still goes to the primary,
+  so the old site has to answer there too.
+- Members can't sign in: Supabase's links point at the primary domain.
 - Zeffy keeps taking payments. Deliveries to the domain fail and Zeffy retries them for 3 days.
   Once the site is back, the nightly reconciliation, if it's on, reads up to 30 days back, so the
   payments are applied then.
@@ -823,14 +882,16 @@ The README has the steps, "Newsletter signup and email switches" (Before setting
 production) and "MailerLite member groups". The overview, and the fastest way to send the first
 issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In short:
 
-1. The MailerLite account, and its DNS records and DMARC
-   ([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)).
+1. The MailerLite account, on the Free plan (decision
+   [0031](../decisions/0031-newsletter-plan.md)), and its DNS records and DMARC on the primary
+   domain ([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)).
 2. **Double opt-in for API and integrations** on, and its confirmation email edited. The old
    mailing list imported into the Newsletter group (scope, "Data migration").
 3. Count the members the sync will add, plus the old mailing list, against the plan's subscriber
    limit (the free plan's was 250 when checked on 2026-11-26). Past it, Free also pauses adding
    subscribers through the API, so the member sync and the signup box stop as well as sending.
-   Lapsed members count too, since the sync adds them:
+   If the two come to more than 250, Parker revisits the plan before the key is set (decision
+   0031). Lapsed members count too, since the sync adds them:
    `select count(*) from public.profiles where level is not null and status is not null;`
 4. The README's check with one `curl` and an address of your own: it must come back `active`, and
    no confirmation email may arrive (decision 0019). If it says `unconfirmed`, or an email
@@ -851,8 +912,9 @@ issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In s
 6. The README's step 4, with the test member's address (8.7): sign up from the blog and confirm it.
    Signed in as the test member, My Account shows **Monthly newsletter** on. If it shows off,
    unset the key, deploy, and tell the factory.
-7. Name the newsletter's sender address in
-   [`monthly-digest.md`](../volunteer-guide/monthly-digest.md), "Sending it from MailerLite".
+7. Give the newsletter's writer its sender address: a no-reply address on the primary domain, with
+   replies going to the Society's email (decision 0031). It names the real domain, so don't add it
+   to the volunteer guide, which is in this repository.
 
 ### 15.2 Renewal reminders and lapsed notes
 
