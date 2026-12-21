@@ -13,7 +13,9 @@ Not part of this call: MailerLite records and DMARC (Launch 2, backlog E-5, in
 [`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)). If Resend's page
 suggests a DMARC record (`_dmarc`), skip it.
 
-In the examples, `example.org` stands for the Society's domain.
+In the examples, `example.org` stands for the Society's primary domain (`primary.example.org` in the
+[launch runbook](launch-runbook.md)). Its other two domains get none of these records (decision
+[0032](../decisions/0032-domains-and-society-email.md)).
 
 ## 1. Dec 3: add the domain in Resend
 
