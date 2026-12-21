@@ -97,6 +97,7 @@ describe("runCli", () => {
     const dry = await run([SAMPLE], LOCAL);
     expect(dry.code).toBe(0);
     expect(dry.printed).toContain("  10 new accounts, 0 memberships added");
+    expect(dry.printed).toContain("1 left out (ended more than 5 years ago)");
     expect(dry.opened).toEqual(["http://127.0.0.1:54321 sb_secret_test"]);
     expect(dry.writes, "a dry run writes nothing").toEqual([]);
 
@@ -107,6 +108,7 @@ describe("runCli", () => {
     expect(written.code).toBe(0);
     expect(written.printed).toMatch(/^Importing 10 members\.\.\.\nClubExpress import: WRITING/);
     expect(written.printed).toContain("\nWritten\n  10 new accounts");
+    // An account and a membership for each of the 10: the row left out gets neither.
     expect(written.writes).toHaveLength(20);
   });
 

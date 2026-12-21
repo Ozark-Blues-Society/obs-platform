@@ -1,7 +1,8 @@
 /**
  * Turns the rows of a ClubExpress export into the members to import, before anything is written.
- * Every row is checked; a row that can't be imported is kept with the reason, and a row imported
- * with a change (a phone number left out, say) carries a warning, both for the dry-run report.
+ * Every row is checked; a row that can't be imported is kept with the reason, a row past the
+ * Society's record limit is left out, and a row imported with a change (a phone number left out,
+ * say) carries a warning, all for the dry-run report.
  */
 import {
   isPhoneNumber,
@@ -69,6 +70,8 @@ export interface PlannedMember {
   joinedAt: Date;
   /** The status the membership has now, by the daily job's rule. */
   status: MembershipStatus;
+  /** The last day the Society may keep their records if they never renew, YYYY-MM-DD. */
+  recordLimit: string;
   warnings: Warning[];
 }
 
@@ -84,6 +87,8 @@ export interface ImportPlan {
   blocked: boolean;
   members: PlannedMember[];
   skipped: SkippedRow[];
+  /** Rows left out for good, by number: the membership ended more than 5 years ago. */
+  leftOut: number[];
 }
 
 export type CalendarDate = { year: number; month: number; day: number };
@@ -111,6 +116,22 @@ export function parseDate(text: string, format: DateFormat): CalendarDate | null
     check.getUTCMonth() === date.month - 1 &&
     check.getUTCDate() === date.day;
   return real && date.year >= 1900 && date.year <= 2200 ? date : null;
+}
+
+/** How long the Society keeps a former member's records after their membership ends (decision 0033). */
+export const RECORD_YEARS = 5;
+
+/**
+ * The last day the Society may keep the records of a membership that ended on `lastDay`, as
+ * YYYY-MM-DD: the same date 5 years later (February 29 counts as February 28).
+ */
+export function recordLimit(lastDay: CalendarDate): string {
+  const leapDay = lastDay.month === 2 && lastDay.day === 29;
+  return isoDate({
+    year: lastDay.year + RECORD_YEARS,
+    month: lastDay.month,
+    day: leapDay ? 28 : lastDay.day,
+  });
 }
 
 const MINUTE_MS = 60_000;
@@ -161,7 +182,7 @@ export function planImport(table: CsvTable, mapping: Mapping, now: Date): Import
   const columns = resolveColumns(table.header, mapping);
   const blocked =
     columns.missing.some(({ field }) => FIELDS[field].required) || columns.duplicated.length > 0;
-  const plan: ImportPlan = { columns, blocked, members: [], skipped: [] };
+  const plan: ImportPlan = { columns, blocked, members: [], skipped: [], leftOut: [] };
   if (blocked) return plan;
 
   const levels = new Map(
@@ -178,6 +199,14 @@ export function planImport(table: CsvTable, mapping: Mapping, now: Date): Import
     };
     const memberNumber = cell("memberNumber") || null;
     const skip = (reason: Skip) => plan.skipped.push({ row, memberNumber, skip: reason });
+
+    // Checked before the rest: whatever else such a row needs, there's nothing to fix in it.
+    const expiresOn = cell("expiresOn");
+    const expires = parseDate(expiresOn, mapping.dateFormat);
+    if (expires && recordLimit(expires) < today) {
+      plan.leftOut.push(row);
+      continue;
+    }
 
     const written = cell("email");
     if (!written) {
@@ -201,12 +230,10 @@ export function planImport(table: CsvTable, mapping: Mapping, now: Date): Import
       continue;
     }
 
-    const expiresOn = cell("expiresOn");
     if (!expiresOn) {
       skip({ code: "no_expiry" });
       continue;
     }
-    const expires = parseDate(expiresOn, mapping.dateFormat);
     if (!expires) {
       skip({ code: "bad_expiry", value: expiresOn });
       continue;
@@ -262,6 +289,7 @@ export function planImport(table: CsvTable, mapping: Mapping, now: Date): Import
       paidAt,
       joinedAt,
       status: statusAt(expiresAt, now),
+      recordLimit: recordLimit(expires),
       // Both names cut is one warning.
       warnings: warnings.filter((each, i) => warnings.findIndex((w) => w.code === each.code) === i),
     });
