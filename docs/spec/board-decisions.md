@@ -61,7 +61,7 @@ Driven by the benefits table above. In short: the event calendar's members-only 
 - **Viewing is public.** Posting requires an active membership (any level). **Every level can post in all five categories.**
 - **Categories:** Musicians Wanted, Gear, Merch, Street Team, Member Connect.
 - **Moderator:** Kelly.
-- **Listing duration:** 60 days (contract default; the board didn't specify), with a renewal reminder 5 days before.
+- **Listing duration:** 60 days (contract default; the board didn't specify), with a renewal reminder 5 days before. An expired listing is deleted 30 days after it expires (decision 0029).
 
 ## 8. Sponsor levels
 

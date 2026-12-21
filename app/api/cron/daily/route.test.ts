@@ -60,7 +60,12 @@ const SUMMARY: DailyJobsSummary = {
     deferred: 0,
     zeffySendsRenewalReminders: false,
   },
-  listings: { expired: 2, reminders: { sent: 1, failed: 0, claimedElsewhere: 0, deferred: 0 } },
+  listings: {
+    expired: 2,
+    deleted: 1,
+    photosDeleted: 1,
+    reminders: { sent: 1, failed: 0, claimedElsewhere: 0, deferred: 0 },
+  },
   mailerLite: "off",
   zeffy: "off",
   errors: [],

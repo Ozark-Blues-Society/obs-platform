@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext, type TestInfo } from "@playwright/test";
 import { createMailpitSender, type SendEmail } from "../lib/email/send";
@@ -20,10 +20,13 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // clock and across every member, and the local database is shared. Here the clock is fake, from
 // 2000 to 2003, when only the members and listings these tests create have memberships ending or
 // listings coming down, so it emails nobody else and takes no one else's listing down.
-// Each test has its own date and its own addresses, so they can run at the same time without
-// touching each other's members. The status update is left out for the same reason: it would move
-// every member in the database to "active" (supabase/tests/membership_emails_test.sql covers it).
-// So is Sanity: each run is told what Site settings' "Zeffy sends renewal reminders" says.
+// Each test has its own date and its own addresses, so none touches another's members. They still
+// run in order: whatever its clock, a run deletes the photos of every deleted listing. The status
+// update is left out because it would move every member in the database to "active"
+// (supabase/tests/membership_emails_test.sql covers it). So is Sanity: each run is told what Site
+// settings' "Zeffy sends renewal reminders" says.
+test.describe.configure({ mode: "default" });
+
 const inDesktop = (testInfo: TestInfo) => testInfo.project.name === "desktop";
 const DESKTOP_ONLY = "No page: runs once, in the desktop project";
 
@@ -617,6 +620,8 @@ async function remindsAndTakesDown(request: APIRequestContext, admin: SupabaseCl
   expect(first.errors).toEqual([]);
   expect(first.listings).toEqual({
     expired: 1,
+    deleted: 0,
+    photosDeleted: 0,
     reminders: { sent: 1, failed: 0, claimedElsewhere: 0, deferred: 0 },
   });
   expect(await statuses()).toEqual([
@@ -657,11 +662,128 @@ async function remindsAndTakesDown(request: APIRequestContext, admin: SupabaseCl
   expect(second.errors).toEqual([]);
   expect(second.listings).toEqual({
     expired: 0,
+    deleted: 0,
+    photosDeleted: 0,
     reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 },
   });
   expect(await emailsTo(request, address)).toHaveLength(1);
 
   await clearInbox(request, address);
+}
+
+/** The deletion test's clock and addresses, apart from the other tests'. */
+const DELETION_NOW = new Date("2002-09-15T13:00:00Z");
+const DELETION_PREFIX = "daily-jobs-deletion.";
+
+test("deletes a listing 30 days after it came down, with its photo, or the photo a run later", async ({}, testInfo) => {
+  test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
+  const admin = createClient(SUPABASE_URL, secretKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  await deleteTestMembers(admin, DELETION_PREFIX);
+  const photos: string[] = [];
+  try {
+    await deletesOldListings(admin, photos);
+  } finally {
+    // Gone by now, unless the test failed on the way.
+    await admin.storage.from("listing-photos").remove(photos);
+    await admin.from("listing_photo_deletions").delete().in("photo_path", photos);
+    await deleteTestMembers(admin, DELETION_PREFIX);
+  }
+});
+
+/** Adds the photos it uploads to `photos`, for the caller to clean up. */
+async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
+  const { data, error } = await admin.auth.admin.createUser({
+    email: `${DELETION_PREFIX}${randomBytes(4).toString("hex")}.poster@example.com`,
+    email_confirm: true,
+  });
+  expect(error).toBeNull();
+  const posterId = data.user!.id;
+  const bucket = admin.storage.from("listing-photos");
+
+  // Two listings that have come down, each with a photo: one 30 days ago, one 29.
+  for (const [title, expiresAt] of [
+    ["Down for 30 days", "2002-08-16T17:00:00Z"],
+    ["Down for 29 days", "2002-08-17T17:00:00Z"],
+  ]) {
+    const photo = `${posterId}/${randomUUID()}.png`;
+    const { error: uploadError } = await bucket.upload(photo, Buffer.from("A photo"), {
+      contentType: "image/png",
+    });
+    expect(uploadError).toBeNull();
+    photos.push(photo);
+    const { error: insertError } = await admin.from("listings").insert({
+      profile_id: posterId,
+      category: "gear",
+      title,
+      body: "Details.",
+      photo_path: photo,
+      status: "expired",
+      expires_at: expiresAt,
+    });
+    expect(insertError).toBeNull();
+  }
+
+  /** The listings and photos the poster still has, and the photos still noted for deletion. */
+  const left = async () => {
+    const listings = await admin.from("listings").select("title").eq("profile_id", posterId);
+    const files = await bucket.list(posterId);
+    const noted = await admin
+      .from("listing_photo_deletions")
+      .select("photo_path")
+      .in("photo_path", photos);
+    expect([listings.error, files.error, noted.error]).toEqual([null, null, null]);
+    return {
+      listings: listings.data!.map((row) => row.title),
+      photos: files.data!.map((file) => `${posterId}/${file.name}`).sort(),
+      noted: noted.data!.map((row) => row.photo_path),
+    };
+  };
+  const [oldPhoto, newerPhoto] = photos;
+  const send: SendEmail = async () => {
+    throw new Error("No email is due");
+  };
+
+  // While Storage can't be reached, the listing goes and its photo is noted.
+  const withoutStorage = createClient(SUPABASE_URL, secretKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (url, init) => {
+        if (String(url).includes("/storage/v1/")) throw new Error("connection refused");
+        return fetch(url, init);
+      },
+    },
+  });
+  const first = await runJobsAt(withoutStorage, send, DELETION_NOW);
+
+  expect(first.errors).toEqual([
+    "Deleting the deleted listings' photos failed, so the next run tries again: Storage: connection refused",
+  ]);
+  expect(first.listings).toMatchObject({ expired: 0, deleted: 1, photosDeleted: 0 });
+  expect(await left()).toEqual({
+    listings: ["Down for 29 days"],
+    photos: [...photos].sort(),
+    noted: [oldPhoto],
+  });
+
+  // The next run, with Storage back, deletes that photo and no other.
+  const second = await runJobsAt(admin, send, DELETION_NOW);
+
+  expect(second.errors).toEqual([]);
+  expect(second.listings).toMatchObject({ expired: 0, deleted: 0, photosDeleted: 1 });
+  expect(await left()).toEqual({
+    listings: ["Down for 29 days"],
+    photos: [newerPhoto],
+    noted: [],
+  });
+
+  // The next morning the other listing's 30 days are over: it goes with its photo, in one run.
+  const third = await runJobsAt(admin, send, nextMorning(DELETION_NOW));
+
+  expect(third.errors).toEqual([]);
+  expect(third.listings).toMatchObject({ expired: 0, deleted: 1, photosDeleted: 1 });
+  expect(await left()).toEqual({ listings: [], photos: [], noted: [] });
 }
 
 test("the daily jobs' route runs nothing without the secret", async ({ request }, testInfo) => {

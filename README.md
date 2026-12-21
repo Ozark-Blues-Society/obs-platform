@@ -971,7 +971,8 @@ do what, and `e2e/listings.spec.ts` tests the form.
   can't insert the status or the dates. Approving it (`status` `live`) sets `approved_at`, and
   `expires_at` 60 days later. A poster's change sends a listing back to `pending`, so nothing
   reaches the public unreviewed. Nobody sees a live listing after its `expires_at`, even before the
-  daily job (K-4) marks it `expired`.
+  daily job (K-4) marks it `expired`. The job deletes it 30 days later, with its photo (decision
+  0029).
 - **Who may change which columns** is checked by a trigger, `private.check_listing_change()`:
   posters and moderators are the same database role, so row level security alone can't tell their
   changes apart. Server code with the service role isn't limited by it.
@@ -1007,8 +1008,9 @@ do what, and `e2e/listings.spec.ts` tests the form.
 `/account/listings` (backlog K-4: `app/(site)/account/listings/`, with its Server Functions in
 `lib/listings/my-listings-actions.ts`) lists the member's own listings, newest first, whatever their
 status: awaiting review, live until when, not approved (with the moderator's reason) or expired
-(since when). The daily job takes listings down after their 60 days (see [Daily jobs](#daily-jobs)),
-and the page counts a live listing past its `expires_at` as come down even before the job runs.
+(since when, and when it will be deleted). The daily job takes listings down after their 60 days and
+deletes them 30 days later (see [Daily jobs](#daily-jobs)), and the page counts a live listing past
+its `expires_at` as come down even before the job runs.
 
 - **Renew** appears on a live listing from 5 days before it comes down (on the Society's calendar,
   the day the reminder email goes out) and on a listing that has come down, for a member whose
@@ -1424,14 +1426,18 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    notes go. The job claims each email in `membership_emails`, which holds one email of each kind per
    member and membership end (both versions of an email are claimed under the same kind), then
    renders it, sends it and records the email service's id.
-3. **Takes down the classifieds listings whose 60 days are over, and reminds posters** (backlog
-   K-4, `lib/jobs/listings.ts`). `expire_listings(now)` marks each live listing whose `expires_at`
-   has passed as `expired`, keeping its dates. Visitors stop seeing a listing at `expires_at`
-   anyway, so this only brings the status in line, for the poster and the moderators.
+3. **Takes down the classifieds listings whose 60 days are over, reminds posters, and deletes old
+   listings** (backlog K-4, `lib/jobs/listings.ts`). `expire_listings(now)` marks each live listing
+   whose `expires_at` has passed as `expired`, keeping its dates. Visitors stop seeing a listing at
+   `expires_at` anyway, so this only brings the status in line, for the poster and the moderators.
    `due_listing_reminders(now)` lists the live listings that come down within 5 days, and the job
    claims each reminder in `listing_reminders` (one per listing and `expires_at`), then sends the
    listing-expiring email, whose button opens My listings at that listing
-   (`/account/listings?renew=<listing id>`).
+   (`/account/listings?renew=<listing id>`). `delete_expired_listings(now)` deletes the listings
+   that came down 30 days ago or more (decision 0029: the privacy policy says so) and notes their
+   photos in `listing_photo_deletions`. The job then deletes those photos through the Storage API,
+   since SQL can't, up to 50 a run, and their notes. Rejected and pending listings stay until their
+   posters remove them.
 4. **Syncs the member groups in MailerLite**, with the statuses just updated, once
    `MAILERLITE_API_KEY` is set ([MailerLite member groups](#mailerlite-member-groups)).
 
@@ -1442,30 +1448,33 @@ refresh with one that works each status out from the row it updates,
 includes members on auto-renew and takes the setting. Then
 `20261204023700_lapsed_note_waits_for_review.sql` made it look at the review list for the lapsed
 note, and `20261204050700_reminders_wait_for_review.sql` for the reminders too. The listing
-functions are in `supabase/migrations/20261127221430_listing_expiry.sql`. Both kinds of email are
-claimed, sent and recorded the same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's
-calendar, in Central Time. How the job behaves:
+functions are in `supabase/migrations/20261127221430_listing_expiry.sql` and
+`20261221213500_delete_expired_listings.sql`. Both kinds of email are claimed, sent and recorded the
+same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's calendar, in Central Time. How
+the job behaves:
 
 - **Nothing goes out twice.** A second run the same day, or two runs at once, find every email
   claimed. Netlify's **Run now** button is safe.
 - **A renewal during a run stands.** A member renewed while the refresh is running (by the Zeffy
   webhook, once it's built) keeps the status of their new expiry date, and a listing renewed while
-  the job takes listings down stays live: the update checks `expires_at` again on the renewed row.
+  the job takes listings down or deletes old ones stays live: each checks the renewed row again.
 - **Failures are retried.** An email that fails loses its claim, so the next run sends it. Each email
   stays due for a few days after its day (the first reminder until 8 days before, the last until
   the membership ends, the lapsed note until 20 days after, a listing's reminder until it comes
-  down), so a missed run catches up, and nothing older is ever sent.
+  down), so a missed run catches up, and nothing older is ever sent. A photo Storage couldn't delete
+  keeps its note, so the next run tries it again.
 - **It stops in time.** Netlify allows a scheduled function 30 seconds, and the function waits 28 of
   them for the route's answer. So a run starts no email after 15 seconds (sending one can take 10
-  more), membership emails first, then listing reminders; the next run sends the rest.
+  more), membership emails first, then listing reminders; the next run sends the rest. Nor does it
+  start deleting photos after that.
 - **The answer is a summary**, with counts and no addresses: statuses moved, emails sent of each
   kind, failed, claimed by another run, left for the next run, the renewal reminders setting as the
-  run read it, listings taken down and their reminders, and the errors (with profile and listing
-  ids). The route answers 500 if anything failed, so it shows in Netlify's log; both functions log
-  the summary.
-- **Only server code reaches it.** `membership_emails`, `listing_reminders` and the four functions
-  are for the service role: members and visitors can't read the claims, list who is due or call the
-  functions.
+  run read it, listings taken down, listings and photos deleted, listing reminders, and the errors
+  (with profile and listing ids). The route answers 500 if anything failed, so it shows in Netlify's
+  log; both functions log the summary.
+- **Only server code reaches it.** `membership_emails`, `listing_reminders`,
+  `listing_photo_deletions` and the five functions are for the service role: members and visitors
+  can't read the claims, list who is due or call the functions.
 
 **Turning it on in production** is a human gate (production settings, and emails to real members;
 renewal emails are Launch 2, decision 0002). In Netlify's environment variables:
@@ -1500,7 +1509,8 @@ local database: it updates the fixture members' statuses and claims their emails
 fixture listings whose 60 days are over and reminds their posters (the fixture "Vocalist available
 for weekend gigs" ends 4 days after the seed is loaded), so a second try sends nothing until
 `supabase db reset`. On a seed more than a day old, the new statuses can fail
-`supabase/tests/seed_test.sql` until that reset, so don't run it against a database others are using.
+`supabase/tests/seed_test.sql` until that reset, and on one more than two weeks old the seed's
+expired listings are deleted, so don't run it against a database others are using.
 
 **Tests.** `supabase/tests/membership_emails_test.sql` tests the rules with a fake clock in June 2031
 (each boundary, Central Time's midnight, auto-renew, the setting, payments on the review list,
@@ -1508,12 +1518,14 @@ claims, who can reach what). `supabase/tests/membership_status_race_test.sql` ru
 refresh in two sessions, through dblink in a throwaway database, and checks that the renewal keeps
 its status.
 `supabase/tests/listing_expiry_test.sql` tests the listing rules the same way, with a clock in June
-2001 (each boundary, Central Time's midnight, claims, who can reach what). `lib/jobs/daily.test.ts`
-tests a run (claims, retries, the deadline, failures) with a fake clock and store, and
-`lib/jobs/listings.test.ts` the classifieds step. `e2e/daily-jobs.spec.ts` runs the jobs against
-the local database and Mailpit with clocks from 2000 to 2003, when only the members and listings it
-creates are due (emails to members on auto-renew, the setting on and then off again, payments on the
-review list), and checks the route refuses requests without the secret. `lib/email/send.test.ts`,
+2001 (each boundary, Central Time's midnight, claims, who can reach what), and
+`listing_deletion_test.sql` which listings are deleted, when, and what goes with them.
+`lib/jobs/daily.test.ts` tests a run (claims, retries, the deadline, failures) with a fake clock and
+store, and `lib/jobs/listings.test.ts` the classifieds step. `e2e/daily-jobs.spec.ts` runs the jobs
+against the local database and Mailpit with clocks from 2000 to 2003, when only the members and
+listings it creates are due (emails to members on auto-renew, the setting on and then off again,
+payments on the review list, a photo deleted a run late because Storage couldn't be reached), and
+checks the route refuses requests without the secret. `lib/email/send.test.ts`,
 `lib/jobs/membership-store.test.ts`, `lib/jobs/listing-store.test.ts`,
 `sanity/content/renewal-reminders.test.ts`, `lib/jobs/daily-jobs-function.test.ts` and
 `app/api/cron/daily/route.test.ts` cover the rest.

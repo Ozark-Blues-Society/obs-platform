@@ -38,6 +38,32 @@ function storeAnswering(status: number, body: unknown) {
   return { store: createListingStore(client), request };
 }
 
+/** A store whose Supabase answers each request in turn with a status and body (none for 204). */
+function storeAnsweringInTurn(...answers: [status: number, body: unknown][]) {
+  const requests: { method?: string; url: URL; body: unknown }[] = [];
+  const fetch: typeof globalThis.fetch = async (url, init) => {
+    const [status, body] = answers[requests.length] ?? [500, { message: "One request too many" }];
+    requests.push({
+      method: init?.method,
+      url: new URL(String(url)),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    return status === 204 ? new Response(null, { status }) : Response.json(body, { status });
+  };
+  const client = createClient("http://127.0.0.1:54321", "test-service-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch },
+  });
+  return { store: createListingStore(client), requests };
+}
+
+/** Photos of deleted listings, as listing_photo_deletions names them. */
+const PHOTOS = [
+  "00000000-0000-4000-8100-000000000015/6f2c1a52-7a0e-4c8b-9b57-0f5a3f8f4f10.jpg",
+  "00000000-0000-4000-8100-000000000006/0b8e9a3e-7a43-4c57-8f0c-2f9f0d3b1c22.png",
+];
+const NOTED = PHOTOS.map((photo_path) => ({ photo_path }));
+
 describe("createListingStore", () => {
   it("takes down the listings whose time is up as of the run's time, and counts them", async () => {
     const { store, request } = storeAnswering(200, 3);
@@ -92,6 +118,92 @@ describe("createListingStore", () => {
 
     await expect(store.dueReminders(NOW)).rejects.toThrow(
       `due_listing_reminders returned a row it shouldn't: ${DUE.listingId}`,
+    );
+  });
+
+  it("deletes the listings that came down 30 days ago as of the run's time, and counts them", async () => {
+    const { store, request } = storeAnswering(200, 2);
+
+    expect(await store.deleteExpired(NOW)).toBe(2);
+    const sent = request();
+    expect(sent.method).toBe("POST");
+    expect(sent.url.pathname).toBe("/rest/v1/rpc/delete_expired_listings");
+    expect(sent.body).toEqual({ p_now: "2026-11-26T13:00:00.000Z" });
+  });
+
+  it("refuses a deletion without a count, and throws the database's error", async () => {
+    await expect(storeAnswering(200, null).store.deleteExpired(NOW)).rejects.toThrow(
+      "delete_expired_listings returned no count",
+    );
+    await expect(
+      storeAnswering(403, {
+        code: "42501",
+        message: "permission denied for function delete_expired_listings",
+      }).store.deleteExpired(NOW),
+    ).rejects.toThrow(
+      "delete_expired_listings: 42501 permission denied for function delete_expired_listings",
+    );
+  });
+
+  it("deletes the photos noted from Storage, the longest noted first, then their notes", async () => {
+    // Storage answers with the objects it deleted: the second photo was gone already.
+    const { store, requests } = storeAnsweringInTurn(
+      [200, NOTED],
+      [200, [{ name: PHOTOS[0] }]],
+      [204, null],
+    );
+
+    expect(await store.deletePhotos()).toBe(2);
+
+    const [read, remove, forget] = requests;
+    expect(requests).toHaveLength(3);
+    expect(read.method).toBe("GET");
+    expect(read.url.pathname).toBe("/rest/v1/listing_photo_deletions");
+    expect(Object.fromEntries(read.url.searchParams)).toEqual({
+      select: "photo_path",
+      order: "listing_deleted_at.asc",
+      limit: "50",
+    });
+    expect(remove.method).toBe("DELETE");
+    expect(remove.url.pathname).toBe("/storage/v1/object/listing-photos");
+    expect(remove.body).toEqual({ prefixes: PHOTOS });
+    expect(forget.method).toBe("DELETE");
+    expect(forget.url.pathname).toBe("/rest/v1/listing_photo_deletions");
+    expect(Object.fromEntries(forget.url.searchParams)).toEqual({
+      photo_path: `in.(${PHOTOS.join(",")})`,
+    });
+  });
+
+  it("asks Storage for nothing when no photo is noted", async () => {
+    const { store, requests } = storeAnsweringInTurn([200, []]);
+
+    expect(await store.deletePhotos()).toBe(0);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("keeps the notes of photos Storage couldn't delete, so the next run tries again", async () => {
+    const { store, requests } = storeAnsweringInTurn(
+      [200, NOTED],
+      [500, { statusCode: "500", error: "Internal", message: "The connection timed out" }],
+    );
+
+    await expect(store.deletePhotos()).rejects.toThrow("Storage: The connection timed out");
+    expect(requests).toHaveLength(2);
+  });
+
+  it("throws when it can't read or delete the notes", async () => {
+    const denied = {
+      code: "42501",
+      message: "permission denied for table listing_photo_deletions",
+    };
+
+    await expect(storeAnsweringInTurn([403, denied]).store.deletePhotos()).rejects.toThrow(
+      "Reading listing_photo_deletions: 42501 permission denied for table listing_photo_deletions",
+    );
+    await expect(
+      storeAnsweringInTurn([200, NOTED], [200, []], [403, denied]).store.deletePhotos(),
+    ).rejects.toThrow(
+      "Deleting from listing_photo_deletions: 42501 permission denied for table listing_photo_deletions",
     );
   });
 
