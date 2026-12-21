@@ -10,7 +10,9 @@ Its tabs:
 - **Home page**: the words and the photo at the top of the home page, and the sentence in its
   membership band. See [The home page](#the-home-page) below.
 - **Footer**: a sentence about the Society, the mailing address, and the public email address and
-  phone number shown at the bottom of every page and on the Contact page.
+  phone number shown at the bottom of every page and on the Contact page. The privacy policy gives
+  the email address too: people write there to ask for their information, or to have it corrected or
+  deleted, and the Society has 90 days to comply. So use an address somebody reads.
 - **Social links**: the Society's pages on Facebook, Instagram, YouTube and so on, in the order
   the footer shows them. Each link starts with `https://`.
 - **Membership**: two things for the Membership Benefits & Join page, and who sends the renewal

@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { blockSanity } from "./support/sanity";
+import { CONTACT_DETAILS } from "./fixtures/sanity-site-settings.mts";
+import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 
 // Contact, the privacy policy, the terms of use and the 404 page (backlog P-7). The e2e fixtures'
 // Site settings hold no contact details, so Contact shows its placeholder here; the unit tests
-// (components/contact/contact-details.test.tsx) cover the details themselves.
+// (components/contact/contact-details.test.tsx) cover the details themselves. A draft of the
+// settings holds them, which only previews show.
 
 test.beforeEach(async ({ page }) => {
   await blockSanity(page);
@@ -40,17 +42,55 @@ test("Contact holds a marked placeholder until the Society's details are in the 
   ).toHaveAttribute("href", "/join");
 });
 
-for (const { path, heading } of PAGES.slice(1)) {
-  test(`the ${heading.toLowerCase()} says it's template text for the Society to review`, async ({
-    page,
-  }) => {
-    await page.goto(path);
+test("the privacy policy takes requests at the email address in Site settings", async ({
+  page,
+}) => {
+  const main = page.getByRole("main");
+  const request = main.getByRole("listitem").filter({ hasText: "Ask us for a copy" });
 
-    await expect(page.getByText("For client review")).toBeVisible();
-    await expect(page.getByText(/^This is template text\./)).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: "Questions" })).toBeVisible();
-  });
-}
+  // Visitors' settings have no email address yet, so the policy points to the contact page.
+  await page.goto("/privacy");
+  await expect(request).toContainText(
+    "by email to the address on our contact page. The Society has 90 days to comply.",
+  );
+  await expect(request.getByRole("link", { name: "contact page" })).toHaveAttribute(
+    "href",
+    "/contact",
+  );
+  await expect(main.locator('a[href^="mailto:"]')).toHaveCount(0);
+
+  // A preview shows the draft's, which is too long for a phone's line and has to break there.
+  await openSharedPreviewLink(page, "/privacy");
+  await expect(request.getByRole("link", { name: CONTACT_DETAILS.email })).toHaveAttribute(
+    "href",
+    `mailto:${CONTACT_DETAILS.email}`,
+  );
+  await expect(request).toContainText("The Society has 90 days to comply.");
+  await expect(request).not.toContainText("contact page");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+});
+
+test("only the terms' refunds and No guarantees still wait for the Society's lawyer", async ({
+  page,
+}) => {
+  const main = page.getByRole("main");
+  const waiting = page.getByText(/For client review/);
+
+  await page.goto("/privacy");
+  await expect(main.getByRole("heading", { level: 2, name: "Questions" })).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+
+  await page.goto("/terms");
+  await expect(waiting).toHaveCount(2);
+  await expect(main.getByRole("listitem").filter({ has: waiting })).toContainText(
+    "There are no refunds",
+  );
+  await expect(main.getByRole("paragraph").filter({ has: waiting })).toContainText(
+    "the Society isn’t responsible for losses",
+  );
+});
 
 test("an address with no page shows the 404 page, in the site's header and footer", async ({
   page,

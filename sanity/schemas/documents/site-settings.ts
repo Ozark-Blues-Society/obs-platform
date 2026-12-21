@@ -104,7 +104,8 @@ export const siteSettings = defineType({
       title: "Contact email",
       type: "email",
       group: "footer",
-      description: "The Society's public email address, shown in the footer.",
+      description:
+        "The Society's public email address, shown in the footer, on the Contact page and in the privacy policy, which sends people's requests about their information here.",
     }),
     defineField({
       name: "phone",

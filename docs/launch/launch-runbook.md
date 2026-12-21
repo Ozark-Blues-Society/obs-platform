@@ -327,7 +327,9 @@ its page shows a marked placeholder or leaves it out.
 
 - [ ] **Site settings → Home page:** the headline, introduction and photo.
 - [ ] **Site settings → Footer:** the sentence about the Society, the mailing address, the public
-      email address and phone number. FILL IN: the board hasn't sent them.
+      email address and phone number. FILL IN: the board hasn't sent them. The email address can't
+      stay empty: the privacy policy sends people's requests about their information there (decision
+      0029), and until it's set, points to the Contact page, which has no address to show either.
 - [ ] **Site settings → Social links** (board decisions, "The current site").
 - [ ] **Site settings → Membership:** the benefits table; the **Zeffy membership form** address
       (step 8.2); **Zeffy sends renewal reminders** (step 8.6).
@@ -346,8 +348,8 @@ its page shows a marked placeholder or leaves it out.
       redirect on it, because a redirect would open inside the frame (decision 0027).
 - [ ] Pages: About & Volunteer, and any other page the menus link to. Contact, the privacy policy
       and the terms of use come with the site (backlog P-7): Contact shows the footer's details
-      above, and the legal text stays marked "for client review" until the Society approves it (a
-      human gate, decision 0027). The factory then removes the marks.
+      above, the policy shows the same email address, and the legal text has the Society's answers
+      (decision 0029). Two parts of the terms still wait for the Society's lawyer (section 10).
 - [ ] Events, venues with their directory entries (booking contacts are members-only; the page
       with the venue directory is for **Everyone**, decision 0024), sponsors (one Sponsor tier
       until the tiers arrive, board decisions §8), the board list, blog posts.
@@ -574,7 +576,9 @@ All of these before the `develop` → `main` merge:
       on the domain until they are. Decision 0024 keeps the preview until the board's round 1
       revisions are done.
 - [ ] The privacy policy and terms of use are approved by the Society, and their "for client
-      review" marks are gone (decision 0027).
+      review" marks are gone. Two are left, both on `/terms`: the refunds and "No guarantees". They
+      wait for the Society's lawyer (decision 0029, items 7 and 11). Once Parker reports the answer,
+      the factory applies it, takes the marks off and changes the page's "Last updated" date.
 - [ ] The old site's addresses are in the redirects map (`lib/site/redirects.ts`, backlog P-7),
       in place of its placeholders (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`).
       The list is still to come from Diane: FILL IN. If it doesn't come, collect the old site's

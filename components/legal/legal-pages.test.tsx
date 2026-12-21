@@ -1,38 +1,44 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import PrivacyPage from "@/app/(site)/privacy/page";
 import TermsPage from "@/app/(site)/terms/page";
 
-// Both pages are template text until the Society approves them (backlog P-7, decision 0027), and
-// approving legal text is Parker's decision (docs/HUMAN_GATES.md). Until then they must say so.
+// The Society's email address comes from Site settings, on the server (society-email.test.tsx).
+vi.mock("@/components/legal/society-email", () => ({
+  SocietyEmail: () => <a href="mailto:from-site-settings@example.org">the Society&rsquo;s email</a>,
+}));
+
+/** The text under a heading, up to the next heading. */
+function section(name: string): string {
+  const text: string[] = [];
+  let part = screen.getByRole("heading", { level: 2, name }).nextElementSibling;
+  while (part && part.tagName !== "H2") {
+    text.push(part.textContent ?? "");
+    part = part.nextElementSibling;
+  }
+  return text.join(" ");
+}
+
+const marksIn = (container: HTMLElement) => [...container.querySelectorAll("mark")];
+
+// The wording is the Society's (decision 0029), and any change to it is Parker's decision
+// (docs/HUMAN_GATES.md): a test that fails here after a wording change needs that decision first.
 describe.each([
   { name: "Privacy policy", Page: PrivacyPage },
   { name: "Terms of use", Page: TermsPage },
 ])("$name", ({ name, Page }) => {
-  it("says it's template text for the Society to review, before any of the text", () => {
+  it("says when it was last updated and gives the Society's legal name, before its sections", () => {
     const { container } = render(<Page />);
 
     expect(screen.getByRole("heading", { level: 1, name })).toBeInTheDocument();
-    const notice = screen.getByText("For client review");
-    expect(notice.parentElement).toHaveTextContent(
-      "This is template text. The Ozark Blues Society hasn’t reviewed or approved it yet, and it isn’t legal advice.",
+    const updated = screen.getByText(/^Last updated: [A-Z][a-z]+ \d{1,2}, 20\d{2}$/);
+    const intro = updated.nextElementSibling;
+    expect(intro).toHaveTextContent(
+      "Ozark Blues Society of Northwest Arkansas Inc. (“the Society”",
     );
-    const firstSection = screen.getAllByRole("heading", { level: 2 })[0];
-    expect(
-      notice.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(intro?.nextElementSibling?.tagName).toBe("H2");
     // The site layout supplies the <main> landmark, so the page has none.
     expect(container.querySelector("main")).toBeNull();
-  });
-
-  it("marks the details the Society still has to decide, the date first", () => {
-    const { container } = render(<Page />);
-
-    const marks = [...container.querySelectorAll("mark")].map((mark) => mark.textContent);
-    expect(marks.length).toBeGreaterThan(2);
-    expect(marks[0]).toMatch(/^\[the date the Society approves (this policy|these terms)\]$/);
-    expect(marks.every((mark) => /^\[.+\]$/.test(mark ?? ""))).toBe(true);
-    expect(marks).toContain("[The Society’s legal name and nonprofit status]");
   });
 
   it("sends questions to the contact page", () => {
@@ -47,12 +53,66 @@ describe.each([
   });
 });
 
+describe("Privacy policy", () => {
+  it("has the Society's answers, with nothing left to review", () => {
+    const { container } = render(<PrivacyPage />);
+
+    expect(marksIn(container)).toEqual([]);
+    expect(container).not.toHaveTextContent(/client review|template text|\[|\]/i);
+    expect(section("Who sees it")).toContain(
+      "Most of these services store data in the United States.",
+    );
+    expect(section("How long we keep it")).toBe(
+      "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years. A classifieds listing is deleted, with its photo, 30 days after it expires.",
+    );
+    expect(section("Age")).toBe("Membership is for people 18 and over.");
+    expect(section("Changes to this policy")).toContain(
+      "The Society may update this policy for any reason at any time, but isn’t obliged to.",
+    );
+  });
+
+  it("takes requests about someone's information at the email address from Site settings", () => {
+    const { container } = render(<PrivacyPage />);
+
+    expect(section("Your choices")).toContain(
+      "to delete your account, by email to the Society’s email. The Society has 90 days to comply.",
+    );
+    // The page has no email address of its own: the only one is Site settings'.
+    expect(
+      [...container.querySelectorAll('a[href^="mailto:"]')].map((link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual(["mailto:from-site-settings@example.org"]);
+    expect(container).not.toHaveTextContent("@");
+  });
+});
+
 describe("Terms of use", () => {
-  it("leaves the refund policy to the Society (refund wording is Parker's to approve)", () => {
+  it("marks the refunds and No guarantees for the Society's lawyer, and nothing else", () => {
+    const { container } = render(<TermsPage />);
+
+    const mark = "[For client review: the Society’s lawyer still has to check this]";
+    expect(marksIn(container).map((found) => found.textContent)).toEqual([mark, mark]);
+    expect(marksIn(container)[0].parentElement).toHaveTextContent(
+      `There are no refunds: all purchases are considered donations to the Society. ${mark}`,
+    );
+    expect(section("No guarantees")).toMatch(
+      /As far as the law allows, the Society isn’t responsible .+ \[For client review: .+\]$/,
+    );
+    expect(container.textContent?.match(/client review|template text|\[/gi)).toHaveLength(4);
+  });
+
+  it("has the Society's other answers: the classifieds rules, reuse and the law", () => {
     render(<TermsPage />);
 
-    expect(screen.getByText(/^Refunds:/)).toHaveTextContent(
-      "Refunds: [the Society’s refund policy for dues, tickets and donations]",
+    expect(section("The classifieds")).toContain(
+      "Don’t list anything illegal, hateful, adult or misleading, and don’t list weapons or animals.",
+    );
+    expect(section("Gigs and other things you post")).toContain(
+      "You allow the Society to show it on this website, in its newsletter and on its social media.",
+    );
+    expect(section("The law that applies")).toBe(
+      "These terms are governed by the laws of the State of Arkansas and by applicable federal law.",
     );
   });
 });

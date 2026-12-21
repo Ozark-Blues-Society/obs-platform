@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { LegalText, ToConfirm } from "@/components/legal/legal-text";
+import { LegalText } from "@/components/legal/legal-text";
+import { SocietyEmail } from "@/components/legal/society-email";
 import { ACCOUNT_PATH, CONTACT_PATH, TERMS_PATH } from "@/lib/site/navigation";
 
 export const metadata: Metadata = {
@@ -10,9 +11,9 @@ export const metadata: Metadata = {
     "What the Ozark Blues Society's website collects, why, who helps run it, and the choices you have.",
 };
 
-// The privacy policy (backlog P-7): template text, marked for client review, until the Society
-// approves it (decision 0027; approving legal text is Parker's, docs/HUMAN_GATES.md). It describes
-// what the site does today: when that changes (analytics, say, or a new form), change this too.
+// The privacy policy (backlog P-7), with the Society's answers (decision 0029; approving legal text
+// is Parker's, docs/HUMAN_GATES.md). It describes what the site does today: when that changes
+// (analytics, say, or a new form), change this too, and the date it was last updated.
 export default function PrivacyPage() {
   return (
     <>
@@ -21,14 +22,11 @@ export default function PrivacyPage() {
         intro="What this website collects, why, and the choices you have."
       />
       <LegalText>
-        <p className="text-small text-muted">
-          Last updated: <ToConfirm>the date the Society approves this policy</ToConfirm>
-        </p>
+        <p className="text-small text-muted">Last updated: December 21, 2026</p>
         <p>
-          This policy explains what the Ozark Blues Society of Northwest Arkansas (&ldquo;the
+          This policy explains what the Ozark Blues Society of Northwest Arkansas Inc. (&ldquo;the
           Society&rdquo;, &ldquo;we&rdquo;) collects through this website and the emails it sends,
-          why, who helps us run it, and the choices you have.{" "}
-          <ToConfirm>The Society&rsquo;s legal name and nonprofit status</ToConfirm>
+          why, who helps us run it, and the choices you have.
         </p>
 
         <h2>What we collect</h2>
@@ -91,8 +89,7 @@ export default function PrivacyPage() {
           let the Society&rsquo;s editors preview changes before they publish them. The Membership
           page also keeps a note in your browser tab while you pay on Zeffy, so the thank-you page
           can tell when your membership is confirmed. There are no advertising cookies and no
-          analytics.{" "}
-          <ToConfirm>If the Society adds analytics, this section changes first.</ToConfirm>
+          analytics.
         </p>
         <p>
           Videos from YouTube or Vimeo, music players from Bandcamp and Zeffy&rsquo;s forms come
@@ -141,18 +138,15 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>
-          We also share information when the law requires it.{" "}
-          <ToConfirm>
-            Where these services store information (most are in the United States)
-          </ToConfirm>
+          Most of these services store data in the United States. We also share information when the
+          law requires it.
         </p>
 
         <h2>How long we keep it</h2>
         <p>
-          <ToConfirm>
-            How long the Society keeps member and payment records after a membership ends, and when
-            expired listings are deleted
-          </ToConfirm>
+          Payment records follow the retention policy of Zeffy, which processes payments through
+          Stripe. The Society keeps its own records for at most 5 years. A classifieds listing is
+          deleted, with its photo, 30 days after it expires.
         </p>
 
         <h2>Your choices</h2>
@@ -164,17 +158,13 @@ export default function PrivacyPage() {
           </li>
           <li>Turn automatic renewal off, or change your card, on Zeffy.</li>
           <li>
-            Ask us for a copy of your information, to correct it, or to delete your account, through
-            the <Link href={CONTACT_PATH}>contact page</Link>.{" "}
-            <ToConfirm>How the Society answers these requests, and how soon</ToConfirm>
+            Ask us for a copy of your information, to correct it, or to delete your account, by
+            email to <SocietyEmail />. The Society has 90 days to comply.
           </li>
         </ul>
 
-        <h2>Children</h2>
-        <p>
-          The website isn&rsquo;t meant for children under 13, and we don&rsquo;t knowingly collect
-          their information. <ToConfirm>Whether young people can be members</ToConfirm>
-        </p>
+        <h2>Age</h2>
+        <p>Membership is for people 18 and over.</p>
 
         <h2>Keeping it safe</h2>
         <p>
@@ -185,7 +175,8 @@ export default function PrivacyPage() {
 
         <h2>Changes to this policy</h2>
         <p>
-          When this policy changes, the new version appears here with its date. Our{" "}
+          The Society may update this policy for any reason at any time, but isn&rsquo;t obliged to.
+          When it changes, the new version appears here with its date. Our{" "}
           <Link href={TERMS_PATH}>terms of use</Link> cover the rest of how the website works.
         </p>
 
