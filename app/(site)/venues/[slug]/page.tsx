@@ -15,9 +15,9 @@ import { getVenue } from "@/sanity/content/venue-pages";
 import { EVENTS_PATH } from "@/sanity/paths";
 
 // A venue's page (backlog V-3, decision 0030, docs/design/venue-director-events.md): the venue's
-// section of the site. Its name, address and map link, the details from its Directory entry that
-// everyone may see (capacity, how it pays, notes), and its upcoming events, those its directors
-// sent (V-4) included.
+// section of the site, where the events its directors send will show. Its name, address and map
+// link, the details from its Directory entry that everyone may see (capacity, how it pays, notes),
+// and its upcoming events.
 //
 // Never a booking contact: getVenueDetails doesn't select it, for anyone. Never a members-only
 // event either, even for members who may see it: only members may know where one happens, so the
