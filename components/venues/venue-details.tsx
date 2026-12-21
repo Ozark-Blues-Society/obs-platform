@@ -19,11 +19,13 @@ type VenueDetailsProps = {
 export function VenueDetails({ address, mapUrl, capacity, pay, notes }: VenueDetailsProps) {
   const map = mapUrl && isWebAddress(mapUrl) ? mapUrl : null;
   return (
-    <Card as="section" aria-label="Venue details" className="p-5">
+    // wrap-anywhere: a long web address in the notes, such as a booking form's, wraps instead of
+    // widening the page.
+    <Card as="section" aria-label="Venue details" className="p-5 wrap-anywhere">
       <dl className="grid gap-4">
         {(address || map) && (
           <Detail term="Where">
-            {address && <p className="font-semibold">{address}</p>}
+            {address && <p className="font-semibold whitespace-pre-line">{address}</p>}
             {map && (
               <p className="text-small">
                 <a href={map}>Map and directions</a>
@@ -43,7 +45,7 @@ export function VenueDetails({ address, mapUrl, capacity, pay, notes }: VenueDet
         )}
         {notes && (
           <Detail term="Notes">
-            <p>{notes}</p>
+            <p className="whitespace-pre-line">{notes}</p>
           </Detail>
         )}
       </dl>

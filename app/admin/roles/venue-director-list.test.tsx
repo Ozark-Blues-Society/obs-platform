@@ -102,8 +102,11 @@ describe("VenueDirectorList", () => {
       }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Grace Holloway no longer directs The Riverside Tap.",
+    // The region is always on the page, so wait for its text, not for the region.
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Grace Holloway no longer directs The Riverside Tap.",
+      ),
     );
     const sent = action.mock.calls[0] as unknown as [RemoveVenueDirectorState, FormData];
     expect(sent[1].get("remove")).toBe(`${GRACE}:fixture-venue-riverside-tap`);

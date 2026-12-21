@@ -181,6 +181,16 @@ test.describe("a visitor", () => {
     await expectNoSidewaysScroll(page);
   });
 
+  test("a long web address in a venue's notes wraps, and its lines stay apart", async ({
+    page,
+  }) => {
+    await page.goto(venuePath(DIRECTORY.slugs.courthouse));
+    const notes = details(page).getByRole("definition").last();
+    // As shown, line break included: toHaveText would treat it as a space.
+    await expect.poll(() => notes.innerText()).toBe(DIRECTORY.longNotes);
+    await expectNoSidewaysScroll(page);
+  });
+
   test("the API: a venue's page holds its public details and no booking contact", async ({
     request,
   }, testInfo) => {

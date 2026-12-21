@@ -101,15 +101,16 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
  * A web address that works in a URL. Sanity's slug type already rejects one that another document
- * of the same type uses; `reserved` lists addresses that belong to the app's own routes.
+ * of the same type uses; `reserved` lists addresses that belong to the app's own routes, and
+ * `source` is the field Generate makes one from.
  */
-export function slugRule(reserved: readonly string[] = []) {
+export function slugRule(reserved: readonly string[] = [], source: "title" | "name" = "title") {
   return (slug: SlugValue | undefined): RuleResult => {
     const current = slug?.current;
     // A missing web address is reported by rule.required().
     if (!current) return true;
     if (!SLUG_PATTERN.test(current)) {
-      return "Use only lowercase letters, numbers and hyphens, like fall-fest-recap. Generate makes one from the title.";
+      return `Use only lowercase letters, numbers and hyphens, like fall-fest-recap. Generate makes one from the ${source}.`;
     }
     if (reserved.includes(current)) {
       return `The website already uses /${current} for something else. Choose a different web address.`;

@@ -169,6 +169,9 @@ export const DIRECTORY = {
   desk: { name: "E2E events desk", email: "e2e.events@example.com" },
   /** In the entry that has no venue yet, which must never show. */
   unfinished: "E2E-UNFINISHED-ENTRY-6a1c",
+  /** The Courthouse Stage's notes: a web address with nowhere to break, and a second line. */
+  longNotes:
+    "https://example.com/E2ECourthouseStageBookingRequestFormNorthwestArkansas\nE2E load in at 5",
 } as const;
 
 /** The Juke Joint's venue (its name is DIRECTORY.venues.jukeJoint), which an event is at too. */
@@ -540,6 +543,7 @@ const DIRECTORY_DOCUMENTS = [
   directoryEntry("directory-entry-e2e-courthouse", "venue-e2e-courthouse", {
     capacity: "Open air",
     pay: "E2E grant-funded",
+    notes: DIRECTORY.longNotes,
   }),
   // An editor hasn't picked the venue yet.
   directoryEntry("directory-entry-e2e-unfinished", null, {
