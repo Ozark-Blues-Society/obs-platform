@@ -481,7 +481,7 @@ describe("Studio validation", () => {
       "slug: The website already uses /events for something else. Choose a different web address.",
     ]);
     expect(await errors({ ...VALID.post, slug: slug("Fall Fest") })).toEqual([
-      expect.stringMatching(/^slug: Use only lowercase letters, numbers and hyphens/),
+      expect.stringMatching(/^slug: Use only lowercase .* Generate makes one from the title\.$/),
     ]);
   });
 
