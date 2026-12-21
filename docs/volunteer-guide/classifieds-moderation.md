@@ -52,6 +52,9 @@ listing doesn't come back to the queue: nothing in it has changed since you appr
 poster changes anything in a listing, it comes back to the queue for you to review again. Posters
 can also remove their own listings at any time.
 
+A listing nobody renews is deleted, with its photo, 30 days after it comes down. Until then its
+poster can still renew it on **My listings**, which says when it will be deleted.
+
 ## If something doesn't go through
 
 - **"The poster changed … while you were looking at it"**: the poster edited the listing after

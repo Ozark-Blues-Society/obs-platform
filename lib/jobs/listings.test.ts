@@ -1,9 +1,9 @@
 // @vitest-environment node
 // The daily jobs' classifieds step with a fake clock, a store kept in memory and a sender that
-// records what it's given. Which listings expire or are due a reminder, on which day, is the
-// database's job, tested in supabase/tests/listing_expiry_test.sql; e2e/daily-jobs.spec.ts runs
-// this step against it. The claim-and-send rules it shares with the membership emails are tested in
-// lib/jobs/daily.test.ts too.
+// records what it's given. Which listings expire, are due a reminder or are deleted, on which day, is
+// the database's job, tested in supabase/tests/listing_expiry_test.sql and listing_deletion_test.sql;
+// e2e/daily-jobs.spec.ts runs this step against it. The claim-and-send rules it shares with the
+// membership emails are tested in lib/jobs/daily.test.ts too.
 import { describe, expect, it, vi } from "vitest";
 import type { OutgoingEmail, SendEmail } from "@/lib/email/send";
 import {
@@ -64,6 +64,8 @@ function memoryStore(due: DueListingReminder[], expired = 2) {
     release: vi.fn<ListingStore["release"]>(async (id) => {
       claims.delete(id);
     }),
+    deleteExpired: vi.fn<ListingStore["deleteExpired"]>(async () => 3),
+    deletePhotos: vi.fn<ListingStore["deletePhotos"]>(async () => 1),
   };
   return store satisfies ListingStore;
 }
@@ -96,7 +98,7 @@ function options(
 }
 
 describe("runListingJobs", () => {
-  it("takes down the listings whose time is up, then reminds each poster due", async () => {
+  it("takes down the listings whose time is up, reminds each poster due, then deletes the old listings", async () => {
     const store = memoryStore([VOCALIST, DRUMS]);
     const { send, sent } = recordingSender();
 
@@ -104,15 +106,21 @@ describe("runListingJobs", () => {
 
     expect(store.expire).toHaveBeenCalledExactlyOnceWith(NOW);
     expect(store.dueReminders).toHaveBeenCalledExactlyOnceWith(NOW);
-    expect(store.expire.mock.invocationCallOrder[0]).toBeLessThan(
-      store.dueReminders.mock.invocationCallOrder[0],
+    expect(store.deleteExpired).toHaveBeenCalledExactlyOnceWith(NOW);
+    expect(store.deletePhotos).toHaveBeenCalledOnce();
+    // The photos last: the listings deleted just now have noted theirs.
+    const order = [store.expire, store.dueReminders, store.deleteExpired, store.deletePhotos].map(
+      (step) => step.mock.invocationCallOrder[0],
     );
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
     expect(sent.map(({ to, subject }) => ({ to, subject }))).toEqual([
       { to: "tasha.moore@example.com", subject: "Your classified listing expires soon" },
       { to: "dale.ramsey@example.com", subject: "Your classified listing expires soon" },
     ]);
     expect(summary).toEqual({
       expired: 2,
+      deleted: 3,
+      photosDeleted: 1,
       reminders: { sent: 2, failed: 0, claimedElsewhere: 0, deferred: 0 },
       errors: [],
     });
@@ -213,7 +221,7 @@ describe("runListingJobs", () => {
     ]);
   });
 
-  it("reports a failure to find the reminders due, without throwing", async () => {
+  it("reports a failure to find the reminders due, and still deletes the old listings", async () => {
     const store = memoryStore([]);
     store.dueReminders.mockRejectedValueOnce(
       new Error("due_listing_reminders: PGRST202 not found"),
@@ -225,10 +233,49 @@ describe("runListingJobs", () => {
     expect(send).not.toHaveBeenCalled();
     expect(summary).toEqual({
       expired: 2,
+      deleted: 3,
+      photosDeleted: 1,
       reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 },
       errors: [
         "Finding the listing reminders due failed: due_listing_reminders: PGRST202 not found",
       ],
     });
+  });
+
+  it("still deletes the photos an earlier run left when deleting the old listings fails", async () => {
+    const store = memoryStore([]);
+    store.deleteExpired.mockRejectedValueOnce(
+      new Error("delete_expired_listings: 57014 canceling statement due to statement timeout"),
+    );
+
+    const summary = await runListingJobs(options(store, recordingSender().send));
+
+    expect(summary).toMatchObject({ expired: 2, deleted: 0, photosDeleted: 1 });
+    expect(summary.errors).toEqual([
+      "Deleting the listings that came down 30 days ago failed: delete_expired_listings: 57014 canceling statement due to statement timeout",
+    ]);
+  });
+
+  it("reports a failure to delete the photos, without throwing", async () => {
+    const store = memoryStore([]);
+    store.deletePhotos.mockRejectedValueOnce(new Error("Storage: The connection timed out"));
+
+    const summary = await runListingJobs(options(store, recordingSender().send));
+
+    expect(summary).toMatchObject({ expired: 2, deleted: 3, photosDeleted: 0 });
+    expect(summary.errors).toEqual([
+      "Deleting the deleted listings' photos failed, so the next run tries again: Storage: The connection timed out",
+    ]);
+  });
+
+  it("leaves the photos for the next run after the deadline, and still deletes the old listings", async () => {
+    const store = memoryStore([]);
+
+    const summary = await runListingJobs(
+      options(store, recordingSender().send, { deadline: NOW.getTime() }),
+    );
+
+    expect(store.deletePhotos).not.toHaveBeenCalled();
+    expect(summary).toMatchObject({ expired: 2, deleted: 3, photosDeleted: 0, errors: [] });
   });
 });

@@ -140,6 +140,8 @@ function listingStore(due: DueListingReminder[] = [], expired = 0) {
     }),
     markSent: vi.fn<ListingStore["markSent"]>(async () => {}),
     release: vi.fn<ListingStore["release"]>(async () => {}),
+    deleteExpired: vi.fn<ListingStore["deleteExpired"]>(async () => 0),
+    deletePhotos: vi.fn<ListingStore["deletePhotos"]>(async () => 0),
   };
   return store satisfies ListingStore;
 }
@@ -209,7 +211,12 @@ describe("runDailyJobs", () => {
         deferred: 0,
         zeffySendsRenewalReminders: false,
       },
-      listings: { expired: 0, reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 } },
+      listings: {
+        expired: 0,
+        deleted: 0,
+        photosDeleted: 0,
+        reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 },
+      },
       mailerLite: "off",
       zeffy: "off",
       errors: [],
@@ -269,6 +276,8 @@ describe("runDailyJobs", () => {
   it("then takes down the listings whose time is up and reminds posters, in the time left", async () => {
     const store = memoryStore([REMINDER]);
     const listings = listingStore([VOCALIST], 3);
+    listings.deleteExpired.mockResolvedValueOnce(2);
+    listings.deletePhotos.mockResolvedValueOnce(1);
     const { send, sent } = recordingSender();
     mailerLite.syncMailerLite.mockResolvedValueOnce({
       ...{ synced: 0, removed: 0, claimedElsewhere: 0, deferred: 0, failed: 0 },
@@ -288,6 +297,8 @@ describe("runDailyJobs", () => {
     ]);
     expect(summary.listings).toEqual({
       expired: 3,
+      deleted: 2,
+      photosDeleted: 1,
       reminders: { sent: 1, failed: 0, claimedElsewhere: 0, deferred: 0 },
     });
     // After the membership emails, before the MailerLite sync.
@@ -318,6 +329,8 @@ describe("runDailyJobs", () => {
     // Taking listings down sends nothing, so it still happens.
     expect(summary.listings).toEqual({
       expired: 1,
+      deleted: 0,
+      photosDeleted: 0,
       reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 1 },
     });
   });

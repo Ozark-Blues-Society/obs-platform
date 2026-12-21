@@ -117,6 +117,7 @@ select set_eq(
     'email_address_changes', -- email_address_changes_test.sql
     'gig_submissions', -- gig_submissions_test.sql
     'listing_messages', -- listing_messages_test.sql
+    'listing_photo_deletions', -- listing_deletion_test.sql
     'listing_reminders', -- listing_expiry_test.sql
     'listings', -- listings_test.sql
     'mailerlite_subscribers', -- mailerlite_subscribers_test.sql
