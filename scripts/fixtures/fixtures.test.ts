@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { VENUE_DIRECTOR_LEVELS } from "@/lib/members/access";
 import { ZEFFY_LEVEL_MAPPING } from "@/lib/zeffy/level-mapping";
 import {
   LISTING_CATEGORIES as SITE_LISTING_CATEGORIES,
@@ -8,15 +9,24 @@ import {
 } from "@/lib/listings/listing-state";
 import { EVENT_CATEGORIES, EVENTS, VENUES } from "./events.mts";
 import { LISTING_CATEGORIES, LISTING_DAYS, LISTING_STATUSES, LISTINGS } from "./listings.mts";
-import { EXPIRING_WITHIN_DAYS, LEVELS, MEMBERS, ROLES, STATUSES } from "./members.mts";
+import {
+  EXPIRING_WITHIN_DAYS,
+  LEVELS,
+  memberByEmail,
+  MEMBERS,
+  ROLES,
+  STATUSES,
+} from "./members.mts";
 import {
   buildSeedSql,
   listingCategoryValue,
   LISTINGS_SECTION_START,
   SEED_SQL_PATH,
   sqlString,
+  VENUE_DIRECTORS_SECTION_START,
   ZEFFY_LEVEL_MAPPING_SECTION_START,
 } from "./seed-sql.mts";
+import { VENUE_DIRECTORS } from "./venue-directors.mts";
 
 const unique = (values: readonly unknown[]) => new Set(values).size === values.length;
 
@@ -157,6 +167,22 @@ describe("events", () => {
   });
 });
 
+describe("venue directors", () => {
+  it("are active Business or Sponsor members, each linked once to a fixture venue", () => {
+    expect(VENUE_DIRECTORS.length).toBeGreaterThan(0);
+    for (const { email, venueId } of VENUE_DIRECTORS) {
+      const member = memberByEmail(email);
+      expect(member.status, email).toBe("active");
+      expect(VENUE_DIRECTOR_LEVELS, email).toContain(member.level);
+      expect(
+        VENUES.map((v) => v.id),
+        venueId,
+      ).toContain(venueId);
+    }
+    expect(unique(VENUE_DIRECTORS.map((d) => `${d.email} ${d.venueId}`))).toBe(true);
+  });
+});
+
 describe("seed.sql", () => {
   it("is up to date with the fixtures", () => {
     expect(
@@ -194,6 +220,22 @@ describe("seed.sql", () => {
       );
     }
     expect(start).toBeGreaterThan(0);
+    expect(start).toBeLessThan(sql.indexOf(LISTINGS_SECTION_START));
+  });
+
+  it("links each venue director, in a section that can be loaded on its own", () => {
+    const sql = buildSeedSql();
+    const start = sql.indexOf(VENUE_DIRECTORS_SECTION_START);
+    const section = sql.slice(start, sql.indexOf("\n\n", start));
+    expect(section).toMatch(/\non conflict \(profile_id, venue_id\) do nothing;$/);
+    const admin = MEMBERS.find((m) => m.roles.includes("admin"));
+    expect(admin).toBeDefined();
+    for (const { email, venueId } of VENUE_DIRECTORS) {
+      expect(section, email).toContain(
+        `(${sqlString(memberByEmail(email).id)}::uuid, ${sqlString(venueId)}, ${sqlString(admin?.id ?? "")}::uuid)`,
+      );
+    }
+    expect(start).toBeGreaterThan(sql.indexOf("-- Staff roles."));
     expect(start).toBeLessThan(sql.indexOf(LISTINGS_SECTION_START));
   });
 

@@ -3,11 +3,13 @@ import {
   activeLevel,
   BOOKING_CONTACT_LEVELS,
   checkAccess,
+  directsVenues,
   GIG_SUBMISSION_LEVELS,
   GIG_SUBMITTERS,
   isMembershipLevel,
   seesBookingContacts,
   submitsGigs,
+  VENUE_DIRECTOR_LEVELS,
   VISITOR,
   type Viewer,
 } from "./access";
@@ -171,6 +173,22 @@ describe("gig submitters", () => {
       allowed: false,
       reason: "renew",
     });
+  });
+});
+
+describe("venue directors", () => {
+  it("are active Business and Sponsor members (decision 0030)", () => {
+    expect(VENUE_DIRECTOR_LEVELS).toEqual(["business", "sponsor"]);
+    expect(directsVenues(activeLevel(member("business", at(DAY)), NOW))).toBe(true);
+    expect(directsVenues(activeLevel(member("sponsor", at(DAY)), NOW))).toBe(true);
+  });
+
+  it("aren't Individual or Band members, or anyone without an active membership", () => {
+    expect(directsVenues("individual")).toBe(false);
+    expect(directsVenues("band")).toBe(false);
+    expect(directsVenues(null)).toBe(false);
+    expect(directsVenues(activeLevel(member("business", at(0)), NOW))).toBe(false);
+    expect(directsVenues(activeLevel(neverPaid, NOW))).toBe(false);
   });
 });
 

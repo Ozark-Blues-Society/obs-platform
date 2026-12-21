@@ -186,11 +186,15 @@ Synthetic data lives in `scripts/fixtures/`. Real member data never goes in the 
 - `listings.mts`: classifieds in every category and status.
 - `events.mts`: events and venues. They live in Sanity: `pnpm fixtures:sanity` loads them into the
   development dataset (see [Loading the fixtures into Sanity](#loading-the-fixtures-into-sanity)).
+- `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Business, active)
+  directs The Riverside Tap (`fixture-venue-riverside-tap` in `events.mts`), linked by the fixture
+  administrator (see [Venue directors](#venue-directors)).
 
 `supabase/seed.sql` is generated from the fixtures by `pnpm fixtures:generate`, and `pnpm test`
 fails if it's out of date. The seed loads only tables that exist: the members' sign-ins, their
-profiles, the staff roles, the Zeffy level mapping (from `lib/zeffy/level-mapping.ts`, see
-[Zeffy (payments)](#zeffy-payments)) and the classifieds listings.
+profiles, the staff roles, the venue directors, the Zeffy level mapping (from
+`lib/zeffy/level-mapping.ts`, see [Zeffy (payments)](#zeffy-payments)) and the classifieds
+listings.
 
 Every fixture member can sign in locally with their address (for example
 `avery.collins@example.com`) and the password `obs-local-dev`. These four have staff roles (see
@@ -520,6 +524,45 @@ the board created no family memberships (board decisions §2).
   administrator needs the fixture administrator to be the only one. They take back any role they
   give (`removeRole()` in `e2e/support/supabase-roles.ts`), because
   `supabase/tests/seed_test.sql` expects the fixture roles.
+
+### Venue directors
+
+A venue director is a member an administrator links to a venue, so they can add events there from
+My Account (backlog V-2 to V-4, [decision 0030](docs/decisions/0030-venue-director-events.md); the
+design is [`docs/design/venue-director-events.md`](docs/design/venue-director-events.md)). It isn't
+a staff role: no `app_role` value, no admin screen and no Content Studio account.
+
+- **The links** are rows in `venue_directors` (the member's profile, the venue's published Sanity
+  `_id`, who added the link and when), from
+  `supabase/migrations/20261221210000_venue_directors.sql`. They're kept in Supabase, not Sanity:
+  any editor can change Sanity's content, and who works where is personal data. A check refuses a
+  draft's or a release's id (they have a dot). A member reads only their own links;
+  administrators read, add and remove every link (`private.has_role('admin')`); nobody updates
+  one, and visitors get nothing. Deleting a member's account deletes their links.
+  `supabase/tests/venue_directors_test.sql` tests it, including that no member can link
+  themselves.
+- **The Roles screen's Venue directors section** (`app/admin/roles/venue-director-*.tsx`, Server
+  Functions in `lib/admin/venue-director-actions.ts`, the list in `lib/admin/venue-directors.ts`;
+  the how-to is [`docs/volunteer-guide/roles.md`](docs/volunteer-guide/roles.md#venue-directors)):
+  an administrator adds a link by the member's address and a venue from the published ones, and
+  removes links. The page and each Server Function check the Administrator role, and an add checks
+  that the venue is still published. The list says when a director's membership isn't an active
+  Business or Sponsor one, and when a venue isn't published any more (only a draft, or nothing, is
+  left in Sanity), so the link does nothing. The venues come from Sanity's API, not its CDN
+  (`sanity/content/venues.ts`), so the section waits for Sanity and the roles above it don't.
+- **Who directs a venue right now:** `getDirectedVenues()` in `lib/venues/directors.ts` (server
+  only) gives the venues a member's links point to that are still published, while their
+  membership is active at one of `VENUE_DIRECTOR_LEVELS` (`lib/members/access.ts`: Business and
+  Sponsor). It reads as the signed-in member, so row level security gives only their own links.
+  V-4 asks it on every request, so a removed link, an ended membership or an unpublished venue
+  counts at once.
+- **The seed** links one fixture member to one fixture venue (see
+  [Fixtures and seed data](#fixtures-and-seed-data)), which the end-to-end stand-in for Sanity
+  publishes too. To add it to a stack seeded before the table existed, after
+  `supabase migration up`:
+  `awk '/^-- Venue directors\./,/^$/' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
+  Loading it again changes nothing. End-to-end tests remove every link they make
+  (`unlinkVenues()` in `e2e/support/supabase-roles.ts`) and never the seed's.
 
 ## Content Studio (Sanity)
 

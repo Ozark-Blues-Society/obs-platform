@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { ZEFFY_LEVEL_MAPPING, type ZeffyLevelMapping } from "../../lib/zeffy/level-mapping.ts";
 import { LISTING_DAYS, LISTINGS, type FixtureListing, type ListingCategory } from "./listings.mts";
 import { MEMBERS, type FixtureMember } from "./members.mts";
+import { VENUE_DIRECTORS, type FixtureVenueDirector } from "./venue-directors.mts";
 
 export const SEED_SQL_PATH = fileURLToPath(new URL("../../supabase/seed.sql", import.meta.url));
 
@@ -116,6 +117,31 @@ values
 ${values};`;
 }
 
+/** Marks the start of the venue directors, who can be loaded on their own (see the README). */
+export const VENUE_DIRECTORS_SECTION_START = "-- Venue directors.";
+
+function venueDirectorsSql(
+  directors: readonly FixtureVenueDirector[],
+  members: readonly FixtureMember[],
+): string {
+  const admin = members.find((m) => m.roles.includes("admin"));
+  const values = directors
+    .map((d) => {
+      const member = members.find((m) => m.email === d.email);
+      if (!member) throw new Error(`No fixture member with the email ${d.email}`);
+      const addedBy = admin ? `${sqlString(admin.id)}::uuid` : "null";
+      return `  (${sqlString(member.id)}::uuid, ${sqlString(d.venueId)}, ${addedBy})`;
+    })
+    .join(",\n");
+
+  return `${VENUE_DIRECTORS_SECTION_START} Members linked to a fixture venue's Sanity id, by the fixture administrator.
+-- Loading it again changes nothing.
+insert into public.venue_directors (profile_id, venue_id, created_by)
+values
+${values}
+on conflict (profile_id, venue_id) do nothing;`;
+}
+
 /** Marks the start of the Zeffy level mapping, which can be loaded on its own (see the README). */
 export const ZEFFY_LEVEL_MAPPING_SECTION_START = "-- Zeffy level mapping.";
 
@@ -186,9 +212,11 @@ export function buildSeedSql(
   members: readonly FixtureMember[] = MEMBERS,
   listings: readonly FixtureListing[] = LISTINGS,
   levelMapping: readonly ZeffyLevelMapping[] = ZEFFY_LEVEL_MAPPING,
+  venueDirectors: readonly FixtureVenueDirector[] = VENUE_DIRECTORS,
 ): string {
   const sections = [HEADER, authUsersSql(members), profilesSql(members)];
   if (members.some((m) => m.roles.length > 0)) sections.push(userRolesSql(members));
+  if (venueDirectors.length > 0) sections.push(venueDirectorsSql(venueDirectors, members));
   if (levelMapping.length > 0) sections.push(zeffyLevelMappingSql(levelMapping));
   if (listings.length > 0) sections.push(listingsSql(listings));
   return `${sections.join("\n\n")}\n`;

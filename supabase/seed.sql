@@ -138,6 +138,13 @@ values
   ('00000000-0000-4000-8100-000000000003'::uuid, 'editor'),
   ('00000000-0000-4000-8100-000000000017'::uuid, 'moderator');
 
+-- Venue directors. Members linked to a fixture venue's Sanity id, by the fixture administrator.
+-- Loading it again changes nothing.
+insert into public.venue_directors (profile_id, venue_id, created_by)
+values
+  ('00000000-0000-4000-8100-000000000027'::uuid, 'fixture-venue-riverside-tap', '00000000-0000-4000-8100-000000000001'::uuid)
+on conflict (profile_id, venue_id) do nothing;
+
 -- Zeffy level mapping. The rates of the Society's Zeffy membership forms as built, from
 -- lib/zeffy/level-mapping.ts (decision 0026). Loading it again changes nothing.
 insert into public.zeffy_level_mappings (campaign_id, rate_id, level)

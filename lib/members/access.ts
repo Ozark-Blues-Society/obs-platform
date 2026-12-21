@@ -77,6 +77,21 @@ export function submitsGigs(level: MembershipLevel | null): boolean {
   return GIG_SUBMISSION_LEVELS.some((allowed) => allowed === level);
 }
 
+/**
+ * The levels whose members can be venue directors (decision 0030): Business and Sponsor, the levels
+ * the board set for venues and businesses. An administrator links a member to a venue (backlog
+ * V-2); the link counts only while the member's membership is active at one of these levels.
+ */
+export const VENUE_DIRECTOR_LEVELS = [
+  "business",
+  "sponsor",
+] as const satisfies readonly MembershipLevel[];
+
+/** Whether an active member at `level` (activeLevel's answer) may act as a venue's director. */
+export function directsVenues(level: MembershipLevel | null): boolean {
+  return VENUE_DIRECTOR_LEVELS.some((allowed) => allowed === level);
+}
+
 /** Why the viewer can't see an item, which decides what the lock says. */
 export type LockReason =
   /** A visitor: sign in, or join. */
