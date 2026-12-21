@@ -135,10 +135,10 @@ const MEMBERSHIP_COLUMNS = "email, level, expires_at, auto_renew";
 
 /**
  * The signed-in member's own address and membership, and whether a payment of theirs waits for staff,
- * or null for a visitor (and wherever Supabase isn't set up, such as a design preview). Unlike
- * getMyAccount, it never sends anyone to sign in: the Membership Benefits & Join page (backlog M-4)
- * uses it to greet members. It reads the session, so call it inside a <Suspense> boundary. Throws if
- * the profile or payments can't be read.
+ * or null for a visitor (and wherever Supabase isn't set up). Unlike getMyAccount, it never sends
+ * anyone to sign in: the Membership Benefits & Join page (backlog M-4) uses it to greet members. It
+ * reads the session, so call it inside a <Suspense> boundary. Throws if the profile or payments
+ * can't be read.
  */
 export async function findMyMembership(): Promise<MyMembership | null> {
   if (!readSupabaseConfig()) return null;
