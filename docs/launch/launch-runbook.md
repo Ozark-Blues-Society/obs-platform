@@ -327,9 +327,7 @@ its page shows a marked placeholder or leaves it out.
 
 - [ ] **Site settings → Home page:** the headline, introduction and photo.
 - [ ] **Site settings → Footer:** the sentence about the Society, the mailing address, the public
-      email address and phone number. FILL IN: the board hasn't sent them. The email address can't
-      stay empty: the privacy policy sends people's requests about their information there (decision
-      0029), and until it's set, points to the Contact page, which has no address to show either.
+      email address and phone number. FILL IN: the board hasn't sent them.
 - [ ] **Site settings → Social links** (board decisions, "The current site").
 - [ ] **Site settings → Membership:** the benefits table; the **Zeffy membership form** address
       (step 8.2); **Zeffy sends renewal reminders** (step 8.6).
@@ -348,8 +346,9 @@ its page shows a marked placeholder or leaves it out.
       redirect on it, because a redirect would open inside the frame (decision 0027).
 - [ ] Pages: About & Volunteer, and any other page the menus link to. Contact, the privacy policy
       and the terms of use come with the site (backlog P-7): Contact shows the footer's details
-      above, the policy shows the same email address, and the legal text has the Society's answers
-      (decision 0029). Two parts of the terms still wait for the Society's lawyer (section 10).
+      above. The policy tells people to send requests about their information to the footer's email
+      address, so that can't stay empty. The legal text has the Society's answers (decision 0029),
+      and two parts of the terms still wait for the Society's lawyer (section 10).
 - [ ] Events, venues with their directory entries (booking contacts are members-only; the page
       with the venue directory is for **Everyone**, decision 0024), sponsors (one Sponsor tier
       until the tiers arrive, board decisions §8), the board list, blog posts.
