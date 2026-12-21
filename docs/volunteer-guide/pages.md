@@ -128,10 +128,12 @@ the first three.
   social links. They come from **Site settings**, the same ones the footer shows (see
   [Site settings](site-settings.md#the-contact-page)). Every email the website sends points people
   here, since nobody reads replies to those emails.
-- **Privacy policy** (`/privacy`) and **Terms of use** (`/terms`): template text for the Society to
-  review. Until the Society approves the wording, a box at the top says **For client review**, and
-  details the Society still has to decide are marked in brackets. The text is part of the website
-  itself, not the Studio, so changing it means changing the website's code.
+- **Privacy policy** (`/privacy`) and **Terms of use** (`/terms`): the Society's own wording. Two
+  parts of the terms, the refunds and "No guarantees", are marked **For client review** in brackets
+  until the Society's lawyer has checked them. The text is part of the website itself, not the
+  Studio, so changing it means changing the website's code. The one exception is the email address
+  in the privacy policy, which comes from **Site settings**; while that's empty, the policy points
+  to the Contact page instead.
 - **Page not found**: what visitors see at an address with no page, such as a mistyped address,
   a page that was unpublished or a link to the Society's old website. It offers links to the home
   page, the calendar, the blog, Membership and Contact.

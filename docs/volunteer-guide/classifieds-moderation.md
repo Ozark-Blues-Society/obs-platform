@@ -21,7 +21,8 @@ listing appears on the classifieds with this title, text, price and photo.
 ![A listing waiting for review: its category (Musicians wanted), who sent it and when, its title and text, how to contact the poster, and the Approve and Reject buttons](images/classifieds-listing.png)
 
 The board's rules for the classifieds: every member can post, at any membership level, in all five
-categories, and a listing runs for 60 days.
+categories, and a listing runs for 60 days. The terms of use (`/terms`) say what nobody may list:
+anything illegal, hateful, adult or misleading, and weapons or animals. Reject those.
 
 ## Approving a listing
 

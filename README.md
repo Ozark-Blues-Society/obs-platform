@@ -1220,13 +1220,17 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
   settings have none). Every email's footer links here (decision 0005). There's no contact form:
   the scope names none.
 - **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
-  `app/(site)/terms/page.tsx`) are template text written for what the site does, kept in the code.
-  `<LegalText>` (`components/legal/legal-text.tsx`) puts a **For client review** notice above the
-  text, and `<ToConfirm>` marks each detail the Society still has to fill in or decide, such as its
-  legal name and the refund policy. Approving legal text is Parker's (docs/HUMAN_GATES.md,
-  decision 0027): the approved wording replaces the text, the notice and the marks. The policy
-  describes the site's data handling, so a change to that (analytics, a new form, a new service)
-  changes the policy in the same pull request.
+  `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decisions 0029
+  and 0033). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs a
+  decision first, and changes the page's "Last updated" date.
+  - `<ForClientReview>` (`components/legal/legal-text.tsx`) marks the two parts of the terms that
+    wait for the Society's lawyer: the refunds and "No guarantees". The marks go, with whatever the
+    lawyer changes, once Parker reports the answer.
+  - `<SocietyEmail>` (`components/legal/society-email.tsx`) is the address the policy gives for
+    requests about someone's information: Site settings' email, never one in the code. While that's
+    empty, the policy points to the Contact page.
+  - The policy describes the site's data handling, so a change to that (analytics, a new form, a new
+    service, how long something is kept) changes the policy in the same pull request.
 - **The 404 page** (`components/layout/not-found-content.tsx`) says the page wasn't found and links
   to the main places, in the site's header and footer, with the title "Page not found".
   - `app/(site)/not-found.tsx` shows it for a `notFound()` in the site's routes: a page, post,

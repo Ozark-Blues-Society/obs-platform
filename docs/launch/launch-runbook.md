@@ -350,8 +350,9 @@ its page shows a marked placeholder or leaves it out.
       redirect on it, because a redirect would open inside the frame (decision 0027).
 - [ ] Pages: About & Volunteer, and any other page the menus link to. Contact, the privacy policy
       and the terms of use come with the site (backlog P-7): Contact shows the footer's details
-      above, and the legal text stays marked "for client review" until the Society approves it (a
-      human gate, decision 0027). The factory then removes the marks.
+      above. The policy tells people to send requests about their information to the footer's email
+      address, so that can't stay empty. The legal text has the Society's answers (decision 0029),
+      and two parts of the terms still wait for the Society's lawyer (section 10).
 - [ ] Events, venues with their directory entries (booking contacts are members-only; the page
       with the venue directory is for **Everyone**, decision 0024), sponsors (one Sponsor tier
       until the tiers arrive, board decisions §8), the board list, blog posts.
@@ -575,7 +576,9 @@ All of these before the `develop` → `main` merge:
 - [ ] Every Launch 1 item in [`docs/backlog.md`](../backlog.md), and every Launch 1 fix filed since
       (the Foreman has the open list), is merged into `develop`, and CI on `develop` is green.
 - [ ] The privacy policy and terms of use are approved by the Society, and their "for client
-      review" marks are gone (decision 0027).
+      review" marks are gone. Two are left, both on `/terms`: the refunds and "No guarantees". They
+      wait for the Society's lawyer (decision 0029, items 7 and 11). Once Parker reports the answer,
+      the factory applies it, takes the marks off and changes the page's "Last updated" date.
 - [ ] The old site's addresses are in the redirects map (`lib/site/redirects.ts`, backlog P-7),
       in place of its placeholders (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`).
       The list is still to come from Diane: FILL IN. If it doesn't come, collect the old site's
