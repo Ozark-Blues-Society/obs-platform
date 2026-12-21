@@ -1,10 +1,10 @@
 -- The seed (supabase/seed.sql, generated from scripts/fixtures/) loads the fixture members as
--- working sign-ins, with their profiles and staff roles, and their classifieds listings, plus the
--- Zeffy level mapping (lib/zeffy/level-mapping.ts): the Society's membership form as built, with
--- its real ids (decision 0026). `supabase db reset` applies the seed. Fixture member ids start
--- 00000000-0000-4000-8100-, listing ids 00000000-0000-4000-8200-.
+-- working sign-ins, with their profiles and staff roles, their classifieds listings and a venue
+-- director's link, plus the Zeffy level mapping (lib/zeffy/level-mapping.ts): the Society's
+-- membership form as built, with its real ids (decision 0026). `supabase db reset` applies the
+-- seed. Fixture member ids start 00000000-0000-4000-8100-, listing ids 00000000-0000-4000-8200-.
 begin;
-select plan(11);
+select plan(12);
 
 select is(
   (select count(*)::int from auth.users where id::text like '00000000-0000-4000-8100-%'),
@@ -143,6 +143,18 @@ select results_eq(
       ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '556b6feb-3c73-42c8-8eba-a30e2180c045', 'business')
   $$,
   'the seed maps the Zeffy membership form''s Individual, Band and Business rates (decision 0026)'
+);
+
+select results_eq(
+  $$
+    select p.email, d.venue_id, a.email
+    from public.venue_directors d
+    join public.profiles p on p.id = d.profile_id
+    left join public.profiles a on a.id = d.created_by
+    where p.id::text like '00000000-0000-4000-8100-%'
+  $$,
+  $$ values ('grace.holloway@example.com', 'fixture-venue-riverside-tap', 'avery.collins@example.com') $$,
+  'the fixture venue director directs the fixture venue the README names, linked by the administrator'
 );
 
 select * from finish();

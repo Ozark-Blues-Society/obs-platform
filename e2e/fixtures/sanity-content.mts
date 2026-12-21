@@ -2,14 +2,16 @@
  * Synthetic Sanity documents that the e2e stand-in for Sanity serves (../support/sanity-stand-in.mts):
  * blog posts for each audience, one scheduled post and one draft, pages in each template and for
  * each audience, sponsors for the sponsor logos blocks, venues and their Directory entries for the
- * venue directory, and the secret for shared preview links. Each members-only field holds a
- * marker, so a test can check that no response reaches a viewer who may not see it. All but the
- * post for Band and up are marked for the monthly email digest.
+ * venue directory, venues for venue directors, and the secret for shared preview links. Each
+ * members-only field holds a marker, so a test can check that no response reaches a viewer who may
+ * not see it. All but the post for Band and up are marked for the monthly email digest.
  *
  * Nothing here is in a menu, and Site settings hold only the membership benefits and perk codes
  * (./sanity-site-settings.mts), so the header and footer stay the built-in ones that other tests
  * expect.
  */
+import { VENUES as FIXTURE_VENUES } from "../../scripts/fixtures/events.mts";
+import { VENUE_DIRECTORS } from "../../scripts/fixtures/venue-directors.mts";
 import { daysFromNow } from "./clock.mts";
 import { SITE_SETTINGS_DOCUMENTS } from "./sanity-site-settings.mts";
 
@@ -167,6 +169,25 @@ export const DIRECTORY = {
 export const JUKE_JOINT = {
   id: "venue-e2e-juke-joint",
   address: DIRECTORY.addresses.jukeJoint,
+} as const;
+
+const seededVenue = FIXTURE_VENUES.find((v) => v.id === VENUE_DIRECTORS[0]?.venueId);
+if (!seededVenue) throw new Error("The seed's venue director directs no fixture venue");
+
+/**
+ * Venues for venue directors (backlog V-2). `seeded` is the fixture venue the seed's venue director
+ * directs (scripts/fixtures/venue-directors.mts), as Sanity's development dataset has it.
+ * `unpublished` is a venue an editor has unpublished: only its draft is left, so a link to it does
+ * nothing.
+ */
+export const DIRECTED_VENUES = {
+  seeded: {
+    id: seededVenue.id,
+    name: seededVenue.name,
+    address: seededVenue.address,
+    director: VENUE_DIRECTORS[0].email,
+  },
+  unpublished: { id: "venue-e2e-closed-club", name: "E2E Closed Club" },
 } as const;
 
 /** Sponsors: two current ones (one without a logo) and one whose sponsorship has ended. */
@@ -712,6 +733,15 @@ export const DOCUMENTS = [
   ...BOARD_DOCUMENTS,
   ...SPONSOR_DOCUMENTS,
   ...DIRECTORY_DOCUMENTS,
+  venue(DIRECTED_VENUES.seeded.id, DIRECTED_VENUES.seeded.name, DIRECTED_VENUES.seeded.address),
+  {
+    ...venue(
+      DIRECTED_VENUES.unpublished.id,
+      DIRECTED_VENUES.unpublished.name,
+      "5 E2E Lane, Rogers",
+    ),
+    _id: `drafts.${DIRECTED_VENUES.unpublished.id}`,
+  },
   // Preview sharing turned on in the Studio, as @sanity/preview-url-secret stores it. A shared link
   // turns on draft mode only if its secret matches this one.
   {

@@ -57,6 +57,7 @@ payments      id, profile_id, kind (zeffy|check|cash|import), amount_cents, curr
               review_reason (unmapped_rate|unmatched|refunded|dispute_lost|deleted), flagged_at,
               reviewed_at, reviewed_by, review_outcome, welcome_due, welcome_sent_at, recorded_by
 user_roles    profile_id, role (admin|membership_manager|moderator|editor)
+venue_directors profile_id, venue_id (a published Sanity venue _id), created_by, created_at -- V-2
 listings      id, profile_id, category, title, body, price, photo_path, contact_pref,
               status (pending|live|rejected|expired), reject_reason, created_at, approved_at, expires_at
 listing_messages id, listing_id, sender_email_hash, sender_ip_hash, sent_at -- message limits (K-3)

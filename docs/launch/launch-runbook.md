@@ -46,6 +46,7 @@ setting is made, except the classifieds:
 | Renewal reminders and lapsed notes (E-2), listing expiry reminders, **and** the nightly Zeffy reconciliation and check/cash retries | 2 for the emails, 1 for the reconciliation | one switch for all of them, `CRON_SECRET` |
 | Newsletter signup box, My Account's email switches, member group sync, sending the digest | 2 | `MAILERLITE_API_KEY` (section 15.1) |
 | Member gig submissions (N-1 to N-3) | 2 | `SANITY_API_WRITE_TOKEN` (section 15.3) |
+| Venue directors (V-2 to V-4, decision 0030): the Roles screen's **Venue directors** section (V-2) | 2 | **nothing: always on** for administrators once `develop` reaches `main`. A link does nothing until directors can add events (V-4) is in `main` as well |
 | ClubExpress member import | 1 if the export arrived by Dec 4, otherwise 2 | backlog G-2, a human step (section 15.4) |
 
 **Decide** before the launch:

@@ -1,9 +1,10 @@
 # Roles
 
 Roles decide which volunteers can use the website's admin screens. Only administrators can give
-and remove roles, on the **Roles** screen. Open it by adding `/admin/roles` to the website's
-address, for example `https://<the Society's website>/admin/roles`, and sign in if the website
-asks. Anyone else who opens it is told that only administrators can give and remove roles.
+and remove roles, on the **Roles** screen, which also links [venue directors](#venue-directors) to
+their venues. Open it by adding `/admin/roles` to the website's address, for example
+`https://<the Society's website>/admin/roles`, and sign in if the website asks. Anyone else who
+opens it is told that only administrators can give and remove roles.
 
 ![The Roles screen: what each role is for, the Give someone a role form with an email address and a role to choose, and the four people with roles, each with a Remove link](images/roles.png)
 
@@ -52,3 +53,38 @@ refuses to remove the last one. To hand the role over:
 2. Remove your own.
 
 Once your Administrator role is gone, you can't open the Roles screen any more.
+
+## Venue directors
+
+A venue director is a member who adds events at their own venue, from My Account. An editor reviews
+each event before it goes live, as for [gigs members send](events-and-venues.md#gigs-members-send).
+Being a director isn't a role: it opens no admin screen and needs no Content Studio sign-in.
+
+- A director needs an **active Business or Sponsor membership**. If theirs lapses or is at another
+  level, their link stays, but they can't add events until it's active at one of those levels
+  again. The list says so under their name.
+- The venue must be published in the Content Studio (see [Venues](events-and-venues.md#venues)). If
+  an editor unpublishes or deletes it, the link does nothing, and the list says the venue isn't
+  published any more. Remove the link, or ask an editor to publish the venue again.
+- A venue can have more than one director, and a director more than one venue.
+
+![The Venue directors section of the Roles screen: what a venue director does, the form with an email address and a venue to choose, and the current venue directors, each venue with a Remove link](images/roles-venue-directors.png)
+
+### Linking a director to a venue
+
+Ask the member which email address they sign in with.
+
+1. Under **Venue directors**, type their email address.
+2. Choose the venue. The list has the venues published in the Content Studio.
+3. Select **Add director**.
+
+The screen confirms it, for example "Grace Holloway now directs The Riverside Tap", and they appear
+under **Current venue directors**. If their membership isn't an active Business or Sponsor one, the
+confirmation says they can add events once it is. If no account uses that address, the screen says
+so: check the spelling, or ask which address they use.
+
+### Removing a director
+
+Under **Current venue directors**, find the person and select **Remove** next to the venue. The
+screen confirms it, and they can't add events at that venue any more. Events of theirs that are
+already published stay until an editor takes them down.

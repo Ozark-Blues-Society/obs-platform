@@ -31,7 +31,7 @@ the Roles screen.
 
 | Page                                                             | What it covers                                                                                     | For                                   |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| [Roles](roles.md)                                                | Giving and removing volunteers' roles on the website                                               | Administrators                        |
+| [Roles](roles.md)                                                | Giving and removing volunteers' roles, and linking venue directors to their venues                 | Administrators                        |
 | [The member list](members.md)                                    | Finding members, the totals, downloading the list, payments, checks and cash                       | Membership manager, administrators    |
 | [Membership statuses and automatic emails](membership-emails.md) | What each status means, the renewal emails members get, and when Zeffy sends the reminders instead | Membership manager, administrators    |
 | [How members join and renew](joining.md)                         | The Membership page, paying on Zeffy, a member's card and auto-renew                               | Membership manager, administrators    |

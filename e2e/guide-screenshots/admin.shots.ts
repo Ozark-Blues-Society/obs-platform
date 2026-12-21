@@ -206,7 +206,14 @@ test("a payment to review and the level mapping", async ({ page }) => {
 
 test("roles", async ({ page }) => {
   await signIn(page, ADMIN, "/admin/roles");
-  await shoot(page, page.getByRole("main"), "roles", { margin: 0 });
+  const main = page.getByRole("main");
+  // The roles, down to the end of the people with roles, with the page's own space below them.
+  // The seed's venue director (scripts/fixtures/venue-directors.mts) has a shot of their own.
+  const top = (await main.boundingBox())?.y ?? 0;
+  const people = await page.getByRole("region", { name: "People with roles" }).boundingBox();
+  if (!people) throw new Error("No people with roles on the Roles screen");
+  await shoot(page, main, "roles", { margin: 0, maxHeight: people.y + people.height + 48 - top });
+  await shoot(page, page.getByRole("region", { name: "Venue directors" }), "roles-venue-directors");
 });
 
 test("the classifieds queue", async ({ page }) => {
