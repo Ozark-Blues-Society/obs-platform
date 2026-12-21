@@ -2,8 +2,8 @@
  * Synthetic events and venues, shaped after the event and venue fields in
  * docs/spec/architecture.md. Events live in Sanity, so these are for Sanity's development dataset:
  * `pnpm fixtures:sanity` loads them (./sanity-fixtures.mts). In C-1's schemas
- * (sanity/schemas/documents/) each fixture venue becomes a public venue (name, address, mapUrl)
- * plus a members-only directoryEntry (capacity, pay, notes, booking contact). Names follow the
+ * (sanity/schemas/documents/) each fixture venue becomes a public venue (name, slug, address,
+ * mapUrl) plus a directoryEntry (capacity, pay, notes, booking contact). Names follow the
  * placeholders in the approved design concept (docs/design/prototype.html); none of them is a real
  * venue or band.
  */
@@ -19,6 +19,8 @@ export interface FixtureVenue {
   /** Sanity document id. */
   id: string;
   name: string;
+  /** The venue page's web address: /venues/<slug> (backlog V-3). */
+  slug: string;
   address: string;
   mapUrl: string;
   capacity: string;
@@ -51,6 +53,7 @@ export const VENUES: readonly FixtureVenue[] = [
   {
     id: "fixture-venue-old-mill",
     name: "Old Mill Music Hall",
+    slug: "old-mill-music-hall",
     address: "410 Mill Street, Riverbend",
     mapUrl: "https://example.com/map/old-mill-music-hall",
     capacity: "350",
@@ -61,6 +64,7 @@ export const VENUES: readonly FixtureVenue[] = [
   {
     id: "fixture-venue-riverside-tap",
     name: "The Riverside Tap",
+    slug: "the-riverside-tap",
     address: "22 Front Street, Riverbend",
     mapUrl: "https://example.com/map/the-riverside-tap",
     capacity: "120",
@@ -71,6 +75,7 @@ export const VENUES: readonly FixtureVenue[] = [
   {
     id: "fixture-venue-riverbend-brewing",
     name: "Riverbend Brewing Co.",
+    slug: "riverbend-brewing-co",
     address: "1800 Riverbend Parkway, Riverbend",
     mapUrl: "https://example.com/map/riverbend-brewing-co",
     capacity: "180",
@@ -81,6 +86,7 @@ export const VENUES: readonly FixtureVenue[] = [
   {
     id: "fixture-venue-courthouse-square",
     name: "Courthouse Square Stage",
+    slug: "courthouse-square-stage",
     address: "Courthouse Square, Riverbend",
     mapUrl: "https://example.com/map/courthouse-square-stage",
     capacity: "Open air",
@@ -91,6 +97,7 @@ export const VENUES: readonly FixtureVenue[] = [
   {
     id: "fixture-venue-bluebird",
     name: "The Bluebird Lounge",
+    slug: "the-bluebird-lounge",
     address: "305 Elm Street, Riverbend",
     mapUrl: "https://example.com/map/the-bluebird-lounge",
     capacity: "80",
@@ -101,6 +108,7 @@ export const VENUES: readonly FixtureVenue[] = [
   {
     id: "fixture-venue-library",
     name: "Riverbend Public Library, Room B",
+    slug: "riverbend-public-library-room-b",
     address: "100 Library Lane, Riverbend",
     mapUrl: "https://example.com/map/riverbend-public-library",
     capacity: "60",

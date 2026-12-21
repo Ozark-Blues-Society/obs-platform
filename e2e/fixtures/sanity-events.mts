@@ -7,6 +7,11 @@
  * members-only event's venue, description and ticket sale hold MEMBERS_ONLY_MARKER, so a test can
  * check that no response reaches a viewer who may not see it. Its photo is public, like its title.
  * One event is at a venue from the venue directory, whose entry has a booking contact.
+ *
+ * Every venue has a web address, so it has a page (backlog V-3). Venues are public, so the secret
+ * hall's page shows its name and address to anyone, marker included; what its page must never show
+ * is the members-only social, the one event there. One more venue is only a draft, so outside a
+ * preview its web address has no page.
  */
 import { daysFromNow, startIn } from "./clock.mts";
 import { JUKE_JOINT, MEMBERS_ONLY_MARKER, photo } from "./sanity-content.mts";
@@ -15,15 +20,25 @@ import { FAILING_CAMPAIGN_ID, ZEFFY_CAMPAIGNS } from "./zeffy-campaigns.mts";
 export const VENUES = {
   open: {
     id: "venue-e2e-old-mill",
+    slug: "e2e-old-mill",
     name: "E2E Old Mill Music Hall",
     address: "410 Mill Street, Riverbend",
     mapUrl: "https://example.com/map/e2e-old-mill",
   },
   secret: {
     id: "venue-e2e-secret-hall",
+    slug: "e2e-secret-hall",
     name: `E2E secret hall ${MEMBERS_ONLY_MARKER}`,
     address: `1 Hidden Lane ${MEMBERS_ONLY_MARKER}`,
   },
+} as const;
+
+/** A venue that's only a draft, never published, so its web address has no page. */
+export const DRAFT_VENUE = {
+  id: "drafts.venue-e2e-draft-hall",
+  slug: "e2e-draft-hall",
+  name: "E2E draft hall",
+  address: "5 Draft Street, Riverbend",
 } as const;
 
 export const EVENTS = {
@@ -125,12 +140,13 @@ function event(
 const venueRef = (id: string) => ({ _type: "reference", _ref: id });
 
 export const EVENT_DOCUMENTS = [
-  ...Object.values(VENUES).map(({ id, ...fields }) => ({
+  ...[...Object.values(VENUES), DRAFT_VENUE].map(({ id, slug, ...fields }) => ({
     _id: id,
     _type: "venue",
     _createdAt: daysFromNow(-30),
     _updatedAt: daysFromNow(-30),
     _rev: "e2e",
+    slug: { _type: "slug", current: slug },
     ...fields,
   })),
   event(EVENTS.concert, {

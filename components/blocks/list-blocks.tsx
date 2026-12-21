@@ -14,6 +14,8 @@ type TableBlockProps = {
   heading: string;
   columns: readonly string[];
   rows: readonly (readonly string[])[];
+  /** The page each row's first cell links to, if it has one, such as a venue's page. */
+  links?: readonly (string | undefined)[];
   /** Adds a search box with this label that filters the rows as people type. */
   searchLabel?: string;
   /** A note between the heading and the table, such as why a column isn't shown. */
@@ -21,7 +23,14 @@ type TableBlockProps = {
 };
 
 /** The table block: a heading and a table, searchable on Directory pages. */
-export function TableBlock({ heading, columns, rows, searchLabel, notice }: TableBlockProps) {
+export function TableBlock({
+  heading,
+  columns,
+  rows,
+  links,
+  searchLabel,
+  notice,
+}: TableBlockProps) {
   return (
     <div>
       <SectionHeading title={heading} />
@@ -31,6 +40,7 @@ export function TableBlock({ heading, columns, rows, searchLabel, notice }: Tabl
           caption={heading}
           columns={columns}
           rows={rows}
+          links={links}
           searchLabel={searchLabel}
         />
       ) : (
@@ -39,7 +49,7 @@ export function TableBlock({ heading, columns, rows, searchLabel, notice }: Tabl
             caption={heading}
             hideCaption
             columns={stringColumns(columns)}
-            rows={stringRows(rows)}
+            rows={stringRows(rows, links)}
             rowKey={(row) => row.key}
           />
         </Card>

@@ -23,7 +23,7 @@ import { blockPhoto, richTextBody } from "@/lib/pages/blocks";
 import { sharePhoto } from "@/lib/site/share";
 import { eventTicketSale } from "@/lib/zeffy/ticket-sale-link";
 import { getGatedItem } from "@/sanity/content";
-import { EVENTS_PATH, eventPath } from "@/sanity/paths";
+import { EVENTS_PATH, eventPath, venuePath } from "@/sanity/paths";
 import { EVENT_CATEGORIES, optionTitle } from "@/sanity/schemas/options";
 
 // An event's page (backlog P-2): its photo, what, when, where and what it costs, the description
@@ -37,13 +37,16 @@ import { EVENT_CATEGORIES, optionTitle } from "@/sanity/schemas/options";
 // this page, its HTML or its RSC payload, and Zeffy is never asked for their prices. It reads the
 // session, so everything below the layout renders at request time.
 
-/** The members-only fields. Venues can be dereferenced freely (sanity/content). */
+/**
+ * The members-only fields. Venues can be dereferenced freely (sanity/content). The venue's web
+ * address links its name to the venue's page (V-3), which lists only events for everyone.
+ */
 const EVENT_CONTENT =
-  '{ body, "venue": venue->{ name, address, mapUrl }, memberFiles[]{ title, fileId }, zeffyCampaign{ url, campaignId } }';
+  '{ body, "venue": venue->{ name, address, mapUrl, "slug": slug.current }, memberFiles[]{ title, fileId }, zeffyCampaign{ url, campaignId } }';
 
 type EventContent = {
   body?: unknown;
-  venue?: { name?: string; address?: string; mapUrl?: string } | null;
+  venue?: { name?: string; address?: string; mapUrl?: string; slug?: string } | null;
   memberFiles?: MemberFileLink[];
   zeffyCampaign?: { url?: string; campaignId?: string } | null;
 };
@@ -193,5 +196,11 @@ function clean(value: unknown): unknown {
 function venueOf(venue: EventContent["venue"]): EventVenue | null {
   const name = typeof venue?.name === "string" && stegaClean(venue.name).trim() ? venue.name : "";
   if (!name) return null;
-  return { name, address: venue?.address ?? null, mapUrl: clean(venue?.mapUrl) as string | null };
+  const slug = clean(venue?.slug);
+  return {
+    name,
+    address: venue?.address ?? null,
+    mapUrl: clean(venue?.mapUrl) as string | null,
+    href: typeof slug === "string" && slug ? venuePath(slug) : null,
+  };
 }

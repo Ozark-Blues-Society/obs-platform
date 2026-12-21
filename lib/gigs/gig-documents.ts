@@ -51,6 +51,8 @@ export type GigVenueDraft = {
   _id: string;
   _type: "venue";
   name: string;
+  /** Its page's web address (backlog V-3), from the name. An editor can change it. */
+  slug: { _type: "slug"; current: string };
   address: string;
   mapUrl?: string;
 };
@@ -58,8 +60,19 @@ export type GigVenueDraft = {
 /** Sanity keeps a draft under its published ID with this in front. */
 const DRAFT_PREFIX = "drafts.";
 
-/** The longest web address the event schema allows (slugField's maxLength). */
+/** The longest web address the event and venue schemas allow (slugField's maxLength). */
 const SLUG_MAX_LENGTH = 96;
+
+/** Text as a web address's words: lowercase letters and digits, joined by hyphens. */
+function slugWords(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
 /**
  * The event's web address, from its title and date, such as mavis-crane-band-2026-12-04: letters
@@ -67,16 +80,18 @@ const SLUG_MAX_LENGTH = 96;
  * apart. An editor can change it before publishing.
  */
 export function gigSlug(title: string, date: string): string {
-  const words = title
-    .normalize("NFKD")
-    .replace(/\p{M}+/gu, "")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
   const room = SLUG_MAX_LENGTH - date.length - 1;
-  const start = words.slice(0, room).replace(/-+$/, "");
+  const start = slugWords(title).slice(0, room).replace(/-+$/, "");
   return start ? `${start}-${date}` : date;
+}
+
+/**
+ * A new venue's web address, from the name the member typed, such as the-blue-room: letters and
+ * digits only, as the Studio's slug rule wants. A name with neither gets "venue". If another venue
+ * has it already, the Studio says so, and the editor changes it before publishing the venue.
+ */
+export function venueSlug(name: string): string {
+  return slugWords(name).slice(0, SLUG_MAX_LENGTH).replace(/-+$/, "") || "venue";
 }
 
 /**
@@ -121,6 +136,7 @@ export function gigDrafts({
           _id: `${DRAFT_PREFIX}${ids.venue}`,
           _type: "venue",
           name: gig.venue.name,
+          slug: { _type: "slug", current: venueSlug(gig.venue.name) },
           address: gig.venue.address,
           ...(gig.venue.mapUrl && { mapUrl: gig.venue.mapUrl }),
         }

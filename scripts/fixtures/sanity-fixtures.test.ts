@@ -88,6 +88,7 @@ describe("fixture documents", () => {
       _id: "fixture-venue-riverside-tap",
       _type: "venue",
       name: "The Riverside Tap",
+      slug: { _type: "slug", current: "the-riverside-tap" },
       address: "22 Front Street, Riverbend",
       mapUrl: "https://example.com/map/the-riverside-tap",
     });

@@ -12,7 +12,8 @@
 // Read Directory entries only here: never with `...`, and never through another document's query
 // (a page's blocks, an event's venue). Either would skip these rules. Event pages and the
 // calendar dereference the venue, which holds nothing members-only (sanity/schemas/documents/
-// venue.ts).
+// venue.ts). A venue's own page (backlog V-3) gets its entry's public details from
+// getVenueDetails, which never selects the booking contact, for anyone.
 import "server-only";
 import { stegaClean } from "next-sanity";
 import { connection } from "next/server";
@@ -29,7 +30,7 @@ import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from ".
  */
 export const DIRECTORY_QUERY = `*[_type == "directoryEntry" && defined(venue)]{
   _id,
-  "venue": venue->{ name, address },
+  "venue": venue->{ name, address, "slug": slug.current },
   capacity,
   pay,
   notes,
@@ -45,6 +46,8 @@ export type DirectoryEntry = {
   venue: string;
   /** The venue's address, as event pages show it. */
   address?: string;
+  /** The venue's web address (its page is /venues/<slug>), once an editor has made one. */
+  slug?: string;
   capacity?: string;
   pay?: string;
   notes?: string;
@@ -96,11 +99,13 @@ export function parseDirectory(data: unknown, withContacts: boolean): DirectoryE
     const venue = text(place?.name);
     if (!id || !venue) return [];
     const contact = withContacts ? contactOf(entry?.bookingContact) : undefined;
+    const slug = typeof place?.slug === "string" ? stegaClean(place.slug).trim() : "";
     return [
       {
         id,
         venue,
         address: text(place?.address),
+        ...(slug && { slug }),
         capacity: text(entry?.capacity),
         pay: text(entry?.pay),
         notes: text(entry?.notes),
@@ -109,6 +114,59 @@ export function parseDirectory(data: unknown, withContacts: boolean): DirectoryE
     ];
   });
   return entries.sort((a, b) => byName.compare(stegaClean(a.venue), stegaClean(b.venue)));
+}
+
+/**
+ * The public details of the Directory entry for the venue $venue (its ID), for the venue's page:
+ * capacity, how it pays and notes, which everyone may see (decision 0024). Never the booking
+ * contact, whoever asks. If the venue has more than one entry, the oldest. No server code, so tests
+ * run it with groq-js.
+ */
+export const VENUE_DETAILS_QUERY = `*[_type == "directoryEntry" && venue._ref == $venue] | order(_createdAt asc)[0]{
+  capacity,
+  pay,
+  notes
+}`;
+
+/** What a venue's page shows from its Directory entry. Text keeps its edit markers in a preview. */
+export type VenueDetails = { capacity?: string; pay?: string; notes?: string };
+
+/**
+ * Turns VENUE_DETAILS_QUERY's answer into the details to show, or null if the venue has no entry or
+ * nothing in it to show. It takes those three fields only, whatever else Sanity sent.
+ */
+export function parseVenueDetails(data: unknown): VenueDetails | null {
+  const entry = fields(data);
+  const capacity = text(entry?.capacity);
+  const pay = text(entry?.pay);
+  const notes = text(entry?.notes);
+  if (!capacity && !pay && !notes) return null;
+  return { ...(capacity && { capacity }), ...(pay && { pay }), ...(notes && { notes }) };
+}
+
+/**
+ * The public details of the venue `venueId`'s Directory entry (see VENUE_DETAILS_QUERY), or null.
+ * The same for everyone, so cached per venue and perspective only. It reads the request (a preview
+ * shows drafts), so call it inside a <Suspense> boundary.
+ */
+export async function getVenueDetails(venueId: string): Promise<VenueDetails | null> {
+  if (!isConfigured) return null;
+  await connection();
+  return parseVenueDetails(await fetchVenueDetails(venueId, await getDynamicFetchOptions()));
+}
+
+async function fetchVenueDetails(
+  venue: string,
+  { perspective, stega }: DynamicFetchOptions,
+): Promise<unknown> {
+  "use cache";
+  const { data } = await sanityFetch({
+    query: VENUE_DETAILS_QUERY,
+    params: { venue },
+    perspective,
+    stega,
+  });
+  return data;
 }
 
 /**

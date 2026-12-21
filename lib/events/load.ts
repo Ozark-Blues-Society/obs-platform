@@ -1,7 +1,7 @@
-// The calendar's events, date by date (backlog P-2), for the events pages and the blocks that list
-// upcoming events (C-2's upcoming events block, P-1's home page). Events are read through
-// sanity/content, so a viewer who may not see a members-only event gets it without its venue
-// (decision 0001). ./occurrences.ts expands the repeats.
+// The calendar's events, date by date (backlog P-2), for the events pages, the blocks that list
+// upcoming events (C-2's upcoming events block, P-1's home page) and the venues' pages (V-3). Events
+// are read through sanity/content, so a viewer who may not see a members-only event gets it without
+// its venue (decision 0001). ./occurrences.ts expands the repeats.
 //
 // Like every sanity/content loader, these read the session: call them inside a <Suspense> boundary.
 import "server-only";
@@ -23,6 +23,19 @@ export const EVENT_LIST_CONTENT = '{ "venue": venue->{ name } }';
  */
 export const EVENT_WINDOW_FILTER =
   'dateTime(start) < dateTime($to) && (dateTime(start) >= dateTime($from) || (recurrence.frequency in ["weekly", "monthly"] && (!defined(recurrence.until) || recurrence.until >= $fromDate)))';
+
+/**
+ * The events a venue's page lists: those for everyone (audience everyone) at the venue $venue (its
+ * ID). Members-only events stay off venue pages for every viewer (docs/design/venue-director-
+ * events.md), because only members may see where one happens.
+ *
+ * The venue is a members-only field of a members-only event, and sanity/content asks for filters on
+ * public fields only. This one uses it only beside the audience test: for any other event that test
+ * is false, and in GROQ false && anything is false, so the condition is false whatever the event's
+ * venue. Which events come back says nothing about where a members-only event is. Keep the audience
+ * test.
+ */
+export const VENUE_EVENTS_FILTER = 'visibility.audience == "everyone" && venue._ref == $venue';
 
 /** One date of an event, as calendars and event cards show it. */
 export type EventOccurrence = {
@@ -69,13 +82,7 @@ export async function loadUpcomingEvents(
   now: Date,
   { count, eachEventOnce = false }: { count?: number; eachEventOnce?: boolean } = {},
 ): Promise<EventOccurrence[]> {
-  // Sanity is asked the same question all day (from midnight today, less one event's length, for
-  // a year), so it's one cache entry a day. The dates that are over are dropped here.
-  const { year, month, day } = societyWallClock(now);
-  const midnight = societyInstant({ year, month, day, hour: 0, minute: 0 });
-  const from = new Date(midnight.getTime() - EVENT_LENGTH_MS);
-  const to = societyInstant({ year: year + 1, month, day, hour: 0, minute: 0 });
-  const notOver = new Date(Math.max(from.getTime(), now.getTime() - EVENT_LENGTH_MS + 1));
+  const { from, to, notOver } = upcomingWindow(now);
   const perEvent = eachEventOnce ? 1 : count;
 
   const events = await listEvents(from, to);
@@ -85,14 +92,51 @@ export async function loadUpcomingEvents(
   return count === undefined ? upcoming : upcoming.slice(0, count);
 }
 
-function listEvents(from: Date, to: Date): Promise<ListedEvent[]> {
+/**
+ * A venue's dates still to come at `now`, earliest first, for its page (backlog V-3): only events
+ * for everyone (VENUE_EVENTS_FILTER), every date of a repeating one, a year ahead as
+ * loadUpcomingEvents looks. `count` keeps the first few.
+ */
+export async function loadVenueEvents(
+  now: Date,
+  venueId: string,
+  { count }: { count?: number } = {},
+): Promise<EventOccurrence[]> {
+  const { from, to, notOver } = upcomingWindow(now);
+  const events = await listEvents(from, to, venueId);
+  const upcoming = events
+    .flatMap((event) => occurrencesOf(event, notOver, to, count))
+    .sort(byStart);
+  return count === undefined ? upcoming : upcoming.slice(0, count);
+}
+
+/**
+ * Where the upcoming dates come from at `now`. Sanity is asked the same question all day (from
+ * midnight today, less one event's length, for a year), so it's one cache entry a day. The dates
+ * that are over (before `notOver`) are dropped afterwards.
+ */
+function upcomingWindow(now: Date): { from: Date; to: Date; notOver: Date } {
+  const { year, month, day } = societyWallClock(now);
+  const midnight = societyInstant({ year, month, day, hour: 0, minute: 0 });
+  const from = new Date(midnight.getTime() - EVENT_LENGTH_MS);
+  const to = societyInstant({ year: year + 1, month, day, hour: 0, minute: 0 });
+  const notOver = new Date(Math.max(from.getTime(), now.getTime() - EVENT_LENGTH_MS + 1));
+  return { from, to, notOver };
+}
+
+/** The events in the window; with `venueId`, only those VENUE_EVENTS_FILTER lets through. */
+function listEvents(from: Date, to: Date, venueId?: string): Promise<ListedEvent[]> {
   return listGatedItems<"event", EventContent>("event", EVENT_LIST_CONTENT, {
-    filter: EVENT_WINDOW_FILTER,
+    filter:
+      venueId === undefined
+        ? EVENT_WINDOW_FILTER
+        : `(${EVENT_WINDOW_FILTER}) && (${VENUE_EVENTS_FILTER})`,
     order: "start asc",
     params: {
       from: from.toISOString(),
       to: to.toISOString(),
       fromDate: isoDate(societyWallClock(from)),
+      ...(venueId !== undefined && { venue: venueId }),
     },
   });
 }

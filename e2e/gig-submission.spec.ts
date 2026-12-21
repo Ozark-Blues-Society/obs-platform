@@ -276,12 +276,18 @@ test("a gig at a new venue brings the venue as a draft too, which the event poin
       const venueId = gig.venue._ref;
       expect(venueId).not.toMatch(/^drafts\./);
       expect(
-        await queryStandIn(request, "*[_id == $id]{ name, address, mapUrl }", {
-          id: `drafts.${venueId}`,
-        }),
+        await queryStandIn(
+          request,
+          '*[_id == $id]{ name, "slug": slug.current, address, mapUrl }',
+          {
+            id: `drafts.${venueId}`,
+          },
+        ),
       ).toEqual([
         {
           name: `E2E new venue (${testInfo.project.name})`,
+          // Its page's web address (backlog V-3), from the name, for the editor to check.
+          slug: `e2e-new-venue-${testInfo.project.name}`,
           address: "12 Main Street\nEureka Springs",
           mapUrl: "https://maps.example.com/new-venue",
         },
