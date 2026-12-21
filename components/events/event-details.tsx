@@ -106,7 +106,7 @@ export function EventDetails({
               <p className="font-semibold">
                 {venue.href ? <Link href={venue.href}>{venue.name}</Link> : venue.name}
               </p>
-              {venue.address && <p className="text-small">{venue.address}</p>}
+              {venue.address && <p className="text-small whitespace-pre-line">{venue.address}</p>}
               {mapUrl && (
                 <p className="text-small">
                   <a href={mapUrl}>Map and directions</a>

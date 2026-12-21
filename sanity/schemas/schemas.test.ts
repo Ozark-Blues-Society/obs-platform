@@ -461,7 +461,7 @@ describe("Studio validation", () => {
     };
     expect(await errors(VALID.venue, taken)).toEqual(["slug: Slug is already in use"]);
     expect(await errors({ ...VALID.venue, slug: slug("Old Mill") })).toEqual([
-      expect.stringMatching(/^slug: Use only lowercase letters, numbers and hyphens/),
+      expect.stringMatching(/^slug: Use only lowercase .* Generate makes one from the name\.$/),
     ]);
     // Venue pages live under /venues, so no page can have that address.
     expect(await errors({ ...VALID.page, slug: slug("venues") })).toEqual([

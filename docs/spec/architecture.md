@@ -40,7 +40,7 @@ docs/                 specs, decisions, volunteer guide, vendor API snapshots (d
 
 - **page**: title, slug, template (directory | spotlight | promo | standard), visibility (everyone | members | levels[]), menu placement, blocks[] (hero, text, image, video, upcomingEvents, sponsorStrip, table, button, quote, form)
 - **event**: title, start date/time, recurrence (none | weekly | monthly + until), venue → venue, category, price text, memberPrice, membersOnly, image (hotspot), body, zeffyCampaign (Zeffy ticketing campaign id + url, decision 0007)
-- **venue**: name, address, map link
+- **venue**: name, slug (its page: /venues/<slug>), address, map link
 - **post**: title, slug, cover, category, author, excerpt, body (Portable Text), membersOnly, includeInDigest, publishedAt
 - **sponsor**: name, url, logo, tier, featured (only one at a time — enforce with validation/action), blurb, endsAt
 - **person** (board), **siteSettings** (the home page's headline, intro and photo, menus, footer, benefits text, social links, "Zeffy sends renewal reminders")

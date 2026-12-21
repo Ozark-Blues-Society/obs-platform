@@ -51,7 +51,7 @@ export function slugField(options: {
     type: "slug",
     description: `The last part of the web address, for example ${options.path(options.example)}. Press Generate to make it from the ${source}. Changing it later breaks links people have saved.`,
     options: { source, maxLength: 96 },
-    validation: (rule) => rule.required().custom(slugRule(options.reserved)),
+    validation: (rule) => rule.required().custom(slugRule(options.reserved, source)),
   });
 }
 

@@ -151,8 +151,11 @@ describe("VenueDirectorForm", () => {
 
     submit("grace.holloway@example.com", "fixture-venue-riverside-tap");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Grace Holloway now directs The Riverside Tap.",
+    // The region is always on the page, so wait for its text, not for the region.
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Grace Holloway now directs The Riverside Tap.",
+      ),
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Email address")).toHaveValue(""));

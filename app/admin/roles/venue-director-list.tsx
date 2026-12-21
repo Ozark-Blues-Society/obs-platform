@@ -62,8 +62,8 @@ export function VenueDirectorList({
                       <span
                         className={
                           venue.published
-                            ? "font-medium wrap-break-word"
-                            : "font-medium wrap-break-word text-muted"
+                            ? "font-medium wrap-anywhere"
+                            : "font-medium wrap-anywhere text-muted"
                         }
                       >
                         {venue.name ?? VENUE_DIRECTOR_MESSAGES.deletedVenue}

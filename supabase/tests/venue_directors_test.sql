@@ -9,7 +9,7 @@
 -- API does for a request. postgres runs the setup and the checks between, and bypasses row level
 -- security.
 begin;
-select plan(33);
+select plan(35);
 
 insert into auth.users (id, email)
 values
@@ -228,6 +228,11 @@ select throws_ok(
   'an editor can''t add a link'
 );
 
+select is_empty(
+  $$ select venue_id from public.venue_directors $$,
+  'an editor reads no one''s links'
+);
+
 set local request.jwt.claims to
   '{"sub": "00000000-0000-4000-8a30-000000000006", "role": "authenticated"}';
 
@@ -238,6 +243,11 @@ select throws_ok(
   $$,
   '42501', null,
   'a moderator can''t add a link'
+);
+
+select is_empty(
+  $$ select venue_id from public.venue_directors $$,
+  'a moderator reads no one''s links'
 );
 
 -- An administrator

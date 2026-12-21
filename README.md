@@ -640,16 +640,16 @@ the command, not the token.
     without one.
   - Pages, posts and events carry `visibility`: `audience` is `everyone`, `members` or `levels`,
     with `levels` holding membership levels. M-7 gates on it on the server (decision 0001).
-  - Venues are public: event pages, the ICS feed and the venue directory show them. Directory
-    details (public too, decision 0024) and the `bookingContact` object live on `directoryEntry`.
-    Select `bookingContact` only for Band, Business and Sponsor members (M-9), and never fetch
-    directory entries with `...`.
+  - Venues are public: event pages, the ICS feed, the venue directory and each venue's own page
+    show them. Directory details (public too, decision 0024) and the `bookingContact` object live
+    on `directoryEntry`. Select `bookingContact` only for Band, Business and Sponsor members (M-9),
+    and never fetch directory entries with `...`.
   - Site settings is a singleton (document ID `siteSettings`, registered under
     `document.singletons` in `sanity.config.ts`). Its benefits table starts as board-decisions §1,
     and its **Zeffy sends renewal reminders** switch starts off (the daily job reads it).
-  - Web addresses: pages at `/<slug>`, events at `/events/<slug>`, posts at `/blog/<slug>`
-    (`sanity/paths.ts`, which the Presentation tool uses too). A page can't take a slug from
-    `RESERVED_PAGE_SLUGS`, and a test keeps that list in step with the routes in `app/`.
+  - Web addresses: pages at `/<slug>`, events at `/events/<slug>`, posts at `/blog/<slug>`, venues
+    at `/venues/<slug>` (`sanity/paths.ts`, which the Presentation tool uses too). A page can't take
+    a slug from `RESERVED_PAGE_SLUGS`, and a test keeps that list in step with the routes in `app/`.
   - Event start times and post dates are entered in Central Time (`SOCIETY_TIME_ZONE`) and stored
     in UTC.
   - `schemas.test.ts` and `sanity/studio-config.test.ts` run Sanity's own schema compiler,
