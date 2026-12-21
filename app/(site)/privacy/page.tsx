@@ -11,9 +11,9 @@ export const metadata: Metadata = {
     "What the Ozark Blues Society's website collects, why, who helps run it, and the choices you have.",
 };
 
-// The privacy policy (backlog P-7), with the Society's answers (decision 0029; approving legal text
-// is Parker's, docs/HUMAN_GATES.md). It describes what the site does today: when that changes
-// (analytics, say, or a new form), change this too, and the date it was last updated.
+// The privacy policy (backlog P-7), with the Society's answers (decisions 0029 and 0033; approving
+// legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site does today: when that
+// changes (analytics, say, or a new form), change this too, and the date it was last updated.
 export default function PrivacyPage() {
   return (
     <>
@@ -145,8 +145,8 @@ export default function PrivacyPage() {
         <h2>How long we keep it</h2>
         <p>
           Payment records follow the retention policy of Zeffy, which processes payments through
-          Stripe. The Society keeps its own records for at most 5 years. A classifieds listing is
-          deleted, with its photo, 30 days after it expires.
+          Stripe. The Society keeps its own records for at most 5 years after a membership ends. A
+          classifieds listing is deleted, with its photo, 30 days after it expires.
         </p>
 
         <h2>Your choices</h2>

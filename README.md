@@ -1175,9 +1175,9 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
   settings have none). Every email's footer links here (decision 0005). There's no contact form:
   the scope names none.
 - **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
-  `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decision 0029).
-  Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs a decision
-  first, and changes the page's "Last updated" date.
+  `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decisions 0029
+  and 0033). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs a
+  decision first, and changes the page's "Last updated" date.
   - `<ForClientReview>` (`components/legal/legal-text.tsx`) marks the two parts of the terms that
     wait for the Society's lawyer: the refunds and "No guarantees". The marks go, with whatever the
     lawyer changes, once Parker reports the answer.

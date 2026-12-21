@@ -21,7 +21,7 @@ function section(name: string): string {
 
 const marksIn = (container: HTMLElement) => [...container.querySelectorAll("mark")];
 
-// The wording is the Society's (decision 0029), and any change to it is Parker's decision
+// The wording is the Society's (decisions 0029 and 0033), and any change to it is Parker's decision
 // (docs/HUMAN_GATES.md): a test that fails here after a wording change needs that decision first.
 describe.each([
   { name: "Privacy policy", Page: PrivacyPage },
@@ -63,7 +63,7 @@ describe("Privacy policy", () => {
       "Most of these services store data in the United States.",
     );
     expect(section("How long we keep it")).toBe(
-      "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years. A classifieds listing is deleted, with its photo, 30 days after it expires.",
+      "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years after a membership ends. A classifieds listing is deleted, with its photo, 30 days after it expires.",
     );
     expect(section("Age")).toBe("Membership is for people 18 and over.");
     expect(section("Changes to this policy")).toContain(
