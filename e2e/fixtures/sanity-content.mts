@@ -194,6 +194,7 @@ export const DIRECTED_VENUES = {
   seeded: {
     id: seededVenue.id,
     name: seededVenue.name,
+    slug: seededVenue.slug,
     address: seededVenue.address,
     director: VENUE_DIRECTORS[0].email,
   },
@@ -758,7 +759,12 @@ export const DOCUMENTS = [
   ...BOARD_DOCUMENTS,
   ...SPONSOR_DOCUMENTS,
   ...DIRECTORY_DOCUMENTS,
-  venue(DIRECTED_VENUES.seeded.id, DIRECTED_VENUES.seeded.name, DIRECTED_VENUES.seeded.address),
+  venue(
+    DIRECTED_VENUES.seeded.id,
+    DIRECTED_VENUES.seeded.name,
+    DIRECTED_VENUES.seeded.address,
+    DIRECTED_VENUES.seeded.slug,
+  ),
   {
     ...venue(
       DIRECTED_VENUES.unpublished.id,

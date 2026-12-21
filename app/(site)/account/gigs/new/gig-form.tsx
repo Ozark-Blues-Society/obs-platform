@@ -32,11 +32,18 @@ import {
 import { EVENTS_PATH } from "@/sanity/paths";
 
 // The Server Function arrives as a prop (from page.tsx), so the form can be tested on its own.
-type Props = {
-  submit: (form: FormData) => Promise<SubmitGigResult>;
-  /** The venues on the list, by name. */
-  venues: readonly VenueChoice[];
-};
+type Props = { submit: (form: FormData) => Promise<SubmitGigResult> } & (
+  | {
+      /** The venues on the list, by name. */
+      venues: readonly VenueChoice[];
+      venue?: undefined;
+    }
+  | {
+      /** The one venue it can be at, for its director (backlog V-4): there's nothing to choose. */
+      venue: VenueChoice;
+      venues?: undefined;
+    }
+);
 
 type State =
   | { status: "idle" }
@@ -66,14 +73,15 @@ const TEXT_FIELDS = [
 
 /** Where focus goes when a check fails on `field`: its control, if the form shows it. */
 function controlOf(form: HTMLFormElement | null, field: GigField) {
-  return form?.querySelector<HTMLElement>(`[name="${field}"]`) ?? null;
+  return form?.querySelector<HTMLElement>(`[name="${field}"]:not([type="hidden"])`) ?? null;
 }
 
 /**
- * Sends a gig to the events calendar's editors (decision 0003). The server checks the member and
- * every field again, then saves the gig as a draft that an editor reviews and publishes.
+ * Sends a gig to the events calendar's editors (decision 0003), or a venue director's event at
+ * their venue (decision 0030). The server checks the member and every field again, then saves it as
+ * a draft that an editor reviews and publishes.
  */
-export function GigForm({ submit, venues }: Props) {
+export function GigForm({ submit, venues, venue: fixedVenue }: Props) {
   const [state, setState] = useState<State>({ status: "idle" });
   const [venue, setVenue] = useState("");
   const [pending, startTransition] = useTransition();
@@ -168,24 +176,32 @@ export function GigForm({ submit, venues }: Props) {
           required
         />
       </div>
-      <SelectField
-        name="venue"
-        label="Venue"
-        error={fieldError("venue")}
-        value={venue}
-        onChange={(event) => setVenue(event.target.value)}
-        required
-      >
-        <option value="" disabled>
-          Choose a venue
-        </option>
-        {venues.map((choice) => (
-          <option key={choice.id} value={choice.id}>
-            {choice.name}
+      {fixedVenue ? (
+        <div>
+          <p className="text-small font-semibold text-ink">Venue</p>
+          <p className="mt-1 wrap-anywhere">{fixedVenue.name}</p>
+          <input type="hidden" name="venue" value={fixedVenue.id} />
+        </div>
+      ) : (
+        <SelectField
+          name="venue"
+          label="Venue"
+          error={fieldError("venue")}
+          value={venue}
+          onChange={(event) => setVenue(event.target.value)}
+          required
+        >
+          <option value="" disabled>
+            Choose a venue
           </option>
-        ))}
-        <option value={NEW_VENUE}>Somewhere else (enter the venue)</option>
-      </SelectField>
+          {venues.map((choice) => (
+            <option key={choice.id} value={choice.id}>
+              {choice.name}
+            </option>
+          ))}
+          <option value={NEW_VENUE}>Somewhere else (enter the venue)</option>
+        </SelectField>
+      )}
       {venue === NEW_VENUE && (
         <Fieldset legend="The venue" className="rounded-lg border border-line p-4">
           <div className="grid gap-4">

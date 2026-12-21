@@ -117,7 +117,7 @@ async function NewGig() {
   try {
     const [choices, gigs] = await Promise.all([listVenueChoices(), listMemberGigs(user.id)]);
     venues = choices;
-    waiting = waitingCount(gigs);
+    waiting = waitingCount(gigs, null);
   } catch (error) {
     unstable_rethrow(error);
     console.error("Loading the venues and the member's gigs for a new gig failed:", error);

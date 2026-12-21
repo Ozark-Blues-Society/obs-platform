@@ -81,7 +81,7 @@ export async function findVenue(id: string): Promise<VenueChoice | null> {
  * copies (IDs without a dot) alike, with what My Account shows of each. Not a release's versions.
  * Run in the "raw" perspective, which has drafts and published documents side by side.
  */
-export const MEMBER_GIGS_QUERY = `*[_type == "event" && submittedBy.profileId == $profileId && (_id in path("*") || _id in path("drafts.*"))]{ _id, title, start, submissionStatus, "slug": slug.current }`;
+export const MEMBER_GIGS_QUERY = `*[_type == "event" && submittedBy.profileId == $profileId && (_id in path("*") || _id in path("drafts.*"))]{ _id, title, start, submissionStatus, "slug": slug.current, "directorOf": submittedBy.directorOf._ref }`;
 
 /**
  * The gigs the member `profileId` sent, and where each stands (lib/gigs/my-gigs-state.ts). The ID

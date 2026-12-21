@@ -87,6 +87,9 @@ export const VENUE_DIRECTOR_LEVELS = [
   "sponsor",
 ] as const satisfies readonly MembershipLevel[];
 
+/** Who may act as a venue's director: an active member at one of VENUE_DIRECTOR_LEVELS. */
+export const VENUE_DIRECTORS: Visibility = { audience: "levels", levels: VENUE_DIRECTOR_LEVELS };
+
 /** Whether an active member at `level` (activeLevel's answer) may act as a venue's director. */
 export function directsVenues(level: MembershipLevel | null): boolean {
   return VENUE_DIRECTOR_LEVELS.some((allowed) => allowed === level);

@@ -1,6 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { ABOUT_PAGE, JUKE_JOINT, PAGES, POSTS } from "./fixtures/sanity-content.mts";
+import {
+  ABOUT_PAGE,
+  DIRECTED_VENUES,
+  JUKE_JOINT,
+  PAGES,
+  POSTS,
+} from "./fixtures/sanity-content.mts";
 import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { CONTACT_DETAILS } from "./fixtures/sanity-site-settings.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
@@ -20,8 +26,12 @@ const WCAG_A_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 const INDIVIDUAL = "casey.brooks@example.com";
 const BAND = "tasha.moore@example.com";
+const DIRECTOR = DIRECTED_VENUES.seeded.director;
 const LAPSED = "lena.park@example.com";
 const ADMIN = "avery.collins@example.com";
+
+/** Where a venue's director adds an event at their venue (backlog V-4). */
+const NEW_VENUE_EVENT = `/account/venues/${DIRECTED_VENUES.seeded.id}/events/new`;
 
 /** What a visitor can open. Each page is checked after its streamed parts are in. */
 const VISITOR_PAGES = [
@@ -65,6 +75,7 @@ const MEMBER_PAGES: Record<string, string[]> = {
     `/${PAGES.venues.slug}`,
   ],
   [BAND]: ["/account/gigs/new"],
+  [DIRECTOR]: ["/account", NEW_VENUE_EVENT], // with the venue's card
   [LAPSED]: ["/account", `/blog/${POSTS.members.slug}`], // locked: renew
 };
 
@@ -88,6 +99,7 @@ const ADMIN_PAGES = [
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
   [INDIVIDUAL]: ["/account"],
+  [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
   [ADMIN]: ["/admin/members"],
 };
 

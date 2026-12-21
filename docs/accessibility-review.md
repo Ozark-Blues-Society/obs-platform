@@ -27,6 +27,7 @@ content and the local stack's fixture members.
   - My Account, with its email, password, listings and new-listing pages;
   - posts locked for another level, or for renewal;
   - a Band member's gig submission;
+  - a venue director's account, with their venue's card, and the form to add an event there;
   - a lapsed member's account.
 - **Administrators:** Members, a member's record, Payment review, Roles, Monthly digest, Members-only
   files and the Classifieds queue.

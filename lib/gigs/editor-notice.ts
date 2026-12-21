@@ -8,10 +8,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { studioBasePath } from "@/sanity/env";
 import { memberSubmissionPath } from "@/sanity/paths";
 
-// The email to the editors when a member sends a gig (decision 0003, backlog N-2): everyone with
-// the Editor role gets one, with a link to the gig in the Content Studio. Members can't read other
-// members' profiles, so the editors' addresses come through the service role, and only once
-// submitGig (gig-actions.ts) has checked the member and saved their gig.
+// The email to the editors when a member sends a gig (decision 0003, backlog N-2), or a venue's
+// director an event (backlog V-4): everyone with the Editor role gets one, with a link to the gig in
+// the Content Studio. Members can't read other members' profiles, so the editors' addresses come
+// through the service role, and only once the Server Function (gig-actions.ts) has checked the
+// member and saved their gig.
 
 /** The gig the email tells the editors about. */
 export type GigNotice = {
@@ -24,6 +25,8 @@ export type GigNotice = {
   /** Whether the member entered the venue: a draft too, for the editor to publish first. */
   newVenue: boolean;
   memberName: string;
+  /** Whether they sent it as the venue's director (backlog V-4), who sends several in a sitting. */
+  fromDirector: boolean;
 };
 
 type EditorRow = { profile_id?: unknown; profiles?: { email?: unknown; first_name?: unknown } };
@@ -82,6 +85,7 @@ export async function emailEditorsAboutGig(notice: GigNotice): Promise<number> {
         venueName: notice.venueName,
         newVenue: notice.newVenue,
         memberName: notice.memberName,
+        fromDirector: notice.fromDirector,
         reviewUrl,
       });
       // One email per gig and editor, even if this runs again.

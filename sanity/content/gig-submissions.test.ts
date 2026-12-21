@@ -184,6 +184,7 @@ describe("listMemberGigs", () => {
         start: "2026-12-12T02:00:00.000Z",
         submissionStatus: "pending",
         slug: "on-the-calendar-2026-12-11",
+        directorOf: "venue-riverside",
       },
     ];
     expect(await gigs.listMemberGigs(ME)).toEqual([
@@ -193,6 +194,7 @@ describe("listMemberGigs", () => {
         start: "2026-12-05T02:00:00.000Z",
         status: "pending",
         path: null,
+        directorOf: null,
       },
       {
         id: "g2",
@@ -200,6 +202,7 @@ describe("listMemberGigs", () => {
         start: "2026-12-12T02:00:00.000Z",
         status: "published",
         path: "/events/on-the-calendar-2026-12-11",
+        directorOf: "venue-riverside",
       },
     ]);
     // Drafts and published documents side by side: the client's own perspective is "published".
@@ -222,7 +225,16 @@ describe("listMemberGigs", () => {
         start: "2026-12-05T02:00:00.000Z",
         body: [{ _type: "block", _key: "p0" }],
       },
-      { _id: "g2", _type: "event", submittedBy: mine, title: "Mine, published" },
+      {
+        _id: "g2",
+        _type: "event",
+        // Sent as a venue's director.
+        submittedBy: {
+          ...mine,
+          directorOf: { _type: "reference", _ref: "venue-riverside", _weak: true },
+        },
+        title: "Mine, published",
+      },
       { _id: "drafts.g2", _type: "event", submittedBy: mine, title: "Mine, edited" },
       { _id: "versions.r1.g3", _type: "event", submittedBy: mine, title: "In a release" },
       { _id: "drafts.theirs", _type: "event", submittedBy: { profileId: OTHER }, title: "Theirs" },
@@ -231,7 +243,7 @@ describe("listMemberGigs", () => {
     ];
     const rows = (await (
       await evaluate(parse(MEMBER_GIGS_QUERY), { dataset, params: { profileId: ME } })
-    ).get()) as { _id: string }[];
+    ).get()) as { _id: string; directorOf: string | null }[];
     expect(rows.map((each) => each._id).sort()).toEqual(["drafts.g1", "drafts.g2", "g2"]);
     // Only what My Account shows: not the description, nor who sent it.
     expect(rows.find((each) => each._id === "drafts.g1")).toEqual({
@@ -240,7 +252,10 @@ describe("listMemberGigs", () => {
       start: "2026-12-05T02:00:00.000Z",
       submissionStatus: "pending",
       slug: "mine-waiting",
+      directorOf: null,
     });
+    // The venue's ID, though the venue itself isn't there: nothing follows the reference.
+    expect(rows.find((each) => each._id === "g2")?.directorOf).toBe("venue-riverside");
   });
 });
 

@@ -71,8 +71,13 @@ const link = (profileId: string, venueId: string, profiles: Profile | null) => (
 beforeEach(() => {
   db.error = null;
   sanity.venues = {
-    "venue-riverside": { id: "venue-riverside", status: "published", name: "The Riverside Tap" },
-    "venue-attic": { id: "venue-attic", status: "published", name: "Attic Room" },
+    "venue-riverside": {
+      id: "venue-riverside",
+      status: "published",
+      name: "The Riverside Tap",
+      slug: "riverside-tap",
+    },
+    "venue-attic": { id: "venue-attic", status: "published", name: "Attic Room", slug: null },
     "venue-mill": { id: "venue-mill", status: "unpublished", name: "Old Mill Music Hall" },
   };
   db.rows = [

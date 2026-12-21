@@ -1,9 +1,10 @@
 # Venue directors add events to their venue: design and estimate
 
 [Decision 0024](../decisions/0024-board-revision-round-1.md) §2: the board approved this as a
-**Change Order** on the demo call. This note gives the design and an estimate, for Parker to put
-the Change Order in writing. Nothing in it is built yet, and nothing will be until the Change Order
-is in writing and Parker has picked a package ([Open questions](#open-questions-for-parker)).
+**Change Order** on the demo call. This note gave the design and an estimate, for Parker to put
+the Change Order in writing. [Decision 0030](../decisions/0030-venue-director-events.md) chose
+**package A**, for Business and Sponsor members, and it's built (V-2 to V-4). The note is kept as
+written, as the record of the design; how it works is in the [README](../../README.md#venue-directors).
 
 ## What is new
 

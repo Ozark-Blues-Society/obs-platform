@@ -22,6 +22,8 @@ type Selection = {
   start?: string;
   frequency?: string;
   audience?: string;
+  submissionStatus?: string;
+  submittedBy?: { directorOf?: unknown };
   media?: PreviewValue["media"];
 };
 
@@ -30,9 +32,10 @@ export const event = defineType({
   title: "Event",
   type: "document",
   fields: [
-    // A gig a Band, Business or Sponsor member sent from My Account (decision 0003, backlog N-1)
-    // arrives as a draft with these two set. The website writes them, so editors can't change them
-    // here, and the site never shows them. They stay hidden on every other event.
+    // A gig a Band, Business or Sponsor member sent from My Account (decision 0003, backlog N-1), or
+    // a venue's director an event at their venue (decision 0030, backlog V-4), arrives as a draft
+    // with these two set. The website writes them, so editors can't change them here, and the site
+    // never shows them. They stay hidden on every other event.
     defineField({
       name: "submittedBy",
       title: "Submitted by",
@@ -54,6 +57,17 @@ export const event = defineType({
           title: "Name",
           type: "string",
           description: "Their name, as their profile had it when they sent the gig.",
+        }),
+        defineField({
+          name: "directorOf",
+          title: "Director of",
+          type: "reference",
+          to: [{ type: "venue" }],
+          // It only says who sent the event, so it doesn't stop anyone deleting the venue.
+          weak: true,
+          description:
+            "The venue they direct, when they sent this as its director. Administrators link directors to venues on the website's Roles screen.",
+          hidden: ({ value }) => !value,
         }),
       ],
     }),
@@ -177,9 +191,20 @@ export const event = defineType({
       start: "start",
       frequency: "recurrence.frequency",
       audience: "visibility.audience",
+      submissionStatus: "submissionStatus",
+      // Whole: a path into directorOf would be followed to the venue, and be empty without one.
+      submittedBy: "submittedBy",
       media: "image",
     },
-    prepare: ({ title, start, frequency, audience, media }: Selection) => {
+    prepare: ({
+      title,
+      start,
+      frequency,
+      audience,
+      submissionStatus,
+      submittedBy,
+      media,
+    }: Selection) => {
       const date = start
         ? new Intl.DateTimeFormat("en-US", {
             timeZone: SOCIETY_TIME_ZONE,
@@ -195,7 +220,14 @@ export const event = defineType({
           : "";
       return {
         title: title || "Untitled event",
-        subtitle: [date, repeats, audience && audience !== "everyone" ? "🔒 Members" : ""]
+        subtitle: [
+          date,
+          repeats,
+          audience && audience !== "everyone" ? "🔒 Members" : "",
+          // While it waits in Member submissions, so editors can tell it from a member's own gig.
+          // Short: the list cuts a longer line off.
+          submittedBy?.directorOf && submissionStatus === "pending" ? "Venue director" : "",
+        ]
           .filter(Boolean)
           .join(" · "),
         media,

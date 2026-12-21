@@ -11,9 +11,9 @@ computer is easier for longer edits.
 
 The list on the left follows the website: Pages, Events, Blog posts, Sponsors, Sponsor tiers,
 Venues, Directory entries and People, with Site settings at the bottom. Member submissions, just
-under Events, holds the gigs members sent that wait for an editor (see
-[Gigs members send](events-and-venues.md#gigs-members-send)). Every field in a form has a
-short note under it that says what it's for. A field the Studio marks in red needs fixing before
+under Events, holds the gigs members sent, and the events venue directors sent, that wait for an
+editor (see [Gigs members send](events-and-venues.md#gigs-members-send)). Every field in a form has
+a short note under it that says what it's for. A field the Studio marks in red needs fixing before
 you can publish.
 
 ![The Content Studio with Events open: the list of content on the left, the events in the middle, and an event's form on the right, with its title, web address and date, and the Publish button at the bottom](images/studio-event.png)
@@ -41,7 +41,7 @@ viewers don't. To take someone's access away, an administrator removes them unde
 The Studio sign-in only opens the Studio. Editors also need the **Editor** role on the website,
 which an administrator gives on the [Roles](roles.md) screen: it opens the members-only files and
 the monthly digest, lets the Studio list the Zeffy ticket sales, and brings an email for each gig a
-member sends.
+member sends, and when a venue's director sends events.
 
 ## Drafts save themselves
 
