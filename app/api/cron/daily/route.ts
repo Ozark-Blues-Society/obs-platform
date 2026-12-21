@@ -19,8 +19,8 @@ import { zeffySendsRenewalReminders } from "@/sanity/content/renewal-reminders";
 // 500 when something failed, so the scheduled function's log shows the failure.
 
 /**
- * How long a run may keep starting emails (membership emails, then listing reminders), then
- * MailerLite requests; the next run does the rest.
+ * How long a run may keep starting emails (membership emails, then listing reminders), then the
+ * deletion of old listings' photos and MailerLite requests; the next run does the rest.
  * Netlify stops a scheduled function after 30 seconds, and netlify/functions/daily-jobs.mts waits
  * 28 of them for this answer. The last email or request started may take up to 10 seconds more
  * (REQUEST_TIMEOUT_MS in lib/email/send.ts and lib/mailerlite/client.ts), and this route may have

@@ -11,8 +11,9 @@
 //      membership renews by itself instead of a reminder to pay, and a lapsed note that sends them
 //      to Zeffy first, to update their card (decision 0021). A member who has paid gets no reminder
 //      to pay and no lapsed note while their payment waits on the review list;
-//   3. takes down the classifieds listings whose 60 days are over and reminds posters 5 days before
-//      (backlog K-4, lib/jobs/listings.ts);
+//   3. takes down the classifieds listings whose 60 days are over, reminds posters 5 days before
+//      (backlog K-4), and deletes the listings that came down 30 days ago, with their photos
+//      (decision 0029, lib/jobs/listings.ts);
 //   4. syncs the member groups in MailerLite (backlog E-3, lib/mailerlite/sync.ts), once the
 //      statuses are up to date, when MAILERLITE_API_KEY is set.
 // Which emails are due, on which day, is decided by the database:
@@ -156,7 +157,7 @@ export interface DailyJobsSummary {
      */
     zeffySendsRenewalReminders: boolean | null;
   };
-  /** The listings taken down, and the reminders to their posters. */
+  /** The listings taken down and deleted, and the reminders to their posters. */
   listings: ListingJobsSummary;
   /** What the MailerLite group sync did, or "off" without MAILERLITE_API_KEY. */
   mailerLite: MailerLiteSyncCounts | "off";
@@ -196,6 +197,8 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
     },
     listings: {
       expired: 0,
+      deleted: 0,
+      photosDeleted: 0,
       reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 },
     },
     mailerLite: "off",

@@ -21,7 +21,8 @@ listing appears on the classifieds with this title, text, price and photo.
 ![A listing waiting for review: its category (Musicians wanted), who sent it and when, its title and text, how to contact the poster, and the Approve and Reject buttons](images/classifieds-listing.png)
 
 The board's rules for the classifieds: every member can post, at any membership level, in all five
-categories, and a listing runs for 60 days.
+categories, and a listing runs for 60 days. The terms of use (`/terms`) say what nobody may list:
+anything illegal, hateful, adult or misleading, and weapons or animals. Reject those.
 
 ## Approving a listing
 
@@ -51,6 +52,9 @@ and can renew it on their **My listings** page, which keeps it up for another 60
 listing doesn't come back to the queue: nothing in it has changed since you approved it. If the
 poster changes anything in a listing, it comes back to the queue for you to review again. Posters
 can also remove their own listings at any time.
+
+A listing nobody renews is deleted, with its photo, 30 days after it comes down. Until then its
+poster can still renew it on **My listings**, which says when it will be deleted.
 
 ## If something doesn't go through
 

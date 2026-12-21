@@ -59,13 +59,15 @@ setting is made, except the classifieds:
 2. **`CRON_SECRET` at Launch 1?** It turns on every daily job at once (README, "Daily jobs"): the
    nightly Zeffy reconciliation (payments whose webhook was missed are applied the next morning;
    it reads at most 30 days back), the nightly retry of check and cash payments Zeffy refused,
-   status updates, listing expiry, **and** the renewal reminders and lapsed notes that decision
-   0002 puts in Launch 2. Recommended: set it at Launch 1, once section 8 is done, because the
-   reconciliation and the retries are part of Launch 1's payments (decision 0007). If no
+   status updates, listing expiry and deletion, **and** the renewal reminders and lapsed notes that
+   decision 0002 puts in Launch 2. Recommended: set it at Launch 1, once section 8 is done, because
+   the reconciliation and the retries are part of Launch 1's payments (decision 0007). If no
    ClubExpress members are imported yet, nobody is due a renewal email for months. If they are,
    go through step 15.2 first. If it waits, nothing deletes the payment webhook's stored
    deliveries, which hold the buyers' details (donations and tickets too): the reconciliation
-   deletes them after 30 days (`lib/zeffy/reconcile.ts`, step 5).
+   deletes them after 30 days (`lib/zeffy/reconcile.ts`, step 5). Nor does anything delete expired
+   classifieds listings, which the privacy policy says happens 30 days after they expire (decision
+   0029): the first would be due 90 days after a listing goes live.
 3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on both names.
 4. **The develop deploy after launch** (step 11.8): recommended, disconnect it from the Society's
    services.
@@ -348,8 +350,9 @@ its page shows a marked placeholder or leaves it out.
       redirect on it, because a redirect would open inside the frame (decision 0027).
 - [ ] Pages: About & Volunteer, and any other page the menus link to. Contact, the privacy policy
       and the terms of use come with the site (backlog P-7): Contact shows the footer's details
-      above, and the legal text stays marked "for client review" until the Society approves it (a
-      human gate, decision 0027). The factory then removes the marks.
+      above. The policy tells people to send requests about their information to the footer's email
+      address, so that can't stay empty. The legal text has the Society's answers (decision 0029),
+      and two parts of the terms still wait for the Society's lawyer (section 10).
 - [ ] Events, venues with their directory entries (booking contacts are members-only; the page
       with the venue directory is for **Everyone**, decision 0024), sponsors (one Sponsor tier
       until the tiers arrive, board decisions §8), the board list, blog posts.
@@ -573,7 +576,9 @@ All of these before the `develop` → `main` merge:
 - [ ] Every Launch 1 item in [`docs/backlog.md`](../backlog.md), and every Launch 1 fix filed since
       (the Foreman has the open list), is merged into `develop`, and CI on `develop` is green.
 - [ ] The privacy policy and terms of use are approved by the Society, and their "for client
-      review" marks are gone (decision 0027).
+      review" marks are gone. Two are left, both on `/terms`: the refunds and "No guarantees". They
+      wait for the Society's lawyer (decision 0029, items 7 and 11). Once Parker reports the answer,
+      the factory applies it, takes the marks off and changes the page's "Last updated" date.
 - [ ] The old site's addresses are in the redirects map (`lib/site/redirects.ts`, backlog P-7),
       in place of its placeholders (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`).
       The list is still to come from Diane: FILL IN. If it doesn't come, collect the old site's

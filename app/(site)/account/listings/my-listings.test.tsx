@@ -144,7 +144,9 @@ describe("MyListings", () => {
     renderList({ canRenew: false });
 
     expect(screen.queryByRole("button", { name: "Renew" })).toBeNull();
-    expect(card("Drum kit").getByText("Came down on Nov 2, 2026.")).toBeInTheDocument();
+    expect(
+      card("Drum kit").getByText("Came down on Nov 2, 2026. It will be deleted on Dec 2, 2026."),
+    ).toBeInTheDocument();
   });
 
   it("renews a listing, says so, and moves focus to the list's heading", async () => {

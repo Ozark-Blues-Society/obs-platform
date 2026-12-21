@@ -2,10 +2,12 @@
 // (lib/jobs/daily.ts) runs after the membership emails. Each run:
 //   1. takes down the live listings whose 60 days are over: their status becomes expired;
 //   2. sends the reminders due: one to the poster of each live listing that comes down within 5
-//      days, with a link to renew it (emails/listing-expiring.tsx).
+//      days, with a link to renew it (emails/listing-expiring.tsx);
+//   3. deletes the listings that came down 30 days ago, with their photos (decision 0029).
 // Which listings, on which day, is decided by the database:
-// supabase/migrations/20261127221430_listing_expiry.sql. Running the job again the same day sends
-// nothing twice: each reminder is claimed in listing_reminders before it's sent.
+// supabase/migrations/20261127221430_listing_expiry.sql, and 20261221213500_delete_expired_listings.sql
+// for the deletion. Running the job again the same day sends nothing twice: each reminder is claimed
+// in listing_reminders before it's sent.
 
 import ListingExpiringEmail from "@/emails/listing-expiring";
 import { renderEmail } from "@/emails/render";
@@ -30,6 +32,16 @@ export interface ListingStore extends EmailClaims<DueListingReminder> {
   expire(now: Date): Promise<number>;
   /** The reminders due at `now` that no run has claimed. */
   dueReminders(now: Date): Promise<DueListingReminder[]>;
+  /**
+   * Deletes the listings that came down 30 days or more before `now`, noting their photos for
+   * deletePhotos(); returns how many.
+   */
+  deleteExpired(now: Date): Promise<number>;
+  /**
+   * Deletes the photos noted, up to 50, from Storage; returns how many. When it throws, they stay
+   * noted.
+   */
+  deletePhotos(): Promise<number>;
 }
 
 export interface ListingJobsOptions {
@@ -39,7 +51,10 @@ export interface ListingJobsOptions {
   send: SendEmail;
   /** The site's address, for the links in the emails. */
   siteUrl: string;
-  /** No email is started after this time (milliseconds since 1970); the rest wait for the next run. */
+  /**
+   * No email, nor the photos' deletion, is started after this time (milliseconds since 1970); the
+   * rest wait for the next run.
+   */
   deadline: number;
   /** The current time in milliseconds, for the deadline and sent_at. */
   clock: () => number;
@@ -48,6 +63,10 @@ export interface ListingJobsOptions {
 export interface ListingJobsSummary {
   /** How many live listings came down. */
   expired: number;
+  /** How many listings were deleted, 30 days after they came down. */
+  deleted: number;
+  /** How many deleted listings' photos were deleted, this run's and any an earlier one left. */
+  photosDeleted: number;
   reminders: {
     sent: number;
     /** Not sent because of an error; the next run tries them again. */
@@ -76,9 +95,11 @@ export function reminderIdempotencyKey(reminder: DueListingReminder): string {
 export async function runListingJobs(
   options: ListingJobsOptions,
 ): Promise<ListingJobsSummary & { errors: string[] }> {
-  const { now, store, send, siteUrl } = options;
+  const { now, store, send, siteUrl, deadline, clock } = options;
   const summary: ListingJobsSummary & { errors: string[] } = {
     expired: 0,
+    deleted: 0,
+    photosDeleted: 0,
     reminders: { sent: 0, failed: 0, claimedElsewhere: 0, deferred: 0 },
     errors: [],
   };
@@ -89,20 +110,19 @@ export async function runListingJobs(
     summary.errors.push(`Taking down the expired listings failed: ${describeError(error)}`);
   }
 
-  let due: DueListingReminder[];
+  let due: DueListingReminder[] = [];
   try {
     due = await store.dueReminders(now);
   } catch (error) {
     summary.errors.push(`Finding the listing reminders due failed: ${describeError(error)}`);
-    return summary;
   }
 
   const { sent, errors, ...counts } = await sendClaimedEmails({
     due,
     claims: store,
     send,
-    deadline: options.deadline,
-    clock: options.clock,
+    deadline,
+    clock,
     label: (reminder) => `the reminder for listing ${reminder.listingId}`,
     email: async (reminder) => ({
       to: reminder.email,
@@ -118,5 +138,24 @@ export async function runListingJobs(
   });
   summary.reminders = { sent: sent.length, ...counts };
   summary.errors.push(...errors);
+
+  try {
+    summary.deleted = await store.deleteExpired(now);
+  } catch (error) {
+    summary.errors.push(
+      `Deleting the listings that came down 30 days ago failed: ${describeError(error)}`,
+    );
+  }
+
+  // Even when none were deleted just now: an earlier run may have left some photos.
+  if (clock() < deadline) {
+    try {
+      summary.photosDeleted = await store.deletePhotos();
+    } catch (error) {
+      summary.errors.push(
+        `Deleting the deleted listings' photos failed, so the next run tries again: ${describeError(error)}`,
+      );
+    }
+  }
   return summary;
 }

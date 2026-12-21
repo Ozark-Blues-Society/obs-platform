@@ -6,7 +6,9 @@
 // supabase/migrations/20261127223233_listing_renewal.sql: a live listing from 5 days before it
 // comes down (on the Society's calendar, the day the reminder goes out), or a listing that has come
 // down, by a poster whose membership is current. A renewal runs 60 days from that moment, with no
-// new review. The page offers Renew by the same rule, so what it offers, the database allows.
+// new review. The page offers Renew by the same rule, so what it offers, the database allows. The
+// daily job deletes a listing 30 days after it came down, on the same calendar
+// (20261221213500_delete_expired_listings.sql), so the page says when.
 
 import type { TagTone } from "@/components/ui/tag";
 import { dateInSocietyTimeZone, formatSocietyDate, societyInstant } from "@/lib/society-time";
@@ -14,6 +16,9 @@ import { LISTING_DAYS, type ListingCategory } from "./listing-state";
 
 /** From how many days before a listing comes down its poster can renew it: the reminder's day. */
 export const RENEW_WITHIN_DAYS = 5;
+
+/** How many days after a listing comes down the daily job deletes it (decision 0029). */
+export const DELETED_AFTER_DAYS = 30;
 
 export const LISTING_STATUSES = ["pending", "live", "rejected", "expired"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
@@ -51,16 +56,20 @@ function societyDayNumber(instant: string | Date): number {
   return Date.parse(`${dateInSocietyTimeZone(instant)}T00:00:00Z`) / DAY_MS;
 }
 
-/** Midnight in the Ozarks at the start of the day 5 days before the listing comes down. */
+/** Midnight in the Ozarks at the start of the day `days` after `instant`'s (negative: before). */
+function societyMidnight(instant: string, days: number): string {
+  const [year, month, day] = (dateInSocietyTimeZone(instant) ?? "").split("-").map(Number);
+  return societyInstant({ year, month, day: day + days, hour: 0, minute: 0 }).toISOString();
+}
+
+/** The start of the day 5 days before the listing comes down. */
 export function renewableFrom(expiresAt: string): string {
-  const [year, month, day] = (dateInSocietyTimeZone(expiresAt) ?? "").split("-").map(Number);
-  return societyInstant({
-    year,
-    month,
-    day: day - RENEW_WITHIN_DAYS,
-    hour: 0,
-    minute: 0,
-  }).toISOString();
+  return societyMidnight(expiresAt, -RENEW_WITHIN_DAYS);
+}
+
+/** The start of the day the daily job deletes a listing that came down at `expiresAt`. */
+export function deletedFrom(expiresAt: string): string {
+  return societyMidnight(expiresAt, DELETED_AFTER_DAYS);
 }
 
 /**
@@ -174,14 +183,17 @@ export function standingText(
       };
     }
     case "expired": {
-      const cameDown = standing.expiresAt
-        ? `Came down on ${formatSocietyDate(standing.expiresAt)}.`
-        : "No longer on the classifieds.";
+      const { expiresAt } = standing;
+      const renew = `Renew it to put it back up for ${LISTING_DAYS} days`;
+      if (expiresAt === null) {
+        const down = "No longer on the classifieds.";
+        return { label: "Expired", detail: canRenew ? `${down} ${renew}.` : down };
+      }
+      const cameDown = `Came down on ${formatSocietyDate(expiresAt)}.`;
+      const deletion = `will be deleted on ${formatSocietyDate(deletedFrom(expiresAt))}.`;
       return {
         label: "Expired",
-        detail: canRenew
-          ? `${cameDown} Renew it to put it back up for ${LISTING_DAYS} days.`
-          : cameDown,
+        detail: canRenew ? `${cameDown} ${renew}, or it ${deletion}` : `${cameDown} It ${deletion}`,
       };
     }
   }

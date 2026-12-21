@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { LegalText, ToConfirm } from "@/components/legal/legal-text";
+import { ForClientReview, LegalText } from "@/components/legal/legal-text";
 import {
   ACCOUNT_PATH,
   CLASSIFIEDS_PATH,
@@ -16,10 +16,11 @@ export const metadata: Metadata = {
     "The terms for using the Ozark Blues Society's website: accounts, membership, the classifieds and what members post.",
 };
 
-// The terms of use (backlog P-7): template text, marked for client review, until the Society
-// approves it (decision 0027; approving legal text, refund wording included, is Parker's,
-// docs/HUMAN_GATES.md). The membership and classifieds rules are the board's
-// (docs/spec/board-decisions.md): when those change, change this too.
+// The terms of use (backlog P-7), with the Society's answers (decision 0029; approving legal text,
+// refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and "No guarantees" stay
+// marked for review until the Society's lawyer has checked them. The membership and classifieds
+// rules are the board's (docs/spec/board-decisions.md): when those change, change this too, and the
+// date it was last updated.
 export default function TermsPage() {
   return (
     <>
@@ -28,15 +29,12 @@ export default function TermsPage() {
         intro="The rules for using this website, being a member and posting in the classifieds."
       />
       <LegalText>
-        <p className="text-small text-muted">
-          Last updated: <ToConfirm>the date the Society approves these terms</ToConfirm>
-        </p>
+        <p className="text-small text-muted">Last updated: December 21, 2026</p>
         <p>
-          These terms apply to everyone who uses the Ozark Blues Society of Northwest
-          Arkansas&rsquo;s website (&ldquo;the Society&rdquo;, &ldquo;we&rdquo;). By using it, you
-          agree to them. Our <Link href={PRIVACY_PATH}>privacy policy</Link> explains what we do
-          with your information.{" "}
-          <ToConfirm>The Society&rsquo;s legal name and nonprofit status</ToConfirm>
+          These terms apply to everyone who uses the website of the Ozark Blues Society of Northwest
+          Arkansas Inc. (&ldquo;the Society&rdquo;, &ldquo;we&rdquo;). By using it, you agree to
+          them. Our <Link href={PRIVACY_PATH}>privacy policy</Link> explains what we do with your
+          information.
         </p>
 
         <h2>Your account</h2>
@@ -66,8 +64,8 @@ export default function TermsPage() {
             automatic renewal, Zeffy charges you each year until you turn it off on Zeffy.
           </li>
           <li>
-            Refunds:{" "}
-            <ToConfirm>the Society&rsquo;s refund policy for dues, tickets and donations</ToConfirm>
+            There are no refunds: all purchases are considered donations to the Society.{" "}
+            <ForClientReview />
           </li>
           <li>
             The Society offers member perks, such as discounts and giveaways, in person. They may
@@ -84,8 +82,11 @@ export default function TermsPage() {
           </li>
           <li>
             A moderator reviews each listing before it appears. The Society may decline or remove
-            any listing, and doesn&rsquo;t have to say why.{" "}
-            <ToConfirm>What listings may not contain</ToConfirm>
+            any listing, and doesn&rsquo;t have to say why.
+          </li>
+          <li>
+            Don&rsquo;t list anything illegal, hateful, adult or misleading, and don&rsquo;t list
+            weapons or animals.
           </li>
           <li>
             A listing stays up for 60 days. You&rsquo;re reminded before it ends, and you can renew
@@ -109,8 +110,8 @@ export default function TermsPage() {
             appears on the calendar, or decline it.
           </li>
           <li>
-            What you post stays yours. You allow the Society to show it on this website{" "}
-            <ToConfirm>and in its newsletter and on its social media</ToConfirm>.
+            What you post stays yours. You allow the Society to show it on this website, in its
+            newsletter and on its social media.
           </li>
           <li>
             Post only what you have the right to share, such as photos you took or have permission
@@ -148,7 +149,7 @@ export default function TermsPage() {
         <p>
           We do our best to keep the website working and its information right, but we provide it as
           it is. As far as the law allows, the Society isn&rsquo;t responsible for losses that come
-          from using it. <ToConfirm>Wording for the Society&rsquo;s lawyer to check</ToConfirm>
+          from using it. <ForClientReview />
         </p>
 
         <h2>Changes to these terms</h2>
@@ -159,8 +160,8 @@ export default function TermsPage() {
 
         <h2>The law that applies</h2>
         <p>
-          These terms are governed by the laws of the State of Arkansas.{" "}
-          <ToConfirm>The Society to confirm</ToConfirm>
+          These terms are governed by the laws of the State of Arkansas and by applicable federal
+          law.
         </p>
 
         <h2>Questions</h2>

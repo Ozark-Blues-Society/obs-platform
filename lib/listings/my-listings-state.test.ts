@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SOCIETY_TIME_ZONE } from "@/sanity/schemas/options";
 import {
+  DELETED_AFTER_DAYS,
+  deletedFrom,
   isRenewable,
   listingStanding,
   notRenewedMessage,
@@ -88,6 +90,16 @@ describe("renewableFrom", () => {
   });
 });
 
+describe("deletedFrom", () => {
+  it("is midnight in the Ozarks, 30 days after the day the listing came down", () => {
+    expect(deletedFrom("2026-11-27T18:00:00Z")).toBe("2026-12-27T06:00:00.000Z");
+    // 11:30 PM on November 27 in the Ozarks, though it's November 28 in UTC.
+    expect(deletedFrom("2026-11-28T05:30:00Z")).toBe("2026-12-27T06:00:00.000Z");
+    // Across the end of February, and the clocks going forward on March 14, 2027 (CDT, UTC-5).
+    expect(deletedFrom("2027-02-20T18:00:00Z")).toBe("2027-03-22T05:00:00.000Z");
+  });
+});
+
 describe("isRenewable", () => {
   it("is true for a listing in its last 5 days or come down, and nothing else", () => {
     const at = (changes: Partial<MyListing>) => isRenewable(listingStanding(listing(changes), NOW));
@@ -116,7 +128,7 @@ describe("standingText", () => {
     expect(standingText(early, false).detail).toBe("On the classifieds until Dec 20, 2026.");
   });
 
-  it("says when an expired listing came down, and how to put it back up", () => {
+  it("says when an expired listing came down, how to put it back up, and when it's deleted", () => {
     const expired = listingStanding(
       listing({ status: "expired", expiresAt: "2026-11-02T18:00:00Z" }),
       NOW,
@@ -124,9 +136,12 @@ describe("standingText", () => {
 
     expect(standingText(expired, true)).toEqual({
       label: "Expired",
-      detail: "Came down on Nov 2, 2026. Renew it to put it back up for 60 days.",
+      detail:
+        "Came down on Nov 2, 2026. Renew it to put it back up for 60 days, or it will be deleted on Dec 2, 2026.",
     });
-    expect(standingText(expired, false).detail).toBe("Came down on Nov 2, 2026.");
+    expect(standingText(expired, false).detail).toBe(
+      "Came down on Nov 2, 2026. It will be deleted on Dec 2, 2026.",
+    );
     expect(standingText({ kind: "expired", expiresAt: null }, false).detail).toBe(
       "No longer on the classifieds.",
     );
@@ -189,18 +204,28 @@ describe("notRenewedMessage", () => {
 });
 
 describe("the database's calendar", () => {
+  const migration = (file: string) =>
+    readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), "utf8");
+
   it("counts the listing days in the Society's time zone, the one the page shows dates in", () => {
     const zones = new Set(
-      ["20261127221430_listing_expiry.sql", "20261127223233_listing_renewal.sql"].flatMap((file) =>
-        [
-          ...readFileSync(
-            new URL(`../../supabase/migrations/${file}`, import.meta.url),
-            "utf8",
-          ).matchAll(/at time zone '([^']+)'/g),
-        ].map(([, zone]) => zone),
+      [
+        "20261127221430_listing_expiry.sql",
+        "20261127223233_listing_renewal.sql",
+        "20261221213500_delete_expired_listings.sql",
+      ].flatMap((file) =>
+        [...migration(file).matchAll(/at time zone '([^']+)'/g)].map(([, zone]) => zone),
       ),
     );
 
     expect([...zones]).toEqual([SOCIETY_TIME_ZONE]);
+  });
+
+  it("deletes an expired listing after the number of days the page says", () => {
+    const days = /expires_at at time zone '[^']+'\)::date >= (\d+)/.exec(
+      migration("20261221213500_delete_expired_listings.sql"),
+    );
+
+    expect(Number(days?.[1])).toBe(DELETED_AFTER_DAYS);
   });
 });
