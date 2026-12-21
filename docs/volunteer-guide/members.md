@@ -164,6 +164,25 @@ membership a second time. If the payment goes to the
 (recorded at a rate the level mapping doesn't have, say), processing it again there does the same.
 Until then, the website doesn't add its own record to Zeffy.
 
+## When a former member's records are deleted
+
+The website deletes a former member's account and payments 5 years after their membership ended, as
+the privacy policy says. It does this by itself, the next morning: the records of a membership that
+ended on May 31, 2022 are kept through May 31, 2027 and go on June 1. Their page, their payments and
+any classifieds listings go, and they're no longer in the list or the spreadsheet. It can't be
+undone. Someone who rejoins keeps everything, and the 5 years count from when that membership ends.
+
+The website keeps the records of:
+
+- **Someone with a staff role**, for as long as they have it on the [Roles](roles.md) screen.
+- **Someone with a payment on the [Payment review](payment-review.md) screen**, until it's dealt
+  with. So don't leave flags open: one that nobody closes keeps the person's records longer than
+  the privacy policy says.
+- **An account that never had a membership** (**Never paid**): there's no end date to count from.
+
+What Zeffy has about them stays in Zeffy. In MailerLite they leave the website's groups, and stay
+on the newsletter list if they were on it, until they unsubscribe.
+
 ## Someone without an account
 
 A payment can be recorded here only for someone who has an account. For someone new, record the

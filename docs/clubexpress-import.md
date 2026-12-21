@@ -128,9 +128,10 @@ letters, such as `10001`): otherwise the report says so and names rows by their 
 - Renewal reminders go out 30 and 7 days before each membership ends, and the lapsed note 14 days
   after, as for every member. A membership that ended more than 20 days before the import gets no
   lapsed note.
-- The records of a lapsed member who never renews have to be deleted 5 years after their membership
-  ended (decision 0033). The website doesn't do that yet: tell the factory the date the report gives
-  for the first of them, so that follow-up op-0vy.77 is live by then.
+- A lapsed member who never renews has their account and payments deleted 5 years after their
+  membership ended (decision 0033). The daily job does it the day after (README, "Daily jobs"), so
+  it has to be on by the date the report gives for the first of them: `CRON_SECRET` is set
+  ([launch runbook](launch/launch-runbook.md), section 1).
 
 ## The mapping config
 

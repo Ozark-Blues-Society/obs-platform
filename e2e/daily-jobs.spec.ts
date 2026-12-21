@@ -3,8 +3,13 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext, type TestInfo } from "@playwright/test";
 import { createMailpitSender, type SendEmail } from "../lib/email/send";
 import { runDailyJobs } from "../lib/jobs/daily";
+import { createFormerMemberStore } from "../lib/jobs/former-member-store";
 import { createListingStore } from "../lib/jobs/listing-store";
 import { createMembershipStore } from "../lib/jobs/membership-store";
+import { createMailerLiteClient } from "../lib/mailerlite/client";
+import { FAKE_API_KEY, fakeMailerLite } from "../lib/mailerlite/fake-api";
+import { createMailerLiteStore } from "../lib/mailerlite/store";
+import { MEMBER_GROUPS, syncMailerLite } from "../lib/mailerlite/sync";
 import { recurringMembershipPayment } from "../lib/zeffy/fixtures";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
 import { parseMembershipPayment } from "../lib/zeffy/membership";
@@ -13,13 +18,15 @@ import { recordMembershipPayment } from "../lib/zeffy/payments";
 import { clearInbox, emailsTo, MAILPIT_URL } from "./support/mailpit";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
-// The daily jobs (backlog E-2, and K-4's classifieds step) against the local database and Mailpit.
-// They don't use a page, so they run once, in the desktop project.
+// The daily jobs (backlog E-2, K-4's classifieds step, and the deletion of former members' records)
+// against the local database and Mailpit. They don't use a page, so they run once, in the desktop
+// project.
 //
 // The jobs run here in the test, not through the route: the route always works from the real
 // clock and across every member, and the local database is shared. Here the clock is fake, from
-// 2000 to 2003, when only the members and listings these tests create have memberships ending or
-// listings coming down, so it emails nobody else and takes no one else's listing down.
+// 2000 to 2003, when only the members and listings these tests create have memberships ending (or
+// ended 5 years before) or listings coming down, so it emails nobody else, deletes nobody else and
+// takes no one else's listing down.
 // Each test has its own date and its own addresses, so none touches another's members. They still
 // run in order: whatever its clock, a run deletes the photos of every deleted listing. The status
 // update is left out because it would move every member in the database to "active"
@@ -237,6 +244,7 @@ function runJobsAt(
   return runDailyJobs({
     now,
     store: jobs,
+    formerMembers: createFormerMemberStore(admin),
     listings: createListingStore(admin),
     send,
     siteUrl: "http://localhost:3000",
@@ -784,6 +792,158 @@ async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
   expect(third.errors).toEqual([]);
   expect(third.listings).toMatchObject({ expired: 0, deleted: 1, photosDeleted: 1 });
   expect(await left()).toEqual({ listings: [], photos: [], noted: [] });
+}
+
+/** The former members test's clock and addresses, apart from the other tests'. */
+const FORMER_NOW = new Date("2002-10-15T13:00:00Z");
+const FORMER_PREFIX = "daily-jobs-former.";
+
+test("deletes a former member's account, payments and photo after 5 years, and no sooner", async ({}, testInfo) => {
+  test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
+  const admin = createClient(SUPABASE_URL, secretKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  await deletePaidMembers(admin, FORMER_PREFIX);
+  const photos: string[] = [];
+  try {
+    await deletesFormerMembers(admin, photos);
+  } finally {
+    // Gone by now, unless the test failed on the way.
+    await admin.storage.from("listing-photos").remove(photos);
+    await admin.from("listing_photo_deletions").delete().in("photo_path", photos);
+    await admin.from("mailerlite_subscribers").delete().like("email", `${FORMER_PREFIX}%`);
+    await deletePaidMembers(admin, FORMER_PREFIX);
+  }
+});
+
+/** Adds the photos it uploads to `photos`, for the caller to clean up. */
+async function deletesFormerMembers(admin: SupabaseClient, photos: string[]) {
+  const run = randomBytes(4).toString("hex");
+  const bucket = admin.storage.from("listing-photos");
+  // One membership ended 5 years and a day ago, the other 5 years ago today.
+  const [over, lastDay] = [`${FORMER_PREFIX}${run}.over`, `${FORMER_PREFIX}${run}.last-day`];
+  const ids: string[] = [];
+  for (const [name, expiresAt] of [
+    [over, "1997-10-14T17:00:00Z"],
+    [lastDay, "1997-10-15T17:00:00Z"],
+  ]) {
+    const { data, error } = await admin.auth.admin.createUser({
+      email: `${name}@example.com`,
+      email_confirm: true,
+    });
+    expect(error).toBeNull();
+    const id = data.user!.id;
+    ids.push(id);
+    const { error: updateError } = await admin
+      .from("profiles")
+      .update({ level: "band", status: "lapsed", expires_at: expiresAt })
+      .eq("id", id);
+    expect(updateError).toBeNull();
+    const { error: paymentError } = await admin.from("payments").insert({
+      profile_id: id,
+      kind: "zeffy",
+      amount_cents: 5000,
+      paid_at: "1996-10-14T17:00:00Z",
+      level: "band",
+      period_end: expiresAt,
+      zeffy_payment_id: name,
+      zeffy_details: { buyer: { email: `${name}@example.com` } },
+    });
+    expect(paymentError).toBeNull();
+    // A listing a moderator took down stays until its poster deletes it, and so does its photo.
+    const photo = `${id}/${randomUUID()}.png`;
+    const { error: uploadError } = await bucket.upload(photo, Buffer.from("A photo"), {
+      contentType: "image/png",
+    });
+    expect(uploadError).toBeNull();
+    photos.push(photo);
+    const { error: insertError } = await admin.from("listings").insert({
+      profile_id: id,
+      category: "gear",
+      title: "Taken down",
+      body: "Details.",
+      photo_path: photo,
+      status: "rejected",
+      reject_reason: "Not music gear.",
+    });
+    expect(insertError).toBeNull();
+  }
+
+  // Both are in MailerLite as lapsed members.
+  const mailerLite = fakeMailerLite();
+  const sync = () =>
+    syncMailerLite({
+      client: createMailerLiteClient({ apiKey: FAKE_API_KEY, fetch: mailerLite.fetch }),
+      store: createMailerLiteStore(admin),
+      profileIds: ids,
+    });
+  expect(await sync()).toMatchObject({ synced: 2, errors: [] });
+
+  /** What's left of the two members, by name. */
+  const left = async () => {
+    const accounts = await Promise.all(ids.map((id) => admin.auth.admin.getUserById(id)));
+    const profiles = await admin.from("profiles").select("email").in("id", ids).order("email");
+    const payments = await admin
+      .from("payments")
+      .select("zeffy_payment_id")
+      .like("zeffy_payment_id", `${FORMER_PREFIX}${run}%`)
+      .order("zeffy_payment_id");
+    const files = await Promise.all(ids.map((id) => bucket.list(id)));
+    const errors = [profiles.error, payments.error, ...files.map(({ error }) => error)];
+    expect(errors).toEqual([null, null, null, null]);
+    return {
+      accounts: accounts.flatMap(({ data }) => (data.user ? [data.user.email] : [])).sort(),
+      profiles: profiles.data!.map((row) => row.email),
+      payments: payments.data!.map((row) => row.zeffy_payment_id),
+      photos: files.map(({ data }) => data!.length),
+      lapsedInMailerLite: mailerLite.membersOf(MEMBER_GROUPS.lapsed),
+    };
+  };
+  const all = [lastDay, over];
+  const addresses = all.map((name) => `${name}@example.com`);
+  expect(await left()).toEqual({
+    accounts: addresses,
+    profiles: addresses,
+    payments: all,
+    photos: [1, 1],
+    lapsedInMailerLite: addresses,
+  });
+  const send: SendEmail = async () => {
+    throw new Error("No email is due");
+  };
+
+  const first = await runJobsAt(admin, send, FORMER_NOW);
+
+  expect(first.errors).toEqual([]);
+  expect(first.formerMembers).toEqual({ deleted: 1, failed: 0, deferred: 0 });
+  expect(first.listings).toMatchObject({ expired: 0, deleted: 0, photosDeleted: 1 });
+  // Counts only: nothing in the summary says who it was.
+  for (const personal of [...ids, run]) expect(JSON.stringify(first)).not.toContain(personal);
+  // Their MailerLite record outlives them, so the sync takes them out of the member groups. They
+  // stay a subscriber: the newsletter is their own choice.
+  expect(await sync()).toMatchObject({ synced: 0, removed: 1, errors: [] });
+  expect(mailerLite.subscriber(`${over}@example.com`)?.groups.size).toBe(0);
+  expect(await left()).toEqual({
+    accounts: [`${lastDay}@example.com`],
+    profiles: [`${lastDay}@example.com`],
+    payments: [lastDay],
+    photos: [0, 1],
+    lapsedInMailerLite: [`${lastDay}@example.com`],
+  });
+
+  // The next morning the other's last day is over.
+  const second = await runJobsAt(admin, send, nextMorning(FORMER_NOW));
+
+  expect(second.errors).toEqual([]);
+  expect(second.formerMembers).toEqual({ deleted: 1, failed: 0, deferred: 0 });
+  expect(await sync()).toMatchObject({ synced: 0, removed: 1, errors: [] });
+  expect(await left()).toEqual({
+    accounts: [],
+    profiles: [],
+    payments: [],
+    photos: [0, 0],
+    lapsedInMailerLite: [],
+  });
 }
 
 test("the daily jobs' route runs nothing without the secret", async ({ request }, testInfo) => {

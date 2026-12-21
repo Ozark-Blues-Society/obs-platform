@@ -8,10 +8,14 @@ vi.mock("@/lib/jobs/daily", () => jobs);
 
 const store = vi.hoisted(() => ({
   store: { kind: "membership store" },
+  formerMembers: { kind: "former member store" },
   listings: { kind: "listing store" },
 }));
 vi.mock("@/lib/jobs/membership-store", () => ({
   createMembershipStore: vi.fn(() => store.store),
+}));
+vi.mock("@/lib/jobs/former-member-store", () => ({
+  createFormerMemberStore: vi.fn(() => store.formerMembers),
 }));
 vi.mock("@/lib/jobs/listing-store", () => ({
   createListingStore: vi.fn(() => store.listings),
@@ -45,6 +49,7 @@ vi.mock("@/sanity/content/renewal-reminders", () => settings);
 
 const { POST } = await import("./route");
 const { createMembershipStore } = await import("@/lib/jobs/membership-store");
+const { createFormerMemberStore } = await import("@/lib/jobs/former-member-store");
 const { createListingStore } = await import("@/lib/jobs/listing-store");
 const { createMailerLiteStore } = await import("@/lib/mailerlite/store");
 
@@ -60,6 +65,7 @@ const SUMMARY: DailyJobsSummary = {
     deferred: 0,
     zeffySendsRenewalReminders: false,
   },
+  formerMembers: { deleted: 1, failed: 0, deferred: 0 },
   listings: {
     expired: 2,
     deleted: 1,
@@ -103,11 +109,13 @@ describe("POST /api/cron/daily", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(SUMMARY);
     expect(createMembershipStore).toHaveBeenCalledExactlyOnceWith(admin.client);
+    expect(createFormerMemberStore).toHaveBeenCalledExactlyOnceWith(admin.client);
     expect(createListingStore).toHaveBeenCalledExactlyOnceWith(admin.client);
     expect(jobs.runDailyJobs).toHaveBeenCalledOnce();
     const [options] = jobs.runDailyJobs.mock.calls[0];
     expect(options).toMatchObject({
       store: store.store,
+      formerMembers: store.formerMembers,
       listings: store.listings,
       send: email.send,
       siteUrl: "https://ozarkblues.example",

@@ -9,6 +9,7 @@ import {
   endOfDay,
   parseDate,
   planImport,
+  RECORD_YEARS,
   recordLimit,
   statusAt,
   yearStart,
@@ -251,9 +252,25 @@ describe("the Society's 5-year record limit (decision 0033)", () => {
   it("dates the limit 5 years after the last day, February 29 as February 28", () => {
     expect(recordLimit({ year: 2024, month: 5, day: 31 })).toBe("2029-05-31");
     expect(recordLimit({ year: 2024, month: 2, day: 29 })).toBe("2029-02-28");
+    // Only February 29 moves, however many leap years are in between.
+    expect(recordLimit({ year: 2024, month: 2, day: 10 })).toBe("2029-02-10");
+    expect(recordLimit({ year: 2024, month: 5, day: 29 })).toBe("2029-05-29");
     expect(at("2029-02-28T18:00:00Z", "2/29/2024").leftOut).toEqual([]);
     expect(at("2029-03-01T18:00:00Z", "2/29/2024").leftOut).toEqual([2]);
     expect(at("2026-12-11T18:00:00Z", "5/31/2024").members[0].recordLimit).toBe("2029-05-31");
+  });
+
+  it("is the limit the website's daily job deletes former members' records by", () => {
+    const migration = readFileSync(
+      new URL(
+        "../../supabase/migrations/20261221233000_delete_former_members.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const years = /p\.expires_at at time zone '[^']+'\) \+ interval '(\d+) years'/.exec(migration);
+
+    expect(Number(years?.[1])).toBe(RECORD_YEARS);
   });
 
   it("leaves the row out whatever else is wrong with it, and its address doesn't count as shared", () => {
