@@ -61,7 +61,7 @@ venue_directors profile_id, venue_id (a published Sanity venue _id), created_by,
 listings      id, profile_id, category, title, body, price, photo_path, contact_pref,
               status (pending|live|rejected|expired), reject_reason, created_at, approved_at, expires_at
 listing_messages id, listing_id, sender_email_hash, sender_ip_hash, sent_at -- message limits (K-3)
-listing_photo_deletions photo_path, listing_deleted_at        -- photos still to delete (decisions 0029, 0033)
+listing_photo_deletions photo_path, listing_deleted_at        -- photos still to delete (decision 0029)
 newsletter_signups id, email_hash, ip_hash, signed_up_at      -- newsletter box limits (op-3ad.2)
 volunteer_signups id, email_hash, ip_hash, signed_up_at       -- volunteer form limits (P-5)
 gated_content id, slug, title, body, levels[]                 -- if decision 0001 picks option B
