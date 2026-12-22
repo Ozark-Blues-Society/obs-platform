@@ -11,9 +11,9 @@ export const metadata: Metadata = {
     "What the Ozark Blues Society's website collects, why, who helps run it, and the choices you have.",
 };
 
-// The privacy policy (backlog P-7), with the Society's answers (decisions 0029 and 0033; approving
-// legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site does today: when that
-// changes (analytics, say, or a new form), change this too, and the date it was last updated.
+// The privacy policy (backlog P-7), with the Society's answers (decisions 0029, 0033 and 0034;
+// approving legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site does today:
+// when that changes (analytics, say, or a new form), change this too, and its "Last updated" date.
 export default function PrivacyPage() {
   return (
     <>
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         intro="What this website collects, why, and the choices you have."
       />
       <LegalText>
-        <p className="text-small text-muted">Last updated: December 21, 2026</p>
+        <p className="text-small text-muted">Last updated: December 22, 2026</p>
         <p>
           This policy explains what the Ozark Blues Society of Northwest Arkansas Inc. (&ldquo;the
           Society&rdquo;, &ldquo;we&rdquo;) collects through this website and the emails it sends,
@@ -60,7 +60,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Gigs members send.</strong> The gig&rsquo;s details and photo, and your name, go
-            to the Society&rsquo;s editors, who review the gig before it appears on the calendar.
+            to the Society&rsquo;s editors, who review the gig before it appears on the calendar. If
+            you&rsquo;re a venue director, the website keeps a record of which venue is yours, and
+            the editors see that an event there came from its director.
           </li>
           <li>
             <strong>Volunteer sign-ups.</strong> What you write in the volunteer form is emailed to
