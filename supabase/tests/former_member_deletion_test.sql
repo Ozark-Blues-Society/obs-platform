@@ -1,6 +1,8 @@
 -- Deleting a former member's account and payment records 5 years after their membership ends
 -- (decision 0033): former_members_to_delete(), delete_former_member() and private.delete_account(),
--- in supabase/migrations/20261221233000_delete_former_members.sql.
+-- in supabase/migrations/20261221233000_delete_former_members.sql, and gig_sender_removals, where
+-- the deletion notes the account so the job takes their name off the gigs they sent (decision 0034,
+-- 20261222020000_five_year_deletion_details.sql).
 --
 -- The functions take the time to work from as a parameter. As in listing_deletion_test.sql, these
 -- tests pass a fake clock in June 2001, so only the test members below can be due: 2001-06-15 13:00
@@ -13,7 +15,7 @@
 -- the payments' 00000000-0000-4000-8a80- and the photos' 00000000-0000-4000-8a90-; the last two
 -- digits name a member below.
 begin;
-select plan(35);
+select plan(41);
 
 create function pg_temp.member(n text)
 returns uuid
@@ -164,7 +166,23 @@ begin
 end;
 $$;
 
--- Who can call the functions.
+-- Who can reach the notes and call the functions.
+
+select policies_are(
+  'public', 'gig_sender_removals', array[]::name[],
+  'gig_sender_removals has no policies: only the service role, which bypasses row level security, '
+    || 'reads and writes it'
+);
+
+select table_privs_are(
+  'public', 'gig_sender_removals', 'anon', array[]::text[],
+  'visitors have no privileges on gig_sender_removals'
+);
+
+select table_privs_are(
+  'public', 'gig_sender_removals', 'authenticated', array[]::text[],
+  'members have no privileges on gig_sender_removals'
+);
 
 select function_privs_are(
   'public', 'former_members_to_delete', array['timestamp with time zone'], role::name,
@@ -277,10 +295,14 @@ select results_eq(
       (
         select count(*)::integer from public.listing_photo_deletions
         where photo_path like '00000000-0000-4000-8a70-%'
+      ),
+      (
+        select count(*)::integer from public.gig_sender_removals
+        where profile_id::text like '00000000-0000-4000-8a70-%'
       )
   $$,
-  $$ values (12, 7, 0) $$,
-  'so far every account and payment is still there, and no photo is noted'
+  $$ values (12, 7, 0, 0) $$,
+  'so far every account and payment is still there, and no photo or account is noted'
 );
 
 -- The first member's records go.
@@ -358,6 +380,15 @@ select results_eq(
 
 select results_eq(
   $$
+    select profile_id from public.gig_sender_removals
+    where profile_id::text like '00000000-0000-4000-8a70-%'
+  $$,
+  $$ values (pg_temp.member('01')) $$,
+  'their account is noted, for the job to take their name off the gigs they sent'
+);
+
+select results_eq(
+  $$
     select subscriber_id from public.mailerlite_subscribers where profile_id = pg_temp.member('01')
   $$,
   $$ values ('test-former-01') $$,
@@ -387,6 +418,16 @@ select results_eq(
   'everyone else is still there'
 );
 
+select results_eq(
+  $$
+    select profile_id from public.gig_sender_removals
+    where profile_id::text like '00000000-0000-4000-8a70-%'
+    order by profile_id
+  $$,
+  $$ values (pg_temp.member('01')), (pg_temp.member('02')) $$,
+  'each deleted account is noted once, and nobody else''s'
+);
+
 reset role;
 
 -- All or nothing. Here something refuses to let go of the account, after its payments are deleted.
@@ -414,6 +455,11 @@ select results_eq(
   $$,
   $$ values (pg_temp.member('04'), pg_temp.payment('03')) $$,
   'the payments stay with the account then, and the next run finds the member due again'
+);
+
+select is_empty(
+  $$ select from public.gig_sender_removals where profile_id = pg_temp.member('04') $$,
+  'and their account isn''t noted: nobody takes the name of a member who is still there off a gig'
 );
 
 reset role;

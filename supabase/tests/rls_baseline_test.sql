@@ -115,6 +115,7 @@ select set_eq(
   $$,
   array[
     'email_address_changes', -- email_address_changes_test.sql
+    'gig_sender_removals', -- former_member_deletion_test.sql
     'gig_submissions', -- gig_submissions_test.sql
     'listing_messages', -- listing_messages_test.sql
     'listing_photo_deletions', -- listing_deletion_test.sql

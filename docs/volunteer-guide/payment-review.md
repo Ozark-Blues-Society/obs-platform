@@ -71,6 +71,8 @@ closed it, when, and how:
 Close every flag in the end, old ones too: while a former member has a payment waiting here, the
 website doesn't delete their records after 5 years, as it otherwise does
 ([When a former member's records are deleted](members.md#when-a-former-members-records-are-deleted)).
+Nor does it delete a payment that belongs to no member while it waits here: once closed, such a
+payment goes 5 years after it was made.
 
 A payment whose flag you closed doesn't come back for the same reason. If something else happens to
 it later (a payment applied before is then refunded, say), it comes back with the new reason.

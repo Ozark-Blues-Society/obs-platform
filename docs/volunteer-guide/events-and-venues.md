@@ -233,6 +233,10 @@ fills in and you can't change:
 - **Submitted by**: the member's name, as their profile had it, and their account on the website.
 - **Submission status**: **Waiting for an editor** until the gig has been reviewed.
 
+When the website deletes a member's account, 5 years after their membership ended, it clears
+**Submitted by** on the gigs they sent. The events stay as they are, in the calendar's history
+([When a former member's records are deleted](members.md#when-a-former-members-records-are-deleted)).
+
 The member gave the title, the date and start time, the venue, the price, a description and, if
 they wanted, a photo with a description of it for people who can't see it. The website filled in
 the rest, so the draft is ready to publish: category **Concert**, **Does not repeat**, open to

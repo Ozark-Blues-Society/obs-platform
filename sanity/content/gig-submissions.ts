@@ -9,13 +9,18 @@
 // member sent, still a draft, is never offered. They skip the CDN, so a venue an editor just
 // removed isn't offered or accepted. The one exception is the member's own gigs, drafts included,
 // for the member alone.
+//
+// The daily job uses the token too, to take a deleted member's name off the gigs they sent
+// (decision 0034, sanity/content/gig-senders.ts).
 import "server-only";
 import { createClient, type SanityClient } from "next-sanity";
 import type { GigEventDraft, GigVenueDraft } from "@/lib/gigs/gig-documents";
+import type { GigSenderStore } from "@/lib/jobs/former-members";
 import { photoExtension, type PhotoType, type VenueChoice } from "@/lib/gigs/gig-state";
 import { myGigs, type MyGig } from "@/lib/gigs/my-gigs-state";
 import { serverEnv } from "@/lib/env/server";
 import { apiVersion, dataset, isConfigured, projectId } from "../env";
+import { createGigSenderStore } from "./gig-senders";
 
 const env = serverEnv("SANITY_API_WRITE_TOKEN", "SANITY_API_HOST_STAND_IN");
 
@@ -30,6 +35,16 @@ const standInHost = env.SANITY_API_HOST_STAND_IN;
  * token to write drafts with. Until then the form and its link on My Account stay off.
  */
 export const gigSubmissionsOpen = isConfigured && writeToken !== undefined;
+
+/**
+ * For the daily job: takes a deleted member's name off the gigs they sent, with the write token.
+ * Undefined until gig submissions are on: without the token the website can't change them, and the
+ * names wait.
+ */
+export function gigSenderStore(): GigSenderStore | undefined {
+  if (!isConfigured || !writeToken) return undefined;
+  return createGigSenderStore({ projectId, dataset, token: writeToken, apiHost: standInHost });
+}
 
 let writer: SanityClient | undefined;
 

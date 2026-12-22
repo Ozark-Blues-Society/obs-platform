@@ -8,7 +8,7 @@ export const SANITY_STAND_IN_URL = `http://127.0.0.1:${
 
 // The made-up tokens playwright.config.ts gives the stand-in and the app.
 const READ_TOKEN = "e2e-stand-in-token";
-const WRITE_TOKEN = "e2e-stand-in-write-token";
+export const WRITE_TOKEN = "e2e-stand-in-write-token";
 const API = `${SANITY_STAND_IN_URL}/v2026-11-26/data`;
 
 /**

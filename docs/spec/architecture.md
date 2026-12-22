@@ -62,6 +62,8 @@ listings      id, profile_id, category, title, body, price, photo_path, contact_
               status (pending|live|rejected|expired), reject_reason, created_at, approved_at, expires_at
 listing_messages id, listing_id, sender_email_hash, sender_ip_hash, sent_at -- message limits (K-3)
 listing_photo_deletions photo_path, listing_deleted_at        -- photos still to delete (decision 0029)
+gig_sender_removals profile_id, account_deleted_at           -- deleted members whose names are to
+                                                              -- come off their gigs (decision 0034)
 gig_submissions id, profile_id, submitted_at, venue_id        -- limits on members' gigs (N-3) and venue
                                                               -- directors' events (V-4), kept a day
 newsletter_signups id, email_hash, ip_hash, signed_up_at      -- newsletter box limits (op-3ad.2)
@@ -144,8 +146,10 @@ whose renewal payment failed, is sent to Zeffy to update their card (decision 00
 reminder to pay nor the lapsed note while the member's payment waits on the review list · Zeffy
 payment reconciliation and check/cash retries · delete a former member's account and payments 5
 years after their membership ends (decision 0033), but not while they have a staff role or a payment
-on the review list · expire listings at 60 days, reminder at −5 days, delete them 30 days after they
-expire (decision 0029) · MailerLite group sync (also on status changes).
+on the review list, then take their name off the gigs they sent; delete payments with no member 5
+years after they were made, unless they wait on the review list (decision 0034) · expire listings
+at 60 days, reminder at −5 days, delete them 30 days after they expire (decision 0029) · MailerLite
+group sync (also on status changes).
 
 ## Known gotchas
 

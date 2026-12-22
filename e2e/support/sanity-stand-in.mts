@@ -9,10 +9,11 @@
  * dataset, with status 200, as Sanity does. Draft perspectives show drafts in place of the
  * published documents, as Sanity's do.
  *
- * It takes writes too, as member gig submissions make them (decision 0003): mutations (create,
- * createIfNotExists, createOrReplace and delete, each transaction all or nothing) and image
- * uploads, with the write token only, as a Viewer token can't write. What's written stays in memory
- * until the stand-in stops, and queries see it.
+ * It takes writes too, as member gig submissions and the daily job make them (decisions 0003 and
+ * 0034): mutations (create, createIfNotExists, createOrReplace, delete, and patches that unset
+ * fields, each transaction all or nothing) and image uploads, with the write token only, as a
+ * Viewer token can't write. What's written stays in memory until the stand-in stops, and queries
+ * see it.
  *
  *   node e2e/support/sanity-stand-in.mts      (SANITY_STAND_IN_PORT, default 3400)
  *
@@ -97,6 +98,24 @@ function applyMutations(documents: Doc[], mutations: unknown[]) {
       const at = index(id);
       if (at >= 0) next.splice(at, 1);
       results.push({ id, operation: "delete" });
+    } else if (operation === "patch") {
+      // Only what the website sends: unset of top-level fields (sanity/content/gig-senders.ts).
+      const { id, unset, ...rest } = (body ?? {}) as { id?: unknown; unset?: unknown };
+      if (typeof id !== "string") throw new MutationError(400, "patch needs an id");
+      const fields = Array.isArray(unset) ? unset : [];
+      if (
+        Object.keys(rest).length > 0 ||
+        fields.length === 0 ||
+        !fields.every((field) => typeof field === "string" && /^[A-Za-z_]\w*$/.test(field))
+      ) {
+        throw new MutationError(400, "The stand-in only takes patches that unset top-level fields");
+      }
+      const at = index(id);
+      if (at < 0) throw new MutationError(409, `Document by ID "${id}" doesn't exist`);
+      const patched: Doc = { ...next[at] };
+      for (const field of fields as string[]) delete patched[field];
+      next[at] = stamped(patched, next[at]);
+      results.push({ id, operation: "update", document: next[at] });
     } else {
       throw new MutationError(400, `The stand-in doesn't take ${String(operation)} mutations`);
     }

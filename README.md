@@ -917,6 +917,8 @@ Band, Business and Sponsor members send their gigs to the events calendar from M
 draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name) and
 `submissionStatus: "pending"`, which an editor reviews and publishes in the Studio
 ([`docs/volunteer-guide/events-and-venues.md`](docs/volunteer-guide/events-and-venues.md)).
+`submittedBy` stays on the event until the daily job deletes the member's account, 5 years after
+their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs)).
 
 - **Who:** an active membership at the Band, Business or Sponsor level (`GIG_SUBMITTERS` in
   `lib/members/access.ts`). My Account shows the link only to them, the page shows everyone else
@@ -939,10 +941,12 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   published (the Studio publishes the event only once the venue is). Venue and event go in one
   transaction, each created, never replaced.
 - **The write token** is `SANITY_API_WRITE_TOKEN`, server-only (an Editor token: a Viewer token
-  can't write). Only `sanity/content/gig-submissions.ts` uses it, a server-only module. Without it,
-  or without a Sanity project, the form and its link stay off. The photo is uploaded under a plain
-  file name (`gig-photo.<ext>`), not the one on the member's device. Like every Sanity image, an
-  uploaded photo can be opened by anyone with its address, even before the gig is published.
+  can't write). Only `sanity/content/gig-submissions.ts` reads it, a server-only module. The daily
+  job uses it through that module (`gigSenderStore()`), to take deleted members' names off their
+  gigs. Without it, or without a Sanity project, the form and its link stay off. The photo is
+  uploaded under a plain file name (`gig-photo.<ext>`), not the one on the member's device. Like
+  every Sanity image, an uploaded photo can be opened by anyone with its address, even before the
+  gig is published.
 - **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing
   Individual members, members whose membership ended and people who never paid, with nothing
   written), `sanity/content/gig-submissions.test.ts`, the form's tests, and
@@ -1509,9 +1513,21 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    with a staff role, and a member with a payment on the review list, which may turn out to renew
    them. `delete_former_member(id, now)` then deletes one member at a time, all or nothing: their
    payments, their account in Supabase Auth with everything that hangs on it (profile, listings,
-   gig submissions and so on) and Auth's log of it, which has their address. Step 4 deletes their
-   listings' photos, and step 5 takes them out of MailerLite's member groups. They stay a
-   newsletter subscriber there, and Zeffy keeps its own records (decision 0029).
+   gig submissions and so on) and Auth's log of it, which has their address. In the same
+   transaction it notes the account in `gig_sender_removals`. Step 4 deletes their listings'
+   photos, and step 5 takes them out of MailerLite's member groups. They stay a newsletter
+   subscriber there, and Zeffy keeps its own records (decision 0029). Decision 0034 adds two more:
+   - `delete_payments_without_member(now)` deletes the payments with no member (closed as unmatched
+     on Payment review, or whose member's account was deleted by hand) 5 years after they were
+     paid, counting the same way, unless they still wait on the review list.
+   - Then the job takes each noted member's name off the gigs they sent, up to 50 members a run
+     (`sanity/content/gig-senders.ts`): "Submitted by" (`submittedBy`, with their name, account id
+     and any venue they direct) comes off every copy Sanity has of each event whose
+     `submittedBy.profileId` is theirs (draft, published document, versions in a release), in one
+     transaction, and the note goes once nothing names them. The events stay. This uses
+     `SANITY_API_WRITE_TOKEN`, as member gig submissions do; without it the notes wait. A version in
+     a scheduled release can't be changed, so a member with one waits until the release is
+     published or unscheduled.
 4. **Takes down the classifieds listings whose 60 days are over, reminds posters, and deletes old
    listings** (backlog K-4, `lib/jobs/listings.ts`). `expire_listings(now)` marks each live listing
    whose `expires_at` has passed as `expired`, keeping its dates. Visitors stop seeing a listing at
@@ -1534,7 +1550,8 @@ refresh with one that works each status out from the row it updates,
 includes members on auto-renew and takes the setting. Then
 `20261204023700_lapsed_note_waits_for_review.sql` made it look at the review list for the lapsed
 note, and `20261204050700_reminders_wait_for_review.sql` for the reminders too. The deletion of
-former members' records is in `20261221233000_delete_former_members.sql`. The listing functions are
+former members' records is in `20261221233000_delete_former_members.sql`, and decision 0034's
+additions in `20261222020000_five_year_deletion_details.sql`. The listing functions are
 in `supabase/migrations/20261127221430_listing_expiry.sql` and
 `20261221213500_delete_expired_listings.sql`. Both kinds of email are claimed, sent and recorded the
 same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's calendar, in Central Time. How
@@ -1551,21 +1568,23 @@ the job behaves:
   stays due for a few days after its day (the first reminder until 8 days before, the last until
   the membership ends, the lapsed note until 20 days after, a listing's reminder until it comes
   down), so a missed run catches up, and nothing older is ever sent. A photo Storage couldn't delete
-  keeps its note, so the next run tries it again. A former member whose deletion fails keeps
-  everything, payments included, and is due again the next day.
+  keeps its note, so the next run tries it again, and so does a name Sanity didn't take off a
+  member's gigs. A former member whose deletion fails keeps everything, payments included, and is
+  due again the next day.
 - **It stops in time.** Netlify allows a scheduled function 30 seconds, and the function waits 28 of
   them for the route's answer. So a run starts no email after 15 seconds (sending one can take 10
   more), membership emails first, then listing reminders; the next run sends the rest. Nor does it
-  start deleting a former member's records, or photos, after that.
+  start deleting a former member's records, taking a name off gigs or deleting a photo after that.
 - **The answer is a summary**, with counts and no addresses: statuses moved, emails sent of each
   kind, failed, claimed by another run, left for the next run, the renewal reminders setting as the
-  run read it, former members' records deleted, failed and left for the next run, listings taken
-  down, listings and photos deleted, listing reminders, and the errors (with profile and listing
-  ids). The route answers 500 if anything failed, so it shows in Netlify's log; both functions log
-  the summary.
+  run read it, former members' records deleted, failed and left for the next run, payments with no
+  member deleted, names taken off gigs (or "off" without the write token), listings taken down,
+  listings and photos deleted, listing reminders, and the errors (with profile and listing ids).
+  The route answers 500 if anything failed, so it shows in Netlify's log; both functions log the
+  summary.
 - **Only server code reaches it.** `membership_emails`, `listing_reminders`,
-  `listing_photo_deletions` and the seven functions are for the service role: members and visitors
-  can't read the claims, list who is due or call the functions.
+  `listing_photo_deletions`, `gig_sender_removals` and the eight functions are for the service
+  role: members and visitors can't read the claims or notes, list who is due or call the functions.
 
 **Turning it on in production** is a human gate (production settings, and emails to real members;
 renewal emails are Launch 2, decision 0002). In Netlify's environment variables:
@@ -1579,7 +1598,9 @@ renewal emails are Launch 2, decision 0002). In Netlify's environment variables:
 | `RESEND_API_KEY`      | A Resend API key with sending access                               |
 | `MAILERLITE_API_KEY`  | Optional: turns on the MailerLite group sync (below)               |
 
-Without `CRON_SECRET`, the function logs "The daily jobs are off" and does nothing. Who sends the
+Without `CRON_SECRET`, the function logs "The daily jobs are off" and does nothing. Deleted
+members' names come off their gigs with `SANITY_API_WRITE_TOKEN`, which member gig submissions
+already need ([Member gig submissions](#member-gig-submissions)). Who sends the
 renewal reminders isn't an environment variable: it's Site settings' **Zeffy sends renewal
 reminders**, off unless an editor turns it on, which the route reads with the site's own Sanity
 settings. Before setting `CRON_SECRET`, open the Zeffy membership form's **Set up automated
@@ -1610,7 +1631,8 @@ refresh in two sessions, through dblink in a throwaway database, and checks that
 its status. `supabase/tests/listing_expiry_test.sql` tests the listing rules the same way, with a
 clock in June 2001 (each boundary, Central Time's midnight, claims, who can reach what), and
 `listing_deletion_test.sql` which listings are deleted, when, and what goes with them.
-`former_member_deletion_test.sql` does the same for former members' records, and
+`former_member_deletion_test.sql` does the same for former members' records (with the note for
+their gigs), `payments_without_member_test.sql` for the payments with no member, and
 `former_member_deletion_race_test.sql` runs a deletion and a payment for the same member at once, in
 two sessions. `scripts/import/plan.test.ts` checks that the import and the deletion count the same 5
 years. `lib/jobs/daily.test.ts` tests a run (claims, retries, the deadline, failures) with a fake
@@ -1619,10 +1641,12 @@ clock and store, `lib/jobs/former-members.test.ts` the deletion of former member
 local database and Mailpit with clocks from 2000 to 2003, when only the members and listings it
 creates are due (emails to members on auto-renew, the setting on and then off again, payments on the
 review list, a photo deleted a run late because Storage couldn't be reached, a former member's
-account, payments, photo and MailerLite groups), and checks the route refuses requests without the
-secret. `lib/email/send.test.ts`, `lib/jobs/membership-store.test.ts`,
-`lib/jobs/former-member-store.test.ts`, `lib/jobs/listing-store.test.ts`,
-`sanity/content/renewal-reminders.test.ts`, `lib/jobs/daily-jobs-function.test.ts` and
+account, payments, photo, MailerLite groups and name on their gigs in the Sanity stand-in, and
+payments with no member), and checks the route refuses requests without the secret.
+`lib/email/send.test.ts`, `lib/jobs/membership-store.test.ts`,
+`lib/jobs/former-member-store.test.ts`, `sanity/content/gig-senders.test.ts`,
+`lib/jobs/listing-store.test.ts`, `sanity/content/renewal-reminders.test.ts`,
+`lib/jobs/daily-jobs-function.test.ts` and
 `app/api/cron/daily/route.test.ts` cover the rest.
 
 ## MailerLite member groups

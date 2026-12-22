@@ -62,7 +62,8 @@ setting is made, except the classifieds:
 2. **`CRON_SECRET` at Launch 1?** It turns on every daily job at once (README, "Daily jobs"): the
    nightly Zeffy reconciliation (payments whose webhook was missed are applied the next morning;
    it reads at most 30 days back), the nightly retry of check and cash payments Zeffy refused,
-   status updates, listing expiry and deletion, the deletion of former members' records, **and** the
+   status updates, listing expiry and deletion, the deletion of former members' records and of
+   payments with no member (decisions 0033 and 0034), **and** the
    renewal reminders and lapsed notes that decision 0002 puts in Launch 2. Recommended: set it at
    Launch 1, once section 8 is done, because the reconciliation and the retries are part of Launch
    1's payments (decision 0007). If no ClubExpress members are imported yet, nobody is due a renewal
@@ -951,6 +952,10 @@ The same token turns on **Add an event** for venue directors
 addresses (15.5): a venue without one takes events, but has no page to show them on. An
 administrator then links each director on the **Roles** screen ("Venue directors" in
 [`roles.md`](../volunteer-guide/roles.md#venue-directors)). Who they are is the Society's to say.
+
+The token also lets the daily job take deleted members' names off the gigs they sent (decision
+0034). Until it's set, the job keeps a note of each account it deletes, and catches up on the next
+runs once it is.
 
 ### 15.4 The ClubExpress import
 
