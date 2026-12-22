@@ -165,7 +165,9 @@ export function GigForm({ submit, venues, venue: fixedVenue }: Props) {
         autoComplete="off"
         required
       />
-      <div className="grid gap-5 sm:grid-cols-2">
+      {/* grid-cols-1: without it, a phone's one column grows to fit the browser's date field, which at
+          twice the text size is wider than the screen. */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <TextField type="date" name="date" label="Date" error={fieldError("date")} required />
         <TextField
           type="time"
