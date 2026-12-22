@@ -142,9 +142,10 @@ membership renews by itself on that date, with the "Manage payment or auto-renew
 asked to pay · lapse at expiry, lapsed note at +14 days (decision 0013); a member on auto-renew,
 whose renewal payment failed, is sent to Zeffy to update their card (decision 0021) · neither a
 reminder to pay nor the lapsed note while the member's payment waits on the review list · Zeffy
-payment reconciliation and check/cash retries · expire listings at 60 days, reminder at −5 days,
-delete them 30 days after they expire (decision 0029) · MailerLite group sync (also on status
-changes).
+payment reconciliation and check/cash retries · delete a former member's account and payments 5
+years after their membership ends (decision 0033), but not while they have a staff role or a payment
+on the review list · expire listings at 60 days, reminder at −5 days, delete them 30 days after they
+expire (decision 0029) · MailerLite group sync (also on status changes).
 
 ## Known gotchas
 

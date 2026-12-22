@@ -11,11 +11,14 @@
 //      membership renews by itself instead of a reminder to pay, and a lapsed note that sends them
 //      to Zeffy first, to update their card (decision 0021). A member who has paid gets no reminder
 //      to pay and no lapsed note while their payment waits on the review list;
-//   3. takes down the classifieds listings whose 60 days are over, reminds posters 5 days before
+//   3. deletes the account and payment records of members whose membership ended more than 5 years
+//      ago (decision 0033, lib/jobs/former-members.ts);
+//   4. takes down the classifieds listings whose 60 days are over, reminds posters 5 days before
 //      (backlog K-4), and deletes the listings that came down 30 days ago, with their photos
-//      (decision 0029, lib/jobs/listings.ts);
-//   4. syncs the member groups in MailerLite (backlog E-3, lib/mailerlite/sync.ts), once the
-//      statuses are up to date, when MAILERLITE_API_KEY is set.
+//      (decision 0029, lib/jobs/listings.ts), and the photos of the members deleted in step 3;
+//   5. syncs the member groups in MailerLite (backlog E-3, lib/mailerlite/sync.ts), once the
+//      statuses are up to date, when MAILERLITE_API_KEY is set. The members deleted in step 3 leave
+//      them.
 // Which emails are due, on which day, is decided by the database:
 // supabase/migrations/20261126143035_membership_emails.sql, and due_membership_emails() as
 // 20261130165800_renewal_reminders_setting.sql, 20261204023700_lapsed_note_waits_for_review.sql and
@@ -43,6 +46,11 @@ import {
 import type { MembershipLevel } from "@/sanity/schemas/options";
 import type { ReconciliationCounts, ReconciliationSummary } from "@/lib/zeffy/reconcile";
 import { sendClaimedEmails, type EmailClaims } from "./claimed-emails";
+import {
+  deleteFormerMembers,
+  type FormerMembersSummary,
+  type FormerMemberStore,
+} from "./former-members";
 import { runListingJobs, type ListingJobsSummary, type ListingStore } from "./listings";
 
 export const MEMBERSHIP_STATUSES = ["active", "expiring", "lapsed"] as const;
@@ -108,12 +116,17 @@ export interface DailyJobsOptions {
   /** The time of the run, which decides what's due. */
   now: Date;
   store: MembershipStore;
+  /** The former members' records (lib/jobs/former-member-store.ts). */
+  formerMembers: FormerMemberStore;
   /** The classifieds listings (lib/jobs/listing-store.ts). */
   listings: ListingStore;
   send: SendEmail;
   /** The site's address, for the links in the emails. */
   siteUrl: string;
-  /** No email is started after this time (milliseconds since 1970); the rest wait for the next run. */
+  /**
+   * No email, nor a former member's deletion, is started after this time (milliseconds since
+   * 1970); the rest wait for the next run.
+   */
   deadline?: number;
   /** The current time in milliseconds, for the deadline and sent_at. Defaults to Date.now. */
   clock?: () => number;
@@ -157,6 +170,8 @@ export interface DailyJobsSummary {
      */
     zeffySendsRenewalReminders: boolean | null;
   };
+  /** The former members whose records were deleted. */
+  formerMembers: FormerMembersSummary;
   /** The listings taken down and deleted, and the reminders to their posters. */
   listings: ListingJobsSummary;
   /** What the MailerLite group sync did, or "off" without MAILERLITE_API_KEY. */
@@ -195,6 +210,7 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
       deferred: 0,
       zeffySendsRenewalReminders: null,
     },
+    formerMembers: { deleted: 0, failed: 0, deferred: 0 },
     listings: {
       expired: 0,
       deleted: 0,
@@ -239,6 +255,17 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
   } catch (error) {
     summary.errors.push(`Finding the membership emails due failed: ${describeError(error)}`);
   }
+
+  // Within what's left of the run's time; it never throws. Before the next two steps, which delete
+  // the photos it notes and take the people it deletes out of the MailerLite groups.
+  const { errors: formerMemberErrors, ...formerMembers } = await deleteFormerMembers({
+    now: options.now,
+    store: options.formerMembers,
+    deadline: options.deadline ?? Number.POSITIVE_INFINITY,
+    clock: options.clock ?? Date.now,
+  });
+  summary.formerMembers = formerMembers;
+  summary.errors.push(...formerMemberErrors);
 
   // Within what's left of the run's time; it never throws.
   const { errors: listingErrors, ...listings } = await runListingJobs({

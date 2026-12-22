@@ -2,7 +2,8 @@
 // The daily jobs with a fake clock, a store kept in memory and a sender that records what it's
 // given. Which emails are due on which day is the database's job, tested in
 // supabase/tests/membership_emails_test.sql; e2e/daily-jobs.spec.ts runs these jobs against it.
-// The classifieds step is tested in lib/jobs/listings.test.ts; here, only where it runs.
+// The classifieds step is tested in lib/jobs/listings.test.ts and the deletion of former members'
+// records in lib/jobs/former-members.test.ts; here, only where they run.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { ZEFFY_MANAGE_PAYMENT_URL } from "@/lib/zeffy/manage-payment";
@@ -17,6 +18,7 @@ import {
   type DueMembershipEmail,
   type MembershipStore,
 } from "./daily";
+import type { FormerMemberStore } from "./former-members";
 import type { DueListingReminder, ListingStore } from "./listings";
 
 // A stand-in for the MailerLite group sync: lib/mailerlite/sync.test.ts tests it.
@@ -146,6 +148,16 @@ function listingStore(due: DueListingReminder[] = [], expired = 0) {
   return store satisfies ListingStore;
 }
 
+/** Former members in memory: the `due` ones are deleted once. */
+function formerMemberStore(due: string[] = []) {
+  const left = new Set(due);
+  const store = {
+    due: vi.fn<FormerMemberStore["due"]>(async () => [...left]),
+    delete: vi.fn<FormerMemberStore["delete"]>(async (profileId) => left.delete(profileId)),
+  };
+  return store satisfies FormerMemberStore;
+}
+
 const VOCALIST: DueListingReminder = {
   listingId: "00000000-0000-4000-8200-000000000002",
   expiresAt: "2026-11-30T22:41:07.123+00:00",
@@ -175,6 +187,7 @@ function options(
   return {
     now: NOW,
     store,
+    formerMembers: formerMemberStore(),
     listings: listingStore(),
     send,
     siteUrl: SITE_URL,
@@ -211,6 +224,7 @@ describe("runDailyJobs", () => {
         deferred: 0,
         zeffySendsRenewalReminders: false,
       },
+      formerMembers: { deleted: 0, failed: 0, deferred: 0 },
       listings: {
         expired: 0,
         deleted: 0,
@@ -271,6 +285,60 @@ describe("runDailyJobs", () => {
     expect(zeffy).toHaveBeenCalledExactlyOnceWith({ now: NOW, deadline: NOW.getTime() + 2_000 });
     expect(summary.zeffy).toBe("failed");
     expect(summary.errors).toEqual(["Reconciling the Zeffy payments failed: unexpected"]);
+  });
+
+  it("deletes the former members due after the emails, before the steps that clear up after them", async () => {
+    const store = memoryStore([REMINDER]);
+    const formerMembers = formerMemberStore(["profile-1", "profile-2"]);
+    const listings = listingStore();
+    const { send } = recordingSender();
+    mailerLite.syncMailerLite.mockResolvedValueOnce({
+      ...{ synced: 0, removed: 2, claimedElsewhere: 0, deferred: 0, failed: 0 },
+      errors: [],
+    });
+    const sync = {
+      client: { kind: "MailerLite client" } as unknown as MailerLiteClient,
+      store: { kind: "MailerLite store" } as unknown as MailerLiteStore,
+    };
+
+    const summary = await runDailyJobs(
+      options(store, send, { formerMembers, listings, mailerLite: sync }),
+    );
+
+    expect(formerMembers.due).toHaveBeenCalledExactlyOnceWith(NOW);
+    expect(formerMembers.delete.mock.calls).toEqual([
+      ["profile-1", NOW],
+      ["profile-2", NOW],
+    ]);
+    expect(summary.formerMembers).toEqual({ deleted: 2, failed: 0, deferred: 0 });
+    // The classifieds step deletes their photos, and the MailerLite sync takes them out of the
+    // member groups.
+    const order = [
+      send,
+      formerMembers.delete,
+      listings.deletePhotos,
+      mailerLite.syncMailerLite,
+    ].map((step) => step.mock.invocationCallOrder.at(-1)!);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+    expect(JSON.stringify(summary)).not.toContain("profile-");
+  });
+
+  it("goes on with the rest of the run when a former member can't be deleted", async () => {
+    const formerMembers = formerMemberStore(["profile-1", "profile-2"]);
+    formerMembers.delete.mockRejectedValueOnce(
+      new Error("delete_former_member: 57014 canceling statement due to statement timeout"),
+    );
+    const listings = listingStore([VOCALIST], 1);
+    const { send, sent } = recordingSender();
+
+    const summary = await runDailyJobs(options(memoryStore([]), send, { formerMembers, listings }));
+
+    expect(summary.formerMembers).toEqual({ deleted: 1, failed: 1, deferred: 0 });
+    expect(summary.errors).toEqual([
+      "Deleting the records of former member profile-1 failed, so the next run tries again: delete_former_member: 57014 canceling statement due to statement timeout",
+    ]);
+    expect(sent.map((email) => email.to)).toEqual(["tasha.moore@example.com"]);
+    expect(summary.listings.expired).toBe(1);
   });
 
   it("then takes down the listings whose time is up and reminds posters, in the time left", async () => {
@@ -712,6 +780,7 @@ describe("the database's calendar", () => {
       "20261126143035_membership_emails.sql",
       // due_membership_emails() as it stands.
       "20261204050700_reminders_wait_for_review.sql",
+      "20261221233000_delete_former_members.sql",
     ]) {
       const migration = readFileSync(
         new URL(`../../supabase/migrations/${file}`, import.meta.url),

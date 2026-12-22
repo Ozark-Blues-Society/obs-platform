@@ -68,6 +68,10 @@ closed it, when, and how:
 - **Dismiss**: nothing needed doing, for example a refund of a payment made twice by mistake, where
   the member keeps their membership.
 
+Close every flag in the end, old ones too: while a former member has a payment waiting here, the
+website doesn't delete their records after 5 years, as it otherwise does
+([When a former member's records are deleted](members.md#when-a-former-members-records-are-deleted)).
+
 A payment whose flag you closed doesn't come back for the same reason. If something else happens to
 it later (a payment applied before is then refunded, say), it comes back with the new reason.
 

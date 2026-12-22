@@ -1501,7 +1501,18 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    notes go. The job claims each email in `membership_emails`, which holds one email of each kind per
    member and membership end (both versions of an email are claimed under the same kind), then
    renders it, sends it and records the email service's id.
-3. **Takes down the classifieds listings whose 60 days are over, reminds posters, and deletes old
+3. **Deletes former members' records 5 years after their membership ended** (decision 0033,
+   `lib/jobs/former-members.ts`). `former_members_to_delete(now)` lists the members due, counting
+   as the ClubExpress import does (`recordLimit()` in `scripts/import/plan.mts`): a membership that
+   ended on May 31, 2022 is kept through May 31, 2027 and goes on June 1, and one that ended on
+   February 29 counts from February 28. It leaves alone an account that never had a membership, one
+   with a staff role, and a member with a payment on the review list, which may turn out to renew
+   them. `delete_former_member(id, now)` then deletes one member at a time, all or nothing: their
+   payments, their account in Supabase Auth with everything that hangs on it (profile, listings,
+   gig submissions and so on) and Auth's log of it, which has their address. Step 4 deletes their
+   listings' photos, and step 5 takes them out of MailerLite's member groups. They stay a
+   newsletter subscriber there, and Zeffy keeps its own records (decision 0029).
+4. **Takes down the classifieds listings whose 60 days are over, reminds posters, and deletes old
    listings** (backlog K-4, `lib/jobs/listings.ts`). `expire_listings(now)` marks each live listing
    whose `expires_at` has passed as `expired`, keeping its dates. Visitors stop seeing a listing at
    `expires_at` anyway, so this only brings the status in line, for the poster and the moderators.
@@ -1512,8 +1523,8 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    that came down 30 days ago or more (decision 0029: the privacy policy says so) and notes their
    photos in `listing_photo_deletions`. The job then deletes those photos through the Storage API,
    since SQL can't, up to 50 a run, and their notes. Rejected and pending listings stay until their
-   posters remove them.
-4. **Syncs the member groups in MailerLite**, with the statuses just updated, once
+   posters remove them, or until step 3 deletes the poster's account.
+5. **Syncs the member groups in MailerLite**, with the statuses just updated, once
    `MAILERLITE_API_KEY` is set ([MailerLite member groups](#mailerlite-member-groups)).
 
 The membership functions are in `supabase/migrations/20261126143035_membership_emails.sql`, with
@@ -1522,8 +1533,9 @@ refresh with one that works each status out from the row it updates,
 `20261130165800_renewal_reminders_setting.sql` replaced `due_membership_emails` with one that
 includes members on auto-renew and takes the setting. Then
 `20261204023700_lapsed_note_waits_for_review.sql` made it look at the review list for the lapsed
-note, and `20261204050700_reminders_wait_for_review.sql` for the reminders too. The listing
-functions are in `supabase/migrations/20261127221430_listing_expiry.sql` and
+note, and `20261204050700_reminders_wait_for_review.sql` for the reminders too. The deletion of
+former members' records is in `20261221233000_delete_former_members.sql`. The listing functions are
+in `supabase/migrations/20261127221430_listing_expiry.sql` and
 `20261221213500_delete_expired_listings.sql`. Both kinds of email are claimed, sent and recorded the
 same way (`lib/jobs/claimed-emails.ts`). Days count on the Society's calendar, in Central Time. How
 the job behaves:
@@ -1532,23 +1544,27 @@ the job behaves:
   claimed. Netlify's **Run now** button is safe.
 - **A renewal during a run stands.** A member renewed while the refresh is running (by the Zeffy
   webhook, once it's built) keeps the status of their new expiry date, and a listing renewed while
-  the job takes listings down or deletes old ones stays live: each checks the renewed row again.
+  the job takes listings down or deletes old ones stays live: each checks the renewed row again. So
+  does the deletion of a former member's records, which waits for a payment that is being recorded
+  and then leaves them alone if it renewed them or went to the review list.
 - **Failures are retried.** An email that fails loses its claim, so the next run sends it. Each email
   stays due for a few days after its day (the first reminder until 8 days before, the last until
   the membership ends, the lapsed note until 20 days after, a listing's reminder until it comes
   down), so a missed run catches up, and nothing older is ever sent. A photo Storage couldn't delete
-  keeps its note, so the next run tries it again.
+  keeps its note, so the next run tries it again. A former member whose deletion fails keeps
+  everything, payments included, and is due again the next day.
 - **It stops in time.** Netlify allows a scheduled function 30 seconds, and the function waits 28 of
   them for the route's answer. So a run starts no email after 15 seconds (sending one can take 10
   more), membership emails first, then listing reminders; the next run sends the rest. Nor does it
-  start deleting photos after that.
+  start deleting a former member's records, or photos, after that.
 - **The answer is a summary**, with counts and no addresses: statuses moved, emails sent of each
   kind, failed, claimed by another run, left for the next run, the renewal reminders setting as the
-  run read it, listings taken down, listings and photos deleted, listing reminders, and the errors
-  (with profile and listing ids). The route answers 500 if anything failed, so it shows in Netlify's
-  log; both functions log the summary.
+  run read it, former members' records deleted, failed and left for the next run, listings taken
+  down, listings and photos deleted, listing reminders, and the errors (with profile and listing
+  ids). The route answers 500 if anything failed, so it shows in Netlify's log; both functions log
+  the summary.
 - **Only server code reaches it.** `membership_emails`, `listing_reminders`,
-  `listing_photo_deletions` and the five functions are for the service role: members and visitors
+  `listing_photo_deletions` and the seven functions are for the service role: members and visitors
   can't read the claims, list who is due or call the functions.
 
 **Turning it on in production** is a human gate (production settings, and emails to real members;
@@ -1587,21 +1603,25 @@ for weekend gigs" ends 4 days after the seed is loaded), so a second try sends n
 `supabase/tests/seed_test.sql` until that reset, and on one more than two weeks old the seed's
 expired listings are deleted, so don't run it against a database others are using.
 
-**Tests.** `supabase/tests/membership_emails_test.sql` tests the rules with a fake clock in June 2031
-(each boundary, Central Time's midnight, auto-renew, the setting, payments on the review list,
+**Tests.** `supabase/tests/membership_emails_test.sql` tests the rules with a fake clock in June
+2031 (each boundary, Central Time's midnight, auto-renew, the setting, payments on the review list,
 claims, who can reach what). `supabase/tests/membership_status_race_test.sql` runs a renewal and the
 refresh in two sessions, through dblink in a throwaway database, and checks that the renewal keeps
-its status.
-`supabase/tests/listing_expiry_test.sql` tests the listing rules the same way, with a clock in June
-2001 (each boundary, Central Time's midnight, claims, who can reach what), and
+its status. `supabase/tests/listing_expiry_test.sql` tests the listing rules the same way, with a
+clock in June 2001 (each boundary, Central Time's midnight, claims, who can reach what), and
 `listing_deletion_test.sql` which listings are deleted, when, and what goes with them.
-`lib/jobs/daily.test.ts` tests a run (claims, retries, the deadline, failures) with a fake clock and
-store, and `lib/jobs/listings.test.ts` the classifieds step. `e2e/daily-jobs.spec.ts` runs the jobs
-against the local database and Mailpit with clocks from 2000 to 2003, when only the members and
-listings it creates are due (emails to members on auto-renew, the setting on and then off again,
-payments on the review list, a photo deleted a run late because Storage couldn't be reached), and
-checks the route refuses requests without the secret. `lib/email/send.test.ts`,
-`lib/jobs/membership-store.test.ts`, `lib/jobs/listing-store.test.ts`,
+`former_member_deletion_test.sql` does the same for former members' records, and
+`former_member_deletion_race_test.sql` runs a deletion and a payment for the same member at once, in
+two sessions. `scripts/import/plan.test.ts` checks that the import and the deletion count the same 5
+years. `lib/jobs/daily.test.ts` tests a run (claims, retries, the deadline, failures) with a fake
+clock and store, `lib/jobs/former-members.test.ts` the deletion of former members' records and
+`lib/jobs/listings.test.ts` the classifieds step. `e2e/daily-jobs.spec.ts` runs the jobs against the
+local database and Mailpit with clocks from 2000 to 2003, when only the members and listings it
+creates are due (emails to members on auto-renew, the setting on and then off again, payments on the
+review list, a photo deleted a run late because Storage couldn't be reached, a former member's
+account, payments, photo and MailerLite groups), and checks the route refuses requests without the
+secret. `lib/email/send.test.ts`, `lib/jobs/membership-store.test.ts`,
+`lib/jobs/former-member-store.test.ts`, `lib/jobs/listing-store.test.ts`,
 `sanity/content/renewal-reminders.test.ts`, `lib/jobs/daily-jobs-function.test.ts` and
 `app/api/cron/daily/route.test.ts` cover the rest.
 
@@ -1628,7 +1648,7 @@ a member, it also puts them in the two lists people choose for themselves, `News
 `Event announcements`, unless their membership has already lapsed (see
 [Newsletter signup and email switches](#newsletter-signup-and-email-switches)).
 
-- **When.** Every night, as step 3 of the daily jobs, right after the statuses are updated. And
+- **When.** Every night, as the last step of the daily jobs, once the statuses are up to date. And
   after a change: server code that changes a membership, an address or a name (the Zeffy webhook,
   recording a payment, the importer, the profile form, as they're built) calls
   `syncMembersToMailerLite([profileId])` (`lib/mailerlite/on-change.ts`) inside `after()`, once the

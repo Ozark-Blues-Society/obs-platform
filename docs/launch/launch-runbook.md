@@ -62,13 +62,15 @@ setting is made, except the classifieds:
 2. **`CRON_SECRET` at Launch 1?** It turns on every daily job at once (README, "Daily jobs"): the
    nightly Zeffy reconciliation (payments whose webhook was missed are applied the next morning;
    it reads at most 30 days back), the nightly retry of check and cash payments Zeffy refused,
-   status updates, listing expiry and deletion, **and** the renewal reminders and lapsed notes that
-   decision 0002 puts in Launch 2. Recommended: set it at Launch 1, once section 8 is done, because
-   the reconciliation and the retries are part of Launch 1's payments (decision 0007). If no
-   ClubExpress members are imported yet, nobody is due a renewal email for months. If they are,
-   go through step 15.2 first. If it waits, nothing deletes the payment webhook's stored
-   deliveries, which hold the buyers' details (donations and tickets too): the reconciliation
-   deletes them after 30 days (`lib/zeffy/reconcile.ts`, step 5). Nor does anything delete expired
+   status updates, listing expiry and deletion, the deletion of former members' records, **and** the
+   renewal reminders and lapsed notes that decision 0002 puts in Launch 2. Recommended: set it at
+   Launch 1, once section 8 is done, because the reconciliation and the retries are part of Launch
+   1's payments (decision 0007). If no ClubExpress members are imported yet, nobody is due a renewal
+   email for months. If they are, go through step 15.2 first. If it waits, nothing deletes the
+   payment webhook's stored deliveries, which hold the buyers' details (donations and tickets too):
+   the reconciliation deletes them after 30 days (`lib/zeffy/reconcile.ts`, step 5). Nor former
+   members' records, 5 years after their membership ended: with members imported from ClubExpress,
+   the first can be due within weeks (step 15.4). Nor does anything delete expired
    classifieds listings, which the privacy policy says happens 30 days after they expire (decision
    0029): the first would be due 90 days after a listing goes live.
 3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on all its names.
@@ -966,8 +968,9 @@ is Parker's call.
 
 The import leaves out anyone whose membership ended more than 5 years ago
 ([decision 0033](../decisions/0033-five-year-record-limit.md)). The former members it does bring in
-reach that limit one by one, and the website doesn't delete their records yet: tell the factory the
-date the report gives for the first of them, so that follow-up op-0vy.77 is live by then.
+reach that limit one by one, and the daily job deletes each one's account and payments the day
+after, unless they've renewed. So `CRON_SECRET` has to be set by the date the report gives for the
+first of them.
 
 ### 15.5 The rest
 
