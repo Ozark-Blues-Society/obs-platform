@@ -21,8 +21,8 @@ function section(name: string): string {
 
 const marksIn = (container: HTMLElement) => [...container.querySelectorAll("mark")];
 
-// The wording is the Society's (decisions 0029 and 0033), and any change to it is Parker's decision
-// (docs/HUMAN_GATES.md): a test that fails here after a wording change needs that decision first.
+// The wording is the Society's (decisions 0029, 0033 and 0034), and any change to it is Parker's
+// decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs one first.
 describe.each([
   { name: "Privacy policy", Page: PrivacyPage },
   { name: "Terms of use", Page: TermsPage },
@@ -68,6 +68,15 @@ describe("Privacy policy", () => {
     expect(section("Age")).toBe("Membership is for people 18 and over.");
     expect(section("Changes to this policy")).toContain(
       "The Society may update this policy for any reason at any time, but isn’t obliged to.",
+    );
+  });
+
+  it("ends the gigs members send with what it keeps about venue directors", () => {
+    render(<PrivacyPage />);
+
+    // Decision 0034's sentence, word for word, at the end of the gigs item.
+    expect(screen.getByText("Gigs members send.").closest("li")?.textContent).toBe(
+      "Gigs members send. The gig’s details and photo, and your name, go to the Society’s editors, who review the gig before it appears on the calendar. If you’re a venue director, the website keeps a record of which venue is yours, and the editors see that an event there came from its director.",
     );
   });
 
