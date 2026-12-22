@@ -37,7 +37,10 @@ insert into public.payments (
   review_reason, flagged_at, reviewed_at, review_outcome
 )
 select
-  pg_temp.payment(p.n), p.member, 'zeffy', 3000, p.paid_at, 'individual',
+  pg_temp.payment(p.n), p.member,
+  -- Any kind of payment can be left without its member: the first is a check.
+  case when p.n = '01' then 'check' else 'zeffy' end::public.payment_kind,
+  3000, p.paid_at, 'individual',
   'test-no-member-' || p.n, '{"buyer": {"email": "test.buyer@example.com"}}'::jsonb,
   p.reason::public.payment_review_reason, case when p.reason is not null then p.paid_at end,
   p.reviewed_at,
@@ -60,7 +63,10 @@ from (
     -- February 29: counts as February 28 in a year without a 29th.
     ('08', null, '1996-02-29 18:00+00', null, null),
     -- By the database's own clock, not the tests': its 5 years have 4 to go.
-    ('09', null, now() - interval '1 year', null, null)
+    ('09', null, now() - interval '1 year', null, null),
+    -- February 28, 1996, noon: its 5 years have two February 29ths in them, so they're a day longer
+    -- than the other test payments'. February 28, 2001 is their last day.
+    ('10', null, '1996-02-28 18:00+00', null, null)
 ) as p (n, member, paid_at, reason, reviewed_at);
 
 select function_privs_are(
@@ -80,15 +86,16 @@ select is(
 
 select bag_eq(
   $$ select * from pg_temp.still_there() $$,
-  $$ values ('01'), ('02'), ('03'), ('04'), ('05'), ('07'), ('08'), ('09') $$,
-  'not the ones still waiting on the review list, nor a member''s, nor any paid more recently'
+  $$ values ('01'), ('02'), ('03'), ('04'), ('05'), ('07'), ('08'), ('09'), ('10') $$,
+  'not the ones still waiting on the review list, nor a member''s, nor any paid more recently: the '
+    || 'one paid on February 28, 1996 has its last day'
 );
 
 select is(
   public.delete_payments_without_member('2001-03-01 06:00:00+00'),
-  1,
-  'at midnight on March 1 in the Ozarks, the one paid on February 29, 1996 goes: February 29 counts '
-    || 'as February 28'
+  2,
+  'at midnight on March 1 in the Ozarks, the ones paid on February 28 and 29, 1996 go: February 29 '
+    || 'counts as February 28'
 );
 
 select is(

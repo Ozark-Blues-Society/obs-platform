@@ -941,10 +941,12 @@ their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs
   published (the Studio publishes the event only once the venue is). Venue and event go in one
   transaction, each created, never replaced.
 - **The write token** is `SANITY_API_WRITE_TOKEN`, server-only (an Editor token: a Viewer token
-  can't write). Only `sanity/content/gig-submissions.ts` uses it, a server-only module. Without it,
-  or without a Sanity project, the form and its link stay off. The photo is uploaded under a plain
-  file name (`gig-photo.<ext>`), not the one on the member's device. Like every Sanity image, an
-  uploaded photo can be opened by anyone with its address, even before the gig is published.
+  can't write). Only `sanity/content/gig-submissions.ts` reads it, a server-only module. The daily
+  job uses it through that module (`gigSenderStore()`), to take deleted members' names off their
+  gigs. Without it, or without a Sanity project, the form and its link stay off. The photo is
+  uploaded under a plain file name (`gig-photo.<ext>`), not the one on the member's device. Like
+  every Sanity image, an uploaded photo can be opened by anyone with its address, even before the
+  gig is published.
 - **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing
   Individual members, members whose membership ended and people who never paid, with nothing
   written), `sanity/content/gig-submissions.test.ts`, the form's tests, and
@@ -1518,7 +1520,7 @@ reconciles the Zeffy membership payments, once `ZEFFY_API_KEY` is set (backlog M
    - `delete_payments_without_member(now)` deletes the payments with no member (closed as unmatched
      on Payment review, or whose member's account was deleted by hand) 5 years after they were
      paid, counting the same way, unless they still wait on the review list.
-   - Then the job takes each noted member's name off the gigs they sent
+   - Then the job takes each noted member's name off the gigs they sent, up to 50 members a run
      (`sanity/content/gig-senders.ts`): "Submitted by" (`submittedBy`, with their name, account id
      and any venue they direct) comes off every copy Sanity has of each event whose
      `submittedBy.profileId` is theirs (draft, published document, versions in a release), in one

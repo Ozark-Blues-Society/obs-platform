@@ -77,7 +77,8 @@ export interface FormerMembersSummary {
   /**
    * The names taken off gigs, of the members deleted on this run and any an earlier one left: how
    * many came off, how many members' gigs failed (listed in `errors`) and how many members wait for
-   * the next run's time. "off" while the website can't write to Sanity.
+   * the next run's time. A run reads 50 members at most, and any beyond those aren't counted. "off"
+   * while the website can't write to Sanity.
    */
   gigNames: { removed: number; failed: number; deferred: number } | "off";
 }
