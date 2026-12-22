@@ -71,7 +71,7 @@ setting is made, except the classifieds:
    deletes them after 30 days (`lib/zeffy/reconcile.ts`, step 5). Nor does anything delete expired
    classifieds listings, which the privacy policy says happens 30 days after they expire (decision
    0029): the first would be due 90 days after a listing goes live.
-3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on both names.
+3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on all its names.
 4. **The develop deploy after launch** (step 11.8): recommended, disconnect it from the Society's
    services.
 5. **Email volume** (step 7.3): Resend's free plan sends 100 emails a day, sign-in emails
@@ -642,6 +642,12 @@ plus its end-to-end test).
 3. Netlify builds the production deploy. Check it on the site's own Netlify address (Domain
    management lists it): `/sign-in` answers 200, `/server/app/index.html` answers 404 (Netlify's
    Next.js adapter ran), and `/join` shows the Join buttons.
+4. On the same address, `/robots.txt` ends with
+   `Sitemap: https://primary.example.org/sitemap.xml`, letter for letter. That's `SITE_URL` as the
+   build read it, and the site sends every other domain there with a 301 (step 11.4), which browsers
+   remember. So a wrong value, such as the rehearsal site's address, would send the primary domain's
+   own visitors away. If it's wrong or missing, correct `SITE_URL` (section 4.1), deploy and check
+   again before going on.
 
 ### 11.4 The three domains in Netlify
 
@@ -700,8 +706,9 @@ that name over HTTPS.
 At the switch, and only ever the primary domain: no `www` name and neither of the other two
 (decision 0032).
 
-- [ ] Netlify: `SITE_URL` (production) is `https://primary.example.org`. Deploy if it changed:
-      robots.txt, the sitemap, link previews and the other domains' redirect take it from the build.
+- [ ] Netlify: `SITE_URL` (production) is still `https://primary.example.org`, as checked in step
+      11.3 before DNS moved. Robots.txt, the sitemap, link previews and the other domains' redirect
+      take it from the build, so a change needs a deploy.
 - [ ] Supabase: Authentication → URL Configuration → Site URL and Redirect URLs =
       `https://primary.example.org`.
 - [ ] Sanity: CORS origin `https://primary.example.org`, with credentials.
