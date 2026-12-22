@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type TestInfo } from "@playwright
 import { createMailpitSender, type SendEmail } from "../lib/email/send";
 import { runDailyJobs } from "../lib/jobs/daily";
 import { createFormerMemberStore } from "../lib/jobs/former-member-store";
+import type { GigSenderStore } from "../lib/jobs/former-members";
 import { createListingStore } from "../lib/jobs/listing-store";
 import { createMembershipStore } from "../lib/jobs/membership-store";
 import { createMailerLiteClient } from "../lib/mailerlite/client";
@@ -15,7 +16,16 @@ import { ZEFFY_MANAGE_PAYMENT_URL } from "../lib/zeffy/manage-payment";
 import { parseMembershipPayment } from "../lib/zeffy/membership";
 import { createPaymentStore } from "../lib/zeffy/payment-store";
 import { recordMembershipPayment } from "../lib/zeffy/payments";
+import { createGigSenderStore } from "../sanity/content/gig-senders";
+import { VENUES } from "./fixtures/sanity-events.mts";
 import { clearInbox, emailsTo, MAILPIT_URL } from "./support/mailpit";
+import {
+  deleteFromStandIn,
+  queryStandIn,
+  SANITY_STAND_IN_URL,
+  WRITE_TOKEN,
+  writeToStandIn,
+} from "./support/sanity";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 // The daily jobs (backlog E-2, K-4's classifieds step, and the deletion of former members' records)
@@ -31,7 +41,8 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // run in order: whatever its clock, a run deletes the photos of every deleted listing. The status
 // update is left out because it would move every member in the database to "active"
 // (supabase/tests/membership_emails_test.sql covers it). So is Sanity: each run is told what Site
-// settings' "Zeffy sends renewal reminders" says.
+// settings' "Zeffy sends renewal reminders" says, and only the former members test takes names off
+// gigs, in the end-to-end tests' stand-in for Sanity.
 test.describe.configure({ mode: "default" });
 
 const inDesktop = (testInfo: TestInfo) => testInfo.project.name === "desktop";
@@ -232,19 +243,22 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
 
 /**
  * Runs the daily jobs at `now`, without the status update (see the top of this file), as if Site
- * settings' "Zeffy sends renewal reminders" said `zeffySendsRenewalReminders`.
+ * settings' "Zeffy sends renewal reminders" said `zeffySendsRenewalReminders`. Deleted members'
+ * names on gigs wait, as while the website can't write to Sanity, unless `gigSenders` is given.
  */
 function runJobsAt(
   admin: SupabaseClient,
   send: SendEmail,
   now: Date,
   zeffySendsRenewalReminders = false,
+  gigSenders?: GigSenderStore,
 ) {
   const jobs = { ...createMembershipStore(admin), refreshStatuses: async () => ({}) };
   return runDailyJobs({
     now,
     store: jobs,
     formerMembers: createFormerMemberStore(admin),
+    gigSenders,
     listings: createListingStore(admin),
     send,
     siteUrl: "http://localhost:3000",
@@ -798,31 +812,41 @@ async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
 const FORMER_NOW = new Date("2002-10-15T13:00:00Z");
 const FORMER_PREFIX = "daily-jobs-former.";
 
-test("deletes a former member's account, payments and photo after 5 years, and no sooner", async ({}, testInfo) => {
+test("deletes a former member's records after 5 years, and no sooner, with their name on their gigs", async ({
+  request,
+}, testInfo) => {
   test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
   const admin = createClient(SUPABASE_URL, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   await deletePaidMembers(admin, FORMER_PREFIX);
-  const photos: string[] = [];
+  const made: Made = { ids: [], photos: [], gigs: [] };
   try {
-    await deletesFormerMembers(admin, photos);
+    await deletesFormerMembers(admin, request, made);
   } finally {
-    // Gone by now, unless the test failed on the way.
-    await admin.storage.from("listing-photos").remove(photos);
-    await admin.from("listing_photo_deletions").delete().in("photo_path", photos);
+    // Gone by now, unless the test failed on the way. The payments with no member are among the
+    // ones deletePaidMembers deletes.
+    await admin.storage.from("listing-photos").remove(made.photos);
+    await admin.from("listing_photo_deletions").delete().in("photo_path", made.photos);
+    await admin.from("gig_sender_removals").delete().in("profile_id", made.ids);
+    await deleteFromStandIn(request, made.gigs);
     await admin.from("mailerlite_subscribers").delete().like("email", `${FORMER_PREFIX}%`);
     await deletePaidMembers(admin, FORMER_PREFIX);
   }
 });
 
-/** Adds the photos it uploads to `photos`, for the caller to clean up. */
-async function deletesFormerMembers(admin: SupabaseClient, photos: string[]) {
+/** What the former members test made, for it to clean up: account ids, photos and gigs. */
+type Made = { ids: string[]; photos: string[]; gigs: string[] };
+
+async function deletesFormerMembers(
+  admin: SupabaseClient,
+  request: APIRequestContext,
+  { ids, photos, gigs }: Made,
+) {
   const run = randomBytes(4).toString("hex");
   const bucket = admin.storage.from("listing-photos");
   // One membership ended 5 years and a day ago, the other 5 years ago today.
   const [over, lastDay] = [`${FORMER_PREFIX}${run}.over`, `${FORMER_PREFIX}${run}.last-day`];
-  const ids: string[] = [];
   for (const [name, expiresAt] of [
     [over, "1997-10-14T17:00:00Z"],
     [lastDay, "1997-10-15T17:00:00Z"],
@@ -869,6 +893,82 @@ async function deletesFormerMembers(admin: SupabaseClient, photos: string[]) {
     expect(insertError).toBeNull();
   }
 
+  // Payments with no member: one closed as unmatched on Payment review, paid 5 years and a day ago;
+  // one whose member's account staff deleted, paid 5 years ago today; and one paid 5 years and a
+  // day ago that still waits on the review list.
+  const withoutMember = {
+    closed: `${FORMER_PREFIX}${run}.no-member-closed`,
+    lastDay: `${FORMER_PREFIX}${run}.no-member-last-day`,
+    waiting: `${FORMER_PREFIX}${run}.no-member-waiting`,
+  };
+  const reviewed = { reviewed_at: "1997-10-20T17:00:00Z", review_outcome: "dismissed" };
+  for (const [name, paidAt, review] of [
+    [withoutMember.closed, "1997-10-14T17:00:00Z", { review_reason: "unmatched", ...reviewed }],
+    [withoutMember.lastDay, "1997-10-15T17:00:00Z", {}],
+    [withoutMember.waiting, "1997-10-14T17:00:00Z", { review_reason: "unmatched" }],
+  ] as const) {
+    const { error } = await admin.from("payments").insert({
+      profile_id: null,
+      kind: "zeffy",
+      amount_cents: 3000,
+      paid_at: paidAt,
+      level: "individual",
+      zeffy_payment_id: name,
+      zeffy_details: { buyer: { email: `${name}@example.com` } },
+      ...("review_reason" in review ? { flagged_at: paidAt } : {}),
+      ...review,
+    });
+    expect(error).toBeNull();
+  }
+
+  // Each sent a gig from My Account. Sanity has `over`'s as the published event, with a draft an
+  // editor started and a copy in a release; `lastDay` sent theirs as their venue's director, and an
+  // editor hasn't looked at it yet. Another member's gig keeps its name.
+  const gig = (
+    id: string,
+    profileId: string,
+    name: string,
+    more: Record<string, unknown> = {},
+  ) => ({
+    _id: id,
+    _type: "event",
+    title: `A former member's gig ${run}`,
+    slug: { _type: "slug", current: `e2e-former-gig-${run}-${name.toLowerCase()}` },
+    start: "1997-06-14T01:00:00Z",
+    recurrence: { frequency: "none" },
+    venue: { _type: "reference", _ref: VENUES.open.id },
+    category: "concert",
+    visibility: { _type: "visibility", audience: "everyone" },
+    submissionStatus: "published",
+    submittedBy: { profileId, name: `${name} ${run}` },
+    ...more,
+  });
+  const directorOf = { _type: "reference", _ref: VENUES.open.id, _weak: true };
+  const sent = [
+    gig(`e2e-former-gig-${run}-over`, ids[0]!, "Over"),
+    gig(`drafts.e2e-former-gig-${run}-over`, ids[0]!, "Over", { title: `Edited ${run}` }),
+    gig(`versions.r${run}.e2e-former-gig-${run}-over`, ids[0]!, "Over"),
+    gig(`drafts.e2e-former-gig-${run}-last-day`, ids[1]!, "LastDay", {
+      submissionStatus: "pending",
+      submittedBy: { profileId: ids[1], name: `LastDay ${run}`, directorOf },
+    }),
+    gig(`drafts.e2e-former-gig-${run}-other`, randomUUID(), "Other", {
+      submissionStatus: "pending",
+    }),
+  ];
+  gigs.push(...sent.map((doc) => doc._id));
+  await writeToStandIn(
+    request,
+    sent.map((doc) => ({ createOrReplace: doc })),
+  );
+  // The website's own code, with the write token playwright.config.ts gives it.
+  const gigSenders = createGigSenderStore({
+    projectId: "e2estandin",
+    dataset: "development",
+    token: WRITE_TOKEN,
+    apiHost: SANITY_STAND_IN_URL,
+  });
+
   // Both are in MailerLite as lapsed members.
   const mailerLite = fakeMailerLite();
   const sync = () =>
@@ -879,43 +979,93 @@ async function deletesFormerMembers(admin: SupabaseClient, photos: string[]) {
     });
   expect(await sync()).toMatchObject({ synced: 2, errors: [] });
 
-  /** What's left of the two members, by name. */
+  /**
+   * What's left of the two members, by name, of the payments with no member, and of the gigs: each
+   * one's ID and the name under "Submitted by", or null once it's off.
+   */
   const left = async () => {
     const accounts = await Promise.all(ids.map((id) => admin.auth.admin.getUserById(id)));
     const profiles = await admin.from("profiles").select("email").in("id", ids).order("email");
     const payments = await admin
       .from("payments")
-      .select("zeffy_payment_id")
+      .select("zeffy_payment_id, profile_id")
       .like("zeffy_payment_id", `${FORMER_PREFIX}${run}%`)
       .order("zeffy_payment_id");
+    const noted = await admin
+      .from("gig_sender_removals")
+      .select("profile_id")
+      .in("profile_id", ids);
     const files = await Promise.all(ids.map((id) => bucket.list(id)));
-    const errors = [profiles.error, payments.error, ...files.map(({ error }) => error)];
-    expect(errors).toEqual([null, null, null, null]);
+    const errors = [
+      profiles.error,
+      payments.error,
+      noted.error,
+      ...files.map(({ error }) => error),
+    ];
+    expect(errors).toEqual([null, null, null, null, null]);
+    const paid = (member: boolean) =>
+      payments
+        .data!.filter((row) => (row.profile_id !== null) === member)
+        .map((row) => row.zeffy_payment_id);
     return {
       accounts: accounts.flatMap(({ data }) => (data.user ? [data.user.email] : [])).sort(),
       profiles: profiles.data!.map((row) => row.email),
-      payments: payments.data!.map((row) => row.zeffy_payment_id),
+      payments: paid(true),
+      withoutMember: paid(false),
       photos: files.map(({ data }) => data!.length),
       lapsedInMailerLite: mailerLite.membersOf(MEMBER_GROUPS.lapsed),
+      noted: noted.data!.length,
+      gigs: Object.fromEntries(
+        (
+          await queryStandIn<{ _id: string; sender: string | null }[]>(
+            request,
+            `*[_id in $gigs]{ _id, "sender": submittedBy.name }`,
+            { gigs },
+          )
+        ).map(({ _id, sender }) => [_id, sender]),
+      ),
     };
   };
   const all = [lastDay, over];
   const addresses = all.map((name) => `${name}@example.com`);
+  /** The names on the gigs, while still there. */
+  const names = {
+    over: `Over ${run}`,
+    lastDay: `LastDay ${run}`,
+    other: `Other ${run}`,
+  };
+  const gigsNaming = (over: string | null, lastDay: string | null) => ({
+    [`e2e-former-gig-${run}-over`]: over,
+    [`drafts.e2e-former-gig-${run}-over`]: over,
+    [`versions.r${run}.e2e-former-gig-${run}-over`]: over,
+    [`drafts.e2e-former-gig-${run}-last-day`]: lastDay,
+    [`drafts.e2e-former-gig-${run}-other`]: names.other,
+  });
   expect(await left()).toEqual({
     accounts: addresses,
     profiles: addresses,
     payments: all,
+    withoutMember: [withoutMember.closed, withoutMember.lastDay, withoutMember.waiting],
     photos: [1, 1],
     lapsedInMailerLite: addresses,
+    noted: 0,
+    gigs: gigsNaming(names.over, names.lastDay),
   });
   const send: SendEmail = async () => {
     throw new Error("No email is due");
   };
 
+  // While the website can't write to Sanity, the names wait in the notes.
   const first = await runJobsAt(admin, send, FORMER_NOW);
 
   expect(first.errors).toEqual([]);
-  expect(first.formerMembers).toEqual({ deleted: 1, failed: 0, deferred: 0 });
+  expect(first.formerMembers).toEqual({
+    deleted: 1,
+    failed: 0,
+    deferred: 0,
+    paymentsWithoutMember: 1,
+    gigNames: "off",
+  });
   expect(first.listings).toMatchObject({ expired: 0, deleted: 0, photosDeleted: 1 });
   // Counts only: nothing in the summary says who it was.
   for (const personal of [...ids, run]) expect(JSON.stringify(first)).not.toContain(personal);
@@ -923,27 +1073,72 @@ async function deletesFormerMembers(admin: SupabaseClient, photos: string[]) {
   // stay a subscriber: the newsletter is their own choice.
   expect(await sync()).toMatchObject({ synced: 0, removed: 1, errors: [] });
   expect(mailerLite.subscriber(`${over}@example.com`)?.groups.size).toBe(0);
-  expect(await left()).toEqual({
+  const overDeleted = {
     accounts: [`${lastDay}@example.com`],
     profiles: [`${lastDay}@example.com`],
     payments: [lastDay],
+    withoutMember: [withoutMember.lastDay, withoutMember.waiting],
     photos: [0, 1],
     lapsedInMailerLite: [`${lastDay}@example.com`],
+  };
+  expect(await left()).toEqual({
+    ...overDeleted,
+    noted: 1,
+    gigs: gigsNaming(names.over, names.lastDay),
   });
 
-  // The next morning the other's last day is over.
-  const second = await runJobsAt(admin, send, nextMorning(FORMER_NOW));
+  // Once it can, the next run takes their name off every copy of their gig. The events stay.
+  const named = await runJobsAt(admin, send, FORMER_NOW, false, gigSenders);
+
+  expect(named.errors).toEqual([]);
+  expect(named.formerMembers).toEqual({
+    deleted: 0,
+    failed: 0,
+    deferred: 0,
+    paymentsWithoutMember: 0,
+    gigNames: { removed: 1, failed: 0, deferred: 0 },
+  });
+  for (const personal of [...ids, run]) expect(JSON.stringify(named)).not.toContain(personal);
+  expect(await left()).toEqual({
+    ...overDeleted,
+    noted: 0,
+    gigs: gigsNaming(null, names.lastDay),
+  });
+  // Nothing on them says who sent them: not the account, nor the venue they direct.
+  const [published] = await queryStandIn<Record<string, unknown>[]>(request, `*[_id == $id]`, {
+    id: `e2e-former-gig-${run}-over`,
+  });
+  expect(published).toMatchObject({ title: `A former member's gig ${run}`, start: sent[0]!.start });
+  expect(JSON.stringify(published)).not.toContain(ids[0]!);
+
+  // The next morning the other's last day is over: their records and their name go in one run.
+  const second = await runJobsAt(admin, send, nextMorning(FORMER_NOW), false, gigSenders);
 
   expect(second.errors).toEqual([]);
-  expect(second.formerMembers).toEqual({ deleted: 1, failed: 0, deferred: 0 });
+  expect(second.formerMembers).toEqual({
+    deleted: 1,
+    failed: 0,
+    deferred: 0,
+    paymentsWithoutMember: 1,
+    gigNames: { removed: 1, failed: 0, deferred: 0 },
+  });
   expect(await sync()).toMatchObject({ synced: 0, removed: 1, errors: [] });
   expect(await left()).toEqual({
     accounts: [],
     profiles: [],
     payments: [],
+    // Until staff close its flag.
+    withoutMember: [withoutMember.waiting],
     photos: [0, 0],
     lapsedInMailerLite: [],
+    noted: 0,
+    gigs: gigsNaming(null, null),
   });
+  const [directed] = await queryStandIn<Record<string, unknown>[]>(request, `*[_id == $id]`, {
+    id: `drafts.e2e-former-gig-${run}-last-day`,
+  });
+  expect(directed).toMatchObject({ submissionStatus: "pending" });
+  expect(directed).not.toHaveProperty("submittedBy");
 }
 
 test("the daily jobs' route runs nothing without the secret", async ({ request }, testInfo) => {

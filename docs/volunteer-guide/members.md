@@ -150,7 +150,9 @@ The reasons:
   hand](payment-review.md#a-check-or-cash-payment-recorded-in-zeffy-by-hand)). Until then the
   website doesn't add this one to Zeffy, so Zeffy doesn't get it twice.
 - **The member's account is gone**: the account was deleted after the payment was recorded. The
-  payment stays in the records, and Zeffy doesn't get it.
+  payment stays in the records until 5 years after it was made (see
+  [When a former member's records are deleted](#when-a-former-members-records-are-deleted)), and
+  Zeffy doesn't get it.
 
 A payment that Zeffy has, but that the website has two records of, shows **Two records** on the
 member's page. It's listed at the top of the member list under **Two records**, not counted with
@@ -172,6 +174,9 @@ ended on May 31, 2022 are kept through May 31, 2027 and go on June 1. Their page
 any classifieds listings go, and they're no longer in the list or the spreadsheet. It can't be
 undone. Someone who rejoins keeps everything, and the 5 years count from when that membership ends.
 
+Gigs they sent from My Account stay on the calendar, but their name comes off: the website clears
+**Submitted by** on each one ([Gigs members send](events-and-venues.md#gigs-members-send)).
+
 The website keeps the records of:
 
 - **Someone with a staff role**, for as long as they have it on the [Roles](roles.md) screen.
@@ -179,6 +184,11 @@ The website keeps the records of:
   with. So don't leave flags open: one that nobody closes keeps the person's records longer than
   the privacy policy says.
 - **An account that never had a membership** (**Never paid**): there's no end date to count from.
+
+A payment that belongs to no member goes 5 years after it was made: one closed on the
+[Payment review](payment-review.md) screen as **No single member to match** without being applied,
+or one whose member's account was deleted by hand. One still waiting on the Payment review screen
+stays until its flag is closed.
 
 What Zeffy has about them stays in Zeffy. In MailerLite they leave the website's groups, and stay
 on the newsletter list if they were on it, until they unsubscribe.

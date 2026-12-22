@@ -46,6 +46,11 @@ vi.mock("@/lib/mailerlite/store", () => ({
 }));
 const settings = vi.hoisted(() => ({ zeffySendsRenewalReminders: vi.fn() }));
 vi.mock("@/sanity/content/renewal-reminders", () => settings);
+const gigs = vi.hoisted(() => ({
+  store: { kind: "gig sender store" },
+  gigSenderStore: vi.fn(),
+}));
+vi.mock("@/sanity/content/gig-submissions", () => ({ gigSenderStore: gigs.gigSenderStore }));
 
 const { POST } = await import("./route");
 const { createMembershipStore } = await import("@/lib/jobs/membership-store");
@@ -65,7 +70,13 @@ const SUMMARY: DailyJobsSummary = {
     deferred: 0,
     zeffySendsRenewalReminders: false,
   },
-  formerMembers: { deleted: 1, failed: 0, deferred: 0 },
+  formerMembers: {
+    deleted: 1,
+    failed: 0,
+    deferred: 0,
+    paymentsWithoutMember: 2,
+    gigNames: { removed: 1, failed: 0, deferred: 0 },
+  },
   listings: {
     expired: 2,
     deleted: 1,
@@ -91,6 +102,7 @@ describe("POST /api/cron/daily", () => {
     vi.stubEnv("SITE_URL", "https://ozarkblues.example/");
     email.getEmailSender.mockReturnValue(email.send);
     mailerLite.getMailerLiteClient.mockReturnValue(null);
+    gigs.gigSenderStore.mockReturnValue(undefined);
     jobs.runDailyJobs.mockResolvedValue(SUMMARY);
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -134,6 +146,19 @@ describe("POST /api/cron/daily", () => {
     expect(createMailerLiteStore).not.toHaveBeenCalled();
     // No ZEFFY_API_KEY: the Zeffy reconciliation is off.
     expect(options.zeffy).toBeUndefined();
+    // No SANITY_API_WRITE_TOKEN: deleted members' names on gigs wait.
+    expect(options.gigSenders).toBeUndefined();
+  });
+
+  it("takes deleted members' names off their gigs once the website can write to Sanity", async () => {
+    gigs.gigSenderStore.mockReturnValue(gigs.store);
+
+    const response = await POST(cronRequest(`Bearer ${SECRET}`));
+
+    expect(response.status).toBe(200);
+    expect(gigs.gigSenderStore).toHaveBeenCalledOnce();
+    const [options] = jobs.runDailyJobs.mock.calls[0];
+    expect(options.gigSenders).toBe(gigs.store);
   });
 
   it("reconciles the Zeffy payments once ZEFFY_API_KEY is set, its requests stopping at its share", async () => {

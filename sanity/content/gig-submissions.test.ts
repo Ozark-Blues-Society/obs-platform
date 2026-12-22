@@ -76,6 +76,40 @@ describe("gigSubmissionsOpen", () => {
   });
 });
 
+describe("gigSenderStore", () => {
+  it("is there once gig submissions are on, writing with the token", async () => {
+    expect((await load({})).gigSenderStore()).toBeUndefined();
+    expect((await load({ SANITY_API_WRITE_TOKEN: "skWrite" }, false)).gigSenderStore()).toBe(
+      undefined,
+    );
+    expect(sanity.configs).toEqual([]);
+
+    expect((await load({ SANITY_API_WRITE_TOKEN: "skWrite" })).gigSenderStore()).toBeDefined();
+    expect(sanity.configs).toEqual([
+      expect.objectContaining({
+        projectId: "abc123xy",
+        dataset: "development",
+        perspective: "raw",
+        token: "skWrite",
+      }),
+    ]);
+    expect(sanity.configs[0]).not.toHaveProperty("apiHost");
+  });
+
+  it("talks to the end-to-end tests' stand-in when one is set", async () => {
+    const gigs = await load({
+      SANITY_API_WRITE_TOKEN: "e2e-write",
+      SANITY_API_HOST_STAND_IN: "http://127.0.0.1:3400",
+    });
+    gigs.gigSenderStore();
+    expect(sanity.configs[0]).toMatchObject({
+      apiHost: "http://127.0.0.1:3400",
+      useProjectHostname: false,
+      token: "e2e-write",
+    });
+  });
+});
+
 describe("the write client", () => {
   it("writes with the token, reads published content only, and skips the CDN", async () => {
     const gigs = await load({ SANITY_API_WRITE_TOKEN: "skWrite" });

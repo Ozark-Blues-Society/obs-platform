@@ -10,6 +10,7 @@ import { createMailerLiteStore } from "@/lib/mailerlite/store";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { zeffyReconciliationJob } from "@/lib/zeffy/run-events";
+import { gigSenderStore } from "@/sanity/content/gig-submissions";
 import { zeffySendsRenewalReminders } from "@/sanity/content/renewal-reminders";
 
 // Runs the daily jobs (lib/jobs/daily.ts). Netlify's scheduled function,
@@ -20,13 +21,15 @@ import { zeffySendsRenewalReminders } from "@/sanity/content/renewal-reminders";
 // 500 when something failed, so the scheduled function's log shows the failure.
 
 /**
- * How long a run may keep starting emails, deletions (former members' records, old listings'
- * photos) and MailerLite requests; the next run does the rest.
+ * How long a run may keep starting emails, deletions (former members' records and their names on
+ * gigs, old listings' photos) and MailerLite requests; the next run does the rest.
  * Netlify stops a scheduled function after 30 seconds, and netlify/functions/daily-jobs.mts waits
  * 28 of them for this answer. The last email or request started may take up to 10 seconds more
- * (REQUEST_TIMEOUT_MS in lib/email/send.ts and lib/mailerlite/client.ts), and this route may have
- * to start up first: 15 + 10 leaves a few seconds for that, so the scheduled function gets the
- * answer instead of logging a timeout for a run that went fine.
+ * (REQUEST_TIMEOUT_MS in lib/email/send.ts and lib/mailerlite/client.ts; a name's removal from
+ * gigs is three requests of 3 seconds at most, GIG_SENDERS_TIMEOUT_MS in
+ * sanity/content/gig-senders.ts), and this route may have to start up first: 15 + 10 leaves a few
+ * seconds for that, so the scheduled function gets the answer instead of logging a timeout for a
+ * run that went fine.
  */
 const RUN_BUDGET_MS = 15_000;
 
@@ -56,6 +59,8 @@ export async function POST(request: Request): Promise<Response> {
       deadline: startedAt + RUN_BUDGET_MS,
       store: createMembershipStore(supabase),
       formerMembers: createFormerMemberStore(supabase),
+      // Off until gig submissions are: the deleted members' names on gigs wait (decision 0034).
+      gigSenders: gigSenderStore(),
       listings: createListingStore(supabase),
       send: getEmailSender(serverEnv("EMAIL_FROM", "RESEND_API_KEY", "MAILPIT_URL")),
       siteUrl: siteUrl(),

@@ -69,6 +69,7 @@ begin
       reviewed_at timestamptz
     );
     create table public.listing_photo_deletions (photo_path text primary key);
+    create table public.gig_sender_removals (profile_id uuid primary key);
     -- The real one deletes the account in Supabase Auth, and the profile goes with it.
     create function private.delete_account(p_user_id uuid) returns void
     language sql

@@ -18,7 +18,7 @@ import {
   type DueMembershipEmail,
   type MembershipStore,
 } from "./daily";
-import type { FormerMemberStore } from "./former-members";
+import type { FormerMemberStore, GigSenderStore } from "./former-members";
 import type { DueListingReminder, ListingStore } from "./listings";
 
 // A stand-in for the MailerLite group sync: lib/mailerlite/sync.test.ts tests it.
@@ -148,14 +148,34 @@ function listingStore(due: DueListingReminder[] = [], expired = 0) {
   return store satisfies ListingStore;
 }
 
-/** Former members in memory: the `due` ones are deleted once. */
+/**
+ * Former members in memory: the `due` ones are deleted once, each deletion noting them for their
+ * gigs.
+ */
 function formerMemberStore(due: string[] = []) {
   const left = new Set(due);
+  const noted = new Set<string>();
   const store = {
     due: vi.fn<FormerMemberStore["due"]>(async () => [...left]),
-    delete: vi.fn<FormerMemberStore["delete"]>(async (profileId) => left.delete(profileId)),
+    delete: vi.fn<FormerMemberStore["delete"]>(async (profileId) => {
+      if (!left.delete(profileId)) return false;
+      noted.add(profileId);
+      return true;
+    }),
+    deletePaymentsWithoutMember: vi.fn<FormerMemberStore["deletePaymentsWithoutMember"]>(
+      async () => 0,
+    ),
+    notedGigSenders: vi.fn<FormerMemberStore["notedGigSenders"]>(async () => [...noted]),
+    forgetGigSender: vi.fn<FormerMemberStore["forgetGigSender"]>(async (profileId) => {
+      noted.delete(profileId);
+    }),
   };
   return store satisfies FormerMemberStore;
+}
+
+/** Gigs in Sanity: each member named sent one. */
+function gigSenderStore() {
+  return { remove: vi.fn<GigSenderStore["remove"]>(async () => 1) } satisfies GigSenderStore;
 }
 
 const VOCALIST: DueListingReminder = {
@@ -224,7 +244,13 @@ describe("runDailyJobs", () => {
         deferred: 0,
         zeffySendsRenewalReminders: false,
       },
-      formerMembers: { deleted: 0, failed: 0, deferred: 0 },
+      formerMembers: {
+        deleted: 0,
+        failed: 0,
+        deferred: 0,
+        paymentsWithoutMember: 0,
+        gigNames: "off",
+      },
       listings: {
         expired: 0,
         deleted: 0,
@@ -290,6 +316,8 @@ describe("runDailyJobs", () => {
   it("deletes the former members due after the emails, before the steps that clear up after them", async () => {
     const store = memoryStore([REMINDER]);
     const formerMembers = formerMemberStore(["profile-1", "profile-2"]);
+    formerMembers.deletePaymentsWithoutMember.mockResolvedValueOnce(3);
+    const gigSenders = gigSenderStore();
     const listings = listingStore();
     const { send } = recordingSender();
     mailerLite.syncMailerLite.mockResolvedValueOnce({
@@ -302,7 +330,7 @@ describe("runDailyJobs", () => {
     };
 
     const summary = await runDailyJobs(
-      options(store, send, { formerMembers, listings, mailerLite: sync }),
+      options(store, send, { formerMembers, gigSenders, listings, mailerLite: sync }),
     );
 
     expect(formerMembers.due).toHaveBeenCalledExactlyOnceWith(NOW);
@@ -310,12 +338,21 @@ describe("runDailyJobs", () => {
       ["profile-1", NOW],
       ["profile-2", NOW],
     ]);
-    expect(summary.formerMembers).toEqual({ deleted: 2, failed: 0, deferred: 0 });
+    expect(formerMembers.deletePaymentsWithoutMember).toHaveBeenCalledExactlyOnceWith(NOW);
+    expect(gigSenders.remove.mock.calls).toEqual([["profile-1"], ["profile-2"]]);
+    expect(summary.formerMembers).toEqual({
+      deleted: 2,
+      failed: 0,
+      deferred: 0,
+      paymentsWithoutMember: 3,
+      gigNames: { removed: 2, failed: 0, deferred: 0 },
+    });
     // The classifieds step deletes their photos, and the MailerLite sync takes them out of the
     // member groups.
     const order = [
       send,
       formerMembers.delete,
+      gigSenders.remove,
       listings.deletePhotos,
       mailerLite.syncMailerLite,
     ].map((step) => step.mock.invocationCallOrder.at(-1)!);
@@ -333,12 +370,38 @@ describe("runDailyJobs", () => {
 
     const summary = await runDailyJobs(options(memoryStore([]), send, { formerMembers, listings }));
 
-    expect(summary.formerMembers).toEqual({ deleted: 1, failed: 1, deferred: 0 });
+    expect(summary.formerMembers).toEqual({
+      deleted: 1,
+      failed: 1,
+      deferred: 0,
+      paymentsWithoutMember: 0,
+      gigNames: "off",
+    });
     expect(summary.errors).toEqual([
       "Deleting the records of former member profile-1 failed, so the next run tries again: delete_former_member: 57014 canceling statement due to statement timeout",
     ]);
     expect(sent.map((email) => email.to)).toEqual(["tasha.moore@example.com"]);
     expect(summary.listings.expired).toBe(1);
+  });
+
+  it("starts no former member's deletion once the run's time is up", async () => {
+    const formerMembers = formerMemberStore(["profile-1", "profile-2"]);
+    const gigSenders = gigSenderStore();
+    const { send } = recordingSender();
+
+    const summary = await runDailyJobs(
+      options(memoryStore([]), send, { formerMembers, gigSenders, deadline: NOW.getTime() }),
+    );
+
+    expect(formerMembers.delete).not.toHaveBeenCalled();
+    expect(gigSenders.remove).not.toHaveBeenCalled();
+    expect(summary.formerMembers).toEqual({
+      deleted: 0,
+      failed: 0,
+      deferred: 2,
+      paymentsWithoutMember: 0,
+      gigNames: { removed: 0, failed: 0, deferred: 0 },
+    });
   });
 
   it("then takes down the listings whose time is up and reminds posters, in the time left", async () => {

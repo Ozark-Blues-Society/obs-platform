@@ -12,7 +12,9 @@
 //      to Zeffy first, to update their card (decision 0021). A member who has paid gets no reminder
 //      to pay and no lapsed note while their payment waits on the review list;
 //   3. deletes the account and payment records of members whose membership ended more than 5 years
-//      ago (decision 0033, lib/jobs/former-members.ts);
+//      ago (decision 0033, lib/jobs/former-members.ts), then the payments with no member paid more
+//      than 5 years ago, unless they wait on the review list, and takes the deleted members' names
+//      off the gigs they sent, when the website can write to Sanity (decision 0034);
 //   4. takes down the classifieds listings whose 60 days are over, reminds posters 5 days before
 //      (backlog K-4), and deletes the listings that came down 30 days ago, with their photos
 //      (decision 0029, lib/jobs/listings.ts), and the photos of the members deleted in step 3;
@@ -50,6 +52,7 @@ import {
   deleteFormerMembers,
   type FormerMembersSummary,
   type FormerMemberStore,
+  type GigSenderStore,
 } from "./former-members";
 import { runListingJobs, type ListingJobsSummary, type ListingStore } from "./listings";
 
@@ -118,14 +121,19 @@ export interface DailyJobsOptions {
   store: MembershipStore;
   /** The former members' records (lib/jobs/former-member-store.ts). */
   formerMembers: FormerMemberStore;
+  /**
+   * The gigs in Sanity, whose deleted senders' names come off (sanity/content/gig-senders.ts). Left
+   * out while the website can't write to Sanity (no SANITY_API_WRITE_TOKEN): the names wait.
+   */
+  gigSenders?: GigSenderStore;
   /** The classifieds listings (lib/jobs/listing-store.ts). */
   listings: ListingStore;
   send: SendEmail;
   /** The site's address, for the links in the emails. */
   siteUrl: string;
   /**
-   * No email, nor a former member's deletion, is started after this time (milliseconds since
-   * 1970); the rest wait for the next run.
+   * No email, nor a former member's deletion or the removal of their name from their gigs, is
+   * started after this time (milliseconds since 1970); the rest wait for the next run.
    */
   deadline?: number;
   /** The current time in milliseconds, for the deadline and sent_at. Defaults to Date.now. */
@@ -170,7 +178,10 @@ export interface DailyJobsSummary {
      */
     zeffySendsRenewalReminders: boolean | null;
   };
-  /** The former members whose records were deleted. */
+  /**
+   * The former members whose records were deleted, their names taken off their gigs, and the
+   * payments with no member deleted.
+   */
   formerMembers: FormerMembersSummary;
   /** The listings taken down and deleted, and the reminders to their posters. */
   listings: ListingJobsSummary;
@@ -210,7 +221,13 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
       deferred: 0,
       zeffySendsRenewalReminders: null,
     },
-    formerMembers: { deleted: 0, failed: 0, deferred: 0 },
+    formerMembers: {
+      deleted: 0,
+      failed: 0,
+      deferred: 0,
+      paymentsWithoutMember: 0,
+      gigNames: "off",
+    },
     listings: {
       expired: 0,
       deleted: 0,
@@ -261,6 +278,7 @@ export async function runDailyJobs(options: DailyJobsOptions): Promise<DailyJobs
   const { errors: formerMemberErrors, ...formerMembers } = await deleteFormerMembers({
     now: options.now,
     store: options.formerMembers,
+    gigSenders: options.gigSenders,
     deadline: options.deadline ?? Number.POSITIVE_INFINITY,
     clock: options.clock ?? Date.now,
   });
