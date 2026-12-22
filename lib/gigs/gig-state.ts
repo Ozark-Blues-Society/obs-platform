@@ -1,6 +1,7 @@
 // Member gig submissions (decision 0003, backlog N-1): the limits, checks and wording that the
-// "Submit a gig" form and its Server Function share. No server code, so the form and the tests can
-// use it. The Server Function runs every check again: anyone can call it.
+// "Submit a gig" form and its Server Function share, and so does "Add an event", the same form for a
+// venue's director (decision 0030, backlog V-4). No server code, so the form and the tests can use
+// it. The Server Functions run every check again: anyone can call them.
 
 import { dateInSocietyTimeZone, societyInstant } from "@/lib/society-time";
 
@@ -48,7 +49,7 @@ export function photoExtension(type: PhotoType): string {
 
 // The limits on a member's gigs (decision 0003, backlog N-3), so the editors' list stays theirs to
 // work through: so many waiting for an editor at once, counted in Sanity; and a basic rate limit,
-// recorded in the database (supabase/migrations/20261130160000_gig_submissions.sql).
+// recorded in the database (supabase/migrations/20261221232000_venue_event_submissions.sql).
 
 /** The most gigs a member may have waiting for an editor at one time. */
 export const PENDING_GIGS_MAX = 5;
@@ -58,6 +59,16 @@ export const SECONDS_BETWEEN_GIGS = 30;
 
 /** The most gigs a member may send in a day (the last 24 hours). */
 export const GIGS_PER_DAY = 10;
+
+// A venue's director has more room at their own venue (decision 0030, backlog V-4), so they can send
+// a month of shows in one sitting. These count their events at that venue only, and the two above
+// don't count those. SECONDS_BETWEEN_GIGS holds for everything a member sends.
+
+/** The most events a venue's director may have waiting for an editor at that venue at one time. */
+export const PENDING_VENUE_EVENTS_MAX = 20;
+
+/** The most events a venue's director may send for that venue in a day (the last 24 hours). */
+export const VENUE_EVENTS_PER_DAY = 25;
 
 export const GIG_MESSAGES = {
   unavailable: "That didn't work. Please try again in a few minutes.",
@@ -70,13 +81,13 @@ export const GIG_MESSAGES = {
   pendingFull: `You have ${PENDING_GIGS_MAX} gigs waiting for an editor, the most at one time. You can send another once an editor has looked at one of them.`,
   tooSoon: `You sent a gig a moment ago. Wait ${SECONDS_BETWEEN_GIGS} seconds, then send this one.`,
   dayFull: `You've sent ${GIGS_PER_DAY} gigs today, the most for one day. Please send this one tomorrow.`,
-  titleMissing: "Give your gig a title.",
+  titleMissing: "Add a title.",
   titleTooLong: `Keep the title to ${TITLE_MAX_LENGTH} characters.`,
-  dateMissing: "Enter the date of the gig.",
+  dateMissing: "Enter the date.",
   dateInvalid: "Enter a date such as 2026-12-04.",
-  datePast: "That date has passed. Enter the date of an upcoming gig.",
+  datePast: "That date has passed. Enter one that's still to come.",
   dateTooFar: "Enter a date within the next two years.",
-  timeMissing: "Enter the time the gig starts.",
+  timeMissing: "Enter the start time.",
   timeInvalid: "Enter a start time such as 20:00.",
   timePast: "That time has already passed today. Check the start time.",
   venueMissing: "Choose the venue, or choose Somewhere else to enter it.",
@@ -88,13 +99,27 @@ export const GIG_MESSAGES = {
   venueAddressTooLong: `Keep the address to ${VENUE_ADDRESS_MAX_LENGTH} characters.`,
   venueMapUrlInvalid: "Enter a map link that starts with https://, or leave it blank.",
   priceTooLong: `Keep the price to ${PRICE_MAX_LENGTH} characters.`,
-  descriptionMissing: "Tell people about the gig: who's playing, and anything they should know.",
+  descriptionMissing: "Add a description: who's playing, and anything people should know.",
   descriptionTooLong: `Keep the description to ${DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")} characters.`,
   photoType: "Choose a JPEG, PNG or WebP photo.",
   photoEmpty: "That photo is empty. Choose another one.",
   photoTooBig: `That photo is over ${MAX_PHOTO_BYTES / 1024 / 1024} MB. Choose a smaller one.`,
   photoAltMissing: "Describe the photo for people who can't see it.",
   photoAltTooLong: `Keep the photo description to ${PHOTO_ALT_MAX_LENGTH} characters.`,
+} as const;
+
+/** What a venue's director reads in place of GIG_MESSAGES' own, for an event at their venue. */
+export const VENUE_EVENT_MESSAGES = {
+  closed: "Adding events isn't open yet. Please check back soon.",
+  renew: "Your membership has ended. Renew it to add events at your venue.",
+  level: "Adding events at a venue takes an active Business or Sponsor membership.",
+  notDirector:
+    "You can't add events at this venue: you're not listed as its director, or it isn't on the website anymore. If that's a mistake, contact the Society.",
+  nameMissing:
+    "Add your name under Your details on My Account first, so the editors know who sent the event.",
+  pendingFull: `You have ${PENDING_VENUE_EVENTS_MAX} events at this venue waiting for an editor, the most at one time. You can send another once an editor has looked at one of them.`,
+  tooSoon: `You sent one a moment ago. Wait ${SECONDS_BETWEEN_GIGS} seconds, then send this event.`,
+  dayFull: `You've sent ${VENUE_EVENTS_PER_DAY} events at this venue today, the most for one day. Please send this one tomorrow.`,
 } as const;
 
 /** A field a check can fail on: also the name of its control in the form. */
@@ -154,9 +179,9 @@ const TIME = /^([01]\d|2[0-3]):([0-5]\d)(?::00)?$/;
 /**
  * A venue's Sanity ID: letters, digits, dashes and underscores, as the Studio and the fixtures make
  * them. No dots, so it can't name a draft (drafts.) or anything else outside the published
- * documents.
+ * documents. The database accepts the same for a venue's director (public.venue_directors).
  */
-const VENUE_ID = /^[A-Za-z0-9][\w-]{0,127}$/;
+export const VENUE_ID = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$/;
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 /** One line: trimmed, with any run of spaces, tabs or line breaks made one space. */

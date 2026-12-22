@@ -1,7 +1,7 @@
 -- Two gigs a member sends at the same moment can't both slip past the limits: the race the lock in
--- record_gig_submission() (supabase/migrations/20261130160000_gig_submissions.sql) is there for
--- (backlog N-3). gig_submissions_test.sql shows the lock is taken; this shows it is taken before
--- both checks, the spacing and the day's limit.
+-- record_gig_submission() (supabase/migrations/20261221232000_venue_event_submissions.sql) is
+-- there for (backlog N-3). gig_submissions_test.sql shows the lock is taken; this shows it is taken
+-- before both checks, the spacing and the day's limit.
 --
 -- pgTAP runs in one session, and the race needs two, so this test runs it through dblink between
 -- two more sessions, in a throwaway database on the same server, as listing_messages_race_test.sql
@@ -58,11 +58,12 @@ begin
     create table public.gig_submissions (
       id bigint generated always as identity primary key,
       profile_id uuid not null,
-      submitted_at timestamptz not null default now()
+      submitted_at timestamptz not null default now(),
+      venue_id text
     )
   $sql$);
   perform extensions.dblink_exec('race_setup', pg_get_functiondef(
-    'public.record_gig_submission(uuid, integer, integer)'::regprocedure
+    'public.record_gig_submission(uuid, integer, integer, text)'::regprocedure
   ));
   -- The second gig: 'recorded', or the error code that refused it.
   perform extensions.dblink_exec('race_setup', $sql$

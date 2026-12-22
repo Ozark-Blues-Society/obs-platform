@@ -50,7 +50,7 @@ setting is made, except the classifieds:
 | Renewal reminders and lapsed notes (E-2), listing expiry reminders, **and** the nightly Zeffy reconciliation and check/cash retries | 2 for the emails, 1 for the reconciliation | one switch for all of them, `CRON_SECRET` |
 | Newsletter signup box, My Account's email switches, member group sync, sending the digest | 2 | `MAILERLITE_API_KEY` (section 15.1) |
 | Member gig submissions (N-1 to N-3) | 2 | `SANITY_API_WRITE_TOKEN` (section 15.3) |
-| Venue directors (V-2 to V-4, decision 0030): the Roles screen's **Venue directors** section (V-2) | 2 | **nothing: always on** for administrators once `develop` reaches `main`. A link does nothing until directors can add events (V-4) is in `main` as well |
+| Venue directors (V-2 to V-4, decision 0030) | 2 | the Roles screen's **Venue directors** section: **nothing, always on** for administrators once `develop` reaches `main`. A director's **Add an event**: `SANITY_API_WRITE_TOKEN`, with member gig submissions (section 15.3). Until then a link does nothing |
 | ClubExpress member import | 1 if the export arrived by Dec 4, otherwise 2 | backlog G-2, a human step (section 15.4) |
 
 **Decide** before the launch:
@@ -930,12 +930,18 @@ If `CRON_SECRET` waited for Launch 2:
 - After the first run, read its summary in Netlify's function log and spot-check Resend's
   dashboard.
 
-### 15.3 Member gig submissions
+### 15.3 Member gig submissions and venue directors' events
 
 Set `SANITY_API_WRITE_TOKEN` to a token with the Editor role (the Growth and non-profit plans have
 it) and deploy. My Account's **My gigs** card then offers **Submit a gig** to active Band,
 Business and Sponsor members ([decision 0003](../decisions/0003-member-gig-submission.md)). Editors
 read "Gigs members send" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
+
+The same token turns on **Add an event** for venue directors
+([decision 0030](../decisions/0030-venue-director-events.md)). Before it, give the venues their web
+addresses (15.5): a venue without one takes events, but has no page to show them on. An
+administrator then links each director on the **Roles** screen ("Venue directors" in
+[`roles.md`](../volunteer-guide/roles.md#venue-directors)). Who they are is the Society's to say.
 
 ### 15.4 The ClubExpress import
 

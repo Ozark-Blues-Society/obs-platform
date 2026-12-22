@@ -104,6 +104,7 @@ const RIVERSIDE: LinkedVenue = {
   id: "fixture-venue-riverside-tap",
   status: "published",
   name: "The Riverside Tap",
+  slug: "riverside-tap",
 };
 const MILL: LinkedVenue = { id: "venue-mill", status: "unpublished", name: "Old Mill Music Hall" };
 

@@ -31,6 +31,12 @@ const gig = (id: string, start: string | null, status: MyGig["status"], path?: s
   start,
   status,
   path: path ?? null,
+  directorOf: null,
+});
+/** An event they sent as the Riverside Tap's director (backlog V-4). */
+const venueEvent = (...args: Parameters<typeof gig>): MyGig => ({
+  ...gig(...args),
+  directorOf: "venue-riverside",
 });
 
 // 8 PM Central on each day.
@@ -154,6 +160,44 @@ describe("GigsCard", () => {
     render(<GigsCard membership={active()} gigs={waiting} now={NOW} />);
     expect(listed()).toHaveLength(5);
     expect(within(card()).queryByRole("link", { name: "Submit a gig" })).toBeNull();
+  });
+
+  it("lists the events a venue's director sent among their gigs, with where each stands", () => {
+    render(
+      <GigsCard
+        membership={active({ level: "business" })}
+        gigs={[
+          venueEvent("c", JAN_8, "declined"),
+          venueEvent("a", DEC_4, "pending"),
+          gig("b", DEC_11, "pending"),
+          venueEvent("d", JAN_8, "published", "/events/gig-d"),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(listed()).toEqual([
+      ["Gig a", "Waiting for an editor"],
+      ["Gig b", "Waiting for an editor"],
+      ["Gig c", "Declined"],
+      ["Gig d", "Published"],
+    ]);
+    expect(card()).toHaveTextContent(
+      "Up to 5 of your gigs can wait for an editor at one time, and up to 20 events you add at a venue you direct, counted separately. Once an editor",
+    );
+  });
+
+  it("leaves a director's own gigs their places, however many of their events wait", () => {
+    const events = Array.from({ length: 20 }, (_, n) => venueEvent(`${n}`, DEC_4, "pending"));
+    render(
+      <GigsCard
+        membership={active({ level: "business" })}
+        gigs={[...events, gig("own", DEC_4, "pending")]}
+        now={NOW}
+      />,
+    );
+    expect(listed()).toHaveLength(21);
+    expect(within(card()).getByRole("link", { name: "Submit a gig" })).toBeInTheDocument();
+    expect(card()).not.toHaveTextContent(GIG_MESSAGES.pendingFull);
   });
 
   it("says when the gigs can't be shown, and still offers the form", () => {

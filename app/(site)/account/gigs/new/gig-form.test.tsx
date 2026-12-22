@@ -59,6 +59,62 @@ function sent(fn: ReturnType<typeof setup>, call = 0): Record<string, FormDataEn
   return Object.fromEntries((fn.mock.calls[call][0] as FormData).entries());
 }
 
+describe("GigForm for a venue's director", () => {
+  const RIVERSIDE = { id: "venue-riverside", name: "The Riverside Tap" };
+
+  function setupVenue(submit = vi.fn<Submit>(async () => submitted())) {
+    render(<GigForm submit={submit} venue={RIVERSIDE} />);
+    return submit;
+  }
+
+  function fillInEvent(title: string) {
+    type("Title", title);
+    type("Date", NEXT_WEEK);
+    type("Start time", "20:00");
+    type("Description", "Slide guitar. Doors at 7.");
+  }
+
+  it("shows the venue, with nothing to choose and no way to enter another", () => {
+    setupVenue();
+    expect(screen.getByText("The Riverside Tap")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByText(/Somewhere else/)).toBeNull();
+    expect(screen.queryByRole("group", { name: "The venue" })).toBeNull();
+  });
+
+  it("sends each event at that venue, one after another", async () => {
+    const submitFn = setupVenue();
+    fillInEvent("First night");
+    await submit();
+    await waitFor(() => expect(submitFn).toHaveBeenCalledOnce());
+    expect(sent(submitFn)).toEqual({
+      title: "First night",
+      date: NEXT_WEEK,
+      time: "20:00",
+      venue: "venue-riverside",
+      price: "",
+      description: "Slide guitar. Doors at 7.",
+      photoAlt: "",
+    });
+    await waitFor(() => expect(field("Title")).toHaveValue(""));
+
+    // Clearing the form for the next one keeps the venue.
+    fillInEvent("Second night");
+    await submit();
+    await waitFor(() => expect(submitFn).toHaveBeenCalledTimes(2));
+    expect(sent(submitFn, 1)).toMatchObject({ title: "Second night", venue: "venue-riverside" });
+  });
+
+  it("shows a refusal about the venue on the form, since no field can be corrected", async () => {
+    const message = GIG_MESSAGES.venueUnknown;
+    setupVenue(vi.fn<Submit>(async () => ({ status: "error", field: "venue", message })));
+    fillInEvent("First night");
+    await submit();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(message));
+    expect(field("Title")).toHaveValue("First night");
+  });
+});
+
 describe("GigForm", () => {
   it("lists the venues by name, with Somewhere else last", () => {
     setup();

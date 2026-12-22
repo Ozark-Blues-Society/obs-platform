@@ -17,6 +17,7 @@ import { listMyListings } from "@/lib/listings/my-listings";
 import { listingStanding, type MyListing } from "@/lib/listings/my-listings-state";
 import { membershipStanding, type MembershipStanding } from "@/lib/members/membership";
 import { ACCOUNT_PATH, NEW_LISTING_PATH } from "@/lib/site/navigation";
+import { getDirectedVenueIds, getPublishedVenues, type MyVenue } from "@/lib/venues/directors";
 import { gigSubmissionsOpen, listMemberGigs } from "@/sanity/content/gig-submissions";
 import { getMemberPerks } from "@/sanity/content/member-perks";
 import { EmailChoicesCard } from "./email-choices-card";
@@ -26,6 +27,7 @@ import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
 import { ProfileForm } from "./profile-form";
 import { MyTickets } from "./tickets-card";
+import { VENUES_CANT_SHOW, VenueCard } from "./venue-card";
 
 export const metadata: Metadata = {
   title: "My Account · Ozark Blues Society",
@@ -34,10 +36,10 @@ export const metadata: Metadata = {
 // My Account (backlog M-8): the member's membership, their perks and their details (with links to
 // change their password and their sign-in address, op-0vy.31), their email switches (decision
 // 0016, while MailerLite is connected), and a summary of their classifieds listings (K-4; they
-// renew and remove them on My listings). Members who paid on Zeffy get a link to
-// manage their card and auto-renew there (M-6). Members-only, like all of /account (the proxy sends
-// visitors to sign in). The heading and intro are part of the static shell; the rest needs the
-// member, so it streams in at request time.
+// renew and remove them on My listings). A venue's director gets a card for each venue they direct
+// (V-4). Members who paid on Zeffy get a link to manage their card and auto-renew there (M-6).
+// Members-only, like all of /account (the proxy sends visitors to sign in). The heading and intro
+// are part of the static shell; the rest needs the member, so it streams in at request time.
 export default function AccountPage() {
   return (
     <>
@@ -109,6 +111,14 @@ async function AccountSections() {
       <Suspense fallback={<p className="mt-8 text-muted">Loading your tickets…</p>}>
         <MyTickets />
       </Suspense>
+      {/* A card for each venue the member directs (V-4, decision 0030), with the way in to add an
+          event there. Its own boundary, as the gigs below: it waits on Sanity. Without a fallback,
+          so nobody else sees anything of it. */}
+      {gigSubmissionsOpen && (
+        <Suspense fallback={null}>
+          <Venues />
+        </Suspense>
+      )}
       {/* The member's gigs and Band, Business and Sponsor members' way in to submit them (N-1, N-3,
           decision 0003), once the website can write to Sanity. Its own boundary: it waits on
           Sanity, and the rest of the page doesn't wait or fail with it. Members who can't post
@@ -138,6 +148,27 @@ async function AccountSections() {
       </div>
     </>
   );
+}
+
+async function Venues() {
+  const user = await requireUser(ACCOUNT_PATH);
+  let ids: string[] = [];
+  let venues: MyVenue[] = [];
+  try {
+    ids = await getDirectedVenueIds(user.id);
+    if (ids.length > 0) venues = await getPublishedVenues(ids);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Loading the member's venues for My Account failed:", error);
+    // Said to a director only: no one else has a venue to miss.
+    if (ids.length === 0) return null;
+    return (
+      <p role="alert" className="mt-8 rounded-lg border border-danger bg-danger-soft p-4">
+        {VENUES_CANT_SHOW}
+      </p>
+    );
+  }
+  return venues.map((venue) => <VenueCard key={venue.id} venue={venue} />);
 }
 
 async function Gigs({ membership }: { membership: MembershipStanding }) {

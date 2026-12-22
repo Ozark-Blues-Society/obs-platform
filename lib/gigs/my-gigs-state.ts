@@ -17,6 +17,11 @@ export type MyGig = {
   status: SubmissionStatus;
   /** The event page, once the gig is published. */
   path: string | null;
+  /**
+   * The venue's Sanity ID, when the member sent it as that venue's director (backlog V-4). Null for
+   * a gig of their own.
+   */
+  directorOf: string | null;
 };
 
 /** How My Account names a status: as the editors see it in the Studio. */
@@ -40,6 +45,7 @@ type Row = {
   start?: unknown;
   submissionStatus?: unknown;
   slug?: unknown;
+  directorOf?: unknown;
 };
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
@@ -85,13 +91,18 @@ export function myGigs(rows: unknown): MyGig[] {
       start: start && !Number.isNaN(Date.parse(start)) ? start : null,
       status,
       path: published && slug ? eventPath(slug) : null,
+      directorOf: text(row.directorOf) || null,
     };
   });
 }
 
-/** How many of the member's gigs are waiting for an editor: what PENDING_GIGS_MAX counts. */
-export function waitingCount(gigs: readonly MyGig[]): number {
-  return gigs.filter((gig) => gig.status === "pending").length;
+/**
+ * How many are waiting for an editor, of the events the member sent as the director of the venue
+ * `directorOf` (what PENDING_VENUE_EVENTS_MAX counts), or of their own gigs when it's null (what
+ * PENDING_GIGS_MAX counts). Neither counts the other.
+ */
+export function waitingCount(gigs: readonly MyGig[], directorOf: string | null): number {
+  return gigs.filter((gig) => gig.status === "pending" && gig.directorOf === directorOf).length;
 }
 
 /**

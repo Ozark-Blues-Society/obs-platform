@@ -52,6 +52,7 @@ const NOTICE: GigNotice = {
   venueName: "Old Mill Music Hall",
   newVenue: false,
   memberName: "Marcus Lane",
+  fromDirector: false,
 };
 
 /** An editor as user_roles with profiles(email, first_name) returns them. */
@@ -103,6 +104,18 @@ describe("emailEditorsAboutGig", () => {
     db.editors = [editor(3)];
     await emailEditorsAboutGig({ ...NOTICE, venueName: "The Blue Room", newVenue: true });
     expect(db.sent[0].text).toMatch(/Venue +The Blue Room \(new: publish it first\)\n/);
+  });
+
+  it("names the sender of an event from a venue's director as the director", async () => {
+    db.editors = [editor(3)];
+    await emailEditorsAboutGig({ ...NOTICE, fromDirector: true });
+    const [email] = db.sent;
+    expect(email.subject).toBe("An event is waiting for an editor: The Mavis Crane Band");
+    expect(email.text).toContain(
+      "Marcus Lane, the director of Old Mill Music Hall, sent an event from My Account.",
+    );
+    expect(email.text).toMatch(/Sent by +Marcus Lane, the venue's director\n/);
+    expect(email.text).toContain(`Review it in the Studio ${REVIEW_URL}`);
   });
 
   it("skips an editor without an address, and greets one without a first name plainly", async () => {

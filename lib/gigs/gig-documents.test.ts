@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { descriptionBlocks, gigDrafts, gigSlug, venueSlug } from "./gig-documents";
 import type { GigDetails } from "./gig-state";
 
-const MEMBER = { profileId: "00000000-0000-4000-8100-000000000019", name: "Marcus Lane" };
+const PROFILE_ID = "00000000-0000-4000-8100-000000000019";
+const MEMBER = { profileId: PROFILE_ID, name: "Marcus Lane", directorOf: null };
 const IDS = {
   event: "8a6f0f7e-2d1c-4b8e-9f3a-1c2d3e4f5a6b",
   venue: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
@@ -34,7 +35,8 @@ describe("gigDrafts", () => {
     expect(event).toEqual({
       _id: `drafts.${IDS.event}`,
       _type: "event",
-      submittedBy: MEMBER,
+      // A member's own gig: nothing says a venue's director sent it.
+      submittedBy: { profileId: PROFILE_ID, name: "Marcus Lane" },
       submissionStatus: "pending",
       title: "The Mavis Crane Band",
       slug: { _type: "slug", current: "the-mavis-crane-band-2026-12-04" },
@@ -63,6 +65,26 @@ describe("gigDrafts", () => {
         },
       ],
     });
+  });
+
+  it("marks an event from a venue's director with the venue, without holding on to it", () => {
+    const own = gigDrafts({ gig: GIG, submitter: MEMBER, ids: IDS, photo: null });
+    const { event, venue } = gigDrafts({
+      gig: GIG,
+      submitter: { ...MEMBER, directorOf: "venue-old-mill" },
+      ids: IDS,
+      photo: null,
+    });
+    // Weak, so the marker alone never keeps an editor from deleting the venue.
+    expect(event).toEqual({
+      ...own.event,
+      submittedBy: {
+        profileId: PROFILE_ID,
+        name: "Marcus Lane",
+        directorOf: { _type: "reference", _ref: "venue-old-mill", _weak: true },
+      },
+    });
+    expect(venue).toBeNull();
   });
 
   it("makes a new venue a draft too, which the event points at weakly until it's published", () => {

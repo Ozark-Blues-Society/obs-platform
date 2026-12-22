@@ -554,8 +554,13 @@ a staff role: no `app_role` value, no admin screen and no Content Studio account
   only) gives the venues a member's links point to that are still published, while their
   membership is active at one of `VENUE_DIRECTOR_LEVELS` (`lib/members/access.ts`: Business and
   Sponsor). It reads as the signed-in member, so row level security gives only their own links.
-  V-4 asks it on every request, so a removed link, an ended membership or an unpublished venue
-  counts at once.
+  My Account and the event form ask it on every request, so a removed link, an ended membership or
+  an unpublished venue counts at once.
+- **Adding events (V-4):** My Account shows a card for each venue the member directs
+  (`app/(site)/account/venue-card.tsx`), with the venue's page and **Add an event**: the members'
+  gig form with the venue filled in, at `/account/venues/<the venue's _id>/events/new`. What they
+  send goes the way a member's gig does, with a mark and limits of its own (see
+  [Member gig submissions](#member-gig-submissions)).
 - **The seed** links one fixture member to one fixture venue (see
   [Fixtures and seed data](#fixtures-and-seed-data)), which the end-to-end stand-in for Sanity
   publishes too. To add it to a stack seeded before the table existed, after
@@ -889,6 +894,9 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
   MailerLite is connected, with their own loading boundary.
+- **Your venue:** a card for each venue the member directs, with the way in to add an event there
+  (see [Venue directors](#venue-directors)). Nobody else sees it. It has its own loading boundary,
+  and like My gigs it stays off until the website can write to Sanity.
 - **My gigs:** the gigs the member sent and where each one stands, with the way in to submit a gig
   for Band, Business and Sponsor members whose membership is active (see
   [Member gig submissions](#member-gig-submissions)). Anyone else sees it only for gigs they sent
@@ -980,13 +988,32 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
   and a basic rate limit, a member's gigs at least 30 seconds apart and at most 10 a day
   (`SECONDS_BETWEEN_GIGS` and `GIGS_PER_DAY` in `lib/gigs/gig-state.ts`). The database keeps the
   pace: `record_gig_submission()`
-  (`supabase/migrations/20261130160000_gig_submissions.sql`) records each gig, who and when, one at
-  a time under a lock, or refuses it with OB401 (too soon) or OB402 (the day's limit). The record is
-  for the service role only, and a gig that then fails to save is taken back
+  (`supabase/migrations/20261221232000_venue_event_submissions.sql`) records each gig, who and when,
+  one at a time under a lock, or refuses it with OB401 (too soon) or OB402 (the day's limit). The
+  record is for the service role only, and a gig that then fails to save is taken back
   (`lib/gigs/gig-limits.ts`). The spacing also keeps two gigs sent at once from both passing the
   count of gigs waiting. The limits come after every other check, so a refused gig uploads nothing.
   The photo's limits are the ones above. Since N-3, gig submissions also need
   `SUPABASE_SECRET_KEY`, as the classifieds do.
+- **Events from venue directors** (V-4, [decision 0030](docs/decisions/0030-venue-director-events.md)):
+  the same form, checks, drafts, Studio list and actions, email and My gigs. What differs:
+  - **The venue is fixed.** `submitVenueEvent` in `lib/gigs/gig-actions.ts` takes the venue the form
+    names only if the member directs it right now (`venueEventAccess()` in `lib/gigs/submitter.ts`).
+    So it refuses a changed form, a removed link, an ended membership and an unpublished venue.
+  - **The draft says so:** `submittedBy.directorOf` points at the venue, weakly, so it never keeps
+    anyone from deleting it. The Studio's list shows **Venue director**, and the field is read-only.
+    A gig a director sends with Submit a gig is a member's, even at their own venue.
+  - **Limits of their own:** 20 waiting and 25 a day for each venue they direct
+    (`PENDING_VENUE_EVENTS_MAX`, `VENUE_EVENTS_PER_DAY`), apart from their own gigs' 5 and 10. The
+    database's record keeps the venue (`gig_submissions.venue_id`). The 30 seconds hold between any
+    two things a member sends.
+  - **One email per sitting:** the editors hear about an event only when none of the others the
+    director sent for that venue is waiting. A month of shows would otherwise be 20 emails for each
+    editor, out of the 100 a day on Resend's free plan, sign-in emails included.
+  - **Tests:** the refusals, limits and emails in `lib/gigs/gig-actions.test.ts`, with the real link
+    and membership rules; the venue's limits in `supabase/tests/gig_submissions_test.sql`; and
+    `e2e/venue-events.spec.ts`, with a changed form, a link removed and a membership ended while the
+    form is open.
 - **Tests (N-3):** `lib/gigs/my-gigs-state.test.ts`, `lib/gigs/gig-limits.test.ts`, the limits in
   `lib/gigs/gig-actions.test.ts`, `app/(site)/account/gigs-card.test.tsx`,
   `supabase/tests/gig_submissions_test.sql` (privileges and the limits) and

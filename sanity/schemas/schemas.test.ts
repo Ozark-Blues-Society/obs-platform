@@ -383,15 +383,21 @@ describe("Studio validation", () => {
       description: "Hill-country grooves and slide guitar.\n\nDoors at 7.",
       photoAlt: "The band on stage under warm lights",
     };
-    const drafts = (venue: GigDetails["venue"]) =>
+    const drafts = (venue: GigDetails["venue"], directorOf: string | null = null) =>
       gigDrafts({
         gig: { ...gig, venue },
-        submitter: { profileId: "00000000-0000-4000-8100-000000000019", name: "Marcus Lane" },
+        submitter: {
+          profileId: "00000000-0000-4000-8100-000000000019",
+          name: "Marcus Lane",
+          directorOf,
+        },
         ids: { event: "gig-event-test", venue: "gig-venue-test" },
         photo: { assetId: "image-abc123-1600x900-jpg", alt: "The band on stage under warm lights" },
       });
 
     expect(await errors(drafts(gig.venue).event)).toEqual([]);
+    // As that venue's director (decision 0030).
+    expect(await errors(drafts(gig.venue, "fixture-venue-old-mill").event)).toEqual([]);
     const atNewVenue = drafts({
       kind: "new",
       name: "The Blue Room",
@@ -418,6 +424,45 @@ describe("Studio validation", () => {
       expect(field?.hidden?.({ value: undefined }), name).toBe(true);
       expect(field?.hidden?.({ value }), name).toBe(false);
     }
+    // Which venue's director sent it, on those events only.
+    const directorOf = (
+      fields.find((each) => each.name === "submittedBy")?.type as unknown as { fields: Field[] }
+    ).fields.find((each) => each.name === "directorOf")?.type;
+    expect(directorOf?.hidden?.({ value: undefined })).toBe(true);
+    expect(directorOf?.hidden?.({ value: { _ref: "venue-riverside" } })).toBe(false);
+  });
+
+  it("says in the list which events waiting came from a venue's director, and only those", () => {
+    const { preview } = schema.get("event") as {
+      preview: {
+        select: Record<string, string>;
+        prepare: (selection: Record<string, unknown>) => { subtitle?: string };
+      };
+    };
+    // Whole, so the Studio reads it off the event rather than following the reference to the venue.
+    expect(preview.select).toMatchObject({
+      submittedBy: "submittedBy",
+      submissionStatus: "submissionStatus",
+    });
+
+    const member = { profileId: "x", name: "Marcus Lane" };
+    const director = {
+      ...member,
+      directorOf: { _type: "reference", _ref: "venue-riverside", _weak: true },
+    };
+    const subtitle = (changes: Record<string, unknown>) =>
+      preview.prepare({ title: "Blues", start: "2026-12-05T02:00:00.000Z", ...changes }).subtitle;
+    expect(subtitle({ submittedBy: director, submissionStatus: "pending" })).toBe(
+      "Fri, Dec 4, 2026 · Venue director",
+    );
+    for (const other of [
+      { submittedBy: member, submissionStatus: "pending" },
+      { submittedBy: director, submissionStatus: "published" },
+      { submittedBy: director, submissionStatus: "declined" },
+      {},
+    ]) {
+      expect(subtitle(other)).toBe("Fri, Dec 4, 2026");
+    }
   });
 
   it("rejects a web address another document of the same type uses", async () => {
@@ -436,7 +481,7 @@ describe("Studio validation", () => {
       "slug: The website already uses /events for something else. Choose a different web address.",
     ]);
     expect(await errors({ ...VALID.post, slug: slug("Fall Fest") })).toEqual([
-      expect.stringMatching(/^slug: Use only lowercase letters, numbers and hyphens/),
+      expect.stringMatching(/^slug: Use only lowercase .* Generate makes one from the title\.$/),
     ]);
   });
 

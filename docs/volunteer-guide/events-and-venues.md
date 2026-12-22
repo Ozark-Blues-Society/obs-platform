@@ -1,8 +1,9 @@
 # Events and venues
 
 Add an event once and it shows on the calendar, on its own event page, on its venue's page and on
-the home page. Band, Business and Sponsor members can send their gigs too: see
-[Gigs members send](#gigs-members-send).
+the home page. Band, Business and Sponsor members can send their gigs too, and venue directors
+their venue's events: see [Gigs members send](#gigs-members-send) and
+[Events venue directors send](#events-venue-directors-send).
 
 ## Adding an event
 
@@ -280,6 +281,28 @@ then select **Publish**.
 If you take a member's gig off the calendar later with **Unpublish** (the show is off, say), My
 Account shows it to the member as **Declined**, and it no longer counts toward their five gigs
 waiting. To put it back, select **Publish** again.
+
+### Events venue directors send
+
+A [venue director](roles.md#venue-directors) adds events at their own venue from My Account
+(**Add an event**, on their venue's card). Those arrive as members' gigs do, with the venue filled
+in, and you review them the same way: **Publish** or **Decline**, from **Member submissions**. Once
+published, an event shows on the calendar and on [the venue's page](#the-venues-page).
+
+What's different:
+
+- **Who sent it:** the list says **Venue director** after the event's date, and the event names the
+  venue under **Submitted by**, in **Director of**. A gig the director sends with **Submit a gig**
+  is a member's gig like any other.
+- **How many:** a director can send a month of shows in one sitting: up to 20 waiting at one time
+  and 25 in a day, for each venue they direct. Their own gigs are counted separately.
+- **One email, not twenty:** you get an email when the first one arrives. You won't get another
+  about that director's events at that venue until every one that's waiting has been published or
+  declined, so look through the whole list. Decline any you won't publish, even once its date has
+  passed: one left waiting keeps the next ones from emailing you.
+
+The director sees where each event stands on My Account, under **My gigs**. They can't change or
+cancel an event they've sent, so expect to hear from them when something changes.
 
 ## The venue directory
 

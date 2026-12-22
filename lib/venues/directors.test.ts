@@ -53,14 +53,21 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/sanity/content/venues", () => ({ lookUpVenues: sanity.lookUpVenues }));
 
-const { getDirectedVenues } = await import("./directors");
+const { getDirectedVenueIds, getDirectedVenues, getPublishedVenues } = await import("./directors");
 
 const RIVERSIDE: LinkedVenue = {
   id: "venue-riverside",
   status: "published",
   name: "The Riverside Tap",
+  slug: "riverside-tap",
 };
-const ATTIC: LinkedVenue = { id: "venue-attic", status: "published", name: "Attic Room" };
+// Published, but no editor has given it a web address yet.
+const ATTIC: LinkedVenue = {
+  id: "venue-attic",
+  status: "published",
+  name: "Attic Room",
+  slug: null,
+};
 const MILL: LinkedVenue = { id: "venue-mill", status: "unpublished", name: "Old Mill Music Hall" };
 const GONE: LinkedVenue = { id: "venue-gone", status: "deleted", name: null };
 
@@ -84,7 +91,7 @@ beforeEach(() => {
 describe("getDirectedVenues", () => {
   it("gives an active Business member the published venue they're linked to", async () => {
     expect(await getDirectedVenues(GRACE_ID, NOW)).toEqual([
-      { id: "venue-riverside", name: "The Riverside Tap" },
+      { id: "venue-riverside", name: "The Riverside Tap", slug: "riverside-tap" },
     ]);
     // Their own profile and links, which is all row level security lets a member read.
     expect(db.reads).toEqual(
@@ -101,8 +108,8 @@ describe("getDirectedVenues", () => {
     db.links = linksTo(RIVERSIDE, ATTIC);
 
     expect(await getDirectedVenues(GRACE_ID, NOW)).toEqual([
-      { id: "venue-attic", name: "Attic Room" },
-      { id: "venue-riverside", name: "The Riverside Tap" },
+      { id: "venue-attic", name: "Attic Room", slug: null },
+      { id: "venue-riverside", name: "The Riverside Tap", slug: "riverside-tap" },
     ]);
   });
 
@@ -110,7 +117,7 @@ describe("getDirectedVenues", () => {
     db.links = linksTo(MILL, RIVERSIDE, GONE);
 
     expect(await getDirectedVenues(GRACE_ID, NOW)).toEqual([
-      { id: "venue-riverside", name: "The Riverside Tap" },
+      { id: "venue-riverside", name: "The Riverside Tap", slug: "riverside-tap" },
     ]);
   });
 
@@ -166,5 +173,23 @@ describe("getDirectedVenues", () => {
     sanity.lookUpVenues.mockRejectedValue(new Error("timeout"));
 
     await expect(getDirectedVenues(GRACE_ID, NOW)).rejects.toThrow("timeout");
+  });
+});
+
+describe("getDirectedVenueIds and getPublishedVenues", () => {
+  it("say who directs a venue without Sanity, then which of the venues are published", async () => {
+    db.links = linksTo(MILL, RIVERSIDE);
+    sanity.lookUpVenues.mockRejectedValue(new Error("timeout"));
+
+    // My Account can tell a director apart from everyone else even while Sanity is down.
+    expect(await getDirectedVenueIds(GRACE_ID, NOW)).toEqual(["venue-mill", "venue-riverside"]);
+    await expect(getPublishedVenues(["venue-riverside"])).rejects.toThrow("timeout");
+  });
+
+  it("give nothing for a membership that has ended", async () => {
+    db.profile = { level: "business", expires_at: at(-DAY) };
+
+    expect(await getDirectedVenueIds(GRACE_ID, NOW)).toEqual([]);
+    expect(sanity.lookUpVenues).not.toHaveBeenCalled();
   });
 });

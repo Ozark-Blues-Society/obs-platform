@@ -6,8 +6,16 @@
 import type { SubmissionStatus } from "@/sanity/schemas/options";
 import type { GigDetails } from "./gig-state";
 
-/** The member who sent the gig, as the event's submittedBy keeps them. */
-export type GigSubmitterInfo = { profileId: string; name: string };
+/** The member who sent the gig. */
+export type GigSubmitterInfo = {
+  profileId: string;
+  name: string;
+  /**
+   * The venue's Sanity ID, when they sent it as that venue's director (backlog V-4). Null for a gig
+   * of their own.
+   */
+  directorOf: string | null;
+};
 
 /** The documents' IDs without "drafts.": what they'll be called once published. */
 export type GigDocumentIds = { event: string; venue: string };
@@ -33,7 +41,8 @@ type Block = {
 export type GigEventDraft = {
   _id: string;
   _type: "event";
-  submittedBy: GigSubmitterInfo;
+  /** Who sent it. `directorOf` marks an event from a venue's director, and says which venue. */
+  submittedBy: { profileId: string; name: string; directorOf?: Reference };
   submissionStatus: SubmissionStatus;
   title: string;
   slug: { _type: "slug"; current: string };
@@ -154,7 +163,15 @@ export function gigDrafts({
   const event: GigEventDraft = {
     _id: `${DRAFT_PREFIX}${ids.event}`,
     _type: "event",
-    submittedBy: { profileId: submitter.profileId, name: submitter.name },
+    submittedBy: {
+      profileId: submitter.profileId,
+      name: submitter.name,
+      // Weak, as the schema has it: it says who sent the event, and mustn't keep an editor from
+      // deleting the venue once no event is there.
+      ...(submitter.directorOf !== null && {
+        directorOf: { _type: "reference", _ref: submitter.directorOf, _weak: true },
+      }),
+    },
     submissionStatus: "pending",
     title: gig.title,
     slug: { _type: "slug", current: gigSlug(gig.title, gig.date) },

@@ -27,6 +27,7 @@ content and the local stack's fixture members.
   - My Account, with its email, password, listings and new-listing pages;
   - posts locked for another level, or for renewal;
   - a Band member's gig submission;
+  - a venue director's account, with their venue's card, and the form to add an event there;
   - a lapsed member's account.
 - **Administrators:** Members, a member's record, Payment review, Roles, Monthly digest, Members-only
   files and the Classifieds queue.
@@ -191,6 +192,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A7 | No real screen reader or Windows contrast theme on the build server | n/a | Spot check at the launch rehearsal (runbook, op-rla) |
 | A8 | The 404 page is Next.js's default | Low | Fixed in P-7: the site's own, in its header and footer; tested |
 | A9 | The footer's email address ran past a phone's edge on every page: from about 30 characters at twice the text size (87 px), and from about 45 at the normal size in a 320 px window (25 px) | Low (1.4.10); beyond WCAG at twice the text size | Fixed in op-3ad.21 (from the P-7 review, op-bas.19); tested in a preview with a 57-character address |
+| A10 | At twice the text size on a phone, in a wide fallback font: Submit a gig scrolled sideways (1 px), because the browser's date field widened its column | Beyond WCAG | Fixed in V-4 (op-zn0r4.4), whose Add an event form is the same form; both tested |
 
 ## Repeating the checks
 

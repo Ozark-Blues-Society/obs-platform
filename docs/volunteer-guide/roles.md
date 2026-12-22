@@ -57,8 +57,14 @@ Once your Administrator role is gone, you can't open the Roles screen any more.
 ## Venue directors
 
 A venue director is a member who adds events at their own venue, from My Account. An editor reviews
-each event before it goes live, as for [gigs members send](events-and-venues.md#gigs-members-send).
-Being a director isn't a role: it opens no admin screen and needs no Content Studio sign-in.
+each event before it goes live: see
+[Events venue directors send](events-and-venues.md#events-venue-directors-send). Being a director
+isn't a role: it opens no admin screen and needs no Content Studio sign-in.
+
+Once you link them, a **Your venue** card shows on their My Account, with a link to the venue's page
+and an **Add an event** button. The form has the venue filled in, and takes the title, date, start
+time, price, description and a photo. For a show somewhere else, they use **Submit a gig**, as other
+members do. Nobody else sees the card.
 
 - A director needs an **active Business or Sponsor membership**. If theirs lapses or is at another
   level, their link stays, but they can't add events until it's active at one of those levels
@@ -87,4 +93,5 @@ so: check the spelling, or ask which address they use.
 
 Under **Current venue directors**, find the person and select **Remove** next to the venue. The
 screen confirms it, and they can't add events at that venue any more. Events of theirs that are
-already published stay until an editor takes them down.
+already published stay until an editor takes them down, and any still waiting stay in **Member
+submissions** for an editor to publish or decline.

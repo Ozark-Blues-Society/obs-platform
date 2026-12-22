@@ -1,12 +1,14 @@
--- The pace of member gig submissions (decision 0003, backlog N-3): gig_submissions and
--- record_gig_submission(), in supabase/migrations/20261130160000_gig_submissions.sql. Server code
--- records the gigs with the service role, so the behaviour tests run as it.
+-- The pace of member gig submissions (decision 0003, backlog N-3) and of the events venue directors
+-- send (decision 0030, backlog V-4): gig_submissions and record_gig_submission(), in
+-- supabase/migrations/20261130160000_gig_submissions.sql and
+-- 20261221232000_venue_event_submissions.sql. Server code records the gigs with the service role,
+-- so the behaviour tests run as it.
 --
 -- The test members are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-8a10-; the last two digits name them below. The limits below are 30 seconds
 -- between a member's gigs and 3 gigs a day, unless a test says otherwise.
 begin;
-select plan(29);
+select plan(41);
 
 insert into auth.users (id, email)
 values
@@ -15,7 +17,9 @@ values
   ('00000000-0000-4000-8a10-000000000003', 'test.gigs-03@example.com'),
   ('00000000-0000-4000-8a10-000000000004', 'test.gigs-04@example.com'),
   ('00000000-0000-4000-8a10-000000000005', 'test.gigs-05@example.com'),
-  ('00000000-0000-4000-8a10-000000000006', 'test.gigs-06@example.com');
+  ('00000000-0000-4000-8a10-000000000006', 'test.gigs-06@example.com'),
+  ('00000000-0000-4000-8a10-000000000007', 'test.gigs-07@example.com'),
+  ('00000000-0000-4000-8a10-000000000008', 'test.gigs-08@example.com');
 
 -- The counts of all rows below start from none. A database that people sent gigs on holds some
 -- for a day; the rollback at the end brings them back.
@@ -57,18 +61,19 @@ select table_privs_are(
 );
 
 select function_privs_are(
-  'public', 'record_gig_submission', array['uuid', 'integer', 'integer'], 'anon', array[]::text[],
+  'public', 'record_gig_submission', array['uuid', 'integer', 'integer', 'text'], 'anon',
+  array[]::text[],
   'visitors can''t call record_gig_submission'
 );
 
 select function_privs_are(
-  'public', 'record_gig_submission', array['uuid', 'integer', 'integer'], 'authenticated',
+  'public', 'record_gig_submission', array['uuid', 'integer', 'integer', 'text'], 'authenticated',
   array[]::text[],
   'members can''t call record_gig_submission'
 );
 
 select function_privs_are(
-  'public', 'record_gig_submission', array['uuid', 'integer', 'integer'], 'service_role',
+  'public', 'record_gig_submission', array['uuid', 'integer', 'integer', 'text'], 'service_role',
   array['EXECUTE'],
   'the service role can call record_gig_submission'
 );
@@ -84,9 +89,10 @@ select isnt(
 );
 
 select results_eq(
-  $$ select profile_id, submitted_at = now() from public.gig_submissions $$,
-  $$ values ('00000000-0000-4000-8a10-000000000001'::uuid, true) $$,
-  'the record holds who sent the gig and when: nothing of the gig itself'
+  $$ select profile_id, submitted_at = now(), venue_id from public.gig_submissions $$,
+  $$ values ('00000000-0000-4000-8a10-000000000001'::uuid, true, null::text) $$,
+  'the record holds who sent the gig and when: nothing of the gig itself, and no venue, since '
+    || 'they didn''t send it as a venue''s director'
 );
 
 -- Visitors and members can't record gigs, so they can't get round the limits, and can't see who
@@ -123,6 +129,16 @@ select throws_ok(
   $$ select public.record_gig_submission('00000000-0000-4000-8a10-000000000002', 0, 1000) $$,
   '42501', null,
   'a member can''t call the function that records gigs, even for themselves'
+);
+
+select throws_ok(
+  $$
+    select public.record_gig_submission(
+      '00000000-0000-4000-8a10-000000000002', 0, 1000, 'venue-riverside'
+    )
+  $$,
+  '42501', null,
+  'nor as a venue''s director'
 );
 
 select throws_ok(
@@ -237,6 +253,97 @@ select is(
   'the last day''s rows stay'
 );
 
+-- A venue's director (backlog V-4): their events at a venue are counted for that venue, apart from
+-- their own gigs. Member 07 sent two events as the Riverside's director, one as the Attic's and
+-- three gigs of their own, all more than 30 seconds ago.
+
+insert into public.gig_submissions (profile_id, submitted_at, venue_id)
+values
+  ('00000000-0000-4000-8a10-000000000007', now() - interval '6 hours', 'venue-riverside'),
+  ('00000000-0000-4000-8a10-000000000007', now() - interval '5 hours', 'venue-riverside'),
+  ('00000000-0000-4000-8a10-000000000007', now() - interval '4 hours', 'venue-attic'),
+  ('00000000-0000-4000-8a10-000000000007', now() - interval '3 hours', null),
+  ('00000000-0000-4000-8a10-000000000007', now() - interval '2 hours', null),
+  ('00000000-0000-4000-8a10-000000000007', now() - interval '1 hour', null);
+
+select throws_ok(
+  $$
+    select public.record_gig_submission(
+      '00000000-0000-4000-8a10-000000000007', 30, 2, 'venue-riverside'
+    )
+  $$,
+  'OB402', null,
+  'past the day''s limit at their venue, a director''s event is refused'
+);
+
+select throws_ok(
+  $$ select public.record_gig_submission('00000000-0000-4000-8a10-000000000007', 30, 3) $$,
+  'OB402', null,
+  'and past the day''s limit for a member''s own gigs, so is their gig'
+);
+
+select isnt(
+  public.record_gig_submission('00000000-0000-4000-8a10-000000000007', 30, 3, 'venue-riverside'),
+  null,
+  'neither their own gigs nor their events at another venue count against the venue''s limit'
+);
+
+select results_eq(
+  $$
+    select venue_id, count(*)::integer from public.gig_submissions
+    where profile_id = '00000000-0000-4000-8a10-000000000007'
+    group by venue_id order by venue_id nulls last
+  $$,
+  $$ values ('venue-attic', 1), ('venue-riverside', 3), (null, 3) $$,
+  'the event is recorded for the venue whose director sent it'
+);
+
+select throws_ok(
+  $$ select public.record_gig_submission('00000000-0000-4000-8a10-000000000007', 30, 1000) $$,
+  'OB401', null,
+  'the member''s own gig right after that event is too soon: the spacing holds for both'
+);
+
+select throws_ok(
+  $$
+    select public.record_gig_submission(
+      '00000000-0000-4000-8a10-000000000007', 30, 1000, 'venue-attic'
+    )
+  $$,
+  'OB401', null,
+  'and so is an event at another venue they direct'
+);
+
+select isnt(
+  public.record_gig_submission('00000000-0000-4000-8a10-000000000007', 0, 4),
+  null,
+  'their events at the venues they direct don''t count against the limit on their own gigs'
+);
+
+select isnt(
+  public.record_gig_submission('00000000-0000-4000-8a10-000000000008', 30, 1, 'venue-riverside'),
+  null,
+  'nor do another director''s events at the same venue count against theirs'
+);
+
+-- The database holds venue ids as venue_directors does: published ones, which have no dot.
+
+select throws_ok(
+  $$
+    select public.record_gig_submission(
+      '00000000-0000-4000-8a10-000000000008', 0, 1000, 'drafts.venue-riverside'
+    )
+  $$,
+  '23514', null,
+  'a draft''s id isn''t a venue''s'
+);
+
+select throws_ok(
+  $$ select public.record_gig_submission('00000000-0000-4000-8a10-000000000008', 0, 1000, '') $$,
+  '23514', null,
+  'an empty id isn''t either, so it can''t pass for a member''s own gig'
+);
+
 -- One gig at a time: recording holds a lock until the transaction ends.
 
 select ok(
@@ -277,6 +384,17 @@ select is(
   ),
   0,
   'deleting a member deletes their rows'
+);
+
+-- There's one function to record a gig with, so no call can reach an older one with other rules.
+
+select is(
+  (
+    select count(*)::integer from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where p.proname = 'record_gig_submission'
+  ),
+  1,
+  'there is one record_gig_submission'
 );
 
 select * from finish();

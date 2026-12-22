@@ -26,6 +26,14 @@ export const NEW_LISTING_PATH = `${MY_LISTINGS_PATH}/new`;
  */
 export const NEW_GIG_PATH = `${ACCOUNT_PATH}/gigs/new`;
 
+/**
+ * Add an event (V-4, decision 0030): the same form for the director of the venue with this Sanity
+ * ID, which is where the event is.
+ */
+export function newVenueEventPath(venueId: string): string {
+  return `${ACCOUNT_PATH}/venues/${encodeURIComponent(venueId)}/events/new`;
+}
+
 /** My listings, open at one listing's Renew button: where the 5-day reminder (K-4) links. */
 export function renewListingPath(listingId: string): string {
   return `${MY_LISTINGS_PATH}?renew=${encodeURIComponent(listingId)}`;

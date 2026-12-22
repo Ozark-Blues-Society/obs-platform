@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tag } from "@/components/ui/tag";
-import { GIG_MESSAGES, PENDING_GIGS_MAX } from "@/lib/gigs/gig-state";
+import { GIG_MESSAGES, PENDING_GIGS_MAX, PENDING_VENUE_EVENTS_MAX } from "@/lib/gigs/gig-state";
 import {
   GIG_STATUS_TONES,
   gigStatusLabel,
@@ -30,7 +30,8 @@ export const GIGS_CANT_SHOW =
  * gig" for members whose membership is active at the Band, Business or Sponsor level. Anyone else
  * sees the card only for gigs they sent before (when their membership has ended, say), and never
  * the way in: Individual members don't get the form. The form's page and its Server Function check
- * the membership again. `gigs` is null when Sanity couldn't be asked.
+ * the membership again. `gigs` is null when Sanity couldn't be asked. The events a venue's director
+ * sends (backlog V-4) are listed too, and don't count towards the member's own gigs waiting.
  */
 export function GigsCard({
   membership,
@@ -44,7 +45,8 @@ export function GigsCard({
   const canSubmit = postsGigs(membership);
   const listed = gigs ? gigsToList(gigs, now) : [];
   if (!canSubmit && listed.length === 0) return null;
-  const full = gigs !== null && waitingCount(gigs) >= PENDING_GIGS_MAX;
+  const full = gigs !== null && waitingCount(gigs, null) >= PENDING_GIGS_MAX;
+  const directs = listed.some((gig) => gig.directorOf !== null);
 
   return (
     <Card as="section" aria-labelledby="gigs-heading" className="mt-8 p-5.5">
@@ -94,8 +96,14 @@ export function GigsCard({
         </p>
       )}
       <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
-        Up to {PENDING_GIGS_MAX} of your gigs can wait for an editor at one time. Once an editor has
-        looked at a gig, it leaves this list after its date.
+        Up to {PENDING_GIGS_MAX} of your gigs can wait for an editor at one time
+        {directs && (
+          <>
+            , and up to {PENDING_VENUE_EVENTS_MAX} events you add at a venue you direct, counted
+            separately
+          </>
+        )}
+        . Once an editor has looked at a gig, it leaves this list after its date.
       </p>
     </Card>
   );

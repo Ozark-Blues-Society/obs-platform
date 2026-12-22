@@ -19,15 +19,20 @@ const {
   lookUpVenues,
 } = await import("./venues");
 
-const venue = (id: string, name?: string) => ({ _id: id, _type: "venue", name });
+const venue = (id: string, name?: string, slug?: string) => ({
+  _id: id,
+  _type: "venue",
+  name,
+  ...(slug !== undefined && { slug: { _type: "slug", current: slug } }),
+});
 
 // A Riverside Tap that's published (with an editor's unsaved changes in a draft), an Old Mill an
 // editor has unpublished (only the draft is left), a venue in a release, an event, and a venue
-// without a name.
+// without a name. Only the Riverside Tap and the Old Mill have a web address.
 const DATASET = [
-  venue("venue-riverside", "The Riverside Tap"),
-  venue("drafts.venue-riverside", "The Riverside Tap (new name)"),
-  venue("drafts.venue-mill", "Old Mill Music Hall"),
+  venue("venue-riverside", "The Riverside Tap", "riverside-tap"),
+  venue("drafts.venue-riverside", "The Riverside Tap (new name)", "riverside-tap-new"),
+  venue("drafts.venue-mill", "Old Mill Music Hall", "old-mill"),
   venue("versions.r1.venue-release", "Release Hall"),
   { _id: "event-1", _type: "event", name: "Not a venue" },
   venue("venue-nameless"),
@@ -60,9 +65,13 @@ describe("VENUES_BY_ID_QUERY", () => {
     });
     expect(rows).toEqual(
       expect.arrayContaining([
-        { _id: "venue-riverside", name: "The Riverside Tap" },
-        { _id: "drafts.venue-riverside", name: "The Riverside Tap (new name)" },
-        { _id: "drafts.venue-mill", name: "Old Mill Music Hall" },
+        { _id: "venue-riverside", name: "The Riverside Tap", slug: "riverside-tap" },
+        {
+          _id: "drafts.venue-riverside",
+          name: "The Riverside Tap (new name)",
+          slug: "riverside-tap-new",
+        },
+        { _id: "drafts.venue-mill", name: "Old Mill Music Hall", slug: "old-mill" },
       ]),
     );
     expect(rows).toHaveLength(3);
@@ -118,8 +127,14 @@ describe("lookUpVenues", () => {
     ]);
 
     expect([...venues.values()]).toEqual([
-      // The published name, not the draft's.
-      { id: "venue-riverside", status: "published", name: "The Riverside Tap" },
+      // The published name and web address, not the draft's.
+      {
+        id: "venue-riverside",
+        status: "published",
+        name: "The Riverside Tap",
+        slug: "riverside-tap",
+      },
+      // No page while it's unpublished, so no web address.
       { id: "venue-mill", status: "unpublished", name: "Old Mill Music Hall" },
       { id: "venue-gone", status: "deleted", name: null },
     ]);
@@ -131,6 +146,22 @@ describe("lookUpVenues", () => {
       },
       { perspective: "raw", stega: false, useCdn: false, timeout: VENUES_TIMEOUT_MS },
     );
+  });
+
+  it("gives a published venue without a web address none", async () => {
+    mocks.fetch.mockImplementation((query: string, params: Record<string, unknown>) =>
+      run(query, params),
+    );
+
+    expect((await lookUpVenues(["venue-attic"])).get("venue-attic")).toEqual({
+      id: "venue-attic",
+      status: "published",
+      name: "attic Room",
+      slug: null,
+    });
+
+    mocks.fetch.mockResolvedValue([{ _id: "venue-attic", name: "attic Room", slug: "  " }]);
+    expect((await lookUpVenues(["venue-attic"])).get("venue-attic")).toMatchObject({ slug: null });
   });
 
   it("asks nothing for no venues", async () => {

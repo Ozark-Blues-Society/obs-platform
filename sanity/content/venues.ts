@@ -1,8 +1,8 @@
-// Venues for venue directors (backlog V-2, decision 0030): the published venues an administrator
-// can link a member to on the Roles screen, and what has become of the venues members are linked
-// to. Venues are public (sanity/schemas/documents/venue.ts), so nothing here needs a gate. Reads go
-// to Sanity's API, not its CDN, so a venue an editor has just published or taken down counts at
-// once, and give up after a few seconds.
+// Venues for venue directors (backlogs V-2 and V-4, decision 0030): the published venues an
+// administrator can link a member to on the Roles screen, and what has become of the venues members
+// are linked to. Venues are public (sanity/schemas/documents/venue.ts), so nothing here needs a
+// gate. Reads go to Sanity's API, not its CDN, so a venue an editor has just published or taken down
+// counts at once, and give up after a few seconds.
 import "server-only";
 import type { VenueChoice } from "@/lib/gigs/gig-state";
 import { isConfigured } from "../env";
@@ -21,28 +21,32 @@ export const PUBLISHED_VENUES_QUERY = `*[_type == "venue" && _id in path("*") &&
  * The venues $ids, published, and the drafts $draftIds ("drafts." and each of $ids), which is all
  * that's left of a venue an editor has unpublished. Run in the "raw" perspective, which has both.
  */
-export const VENUES_BY_ID_QUERY = `*[_type == "venue" && (_id in $ids || _id in $draftIds) && defined(name)]{ _id, name }`;
+export const VENUES_BY_ID_QUERY = `*[_type == "venue" && (_id in $ids || _id in $draftIds) && defined(name)]{ _id, name, "slug": slug.current }`;
 
 /**
  * What became of a venue a member is linked to: published, unpublished (only an editor's draft is
- * left, with the venue's name), or deleted (nothing left).
+ * left, with the venue's name), or deleted (nothing left). A published venue has a page at its web
+ * address (venuePath() in ../paths.ts) once an editor gives it one: `slug` is null until then.
  */
 export type LinkedVenue =
-  | { id: string; status: "published" | "unpublished"; name: string }
+  | { id: string; status: "published"; name: string; slug: string | null }
+  | { id: string; status: "unpublished"; name: string }
   | { id: string; status: "deleted"; name: null };
 
 const DRAFT_PREFIX = "drafts.";
 
-function choice(value: unknown): VenueChoice | null {
-  const row = (value ?? {}) as { _id?: unknown; name?: unknown };
-  const name = typeof row.name === "string" ? row.name.trim() : "";
-  return typeof row._id === "string" && name ? { id: row._id, name } : null;
-}
+type Venue = { id: string; name: string; slug: string | null };
 
-function choices(rows: unknown): VenueChoice[] {
-  return (Array.isArray(rows) ? rows : []).flatMap((row: unknown) => {
-    const venue = choice(row);
-    return venue ? [venue] : [];
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+/** The venues in a query's answer that have an ID and a name. */
+function readVenues(rows: unknown): Venue[] {
+  return (Array.isArray(rows) ? rows : []).flatMap((value: unknown): Venue[] => {
+    const row = (value ?? {}) as { _id?: unknown; name?: unknown; slug?: unknown };
+    const name = text(row.name);
+    return typeof row._id === "string" && name
+      ? [{ id: row._id, name, slug: text(row.slug) || null }]
+      : [];
   });
 }
 
@@ -57,7 +61,7 @@ export async function listPublishedVenues(): Promise<VenueChoice[]> {
     {},
     { perspective: "published", stega: false, useCdn: false, timeout: VENUES_TIMEOUT_MS },
   );
-  return choices(rows);
+  return readVenues(rows).map(({ id, name }) => ({ id, name }));
 }
 
 /**
@@ -68,7 +72,7 @@ export async function lookUpVenues(ids: readonly string[]): Promise<Map<string, 
   const wanted = [...new Set(ids)];
   const rows =
     isConfigured && wanted.length > 0
-      ? choices(
+      ? readVenues(
           await client.fetch<unknown>(
             VENUES_BY_ID_QUERY,
             { ids: wanted, draftIds: wanted.map((id) => `${DRAFT_PREFIX}${id}`) },
@@ -76,13 +80,13 @@ export async function lookUpVenues(ids: readonly string[]): Promise<Map<string, 
           ),
         )
       : [];
-  const names = new Map(rows.map((row) => [row.id, row.name]));
+  const found = new Map(rows.map((row) => [row.id, row]));
   return new Map(
     wanted.map((id): [string, LinkedVenue] => {
-      const published = names.get(id);
-      if (published !== undefined) return [id, { id, status: "published", name: published }];
-      const draft = names.get(`${DRAFT_PREFIX}${id}`);
-      if (draft !== undefined) return [id, { id, status: "unpublished", name: draft }];
+      const published = found.get(id);
+      if (published) return [id, { ...published, status: "published" }];
+      const draft = found.get(`${DRAFT_PREFIX}${id}`);
+      if (draft) return [id, { id, status: "unpublished", name: draft.name }];
       return [id, { id, status: "deleted", name: null }];
     }),
   );

@@ -2,6 +2,7 @@
 // wording administrators see for each outcome. Kept free of server code so the forms and the unit
 // tests can import it.
 
+import { VENUE_ID } from "@/lib/gigs/gig-state";
 import type { DatabaseErrorLike } from "./roles-state";
 
 /** A venue a director is linked to, as the Roles screen lists it. */
@@ -105,11 +106,9 @@ export function removeProblem(error: DatabaseErrorLike): string {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * A published Sanity document ID, as public.venue_directors accepts it: drafts and versions in a
- * release have a dot in theirs (supabase/migrations/20261221210000_venue_directors.sql).
- */
-export const VENUE_ID = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$/;
+// A published Sanity document ID, as public.venue_directors accepts it: drafts and versions in a
+// release have a dot in theirs (supabase/migrations/20261221210000_venue_directors.sql).
+export { VENUE_ID };
 
 /** The value of the Remove button for one director's venue: what removeVenueDirector() receives. */
 export function venueRemovalValue(profileId: string, venueId: string): string {
