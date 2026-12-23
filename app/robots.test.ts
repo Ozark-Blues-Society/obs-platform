@@ -13,12 +13,21 @@ describe("robots.txt", () => {
   it("turns every search engine away from a copy of the site that isn't production", () => {
     vi.stubEnv("DEPLOY_CONTEXT", "branch-deploy");
     vi.stubEnv("SITE_ORIGIN", "https://ozarkblues.example");
+    vi.stubEnv("SEARCH_ENGINES_ALLOWED", "true");
     expect(robots()).toEqual({ rules: { userAgent: "*", disallow: "/" } });
   });
 
-  it("lets them into production, except for the private parts, and names the sitemap", () => {
+  it("turns them away from production too, until ALLOW_SEARCH_ENGINES is on", () => {
     vi.stubEnv("DEPLOY_CONTEXT", "production");
     vi.stubEnv("SITE_ORIGIN", "https://ozarkblues.example");
+    vi.stubEnv("SEARCH_ENGINES_ALLOWED", "");
+    expect(robots()).toEqual({ rules: { userAgent: "*", disallow: "/" } });
+  });
+
+  it("then lets them into production, except the private parts, and names the sitemap", () => {
+    vi.stubEnv("DEPLOY_CONTEXT", "production");
+    vi.stubEnv("SITE_ORIGIN", "https://ozarkblues.example");
+    vi.stubEnv("SEARCH_ENGINES_ALLOWED", "true");
     expect(robots()).toEqual({
       rules: { userAgent: "*", disallow: KEEP_OUT },
       sitemap: "https://ozarkblues.example/sitemap.xml",

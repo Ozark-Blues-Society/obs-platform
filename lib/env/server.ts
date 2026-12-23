@@ -17,12 +17,18 @@ export function serverEnv<K extends ServerKey = ServerKey>(...keys: K[]): Pick<S
  *   develop) or Vercel's VERCEL_ENV, or "" for a build on this machine. Netlify sets CONTEXT only
  *   while it builds, not for the functions that render pages.
  * - siteOrigin: SITE_URL's origin when the site was built, or "".
- * Nobody sets these two, so they aren't in the schema.
+ * - searchEnginesAllowed: whether ALLOW_SEARCH_ENGINES was "true" when the site was built.
+ * Nobody sets these three, so they aren't in the schema.
  */
-export function buildInfo(): { deployContext: string; siteOrigin: string } {
+export function buildInfo(): {
+  deployContext: string;
+  siteOrigin: string;
+  searchEnginesAllowed: boolean;
+} {
   // Spelled out in full, so the build can replace them with their values.
   return {
     deployContext: process.env.DEPLOY_CONTEXT ?? "",
     siteOrigin: process.env.SITE_ORIGIN ?? "",
+    searchEnginesAllowed: process.env.SEARCH_ENGINES_ALLOWED === "true",
   };
 }

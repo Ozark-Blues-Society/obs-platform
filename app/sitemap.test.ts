@@ -102,6 +102,17 @@ describe("sitemap.xml", () => {
     expect(found.map((page: { slug: string }) => page.slug)).toEqual(["everyone"]);
   });
 
+  it("is empty on the production deploy until search engines are welcome", async () => {
+    vi.stubEnv("DEPLOY_CONTEXT", "production");
+    vi.stubEnv("SEARCH_ENGINES_ALLOWED", "");
+    expect(await sitemap()).toEqual([]);
+    expect(mocks.listPublicItems).not.toHaveBeenCalled();
+    expect(mocks.listVenuePages).not.toHaveBeenCalled();
+
+    vi.stubEnv("SEARCH_ENGINES_ALLOWED", "true");
+    expect((await sitemap()).map((entry) => entry.url)).toContain(`${ORIGIN}/events/fall-fest`);
+  });
+
   it("uses this machine's address for a build without SITE_URL", async () => {
     vi.stubEnv("SITE_ORIGIN", "");
     expect((await sitemap())[0]?.url).toBe("http://localhost:3000/");
