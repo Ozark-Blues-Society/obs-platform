@@ -487,7 +487,8 @@ changes, and before `CRON_SECRET` is set.
 ### 8.7 The live check (decision 0007)
 
 On the test site (decision 0007's "staging"), after 8.3 and 8.4. Use addresses of your own, never a
-member's. Zeffy has no test mode, so these are real payments, refunded afterwards.
+member's. Zeffy has no test mode, so these are real payments, refunded afterwards. At checkout,
+choose **Other** for Zeffy's own contribution and enter 0: a refund doesn't give that back.
 
 **Joining as a new member**
 
@@ -547,8 +548,9 @@ member's. Zeffy has no test mode, so these are real payments, refunded afterward
       test member's phone again: Zeffy still has one contact for the address, with the new phone.
     - Refund the ticket, delete the event, and archive the sale in Zeffy.
 
-Keep the test account for the smoke tests (section 12). Delete it afterwards if you like
-(Authentication → Users): the payments stay on record without a member.
+Keep the test account: the smoke tests use it (section 12), on launch day too. Steps 9.5 and 11.8
+delete the tests. Don't delete an account under Authentication → Users: its payments would stay on
+record without a member.
 
 ## 9. The test site
 
@@ -559,7 +561,7 @@ deploy, which stays unconnected.
 
 - **What happens on it is real.** Whoever pays on the membership form gets an account, and a welcome
   email that links to the test site. So until launch, only you pay, with addresses of your own (step
-  8.7). Keep a list of those accounts and payments: they're cleared out before launch.
+  8.7). Keep a list of those accounts and payments: they're cleared out before launch (step 9.5).
 - **It has no password.** Anyone who has the address can open it.
 
 ### 9.1 Put it up, in this order
@@ -580,7 +582,7 @@ setting first, then merge once.
    `https://test.example.com`.
 4. **Sanity** (section 6). The private dataset and its Viewer token (6.1), and the CORS origin
    `https://test.example.com` with **Allow credentials** (6.2). Then the starter content
-   (`docs/launch/starter-content.md`) and the dataset check (6.4).
+   ([`starter-content.md`](starter-content.md#import-it)) and the dataset check (6.4).
 5. **Email** (section 7). The sending domain is **Verified** (7.1) and Supabase sends through it
    (7.2). Nothing here changes at launch.
 6. **Zeffy** (section 8). The membership form's thank-you page is
@@ -655,6 +657,65 @@ After the content freeze:
       donation. Zeffy's bot check refuses the factory's headless browser, so nobody has seen the
       form in the frame yet.
 
+### 9.5 Clear out the tests
+
+After the rehearsal, and before launch day's merge (11.3). Start in Zeffy: the site makes a member
+of whoever Zeffy says has paid, so a test payment that isn't refunded can bring its member back,
+with another welcome email.
+
+- [ ] **Test payments, in Zeffy.** Under **Payments**, each one is refunded in full: memberships,
+      the donation and the ticket (8.7). No test membership still renews (8.7.5): Zeffy treats that
+      and the refund as two steps. One left on would charge your card in a year and make the test
+      member again. The test cash payment is deleted (8.7.10), and the test ticket sale archived
+      (8.7.11).
+- [ ] **Test members and their payments, on the site.** `/admin/members` lists every account. Delete
+      the ones you made for a test, except the Individual test member that section 12 signs in as:
+      that one goes in step 11.8. In Supabase's SQL Editor, with your own addresses in the list:
+
+      ```sql
+      do $$
+      declare
+        -- Every address the test members signed in or paid with, in small letters.
+        addresses text[] := array['<address>', '<address>'];
+        member record;
+      begin
+        for member in select id, email from public.profiles where email = any (addresses) loop
+          delete from public.payments where profile_id = member.id;
+          -- The site deletes a member 5 years after their membership ends (decision 0033).
+          update public.profiles set expires_at = now() - interval '6 years' where id = member.id;
+          if not public.delete_former_member(member.id, now()) then
+            raise exception '% has a staff role, so nothing was deleted', member.email;
+          end if;
+        end loop;
+        -- Their payments that no longer have a member.
+        delete from public.payments
+        where profile_id is null and lower(zeffy_details -> 'buyer' ->> 'email') = any (addresses);
+      end $$;
+      ```
+
+      It can't be undone. It deletes each account with everything in it, or stops at an error and
+      changes nothing. A mistyped address isn't an error, so check that `/admin/members` lists only
+      the accounts that stay. If it says "permission denied", tell the factory: the daily job
+      deletes former members the same way.
+
+      If you can, wait until the last test payment is 3 days old. The daily job (11.7) asks Zeffy
+      again for the payments of the last 3 days, so a refund deleted sooner comes back to
+      `/admin/payments`, with no member. If one does, run the SQL again.
+- [ ] **The level mapping.** On `/admin/payments` it holds the rates in step 8.3 and none added for
+      a test. Compare every campaign ID, rate ID and level with `ZEFFY_LEVEL_MAPPING` once more: the
+      live check paid for Individual only, so a slip in Band or Business hasn't shown yet.
+- [ ] **The sample content:**
+      [Delete the samples before launch](starter-content.md#delete-the-samples-before-launch).
+- [ ] **Anything else made for a test:** the event from the test ticket sale (8.7.11), a
+      members-only file, a listing from an account that stays.
+
+Launch day clears the rest:
+
+- Search engines are let in (11.3).
+- Supabase's Site URL and redirect, Sanity's CORS origin and Zeffy's addresses move to the primary
+  domain (11.6).
+- The last test member and the temporary domain go (11.8).
+
 ## 10. Go/no-go
 
 All of these before launch day's `develop` → `main` merge (step 11.3). Earlier merges only update
@@ -681,6 +742,7 @@ the test site.
       wait until it is.
 - [ ] The level mapping holds the real rates (8.3).
 - [ ] The rehearsal (step 9.4) passed.
+- [ ] The tests are cleared out (step 9.5), and no test payment has come back to `/admin/payments`.
 - [ ] The migrations are in: step 5.1's dry run, from `develop`, lists nothing.
 - [ ] `pnpm audit` shows nothing new in a package the site serves (docs/security-review.md,
       Dependencies).
@@ -722,7 +784,7 @@ plus its end-to-end test).
      happen before DNS moves: the site sends every other domain to `SITE_URL` with a 301 (step
      11.4), which browsers remember.
    - `ALLOW_SEARCH_ENGINES` to `true`. From this deploy on, search engines may list every public
-     page, so the sample content has to be gone first.
+     page, so the sample content has to be gone first (step 9.5).
 2. Open a pull request from `develop` to `main`. CI must pass (`main`'s ruleset requires it).
 3. Merge it with **Create a merge commit**, not squash: a squash gives `main` commits that `develop`
    doesn't have, and the next `develop` → `main` pull request would conflict. With nothing to merge,
@@ -836,11 +898,26 @@ Then press **Run now** again. The summary's `zeffy.renewals` should show `checke
 1, and My Account should show **Auto-renew: Off**. The test member may get a renewal email too.
 Tell the factory what you saw.
 
+### 11.8 After the smoke tests: take the test site down
+
+Once section 12 passes on the primary domain, and not before: if the launch is put off, the test
+site comes back at its own domain (11.3).
+
+- [ ] **The last test member:** the SQL in step 9.5, with every address it has had. Section 12
+      changed the one it signs in with.
+- [ ] **No service still names the test site.** Step 11.6 moved them, so look once more: Supabase's
+      Site URL and Redirect URLs, Sanity's CORS origins, Zeffy's webhook and thank-you page.
+- [ ] **The temporary domain,** once the certificate lists all six of the Society's names (11.5).
+      Delete its CNAME where your domain's DNS is, then straight away take `test.example.com` out of
+      Netlify (Domain management → **Options** next to it). In that order, no record is left
+      pointing at Netlify for a name it no longer serves, which Netlify calls a security risk.
+      **HTTPS** should still list the six.
+
 ## 12. Smoke tests
 
 On the test site first, with its address in place of the primary domain's (step 9.4), then on
 `https://primary.example.org` once the certificate is there. Use your own test accounts, never a
-member's.
+member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes after.
 
 **The site**
 
