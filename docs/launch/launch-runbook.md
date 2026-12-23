@@ -672,35 +672,35 @@ with another welcome email.
       the ones you made for a test, except the Individual test member that section 12 signs in as:
       that one goes in step 11.8. In Supabase's SQL Editor, with your own addresses in the list:
 
-      ```sql
-      do $$
-      declare
-        -- Every address the test members signed in or paid with, in small letters.
-        addresses text[] := array['<address>', '<address>'];
-        member record;
-      begin
-        for member in select id, email from public.profiles where email = any (addresses) loop
-          delete from public.payments where profile_id = member.id;
-          -- The site deletes a member 5 years after their membership ends (decision 0033).
-          update public.profiles set expires_at = now() - interval '6 years' where id = member.id;
-          if not public.delete_former_member(member.id, now()) then
-            raise exception '% has a staff role, so nothing was deleted', member.email;
-          end if;
-        end loop;
-        -- Their payments that no longer have a member.
-        delete from public.payments
-        where profile_id is null and lower(zeffy_details -> 'buyer' ->> 'email') = any (addresses);
-      end $$;
-      ```
+  ```sql
+  do $$
+  declare
+    -- Every address the test members signed in or paid with, in small letters.
+    addresses text[] := array['<address>', '<address>'];
+    member record;
+  begin
+    for member in select id, email from public.profiles where email = any (addresses) loop
+      delete from public.payments where profile_id = member.id;
+      -- The site deletes a member 5 years after their membership ends (decision 0033).
+      update public.profiles set expires_at = now() - interval '6 years' where id = member.id;
+      if not public.delete_former_member(member.id, now()) then
+        raise exception '% has a staff role, so nothing was deleted', member.email;
+      end if;
+    end loop;
+    -- Their payments that no longer have a member.
+    delete from public.payments
+    where profile_id is null and lower(zeffy_details -> 'buyer' ->> 'email') = any (addresses);
+  end $$;
+  ```
 
-      It can't be undone. It deletes each account with everything in it, or stops at an error and
-      changes nothing. A mistyped address isn't an error, so check that `/admin/members` lists only
-      the accounts that stay. If it says "permission denied", tell the factory: the daily job
-      deletes former members the same way.
+  It can't be undone. It deletes each account with everything in it, or stops at an error and
+  changes nothing. A mistyped address isn't an error, so check that `/admin/members` lists only
+  the accounts that stay. If it says "permission denied", tell the factory: the daily job
+  deletes former members the same way.
 
-      If you can, wait until the last test payment is 3 days old. The daily job (11.7) asks Zeffy
-      again for the payments of the last 3 days, so a refund deleted sooner comes back to
-      `/admin/payments`, with no member. If one does, run the SQL again.
+  If you can, wait until the last test payment is 3 days old. The daily job (11.7) asks Zeffy
+  again for the payments of the last 3 days, so a refund deleted sooner comes back to
+  `/admin/payments`, with no member. If one does, run the SQL again.
 - [ ] **The level mapping.** On `/admin/payments` it holds the rates in step 8.3 and none added for
       a test. Compare every campaign ID, rate ID and level with `ZEFFY_LEVEL_MAPPING` once more: the
       live check paid for Individual only, so a slip in Band or Business hasn't shown yet.
@@ -933,16 +933,16 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 - [ ] `http://primary.example.org` goes to `https://primary.example.org/`.
 - [ ] The other five names each answer `301 https://primary.example.org/events?month=2027-01`:
 
-      ```bash
-      for name in www.primary.example.org {,www.}alias-one.example.org {,www.}alias-two.example.com
-      do
-        curl -s -o /dev/null -w "$name: %{http_code} %{redirect_url}\n" \
-          "https://$name/events?month=2027-01"
-      done
-      ```
+  ```bash
+  for name in www.primary.example.org {,www.}alias-one.example.org {,www.}alias-two.example.com
+  do
+    curl -s -o /dev/null -w "$name: %{http_code} %{redirect_url}\n" \
+      "https://$name/events?month=2027-01"
+  done
+  ```
 
-      A 200 means that domain shows its own copy of the site: check that `SITE_URL` is the primary
-      domain, then deploy again. A 000 means its DNS or certificate isn't ready (step 11.5).
+  A 200 means that domain shows its own copy of the site: check that `SITE_URL` is the primary
+  domain, then deploy again. A 000 means its DNS or certificate isn't ready (step 11.5).
 - [ ] Each page opens, at phone width and on a computer: home, events (month and list), an event,
       the blog, a post, sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and an
       address that doesn't exist (the not-found page).
