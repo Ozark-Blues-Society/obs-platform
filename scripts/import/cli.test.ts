@@ -1,13 +1,13 @@
 // @vitest-environment node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { DEFAULT_MAPPING, runCli } from "./cli.mts";
+import { runCli } from "./cli.mts";
+import { otherMapping, SAMPLE_FILE, sampleMapping } from "./fixtures/sample.mts";
 import type { ImportStore } from "./run.mts";
 
 const NOW = new Date("2026-12-11T18:00:00Z");
-const SAMPLE = new URL("./fixtures/clubexpress-sample.csv", import.meta.url).pathname;
 const dir = mkdtempSync(join(tmpdir(), "clubexpress-cli-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -16,6 +16,9 @@ const file = (name: string, text: string) => {
   writeFileSync(path, text);
   return path;
 };
+
+/** The sample with its levels filled in, as docs/clubexpress-import.md says. */
+const SAMPLE = [SAMPLE_FILE, "--mapping", file("levels.json", JSON.stringify(sampleMapping()))];
 
 const LOCAL = {
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
@@ -50,7 +53,7 @@ async function run(argv: string[], env: Record<string, string> = {}, failing = f
 describe("runCli", () => {
   it("explains its arguments", async () => {
     expect((await run(["--help"])).code).toBe(0);
-    for (const argv of [[], [SAMPLE, SAMPLE], [SAMPLE, "--writ"]]) {
+    for (const argv of [[], [SAMPLE_FILE, SAMPLE_FILE], [SAMPLE_FILE, "--writ"]]) {
       const { code, printed } = await run(argv);
       expect(code, argv.join(" ")).toBe(2);
       expect(printed).toContain("Usage: pnpm import:clubexpress <export.csv>");
@@ -58,7 +61,7 @@ describe("runCli", () => {
   });
 
   it("checks only the file when no Supabase project is set", async () => {
-    const { code, printed, opened } = await run([SAMPLE]);
+    const { code, printed, opened } = await run(SAMPLE);
     expect(code).toBe(0);
     expect(printed).toContain("ClubExpress import: DRY RUN, nothing was written");
     expect(printed).toContain(
@@ -68,7 +71,7 @@ describe("runCli", () => {
   });
 
   it("won't write without a project, or to one that isn't on this computer unless it's named", async () => {
-    const noProject = await run([SAMPLE, "--write"]);
+    const noProject = await run([...SAMPLE, "--write"]);
     expect([noProject.code, noProject.printed]).toEqual([
       1,
       "--write needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY set.\n",
@@ -76,9 +79,9 @@ describe("runCli", () => {
 
     const remote = { ...LOCAL, NEXT_PUBLIC_SUPABASE_URL: "https://abcd.supabase.co" };
     for (const argv of [
-      [SAMPLE],
-      [SAMPLE, "--write"],
-      [SAMPLE, "--write", "--allow-host", "efgh.supabase.co"],
+      SAMPLE,
+      [...SAMPLE, "--write"],
+      [...SAMPLE, "--write", "--allow-host", "efgh.supabase.co"],
     ]) {
       const refused = await run(argv, remote);
       expect(refused.code, argv.join(" ")).toBe(1);
@@ -88,34 +91,34 @@ describe("runCli", () => {
       expect(refused.printed).toContain("pass --allow-host abcd.supabase.co.");
       expect(refused.opened).toEqual([]);
     }
-    const named = await run([SAMPLE, "--write", "--allow-host", "abcd.supabase.co"], remote);
+    const named = await run([...SAMPLE, "--write", "--allow-host", "abcd.supabase.co"], remote);
     expect(named.code).toBe(0);
     expect(named.opened).toEqual(["https://abcd.supabase.co sb_secret_test"]);
   });
 
   it("dry-runs and writes against a local stack", async () => {
-    const dry = await run([SAMPLE], LOCAL);
+    const dry = await run(SAMPLE, LOCAL);
     expect(dry.code).toBe(0);
-    expect(dry.printed).toContain("  10 new accounts, 0 memberships added");
+    expect(dry.printed).toContain("  11 new accounts, 0 memberships added");
     expect(dry.printed).toContain("1 left out (ended more than 5 years ago)");
     expect(dry.opened).toEqual(["http://127.0.0.1:54321 sb_secret_test"]);
     expect(dry.writes, "a dry run writes nothing").toEqual([]);
 
-    const written = await run([SAMPLE, "--write"], {
+    const written = await run([...SAMPLE, "--write"], {
       ...LOCAL,
       NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321/",
     });
     expect(written.code).toBe(0);
-    expect(written.printed).toMatch(/^Importing 10 members\.\.\.\nClubExpress import: WRITING/);
-    expect(written.printed).toContain("\nWritten\n  10 new accounts");
-    // An account and a membership for each of the 10: the row left out gets neither.
-    expect(written.writes).toHaveLength(20);
+    expect(written.printed).toMatch(/^Importing 11 members\.\.\.\nClubExpress import: WRITING/);
+    expect(written.printed).toContain("\nWritten\n  11 new accounts");
+    // An account and a membership for each of the 11: merged and left-out rows get neither.
+    expect(written.writes).toHaveLength(22);
   });
 
   it("ends with 1 when a member failed", async () => {
-    const { code, printed } = await run([SAMPLE, "--write"], LOCAL, true);
+    const { code, printed } = await run([...SAMPLE, "--write"], LOCAL, true);
     expect(code).toBe(1);
-    expect(printed).toContain("10 failed");
+    expect(printed).toContain("11 failed");
     expect(printed).toContain(
       "  Row 2 (member 10001): failed: Making the account failed: 500 unexpected_failure",
     );
@@ -127,7 +130,7 @@ describe("runCli", () => {
     expect(missing.printed).toContain("ENOENT");
 
     const mapping = file("bad-mapping.json", '{"columns": {}}');
-    const badMapping = await run([SAMPLE, "--mapping", mapping], LOCAL);
+    const badMapping = await run([SAMPLE_FILE, "--mapping", mapping], LOCAL);
     expect(badMapping.code).toBe(1);
     expect(badMapping.printed).toMatch(/^The mapping config has problems:/);
 
@@ -148,21 +151,27 @@ describe("runCli", () => {
     expect(notUtf8.opened).toEqual([]);
 
     const blocked = await run(
-      [file("blocked.csv", "Email,Member Type\nx@example.com,Band\n")],
+      [file("blocked.csv", "primary_email,member_type_name\nx@example.com,Member\n")],
       LOCAL,
     );
     expect(blocked.code).toBe(1);
-    expect(blocked.printed).toContain('STOPPED: the file has no column "Expiration Date"');
+    expect(blocked.printed).toContain('STOPPED: the file has no column "expiration_date"');
     expect(blocked.opened).toEqual([]);
   });
 
+  it("imports no one with the default mapping, whose member types have no level yet", async () => {
+    const { code, printed, writes } = await run([SAMPLE_FILE, "--write"], LOCAL);
+    expect(code).toBe(0);
+    expect(printed).toContain("Mapping: scripts/import/clubexpress-mapping.json (the default)");
+    expect(printed).toContain("  22 rows: 0 can be imported, 2 merged into another row");
+    expect(writes).toEqual([]);
+  });
+
   it("reads the columns a mapping passed with --mapping names", async () => {
-    const config = JSON.parse(readFileSync(DEFAULT_MAPPING, "utf8")) as {
-      columns: Record<string, unknown>;
-      dateFormat: string;
-    };
-    config.columns = { email: "E-mail", memberType: "Membership", expiresOn: "Valid Until" };
-    config.dateFormat = "YYYY-MM-DD";
+    const config = otherMapping((other) => {
+      other.columns = { email: "E-mail", memberType: "Membership", expiresOn: "Valid Until" };
+      other.dateFormat = "YYYY-MM-DD";
+    });
     const mapping = file("mapping.json", JSON.stringify(config));
     const csv = file(
       "other.csv",

@@ -1,9 +1,10 @@
 # The ClubExpress import
 
 Backlog G-1. The command moves the Society's members from ClubExpress to the website, keeping each
-membership's expiration date. It is built and tested on made-up members only (decision 0027).
-Importing the real member export is a human step: Parker approves it and runs it in an approved
-environment (backlog G-2). Nobody runs it on the factory server.
+membership's expiration date. It is built for the Society's real export, whose columns are below, and
+tested on made-up members only (decision 0027). The export itself stays on Parker's computer
+(decision 0036): importing it is a human step, which he approves and runs in an approved environment
+(backlog G-2). Nobody runs it on the factory server.
 
 ## What it does
 
@@ -15,8 +16,9 @@ member in it:
 - gives the account the member's level and expiration date, and records that membership as one
   payment, shown as **Imported** on the member's page in the admin.
 
-It leaves out anyone whose membership ended more than 5 years ago: the Society keeps its records for
-at most 5 years after a membership ends (decision 0033).
+Rows with the same email address become one member, with the latest expiration date
+([below](#rows-with-the-same-email-address)). It leaves out anyone whose membership ended more than 5
+years ago: the Society keeps its records for at most 5 years after a membership ends (decision 0033).
 
 It emails nobody. Running it again changes nothing for a member already imported.
 
@@ -28,11 +30,74 @@ It emails nobody. Running it again changes nothing for a member already imported
   shell or in `.env.local` on that computer. The command refuses any project but a local stack
   unless `--allow-host` names the project's host, for example
   `--allow-host abcdefgh.supabase.co`.
-- Check `scripts/import/clubexpress-mapping.json` against the export's header row. Its column names
-  are a best guess until the real export arrives. If yours differ, copy the file, change the copy,
-  and pass it with `--mapping <file>`.
+- Give each member type its level, in a copy of the mapping ([below](#a-level-for-each-member-type)).
 - The file must be UTF-8 text. In Excel, save it as **CSV UTF-8**. The command stops at any other
   encoding, which would garble accented letters in members' names.
+
+## The Society's export
+
+| Column | In the mapping | What the website does with it |
+| --- | --- | --- |
+| `member_number` | `memberNumber` | Names the row in the report. It may have letters (`A1`). The website doesn't store it. |
+| `first_name`, `last_name` | `firstName`, `lastName` | The member's name. |
+| `primary_email` | `email` | The address they sign in with. |
+| `cell_phone`, `phone` | `phone` | The first with a full number, cell phone first. |
+| `member_type_name` | `memberType` | Gives the membership level, through the mapping's `levels`. |
+| `level` | `household` | **Not the membership level:** `Primary` or `Secondary` member of a household. |
+| `expiration_date` | `expiresOn` | The membership's last day. The time after it (`5/23/2020 12:00:00 AM`) is ignored. |
+| `membership_status_description` | not used | The website works out the status from the expiration date. It has no grace period, so someone ClubExpress still calls active after that date is lapsed here. |
+| `login_name`, `work_company`, `address1`, `address2`, `city`, `state`, `zip`, `country` | not used | Not imported. |
+
+Two things aren't in it:
+
+- **The join date.** Without one, a member joins on the day their current membership year started, so
+  someone who has renewed for years sees this year or last as **Member since** on My Account. If
+  ClubExpress can add the join date to the export, name its column in the mapping as `joinedOn`
+  before you import: running the import again doesn't correct it.
+- **Who ClubExpress renews by itself.** The report can't list them, so look them up in ClubExpress.
+  It would go on charging them without the website knowing.
+
+If ClubExpress changes the columns, change their names in your copy of the mapping.
+
+### A level for each member type
+
+The mapping lists the export's ten member types, each with `null`: no level yet, and nobody of that
+type is imported. **Parker confirms each one's level.** Copy the file (it holds no one's details),
+replace each `null` with `"individual"`, `"band"`, `"business"` or `"sponsor"`, and pass the copy
+with `--mapping`:
+
+```bash
+cp scripts/import/clubexpress-mapping.json ~/clubexpress/mapping.json
+```
+
+- What each level opens up is in [`board-decisions.md`](spec/board-decisions.md) §1. Individual has
+  the least: Band and up also see the venue directory's booking contacts and can submit gigs.
+- The website has no family or student membership (§2). Whatever level you choose, members renew at
+  that of the four they pick, at its price.
+- Leave `null` for a type whose members shouldn't get an account and the website's emails.
+- Do it before `--write`: the import never changes a member it has already imported.
+
+### Rows with the same email address
+
+One address signs in one person, so these rows become one member. The row with the latest expiration
+date counts. If they end the same day, as a household's do, it's the primary member's, or else the
+first in the file. The name, phone, member type and date all come from that row, and nothing from the
+others.
+
+If that row can't be imported (its member type has no level yet, say), or one of the rows has no date
+to compare, nobody with the address is imported until it's fixed. Otherwise an older membership would
+take the newer one's place, and running the import again wouldn't correct it.
+
+### Households
+
+The website has no family memberships (board decisions §2), so each person has their own:
+
+- A **secondary** member with their own email address gets an account like anyone else's, with their
+  member type's level and their row's expiration date. After that, each renews their own.
+- One who shares the primary member's address is merged into that row, and has no account until they
+  have an address of their own.
+
+The report lists both.
 
 ## Running it
 
@@ -42,20 +107,31 @@ It emails nobody. Running it again changes nothing for a member already imported
    pnpm import:clubexpress ~/clubexpress/members.csv
    ```
 
-   Fix the mapping until the report's **Columns** section has no `STOPPED` line and the **Not
-   imported** list holds only columns you mean to leave out.
+   The **Columns** section should have no `STOPPED` line, and its **Not imported** list only columns
+   you mean to leave out. With the mapping as it comes, nobody can be imported yet: the report counts
+   the rows of each member type, for choosing the levels, and already lists the rows to fix and the
+   ones it merges.
 
-2. **Dry run against the project.** With the settings, it also reads the website's accounts and says
+2. **Fill in the levels** in your copy of the mapping, and run it again with the copy, until the
+   rows left under **Not imported** are ones you mean to leave out:
+
+   ```bash
+   pnpm import:clubexpress ~/clubexpress/members.csv --mapping ~/clubexpress/mapping.json
+   ```
+
+3. **Dry run against the project.** With the settings, it also reads the website's accounts and says
    what the import would do to each member. It writes nothing.
 
    ```bash
-   pnpm import:clubexpress ~/clubexpress/members.csv --allow-host abcdefgh.supabase.co
+   pnpm import:clubexpress ~/clubexpress/members.csv --mapping ~/clubexpress/mapping.json \
+     --allow-host abcdefgh.supabase.co
    ```
 
-3. **Import.** The same command with `--write`. It prints the same report, ending with what it did.
+4. **Import.** The same command with `--write`. It prints the same report, ending with what it did.
 
    ```bash
-   pnpm import:clubexpress ~/clubexpress/members.csv --allow-host abcdefgh.supabase.co --write
+   pnpm import:clubexpress ~/clubexpress/members.csv --mapping ~/clubexpress/mapping.json \
+     --allow-host abcdefgh.supabase.co --write
    ```
 
 A row that can't be imported doesn't stop the others. Fix it in the export (or the mapping) and run
@@ -72,16 +148,20 @@ it's written (`99-99-9999`), member types that look like members' details are co
 and member numbers show only when every one looks like a member number (digits, maybe after a few
 letters, such as `10001`): otherwise the report says so and names rows by their number alone.
 
-- **Columns:** the columns it reads, the ones nothing is imported from (address, notes and so on),
-  and mapped columns the file doesn't have. A missing email, member type or expiration date column
+- **Columns:** the columns it reads, the ones nothing is imported from (address and so on), and
+  mapped columns the file doesn't have. A missing email, member type or expiration date column
   stops everything: `STOPPED`.
 - **Rows:** how many can be imported, by level and by status today (active, expiring within 30 days,
-  or lapsed), and how many are left out. If any are lapsed, it also gives the date the first of them
-  reaches the 5-year limit: keep that date (see "After the import").
-- **Not imported**, with the reason: no email address or an invalid one; two rows with the same
-  address (one address signs in one person, so a person decides whose it is); a member type that
-  isn't in the mapping (the list of such types follows); no expiration date, or one not written in
-  the mapping's date format.
+  or lapsed), how many are merged into another row, and how many are left out. If any are lapsed, it
+  also gives the date the first of them reaches the 5-year limit: keep that date (see "After the
+  import").
+- **Not imported**, with the reason: no email address or an invalid one; no expiration date, or one
+  not written in the mapping's date format; the same address as a row with no date to compare; a
+  member type that isn't in the mapping. Each row's status comes after its number, so you can see
+  which are current members: ask those for an email address first. Member types with no level yet
+  are counted by type, not row by row.
+- **Merged**: the rows whose address another row has too, the row each went into and why. Where the
+  names differ, it may be a second person, who gets no account.
 - **Left out**: the rows whose membership ended more than 5 years ago, by number. There's nothing to
   fix in them, whatever else is wrong. If the list is longer than you expect, or a current member is
   on it, check their expiration date in the export, and that the mapping's `expiresOn` names the
@@ -90,7 +170,7 @@ letters, such as `10001`): otherwise the report says so and names rows by their 
   with its area code (My Account's form would refuse it); no first name; a name cut to 100
   characters; a missing, unreadable or impossible join date (the member then joins on the day their
   membership year started); a membership ClubExpress renews by itself (see below); an expiration
-  date more than two years away, worth checking.
+  date more than two years away, worth checking; a secondary household member.
 - **On the website** (dry run) or **Written**: new accounts; memberships added to accounts members
   already had (someone who signed in before the import); already imported; and two cases left
   unchanged for a person to sort out: someone who is **already a member on the website** (paid on
@@ -104,12 +184,12 @@ letters, such as `10001`): otherwise the report says so and names rows by their 
 - **Level** from the member type, through the mapping's `levels`.
 - **Expiration date**: the end of the export's expiration date, 11:59 PM Central Time, because
   ClubExpress counts that last day in. The status follows it by the daily job's rule.
-- **Join date** from the export (or the day the membership year started), so renewals keep the join
-  anniversary and no welcome email goes out on their first payment.
+- **Join date** from the export, or the day the membership year started: the Society's export has
+  none. Either way no welcome email goes out on their first payment.
 - **Automatic renewal off**, whatever ClubExpress says. On the website it means Zeffy renews the
   membership, and no imported member has a Zeffy plan yet: they renew on the Join page, and their
-  first payment on Zeffy can turn it on (decision 0021). The report lists the members ClubExpress
-  renews by itself: decide how they hear that this stops.
+  first payment on Zeffy can turn it on (decision 0021). Decide how the members ClubExpress renews by
+  itself hear that this stops. The report lists them only if the export has a column for it.
 - **Name and phone** only where the account has none: what a member wrote on the website stays.
 - **Staff notes are never imported.** Members can read their own profile's notes, so the mapping has
   no field for them.
@@ -139,9 +219,10 @@ letters, such as `10001`): otherwise the report says so and names rows by their 
 | --- | --- |
 | `columns.email`, `columns.memberType`, `columns.expiresOn` | The columns every member needs. |
 | `columns.memberNumber`, `firstName`, `lastName`, `joinedOn`, `autoRenew` | Optional columns. |
+| `columns.household` | Optional: `Primary` or `Secondary` household member. Blank counts as primary, any other word as secondary. |
 | `columns.phone` | One column, or a list (home, cell, work): the first with a usable number wins. |
 | `dateFormat` | `MM/DD/YYYY`, `DD/MM/YYYY` or `YYYY-MM-DD`. A time of day after the date is ignored. |
-| `levels` | Each ClubExpress member type and its level: `individual`, `band`, `business` or `sponsor`. |
+| `levels` | Each ClubExpress member type and its level: `individual`, `band`, `business`, `sponsor`, or `null` for none yet. |
 | `yes` | The values in the automatic renewal column that mean yes (default `Yes`, `Y`, `True`, `1`). |
 
 Column names and member types match whatever their case and spacing. A key the config doesn't know

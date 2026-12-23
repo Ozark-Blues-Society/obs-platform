@@ -1,8 +1,9 @@
 /**
  * Turns the rows of a ClubExpress export into the members to import, before anything is written.
- * Every row is checked; a row that can't be imported is kept with the reason, a row past the
- * Society's record limit is left out, and a row imported with a change (a phone number left out,
- * say) carries a warning, all for the dry-run report.
+ * Every row is checked; a row that can't be imported is kept with the reason, rows with the same
+ * email address become one member, a row past the Society's record limit is left out, and a row
+ * imported with a change (a phone number left out, say) carries a warning, all for the dry-run
+ * report.
  */
 import {
   isPhoneNumber,
@@ -30,12 +31,14 @@ export type MembershipStatus = "active" | "expiring" | "lapsed";
 export type Skip =
   | { code: "no_email" }
   | { code: "bad_email" }
-  /** Another row has the same address: one address signs in one person. */
-  | { code: "same_email"; rows: number[] }
+  | { code: "no_expiry" }
+  | { code: "bad_expiry"; value: string }
+  /** These rows have the same address and no date to read: which row ends last isn't known. */
+  | { code: "same_email_undated"; rows: number[] }
   | { code: "no_member_type" }
   | { code: "unmapped_member_type"; memberType: string }
-  | { code: "no_expiry" }
-  | { code: "bad_expiry"; value: string };
+  /** The mapping has the member type, by this name, but no level for it yet. */
+  | { code: "no_level"; memberType: string };
 
 /** Something the import changed or left out in a row it imports. */
 export type Warning =
@@ -51,7 +54,9 @@ export type Warning =
   /** ClubExpress renews it automatically; it's imported with automatic renewal off. */
   | { code: "auto_renew" }
   /** The membership ends more than two years from now: worth checking. */
-  | { code: "expires_far_ahead" };
+  | { code: "expires_far_ahead" }
+  /** A secondary member of a ClubExpress household, imported with an account of their own. */
+  | { code: "secondary" };
 
 export interface PlannedMember {
   row: number;
@@ -78,8 +83,25 @@ export interface PlannedMember {
 export interface SkippedRow {
   row: number;
   memberNumber: string | null;
+  /** The status the membership has now, or null when its expiration date can't be read. */
+  status: MembershipStatus | null;
   skip: Skip;
 }
+
+/** A row merged into another with the same email address: one address signs in one person. */
+export interface MergedRow {
+  row: number;
+  memberNumber: string | null;
+  /** The row that stands for both: nothing is imported from this one. */
+  into: { row: number; memberNumber: string | null };
+  /** Why that one. */
+  reason: MergeReason;
+  /** The two rows have different names: maybe two people who share the address. */
+  otherName: boolean;
+}
+
+/** It ends later or, on the same day, it's the primary household member's or comes first. */
+export type MergeReason = "ends_later" | "primary" | "first";
 
 export interface ImportPlan {
   columns: ResolvedColumns;
@@ -87,6 +109,7 @@ export interface ImportPlan {
   blocked: boolean;
   members: PlannedMember[];
   skipped: SkippedRow[];
+  merged: MergedRow[];
   /** Rows left out for good, by number: the membership ended more than 5 years ago. */
   leftOut: number[];
 }
@@ -177,69 +200,126 @@ const chars = (text: string) => [...text];
 
 const earlier = (a: Date, b: Date) => (a.getTime() <= b.getTime() ? a : b);
 
+/** A row of the export, as the checks read it. */
+interface ExportRow {
+  row: number;
+  memberNumber: string | null;
+  cells: readonly string[];
+  /** A field's cell, tidied: "" when it's blank or the file has no such column. */
+  cell: (field: Exclude<Field, "phone">) => string;
+  email: string;
+  /** The membership's last day, or null when the cell isn't a date in the mapping's format. */
+  expires: CalendarDate | null;
+}
+type DatedRow = ExportRow & { expires: CalendarDate };
+
+const isDated = (each: ExportRow): each is DatedRow => each.expires !== null;
+
+/** A household's member other than its primary one: the column says something, but not Primary. */
+const isSecondary = (each: ExportRow) => !/^(primary)?$/i.test(each.cell("household"));
+
+const fullName = (each: ExportRow) =>
+  sameName(`${each.cell("firstName")} ${each.cell("lastName")}`);
+
+/**
+ * Why `a` stands for `b`, a row with the same email address, or null when it's the other way
+ * round. A household's members share one expiration date: between them, the primary's row counts.
+ */
+function mergeReason(a: DatedRow, b: DatedRow): MergeReason | null {
+  const [ends, otherEnds] = [isoDate(a.expires), isoDate(b.expires)];
+  if (ends !== otherEnds) return ends > otherEnds ? "ends_later" : null;
+  if (isSecondary(a) !== isSecondary(b)) return isSecondary(b) ? "primary" : null;
+  return a.row < b.row ? "first" : null;
+}
+
 /** Checks every row of the export against the mapping, as of `now`. Writes nothing. */
 export function planImport(table: CsvTable, mapping: Mapping, now: Date): ImportPlan {
   const columns = resolveColumns(table.header, mapping);
   const blocked =
     columns.missing.some(({ field }) => FIELDS[field].required) || columns.duplicated.length > 0;
-  const plan: ImportPlan = { columns, blocked, members: [], skipped: [], leftOut: [] };
+  const plan: ImportPlan = { columns, blocked, members: [], skipped: [], merged: [], leftOut: [] };
   if (blocked) return plan;
 
   const levels = new Map(
-    Object.entries(mapping.levels).map(([memberType, level]) => [sameName(memberType), level]),
+    Object.entries(mapping.levels).map(([name, level]) => [sameName(name), { name, level }]),
   );
   const yes = new Set(mapping.yes.map(sameName));
   const farAhead = now.getTime() + 2 * 365 * DAY_MS;
   const today = dateInSocietyTimeZone(now) ?? "";
 
+  const skip = ({ row, memberNumber, expires }: ExportRow, reason: Skip) => {
+    const status = expires && statusAt(endOfDay(expires), now);
+    plan.skipped.push({ row, memberNumber, status, skip: reason });
+  };
+
+  const addressed: ExportRow[] = [];
   for (const { row, cells } of table.rows) {
     const cell = (field: Exclude<Field, "phone">) => {
       const index = columns.index[field];
       return index === undefined ? "" : tidy(cells[index] ?? "");
     };
-    const memberNumber = cell("memberNumber") || null;
-    const skip = (reason: Skip) => plan.skipped.push({ row, memberNumber, skip: reason });
-
+    const each: ExportRow = {
+      row,
+      memberNumber: cell("memberNumber") || null,
+      cells,
+      cell,
+      email: normalizeEmail(cell("email")),
+      expires: parseDate(cell("expiresOn"), mapping.dateFormat),
+    };
     // Checked before the rest: whatever else such a row needs, there's nothing to fix in it.
-    const expiresOn = cell("expiresOn");
-    const expires = parseDate(expiresOn, mapping.dateFormat);
-    if (expires && recordLimit(expires) < today) {
-      plan.leftOut.push(row);
-      continue;
-    }
+    if (each.expires && recordLimit(each.expires) < today) plan.leftOut.push(row);
+    else if (!each.email) skip(each, { code: "no_email" });
+    else if (!looksLikeEmail(each.email)) skip(each, { code: "bad_email" });
+    else addressed.push(each);
+  }
 
-    const written = cell("email");
-    if (!written) {
-      skip({ code: "no_email" });
+  // One address signs in one person, so rows that share one make one member, from the row that ends
+  // last. That's settled before the member types are read: a newer membership whose type has no
+  // level yet mustn't let an older one in, which a later run wouldn't correct.
+  for (const [email, rows] of Map.groupBy(addressed, (each) => each.email)) {
+    const dated = rows.filter(isDated);
+    const undated = rows.filter((each) => !isDated(each));
+    if (undated.length > 0) {
+      for (const each of undated) {
+        const value = each.cell("expiresOn");
+        skip(each, value ? { code: "bad_expiry", value } : { code: "no_expiry" });
+      }
+      const undatedRows = undated.map((each) => each.row);
+      for (const each of dated) skip(each, { code: "same_email_undated", rows: undatedRows });
       continue;
     }
-    const email = normalizeEmail(written);
-    if (!looksLikeEmail(email)) {
-      skip({ code: "bad_email" });
-      continue;
+    const kept = dated.reduce((best, each) => (mergeReason(best, each) ? best : each));
+    const { row, memberNumber, cells, cell, expires } = kept;
+    for (const each of dated) {
+      const reason = mergeReason(kept, each);
+      if (!reason) continue; // The kept row itself.
+      plan.merged.push({
+        row: each.row,
+        memberNumber: each.memberNumber,
+        into: { row, memberNumber },
+        reason,
+        otherName: fullName(each) !== fullName(kept),
+      });
     }
 
     const memberType = cell("memberType");
     if (!memberType) {
-      skip({ code: "no_member_type" });
+      skip(kept, { code: "no_member_type" });
       continue;
     }
-    const level = levels.get(sameName(memberType));
+    const mapped = levels.get(sameName(memberType));
+    if (!mapped) {
+      skip(kept, { code: "unmapped_member_type", memberType });
+      continue;
+    }
+    const { name: mappedType, level } = mapped;
     if (!level) {
-      skip({ code: "unmapped_member_type", memberType });
-      continue;
-    }
-
-    if (!expiresOn) {
-      skip({ code: "no_expiry" });
-      continue;
-    }
-    if (!expires) {
-      skip({ code: "bad_expiry", value: expiresOn });
+      skip(kept, { code: "no_level", memberType: mappedType });
       continue;
     }
 
     const warnings: Warning[] = [];
+    if (isSecondary(kept)) warnings.push({ code: "secondary" });
     const name = (field: "firstName" | "lastName") => {
       const value = chars(cell(field));
       if (value.length > NAME_MAX_LENGTH) warnings.push({ code: "name_cut" });
@@ -295,19 +375,7 @@ export function planImport(table: CsvTable, mapping: Mapping, now: Date): Import
     });
   }
 
-  // One address signs in one person, so rows that share one wait for a person to decide whose it
-  // is: none of them is imported.
-  const byEmail = Map.groupBy(plan.members, (member) => member.email);
-  plan.members = plan.members.filter((member) => {
-    const rows = byEmail.get(member.email)!.map((each) => each.row);
-    if (rows.length === 1) return true;
-    plan.skipped.push({
-      row: member.row,
-      memberNumber: member.memberNumber,
-      skip: { code: "same_email", rows: rows.filter((each) => each !== member.row) },
-    });
-    return false;
-  });
-  plan.skipped.sort((a, b) => a.row - b.row);
+  // By address until here: back to the file's order.
+  for (const rows of [plan.members, plan.skipped, plan.merged]) rows.sort((a, b) => a.row - b.row);
   return plan;
 }

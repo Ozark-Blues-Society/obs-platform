@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MEMBERSHIP_LEVELS } from "@/sanity/schemas/options";
 import { DEFAULT_MAPPING } from "./cli.mts";
+import { parseCsv } from "./csv.mts";
+import { otherMapping, SAMPLE_TEXT } from "./fixtures/sample.mts";
 import { MappingError, parseMapping, resolveColumns, type Mapping } from "./mapping.mts";
 
 const defaults = (): Mapping => parseMapping(readFileSync(DEFAULT_MAPPING, "utf8"));
@@ -14,11 +15,26 @@ const withChange = (change: (config: Record<string, unknown>) => void) => {
 };
 
 describe("the default mapping", () => {
-  it("maps each membership level, and has no field for staff notes", () => {
+  it("reads the Society's export: its columns, and no level until Parker confirms one", () => {
     const mapping = defaults();
-    expect(new Set(Object.values(mapping.levels))).toEqual(
-      new Set(MEMBERSHIP_LEVELS.map((level) => level.value)),
-    );
+    const { index, missing, duplicated } = resolveColumns(parseCsv(SAMPLE_TEXT).header, mapping);
+    expect(index).toEqual({
+      memberNumber: 0,
+      lastName: 1,
+      firstName: 2,
+      phone: [12, 11],
+      email: 13,
+      memberType: 14,
+      household: 16,
+      expiresOn: 17,
+    });
+    expect([missing, duplicated]).toEqual([[], []]);
+    expect(Object.keys(mapping.levels)).toHaveLength(10);
+    expect(new Set(Object.values(mapping.levels))).toEqual(new Set([null]));
+  });
+
+  it("has no field for staff notes", () => {
+    const mapping = defaults();
     expect(Object.keys(mapping.columns)).not.toContain("notes");
     expect(Object.values(mapping.columns).flat().join(" ")).not.toMatch(/note|comment/i);
   });
@@ -58,12 +74,6 @@ describe("parseMapping", () => {
 
   it("takes yes values from the config, or the usual ones", () => {
     expect(defaults().yes).toEqual(["Yes", "Y", "True", "1"]);
-    expect(parseMapping(withChange((config) => delete config.yes)).yes).toEqual([
-      "Yes",
-      "Y",
-      "True",
-      "1",
-    ]);
     expect(parseMapping(withChange((config) => (config.yes = ["X"]))).yes).toEqual(["X"]);
   });
 });
@@ -79,7 +89,7 @@ describe("resolveColumns", () => {
       "Cell Phone",
       "",
     ];
-    const columns = resolveColumns(header, defaults());
+    const columns = resolveColumns(header, otherMapping());
     expect(columns.index).toEqual({ email: 1, memberType: 2, expiresOn: 3, phone: [5, 0] });
     expect(columns.read).toEqual([
       "home phone",
@@ -101,7 +111,7 @@ describe("resolveColumns", () => {
   });
 
   it("notes a mapped column the file has twice", () => {
-    expect(resolveColumns(["Email", "Member Type", "Email"], defaults()).duplicated).toEqual([
+    expect(resolveColumns(["Email", "Member Type", "Email"], otherMapping()).duplicated).toEqual([
       "Email",
     ]);
   });

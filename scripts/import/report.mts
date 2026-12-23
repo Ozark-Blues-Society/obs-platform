@@ -10,6 +10,7 @@ import {
   RECORD_YEARS,
   type ImportPlan,
   type MembershipStatus,
+  type MergeReason,
   type Skip,
   type Warning,
 } from "./plan.mts";
@@ -47,14 +48,17 @@ export function canShowMemberNumbers(numbers: readonly (string | null)[]): boole
   return numbers.every((number) => number === null || /^[A-Za-z]{0,4}[- ]?\d{1,9}$/.test(number));
 }
 
-export function describeSkip(skip: Skip, nameMemberType = true): string {
+export function describeSkip(
+  skip: Exclude<Skip, { code: "no_level" }>,
+  nameMemberType = true,
+): string {
   switch (skip.code) {
     case "no_email":
       return "no email address, which members sign in with";
     case "bad_email":
       return "the email address isn't a valid one";
-    case "same_email":
-      return `the same email address as row ${skip.rows.join(", ")}: one address signs in one person`;
+    case "same_email_undated":
+      return `the same email address as row ${skip.rows.join(", ")}, which has no expiration date to compare: fix that first`;
     case "no_member_type":
       return "no member type";
     case "unmapped_member_type":
@@ -86,8 +90,16 @@ export function describeWarning(warning: Warning): string {
       return "ClubExpress renews this membership by itself: imported with automatic renewal off";
     case "expires_far_ahead":
       return "the membership ends more than two years from now: check the expiration date";
+    case "secondary":
+      return "a secondary household member: gets an account of their own";
   }
 }
+
+const MERGE_REASONS: Record<MergeReason, string> = {
+  ends_later: "which ends later",
+  primary: "the primary household member's, which ends the same day",
+  first: "which ends the same day and comes first",
+};
 
 const OUTCOMES: Record<Outcome, string> = {
   new_account: "new accounts",
@@ -128,10 +140,13 @@ export function formatReport({
   const lines: string[] = [];
   const section = (title: string) => lines.push("", title);
   const showNumbers = canShowMemberNumbers(
-    [...plan.members, ...plan.skipped, ...(results ?? [])].map((each) => each.memberNumber),
+    [...plan.members, ...plan.skipped, ...plan.merged, ...(results ?? [])].map(
+      (each) => each.memberNumber,
+    ),
   );
-  const rowName = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
-    memberNumber && showNumbers ? `Row ${row} (member ${memberNumber})` : `Row ${row}`;
+  const number = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
+    memberNumber && showNumbers ? `${row} (member ${memberNumber})` : `${row}`;
+  const rowName = (each: { row: number; memberNumber: string | null }) => `Row ${number(each)}`;
 
   lines.push(
     write
@@ -168,10 +183,10 @@ export function formatReport({
     return `${lines.join("\n")}\n`;
   }
 
-  const { members, skipped, leftOut } = plan;
+  const { members, skipped, merged, leftOut } = plan;
   section("Rows");
   lines.push(
-    `  ${plural(rowCount, "row")}: ${members.length} can be imported, ${skipped.length} can't, ${leftOut.length} left out (ended more than ${RECORD_YEARS} years ago)`,
+    `  ${plural(rowCount, "row")}: ${members.length} can be imported, ${merged.length} merged into another row (the same email address), ${skipped.length} can't, ${leftOut.length} left out (ended more than ${RECORD_YEARS} years ago)`,
   );
   const levels = countBy(members, (member) => member.level);
   lines.push(
@@ -199,8 +214,22 @@ export function formatReport({
       (skip) => skip.memberType,
     );
     const named = canNameMemberTypes(unmapped);
-    for (const each of skipped) {
-      lines.push(`  ${rowName(each)}: ${describeSkip(each.skip, named)}`);
+    const noLevel = new Map<string, number>();
+    for (const { skip, status, ...each } of skipped) {
+      if (skip.code === "no_level") {
+        // Only the mapping needs fixing, so by member type, not a line for each of its rows.
+        noLevel.set(skip.memberType, (noLevel.get(skip.memberType) ?? 0) + 1);
+        continue;
+      }
+      const now = status ? `, ${status}` : "";
+      lines.push(`  ${rowName(each)}${now}: ${describeSkip(skip, named)}`);
+    }
+    if (noLevel.size > 0) {
+      lines.push(
+        `  Member types with no level in the mapping yet: ${[...noLevel]
+          .map(([memberType, n]) => `"${memberType}" (${plural(n, "row")})`)
+          .join(", ")}`,
+      );
     }
     if (unmapped.size > 0 && named) {
       lines.push(
@@ -212,6 +241,21 @@ export function formatReport({
       const rows = [...unmapped.values()].reduce((sum, n) => sum + n, 0);
       lines.push(
         `  Member types not in the mapping: ${plural(unmapped.size, "different value")} on ${plural(rows, "row")}, not listed: they look like members' details, not member types. Check that the mapping's memberType names the right column.`,
+      );
+    }
+  }
+
+  if (merged.length > 0) {
+    section("Merged: rows with the same email address make one member (one address, one sign-in)");
+    for (const each of merged) {
+      const name = each.otherName ? "; the names differ" : "";
+      lines.push(
+        `  ${rowName(each)}: merged into row ${number(each.into)}, ${MERGE_REASONS[each.reason]}${name}`,
+      );
+    }
+    if (merged.some((each) => each.otherName)) {
+      lines.push(
+        "  Where the names differ, it may be another person, such as a household member: they get no account until they have an email address of their own.",
       );
     }
   }
@@ -235,6 +279,14 @@ export function formatReport({
     if (autoRenew.length > 0) {
       lines.push(
         `  ClubExpress renews ${plural(autoRenew.length, "of these memberships", "of these memberships")} by itself. On the website they renew on Zeffy, so decide how these members hear that.`,
+      );
+    }
+    const secondary = members.filter((member) =>
+      member.warnings.some((warning) => warning.code === "secondary"),
+    );
+    if (secondary.length > 0) {
+      lines.push(
+        `  ${plural(secondary.length, "of these is a secondary household member", "of these are secondary household members")}. The website has no family memberships: once the household's ends, each of them renews their own, so decide how they hear that.`,
       );
     }
   }

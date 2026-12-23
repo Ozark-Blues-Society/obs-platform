@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -9,17 +9,18 @@ import { clearInbox, emailsTo, signInLinkFor } from "./support/mailpit";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 // The ClubExpress import (backlog G-1): the real command, `scripts/import/clubexpress.mts`, run
-// against the local Supabase stack with a made-up export. Everyone in it is synthetic: addresses
-// @example.com, phones in the 555-01xx range kept for fiction. The addresses carry the run and the
-// browser project, so runs in parallel never share a member, and each test deletes its members
-// (payments first: a payment outlives its profile) when it ends.
+// against the local Supabase stack with a made-up export in the shape of the Society's real one.
+// Everyone in it is synthetic: addresses @example.com, phones in the 555-01xx range kept for
+// fiction. The addresses carry the run and the browser project, so runs in parallel never share a
+// member, and each test deletes its members (payments first: a payment outlives its profile) when
+// it ends.
 
 const ADDRESS_PREFIX = "clubexpress.";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CENTRAL = "America/Chicago";
 
 const HEADER =
-  "Member Number,First Name,Last Name,Email,Home Phone,Cell Phone,Member Type,Date Joined,Expiration Date,Auto Renew,Notes";
+  "member_number,last_name,first_name,login_name,work_company,address1,address2,city,state,zip,country,phone,cell_phone,primary_email,member_type_name,membership_status_description,level,expiration_date";
 
 type Row = {
   number: string;
@@ -28,37 +29,35 @@ type Row = {
   email: string;
   phone: string;
   type: string;
-  joined: string;
+  household: "Primary" | "Secondary";
+  /** MM/DD/YYYY; the export writes 5/3/2027 12:00:00 AM. */
   expires: string;
-  autoRenew: string;
-  notes: string;
 };
 
-const csvCell = (value: string) =>
-  /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-
-/** Writes a ClubExpress-style export and returns its path. */
-function writeExport(dir: string, rows: Row[]): string {
-  const lines = rows.map((r) =>
-    [
-      r.number,
-      r.first,
-      r.last,
-      r.email,
-      r.phone,
-      "",
-      r.type,
-      r.joined,
-      r.expires,
-      r.autoRenew,
-      r.notes,
-    ]
-      .map(csvCell)
-      .join(","),
-  );
+/** Writes an export and the mapping to read it with. Returns the command's arguments for them. */
+function writeExport(dir: string, rows: Row[]): string[] {
+  const lines = rows.map((r) => {
+    const expires = `${r.expires.replace(/\b0/g, "")} 12:00:00 AM`;
+    const address = `,"1 Sample Rd, Apt 2",,Fayetteville,AR,72701,United States`;
+    return `${r.number},${r.last},${r.first},login${r.number},${address},,${r.phone},${r.email},${r.type},Active,${r.household},${expires}`;
+  });
   const path = join(dir, "export.csv");
   writeFileSync(path, `${HEADER}\r\n${lines.join("\r\n")}\r\n`);
-  return path;
+
+  // The default mapping with levels filled in, as docs/clubexpress-import.md says. These are made
+  // up: Parker confirms the real ones.
+  const mapping = JSON.parse(
+    readFileSync(resolve("scripts/import/clubexpress-mapping.json"), "utf8"),
+  );
+  Object.assign(mapping.levels, {
+    Member: "individual",
+    "Musician Member": "band",
+    Family: "individual",
+    "Friend of OBS": "sponsor",
+  });
+  const mappingPath = join(dir, "mapping.json");
+  writeFileSync(mappingPath, JSON.stringify(mapping));
+  return [path, "--mapping", mappingPath];
 }
 
 const centralParts = (instant: Date) =>
@@ -159,34 +158,44 @@ test("the import makes each member's account with the export's membership, once,
       last: "Testrow",
       email: `${prefix}${name.toLowerCase()}@example.com`,
       phone: "",
-      type: "Individual",
-      joined: "",
+      type: "Member",
+      household: "Primary",
       expires: exportDate(200),
-      autoRenew: "No",
-      notes: "",
       ...change,
     });
+    const avis = row("Avis", { number: "90001", phone: "(479) 555-0171" });
+    const bram = row("Bram", {
+      number: "90002",
+      type: "Musician Member",
+      phone: "555-0172",
+      expires: exportDate(-400),
+    });
+    const cass = row("Cass", { number: "A1", type: "Friend of OBS", expires: exportDate(100) });
+    // A household on one address, and another of its members with an address of their own.
+    const gail = row("Gail", { number: "90007", type: "Family", expires: exportDate(150) });
+    const finn: Row = { ...gail, number: "90006", first: "Finn", household: "Secondary" };
+    const iris: Row = {
+      ...finn,
+      number: "90009",
+      first: "Iris",
+      email: `${prefix}iris@example.com`,
+    };
     const rows = [
-      row("Avis", {
-        number: "90001",
-        phone: "(479) 555-0171",
-        joined: "03/14/2019",
-        notes: "Staff only: owes $20",
-      }),
-      row("Bram", {
-        number: "90002",
-        type: "Band",
-        phone: "555-0172",
-        joined: "05/10/2015",
-        expires: exportDate(-400),
-        autoRenew: "Yes",
-      }),
-      row("Cass", { number: "90003", type: "Sponsor", expires: exportDate(100), autoRenew: "Yes" }),
+      avis,
+      bram,
+      cass,
       row("Dov", { number: "90004", type: "Lifetime" }),
       // Ended 6 years ago: past the Society's 5-year record limit (decision 0033).
-      row("Edda", { number: "90005", joined: "05/10/2015", expires: exportDate(-6 * 366) }),
+      row("Edda", { number: "90005", expires: exportDate(-6 * 366) }),
+      finn,
+      gail,
+      row("Hal", { number: "90008", email: "" }),
+      iris,
+      // Avis's old record, from before she joined again.
+      { ...avis, number: "80001", email: avis.email.toUpperCase(), expires: exportDate(-300) },
     ];
-    const csv = writeExport(dir, rows);
+    const imported = [avis, bram, cass, gail, iris];
+    const args = writeExport(dir, rows);
     const admin = adminClient();
     const members = async () => {
       const { data, error } = await admin
@@ -199,32 +208,38 @@ test("the import makes each member's account with the export's membership, once,
       expect(error).toBeNull();
       return data ?? [];
     };
-    for (const each of rows) await clearInbox(request, each.email);
+    for (const each of imported) await clearInbox(request, each.email);
 
     // The dry run reads, says what it would do, and writes nothing.
-    const dry = runImport(csv);
+    const dry = runImport(...args);
     expect(dry.code, dry.output).toBe(0);
     expect(dry.output).toContain("ClubExpress import: DRY RUN, nothing was written");
     expect(dry.output).toContain(
-      "5 rows: 3 can be imported, 1 can't, 1 left out (ended more than 5 years ago)",
+      "10 rows: 5 can be imported, 2 merged into another row (the same email address), 2 can't, 1 left out (ended more than 5 years ago)",
     );
     expect(dry.output).toContain(
-      'Row 5 (member 90004): member type "Lifetime" isn\'t in the mapping',
+      'Row 5 (member 90004), active: member type "Lifetime" isn\'t in the mapping',
+    );
+    expect(dry.output).toContain("Row 9 (member 90008), active: no email address");
+    expect(dry.output).toContain(
+      "Row 7 (member 90006): merged into row 8 (member 90007), the primary household member's, which ends the same day; the names differ",
+    );
+    expect(dry.output).toContain(
+      "Row 11 (member 80001): merged into row 2 (member 90001), which ends later\n",
     );
     expect(dry.output).toContain("Left out: the membership ended more than 5 years ago");
-    expect(dry.output).toContain("  3 new accounts, 0 memberships added");
+    expect(dry.output).toContain("  5 new accounts, 0 memberships added");
     expect(dry.output, "the report names no one").not.toContain(prefix);
     expect(await members()).toEqual([]);
 
-    const written = runImport(csv, "--write");
+    const written = runImport(...args, "--write");
     expect(written.code, written.output).toBe(0);
-    expect(written.output).toContain("\nWritten\n  3 new accounts");
+    expect(written.output).toContain("\nWritten\n  5 new accounts");
 
     const accounts = await members();
-    expect(accounts, "none for a row that can't be imported or is left out").toHaveLength(3);
-    const [avis, bram, cass] = accounts;
+    expect(accounts, "one for each address with a membership to import").toHaveLength(5);
     expect(
-      [avis, bram, cass].map((m) => [
+      accounts.map((m) => [
         m.email,
         m.first_name,
         m.last_name,
@@ -235,26 +250,27 @@ test("the import makes each member's account with the export's membership, once,
         m.notes,
       ]),
     ).toEqual([
-      [rows[0].email, "Avis", "Testrow", "(479) 555-0171", "individual", "active", false, null],
-      // Seven digits aren't a phone number My Account accepts; ClubExpress's automatic renewal isn't Zeffy's.
-      [rows[1].email, "Bram", "Testrow", null, "band", "lapsed", false, null],
-      [rows[2].email, "Cass", "Testrow", null, "sponsor", "active", false, null],
+      [avis.email, "Avis", "Testrow", "(479) 555-0171", "individual", "active", false, null],
+      // Seven digits aren't a phone number My Account accepts.
+      [bram.email, "Bram", "Testrow", null, "band", "lapsed", false, null],
+      [cass.email, "Cass", "Testrow", null, "sponsor", "active", false, null],
+      [gail.email, "Gail", "Testrow", null, "individual", "active", false, null],
+      [iris.email, "Iris", "Testrow", null, "individual", "active", false, null],
     ]);
-    // Each membership ends at the end of its last day, Central Time, as ClubExpress counts it.
-    expect([avis, bram, cass].map((m) => onSocietyClock(m.expires_at))).toEqual(
-      rows.slice(0, 3).map((r) => `${r.expires} 23:59:59.999`),
+    // Each membership ends at the end of its last day, Central Time, as ClubExpress counts it: for
+    // Avis, her newer record's.
+    expect(accounts.map((m) => onSocietyClock(m.expires_at))).toEqual(
+      imported.map((r) => `${r.expires} 23:59:59.999`),
     );
-    expect(onSocietyClock(avis.joined_at)).toBe("03/14/2019 12:00:00.000");
-    expect(onSocietyClock(bram.joined_at)).toBe("05/10/2015 12:00:00.000");
 
-    const ids = [avis.id, bram.id, cass.id];
+    const ids = accounts.map((m) => m.id);
     const { data: payments, error } = await admin
       .from("payments")
       .select("profile_id, kind, amount_cents, level, paid_at, period_end, welcome_due")
       .in("profile_id", ids);
     expect(error).toBeNull();
-    expect(payments).toHaveLength(3);
-    for (const member of [avis, bram, cass]) {
+    expect(payments).toHaveLength(5);
+    for (const member of accounts) {
       const payment = payments?.find((p) => p.profile_id === member.id);
       expect(payment, member.email).toMatchObject({
         kind: "import",
@@ -263,10 +279,9 @@ test("the import makes each member's account with the export's membership, once,
         welcome_due: false,
       });
       expect(Date.parse(payment?.period_end)).toBe(Date.parse(member.expires_at));
+      // The export has no join date: joined the day the membership year started, as it was paid.
+      expect(Date.parse(member.joined_at)).toBe(Date.parse(payment?.paid_at));
     }
-    // No join date: joined the day the membership year started, which is the payment's date.
-    const cassPayment = payments?.find((p) => p.profile_id === cass.id);
-    expect(Date.parse(cass.joined_at)).toBe(Date.parse(cassPayment?.paid_at));
 
     for (const id of ids) {
       const { data, error: userError } = await admin.auth.admin.getUserById(id);
@@ -275,20 +290,20 @@ test("the import makes each member's account with the export's membership, once,
     }
 
     // Again: nothing changes.
-    const again = runImport(csv, "--write");
+    const again = runImport(...args, "--write");
     expect(again.code, again.output).toBe(0);
     expect(again.output).toContain(
-      "\nWritten\n  0 new accounts, 0 memberships added to accounts members already had, 3 already imported",
+      "\nWritten\n  0 new accounts, 0 memberships added to accounts members already had, 5 already imported",
     );
-    expect(await members()).toEqual([avis, bram, cass]);
+    expect(await members()).toEqual(accounts);
     const { count } = await admin
       .from("payments")
       .select("id", { count: "exact", head: true })
       .in("profile_id", ids);
-    expect(count).toBe(3);
+    expect(count).toBe(5);
 
     // The import emails nobody: how members hear about the new site is Parker's call.
-    for (const each of rows) expect(await emailsTo(request, each.email), each.email).toEqual([]);
+    for (const { email } of imported) expect(await emailsTo(request, email), email).toEqual([]);
   });
 });
 
@@ -324,21 +339,19 @@ test("an imported member signs in with an emailed link and finds their membershi
   await withExport(testInfo, async (dir, prefix) => {
     const email = `${prefix}ember@example.com`;
     const expires = exportDate(150);
-    const csv = writeExport(dir, [
+    const args = writeExport(dir, [
       {
         number: "90010",
         first: "Ember",
         last: "Testrow",
         email,
         phone: "(479) 555-0180",
-        type: "Band",
-        joined: "02/02/2018",
+        type: "Musician Member",
+        household: "Primary",
         expires,
-        autoRenew: "No",
-        notes: "",
       },
     ]);
-    const written = runImport(csv, "--write");
+    const written = runImport(...args, "--write");
     expect(written.code, written.output).toBe(0);
     expect(written.output).toContain("\nWritten\n  1 new accounts");
 
@@ -346,7 +359,7 @@ test("an imported member signs in with an emailed link and finds their membershi
     const card = page.getByRole("region", { name: "Band member" });
     const { data } = await adminClient()
       .from("profiles")
-      .select("expires_at")
+      .select("expires_at, joined_at")
       .eq("email", email)
       .single();
     // The day the export says, written out.
@@ -361,7 +374,8 @@ test("an imported member signs in with an emailed link and finds their membershi
       ["Status", "Active"],
       ["Renewal date", longDate(data?.expires_at)],
       ["Auto-renew", "Off"],
-      ["Member since", "2018"],
+      // The export has no join date: the year this membership year started.
+      ["Member since", onSocietyClock(data?.joined_at).slice(6, 10)],
     ]);
     // Nothing to manage on Zeffy yet: they renew online there, like anyone without a Zeffy payment.
     await expect(card.getByRole("link")).toHaveCount(0);
