@@ -55,7 +55,7 @@ Two things aren't in it:
   ClubExpress can add the join date to the export, name its column in the mapping as `joinedOn`
   before you import: running the import again doesn't correct it.
 - **Who ClubExpress renews by itself.** The report can't list them, so look them up in ClubExpress.
-  It would go on charging them without the website knowing.
+  Until that's stopped there, it can go on charging them without the website knowing.
 
 If ClubExpress changes the columns, change their names in your copy of the mapping.
 
