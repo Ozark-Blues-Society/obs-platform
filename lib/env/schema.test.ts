@@ -144,13 +144,14 @@ describe("parsePublicEnv", () => {
 });
 
 describe("parseServerEnv", () => {
-  it("leaves every variable unset when nothing is set", () => {
+  it("leaves every variable unset, and search engines out, when nothing is set", () => {
     expect(parseServerEnv({ SITE_URL: " ", CRON_SECRET: "" })).toEqual({
       SUPABASE_SECRET_KEY: undefined,
       SANITY_API_READ_TOKEN: undefined,
       SANITY_API_WRITE_TOKEN: undefined,
       SANITY_API_HOST_STAND_IN: undefined,
       SITE_URL: undefined,
+      ALLOW_SEARCH_ENGINES: "false",
       EMAIL_FROM: undefined,
       RESEND_API_KEY: undefined,
       MAILPIT_URL: undefined,
@@ -267,6 +268,21 @@ describe("parseServerEnv", () => {
       expect(envError(() => parseServerEnv({ SITE_URL: value }, ["SITE_URL"])).message).toBe(
         "SITE_URL must be the site's address, such as https://<Society domain>.",
       );
+    }
+  });
+
+  it("takes only true or false for ALLOW_SEARCH_ENGINES", () => {
+    const parse = (value: string) =>
+      parseServerEnv({ ALLOW_SEARCH_ENGINES: value }, ["ALLOW_SEARCH_ENGINES"]);
+    expect(parse(" true ")).toEqual({ ALLOW_SEARCH_ENGINES: "true" });
+    for (const off of ["false", "", "  "]) {
+      expect(parse(off), JSON.stringify(off)).toEqual({ ALLOW_SEARCH_ENGINES: "false" });
+    }
+    // Anything else stops the build, so a typing mistake can't pass for either one.
+    for (const value of ["TRUE", "yes", "1", "on", "true;", "not true"]) {
+      const error = envError(() => checkEnv({ ALLOW_SEARCH_ENGINES: value }));
+      expect(error.keys, value).toEqual(["ALLOW_SEARCH_ENGINES"]);
+      expect(error.message, value).toContain("ALLOW_SEARCH_ENGINES must be true, which lets");
     }
   });
 

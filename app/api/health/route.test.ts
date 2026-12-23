@@ -6,8 +6,9 @@ vi.mock("next/server", () => server);
 
 const { GET } = await import("./route");
 
-// Every variable the route reads, set to a value the site accepts. Each one holds "zzmarker", so a
-// value, or any piece of one with the marker in it, shows up in a search of the answer.
+// Every variable the route reads, set to a value the site accepts. Each one that can holds
+// "zzmarker", so a value, or any piece of one with the marker in it, shows up in a search of the
+// answer.
 const SET = {
   NEXT_PUBLIC_SUPABASE_URL: "https://zzmarker-supabase.example.org",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_zzmarkerPublishable",
@@ -20,6 +21,11 @@ const SET = {
   ZEFFY_API_KEY: "zzmarker-zeffy-api-key",
   ZEFFY_WEBHOOK_SECRET: "whsec_zzmarkerWebhookSecret",
   MAILERLITE_API_KEY: "zzmarker-mailerlite-api-key",
+  // What next.config.ts writes into a build that lets search engines in (lib/env/server.ts
+  // buildInfo()). Two of them are fixed words, so only the address can hold the marker.
+  DEPLOY_CONTEXT: "production",
+  SITE_ORIGIN: "https://zzmarker-site.example.org",
+  SEARCH_ENGINES_ALLOWED: "true",
 };
 type Variable = keyof typeof SET;
 const VARIABLES = Object.keys(SET) as Variable[];
@@ -35,6 +41,7 @@ const ALL_TRUE = {
   zeffy: true,
   zeffyWebhookSecret: true,
   mailerlite: true,
+  searchEngines: true,
 };
 const ALL_FALSE = Object.fromEntries(Object.keys(ALL_TRUE).map((key) => [key, false]));
 
@@ -84,7 +91,10 @@ describe("GET /api/health", () => {
     setOnly(SET);
     const { response, text, body } = await health();
     expect(text).not.toContain("zzmarker");
-    for (const value of Object.values(SET)) expect(text).not.toContain(value);
+    // "true" is the switch's value and an answer; every other value would be a leak.
+    for (const value of Object.values(SET)) {
+      if (value !== "true") expect(text).not.toContain(value);
+    }
     // The keys, quotes, colons, commas, braces and true or false: no digit, so no length either.
     expect(text).toMatch(/^\{("[A-Za-z]+":(true|false),)*"[A-Za-z]+":(true|false)\}$/);
     expect(Object.values(body as object).every((value) => typeof value === "boolean")).toBe(true);
@@ -176,6 +186,17 @@ describe("GET /api/health", () => {
       // Zeffy's two secrets swapped.
       [{ ZEFFY_API_KEY: "whsec_zzmarkerInTheWrongPlace" }, {}],
       [{ ZEFFY_WEBHOOK_SECRET: "zzmarker-not-a-signing-secret" }, {}],
+      // Search engines are let in only by all three: the switch, SITE_URL and production.
+      [{ DEPLOY_CONTEXT: "production", SITE_ORIGIN: SET.SITE_ORIGIN }, {}],
+      [{ DEPLOY_CONTEXT: "production", SEARCH_ENGINES_ALLOWED: "true" }, {}],
+      [
+        {
+          DEPLOY_CONTEXT: "branch-deploy",
+          SITE_ORIGIN: SET.SITE_ORIGIN,
+          SEARCH_ENGINES_ALLOWED: "true",
+        },
+        {},
+      ],
       // One bad value doesn't change the others.
       [
         { ...SET, ZEFFY_WEBHOOK_SECRET: "zzmarker-not-a-signing-secret" },
@@ -208,6 +229,14 @@ describe("GET /api/health", () => {
       [{ ZEFFY_API_KEY: SET.ZEFFY_API_KEY }, "zeffy"],
       [{ ZEFFY_WEBHOOK_SECRET: SET.ZEFFY_WEBHOOK_SECRET }, "zeffyWebhookSecret"],
       [{ MAILERLITE_API_KEY: SET.MAILERLITE_API_KEY }, "mailerlite"],
+      [
+        {
+          DEPLOY_CONTEXT: SET.DEPLOY_CONTEXT,
+          SITE_ORIGIN: SET.SITE_ORIGIN,
+          SEARCH_ENGINES_ALLOWED: SET.SEARCH_ENGINES_ALLOWED,
+        },
+        "searchEngines",
+      ],
     ];
     for (const [values, service] of services) {
       setOnly(values);
@@ -228,6 +257,10 @@ function lengthened(variable: Variable, value: string): string {
       return "zzmarker".repeat(4);
     case "EMAIL_FROM":
       return `noreply@${more}.example.org`;
+    case "DEPLOY_CONTEXT":
+    case "SEARCH_ENGINES_ALLOWED":
+      // Fixed words: no longer value means the same.
+      return value;
     default:
       return value + more;
   }

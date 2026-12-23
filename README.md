@@ -85,6 +85,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | `SANITY_API_WRITE_TOKEN`               | Secret      | Saves members' gigs as drafts (decision 0003)         |
 | `SANITY_API_HOST_STAND_IN`             | Server-only | End-to-end tests only: the stand-in for Sanity's API  |
 | `SITE_URL`                             | Server-only | The site's address: emails, sitemap, share previews   |
+| `ALLOW_SEARCH_ENGINES`                 | Server-only | `true` from launch day: production lets them in       |
 | `EMAIL_FROM`                           | Server-only | The address every email is sent from (decision 0005)  |
 | `RESEND_API_KEY`                       | Secret      | Sends email through Resend; without it, Mailpit       |
 | `MAILPIT_URL`                          | Server-only | The local stack's mail catcher (local addresses only) |
@@ -1287,8 +1288,14 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
 Backlog P-7, part 2. What search engines and link previews read, and the redirects from the old
 website's addresses.
 
-- **robots.txt** (`app/robots.ts`) lets search engines in only on the production deploy, and only
-  once `SITE_URL` is set: `welcomesSearchEngines()` in `lib/site/search-engines.ts`. There it keeps
+- **Search engines are off until launch day**
+  ([decision 0036](docs/decisions/0036-test-site-on-production-deploy.md)): before that, the
+  production deploy is the test site. `welcomesSearchEngines()` in `lib/site/search-engines.ts` is
+  true only on the production deploy, built with `SITE_URL` and with `ALLOW_SEARCH_ENGINES` set to
+  `true`. Unset or `false` means off, and any other value stops the build. Whatever invites search
+  engines asks it first. No page has a canonical link (`rel="canonical"`); one that gets one asks
+  too, and `e2e/search-and-sharing.spec.ts` checks that none shows while search engines are out.
+- **robots.txt** (`app/robots.ts`) lets search engines in once they're welcome. There it keeps
   them out of the pages behind a sign-in, the Studio, `/api/`, `/auth/`, `/files/`, the Join page's
   thank-you, and the calendar's months (`/events?month=`, whose ‹ › links never end); `/events` and
   each event's page stay open. It names the sitemap. Every other copy of the site, the develop
@@ -1297,7 +1304,8 @@ website's addresses.
 - **What the build keeps.** Netlify sets `CONTEXT` (`production` for `main`, `branch-deploy` for
   `develop`) only while it builds, not in the functions that render pages, so `next.config.ts`
   writes it into the build (`env.DEPLOY_CONTEXT`; Vercel's `VERCEL_ENV` on the fallback host),
-  with `SITE_URL`'s origin (`env.SITE_ORIGIN`). `buildInfo()` in `lib/env/server.ts` reads both,
+  with `SITE_URL`'s origin (`env.SITE_ORIGIN`) and `ALLOW_SEARCH_ENGINES`
+  (`env.SEARCH_ENGINES_ALLOWED`). `buildInfo()` in `lib/env/server.ts` reads all three,
   and `publicOrigin()` (`lib/site/site-url.ts`) gives the site's address from them, or
   `http://localhost:3000`. So a prerendered page and a request-time render agree: with two
   addresses, a page carried two share images. Changing `SITE_URL` on Netlify needs a new deploy
@@ -1310,7 +1318,8 @@ website's addresses.
   `visibility.audience == "everyone"`; each item's `access` is checked again, and a scheduled
   post waits for its time (`isPublished`). Members-only items and drafts are left out entirely,
   not just their text. Classified listings are left out too: each lasts 60 days, and
-  `/classifieds` lists them.
+  `/classifieds` lists them. On the production deploy it's empty until search engines are welcome
+  (`sitemapListsPages()`); any other copy lists its pages, so the end-to-end tests can check them.
 - **Link previews.** `app/layout.tsx` sets the defaults: the description, the site's name, and the
   logo on navy as the share image (`app/opengraph-image.jpg`, 1200 x 630, made with sharp from the
   brand intake's white logo, decision 0014; its alt text in `opengraph-image.alt.txt`), as a large
@@ -1333,13 +1342,14 @@ website's addresses.
   Studio page can take an address that would only redirect. Addresses on another host, such as
   the old membership service's, can't be redirected from here. The map lists paths, never a domain,
   so it works on all of the Society's domains ("Hosting (Netlify)").
-- **At launch** (op-rla): set `SITE_URL` on Netlify before the production deploy (on the free plan,
-  every variable reaches the build and the functions), replace the redirect placeholders, and
-  check `/robots.txt` and `/sitemap.xml` on the Society's address.
-- **Tests.** `app/robots.test.ts` (both kinds of copy, and that the rules block exactly the private
-  paths and the month links `calendarHref` makes), `app/sitemap.test.ts` (what's listed, and the
-  query against groq-js), `lib/site/search-engines.test.ts` (the rule, and what `next.config.ts`
-  writes into the build), `lib/site/share.test.ts` and `lib/site/redirects.test.ts` (each old
+- **At launch** (op-rla): replace the redirect placeholders. Then set `SITE_URL` to the primary
+  domain and `ALLOW_SEARCH_ENGINES` to `true` on Netlify before launch day's deploy, and check
+  `/robots.txt` and `/sitemap.xml` ([launch runbook](docs/launch/launch-runbook.md), step 11.3).
+- **Tests.** `app/robots.test.ts` (each kind of copy, and that the rules block exactly the private
+  paths and the month links `calendarHref` makes), `app/sitemap.test.ts` (what's listed, that
+  production's is empty until launch day, and the query against groq-js),
+  `lib/site/search-engines.test.ts` (the rule, and what `next.config.ts` writes into the build),
+  `lib/site/share.test.ts` and `lib/site/redirects.test.ts` (each old
   address is free, reserved, and leads to a real page, never to another old address).
   `e2e/search-and-sharing.spec.ts` reads `robots.txt`, `sitemap.xml` (and that it holds nothing
   members-only or unpublished), the icons, each redirect, each built-in page's own description,
@@ -2423,9 +2433,9 @@ every page is a 404, and the build's manifest files are public.
 - A working deploy answers 200 for `/sign-in` and 404 for `/server/app/index.html`, a build file
   that only a deploy without the adapter publishes. (`/routes-manifest.json` is no test: the
   `[slug]` route answers it with the site's not-found page and status 200.)
-- `GET /api/health` shows which outside services the deploy is set up for, so whoever sets the
-  variables in Netlify can check that it sees them. It answers `true` or `false` for each of these,
-  and never a value or a length:
+- `GET /api/health` shows which outside services the deploy is set up for, and whether it lets
+  search engines in, so whoever sets the variables in Netlify can check that it sees them. It
+  answers `true` or `false` for each of these, and never a value or a length:
 
   | Key                  | True when                                                         |
   | -------------------- | ----------------------------------------------------------------- |
@@ -2439,6 +2449,7 @@ every page is a 404, and the build's manifest files are public.
   | `zeffy`              | `ZEFFY_API_KEY` is set                                            |
   | `zeffyWebhookSecret` | `ZEFFY_WEBHOOK_SECRET` is set                                     |
   | `mailerlite`         | `MAILERLITE_API_KEY` is set                                       |
+  | `searchEngines`      | robots.txt lets search engines in: `ALLOW_SEARCH_ENGINES` is on   |
 
   "Set" means set to a value the site accepts (a malformed one stops the build anyway). Anyone can
   open it, and no browser or CDN keeps a copy. A changed variable shows after the next deploy.

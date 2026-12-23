@@ -21,9 +21,9 @@ export const KEEP_OUT = [
 ];
 
 /**
- * robots.txt (backlog P-7). Only the production deploy, once SITE_URL is set, lets search engines
- * in and points them to the sitemap; every other copy of the site turns them all away
- * (lib/site/search-engines.ts).
+ * robots.txt (backlog P-7). Only the production deploy, once SITE_URL is set and
+ * ALLOW_SEARCH_ENGINES is on, lets search engines in and points them to the sitemap; every other
+ * copy of the site turns them all away (lib/site/search-engines.ts).
  */
 export default function robots(): MetadataRoute.Robots {
   if (!welcomesSearchEngines()) return { rules: { userAgent: "*", disallow: "/" } };
