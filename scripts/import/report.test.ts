@@ -97,8 +97,9 @@ describe("formatReport", () => {
       "  Row 12 (member 10011): the expiration date isn't a date in the mapping's format: it's written like \"9999-99-99\"",
     );
 
-    // Names or phones where the member types should be: counted, not listed.
-    for (const memberType of ["last_name", "phone", "primary_email"]) {
+    // Names, addresses or phones where the member types should be: counted, not listed, even when
+    // only one row has a value (address2).
+    for (const memberType of PERSONAL) {
       const types = report({ memberType });
       for (const value of values) expect(types, `${memberType}: ${value}`).not.toContain(value);
       expect(types).toContain("they look like members' details, not member types.");
@@ -139,27 +140,31 @@ describe("formatReport", () => {
   });
 
   it("names member types a member type column holds, each on its rows", () => {
-    expect(canNameMemberTypes(new Map([["Lifetime", 1]]))).toBe(true);
-    expect(
-      canNameMemberTypes(
-        new Map([
-          ["Family", 30],
-          ["Student", 4],
-        ]),
-      ),
-    ).toBe(true);
-    expect(
-      canNameMemberTypes(
-        new Map([
-          ["Marsh", 1],
-          ["Banks", 1],
-        ]),
-      ),
-    ).toBe(false);
-    expect(canNameMemberTypes(new Map([["x@example.com", 1]]))).toBe(false);
-    expect(canNameMemberTypes(new Map([["479-555-0141", 1]]))).toBe(false);
+    const few = new Map([
+      ["Family", 30],
+      ["Student", 4],
+    ]);
+    expect(canNameMemberTypes(few, false)).toBe(true);
+    // Each on one row: only when other rows show that it's the member type column.
+    const single = new Map([["Lifetime", 1]]);
+    const singles = new Map([...single, ["Corporate", 1]]);
+    for (const types of [single, singles]) {
+      expect(canNameMemberTypes(types, true)).toBe(true);
+      expect(canNameMemberTypes(types, false)).toBe(false);
+    }
+    expect(canNameMemberTypes(new Map([["x@example.com", 2]]), true)).toBe(false);
+    expect(canNameMemberTypes(new Map([["479-555-0141", 2]]), true)).toBe(false);
     const many = new Map(Array.from({ length: 11 }, (_, i) => [`Type ${"abcdefghijk"[i]}`, 30]));
-    expect(canNameMemberTypes(many)).toBe(false);
+    expect(canNameMemberTypes(many, true)).toBe(false);
+
+    // Any other row's type in the mapping shows it, whether or not it has a level yet.
+    for (const level of ["band", null] as const) {
+      const report = reportOn(
+        "Email,Member Type,Expiration Date\na@example.com,Band,1/1/2027\nb@example.com,Lifetime,1/1/2027\n",
+        otherMapping((config) => (config.levels = { Band: level })),
+      );
+      expect(report).toContain('  Member types not in the mapping: "Lifetime" (1 row)');
+    }
   });
 
   it("shows member numbers only when every one looks like a member number", () => {

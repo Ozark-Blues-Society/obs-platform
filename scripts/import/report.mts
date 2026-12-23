@@ -28,14 +28,18 @@ export function shape(value: string): string {
 
 /**
  * Whether the member types that aren't in the mapping can be named, given how many rows each is
- * on. A member type column holds a few types, each on many rows. A mapping that names the wrong
- * column (names, addresses, phones) gives a different value on nearly every row instead: then the
+ * on. A member type column holds a few types, and other rows' types are in the mapping
+ * (`othersMapped`) or each is on many rows. A mapping that names the wrong column (names,
+ * addresses, phones) gives values it doesn't have, a different one on nearly every row: then the
  * report counts them and names none.
  */
-export function canNameMemberTypes(types: ReadonlyMap<string, number>): boolean {
+export function canNameMemberTypes(
+  types: ReadonlyMap<string, number>,
+  othersMapped: boolean,
+): boolean {
   const rows = [...types.values()].reduce((sum, n) => sum + n, 0);
   const plausible = [...types.keys()].every((type) => !/@|\d{4}/.test(type));
-  return plausible && (types.size === 1 || (types.size <= 10 && types.size * 2 <= rows));
+  return plausible && types.size <= 10 && (othersMapped || types.size * 2 <= rows);
 }
 
 /**
@@ -213,7 +217,8 @@ export function formatReport({
       skipped.flatMap(({ skip }) => (skip.code === "unmapped_member_type" ? [skip] : [])),
       (skip) => skip.memberType,
     );
-    const named = canNameMemberTypes(unmapped);
+    const othersMapped = members.length > 0 || skipped.some(({ skip }) => skip.code === "no_level");
+    const named = canNameMemberTypes(unmapped, othersMapped);
     const noLevel = new Map<string, number>();
     for (const { skip, status, ...each } of skipped) {
       if (skip.code === "no_level") {
