@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { isPublished } from "@/lib/blog/posts";
 import { BUILT_IN_PAGES } from "@/lib/site/navigation";
+import { sitemapListsPages } from "@/lib/site/search-engines";
 import { publicOrigin } from "@/lib/site/site-url";
 import { listPublicItems } from "@/sanity/content";
 import { listVenuePages } from "@/sanity/content/venue-pages";
@@ -16,9 +17,11 @@ const FOR_EVERYONE = 'visibility.audience == "everyone"';
  * listPublicItems reads as a visitor, from published documents only, and an item a visitor can't
  * open is dropped. So is a post whose publishing time hasn't come. Classified listings are left
  * out: each lasts 60 days, and /classifieds lists them. Read at request time, so a change in the
- * Studio is in the next copy a search engine fetches.
+ * Studio is in the next copy a search engine fetches. On the production deploy it's empty until
+ * search engines are welcome (sitemapListsPages()).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (!sitemapListsPages()) return [];
   const origin = publicOrigin();
   const [pages, posts, events, venues] = await Promise.all([
     listPublicItems("page", "{ _id }", { filter: FOR_EVERYONE }),

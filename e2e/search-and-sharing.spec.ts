@@ -12,7 +12,8 @@ import { blockSanity } from "./support/sanity";
 
 // What search engines and link previews read (backlog P-7): robots.txt, sitemap.xml, the icons,
 // the share tags and the old site's addresses. The tests' build isn't production, so robots.txt
-// turns every search engine away; app/robots.test.ts covers production's rules.
+// turns every search engine away; app/robots.test.ts covers production's rules, and
+// app/sitemap.test.ts its sitemap, empty until ALLOW_SEARCH_ENGINES is on.
 
 test.beforeEach(async ({ page }) => {
   await blockSanity(page);
@@ -26,6 +27,24 @@ test("robots.txt turns search engines away from a copy that isn't production", a
   const text = await response.text();
   expect(text).toContain("User-Agent: *\nDisallow: /\n");
   expect(text).not.toContain("Sitemap:");
+});
+
+test("no page names a canonical address on a copy that keeps search engines out", async ({
+  request,
+}) => {
+  // A canonical link tells search engines which address to list, so it would invite them too. No
+  // page has one today: one that gets one must ask welcomesSearchEngines() first.
+  for (const path of [
+    "/",
+    "/events",
+    `/events/${EVENTS.concert.slug}`,
+    `/${PAGES.standard.slug}`,
+  ]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(await response.text(), path).not.toMatch(/rel="canonical"/i);
+    expect(response.headers().link ?? "", path).not.toMatch(/canonical/i);
+  }
 });
 
 test("sitemap.xml lists what everyone can see, and nothing members-only or unpublished", async ({

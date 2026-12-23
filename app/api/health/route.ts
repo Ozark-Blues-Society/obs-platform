@@ -2,12 +2,13 @@ import { connection } from "next/server";
 import { publicEnv } from "@/lib/env/public";
 import { PLACEHOLDER_SANITY_PROJECT_ID, type ServerEnv, type ServerKey } from "@/lib/env/schema";
 import { serverEnv } from "@/lib/env/server";
+import { welcomesSearchEngines } from "@/lib/site/search-engines";
 import { readSupabaseConfig } from "@/lib/supabase/config";
 
-// Which outside services this deploy is set up for, so whoever sets the variables in Netlify
-// (decision 0027) can check that the deploy sees them: GET /api/health answers true or false for
-// each, never a value, part of one or its length. Anyone may ask. Netlify applies a changed
-// variable only at the next deploy.
+// Which outside services this deploy is set up for, and whether it lets search engines in, so
+// whoever sets the variables in Netlify (decision 0027) can check that the deploy sees them: GET
+// /api/health answers true or false for each, never a value, part of one or its length. Anyone may
+// ask. Netlify applies a changed variable only at the next deploy.
 //
 // True means the variable is set to a value the site accepts (lib/env/schema.ts). A malformed one
 // counts as false here rather than failing the answer, though it stops the build anyway.
@@ -34,6 +35,11 @@ interface Health {
   zeffyWebhookSecret: boolean;
   /** MAILERLITE_API_KEY: newsletter signup and the member groups. */
   mailerlite: boolean;
+  /**
+   * robots.txt lets search engines in: ALLOW_SEARCH_ENGINES is on, in a production deploy built
+   * with SITE_URL. Unlike the others, it's as the site was built, as robots.txt is.
+   */
+  searchEngines: boolean;
 }
 
 const HEADERS = {
@@ -61,6 +67,7 @@ export async function GET(): Promise<Response> {
     zeffy: isSet("ZEFFY_API_KEY"),
     zeffyWebhookSecret: isSet("ZEFFY_WEBHOOK_SECRET"),
     mailerlite: isSet("MAILERLITE_API_KEY"),
+    searchEngines: welcomesSearchEngines(),
   };
   return Response.json(health, { headers: HEADERS });
 }

@@ -15,9 +15,12 @@ const nextConfig: NextConfig = {
   // address (SITE_URL) for search engines and link previews. Netlify sets CONTEXT while it builds,
   // but not for the functions that render pages later. And the address must be the same in a
   // prerendered page and in what renders at request time, or a page carries two share images.
+  // ALLOW_SEARCH_ENGINES is written in too, so robots.txt, made once by the build, and the sitemap,
+  // made at request time, always agree.
   env: {
     DEPLOY_CONTEXT: process.env.CONTEXT || process.env.VERCEL_ENV || "",
     SITE_ORIGIN: siteUrl ? new URL(siteUrl).origin : "",
+    SEARCH_ENGINES_ALLOWED: process.env.ALLOW_SEARCH_ENGINES?.trim() === "true" ? "true" : "",
   },
   // Both stay on, on Netlify too (docs/decisions/0008-cache-components.md).
   cacheComponents: true,

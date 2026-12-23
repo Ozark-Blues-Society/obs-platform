@@ -41,6 +41,7 @@ setting is made, except the classifieds:
 | Feature | Launch | Switched on by |
 | --- | --- | --- |
 | Public pages: home, events, blog, sponsors, About & Volunteer, Donate, Contact, privacy and terms, 404, redirects from old addresses | 1 | the deploy and the content |
+| Search engines: robots.txt lets them in and names the sitemap | 1 | `ALLOW_SEARCH_ENGINES`, on launch day only (step 11.3). Until then the production deploy, which is the test site, keeps them out ([decision 0036](../decisions/0036-test-site-on-production-deploy.md)) |
 | Sign-in, My Account, members-only content, venue directory, admin screens | 1 | the Supabase and Sanity variables (section 4) |
 | Join and renew on Zeffy, the payment webhook, the payment review list, check and cash payments written to Zeffy, Buy tickets, the Studio's ticket sale picker, Zeffy contact updates | 1 | the Zeffy variables, the webhook in Zeffy and the membership form's address (section 8) |
 | Sign-in emails, the welcome email | 1 | Resend and Supabase's email settings (section 7). Zeffy sends the receipts. |
@@ -143,7 +144,8 @@ Netlify → the site's configuration → **Environment variables**. The list com
   rehearsal try each feature.
 - **What the deploy sees:** after the deploy, open `/api/health` on it. It answers `true` or
   `false` for each service's variables below, never a value (README, "Hosting (Netlify)").
-  `SITE_URL`, `CRON_SECRET` and `NEXT_PUBLIC_SANITY_DATASET` aren't in it.
+  `searchEngines` is whether robots.txt lets search engines in. `SITE_URL`, `CRON_SECRET` and
+  `NEXT_PUBLIC_SANITY_DATASET` aren't in it.
 
 | Variable | Launch 1 | Production value | From |
 | --- | --- | --- | --- |
@@ -154,7 +156,8 @@ Netlify → the site's configuration → **Environment variables**. The list com
 | `NEXT_PUBLIC_SANITY_DATASET` | Set | `production` | step 6.1 |
 | `SANITY_API_READ_TOKEN` (secret) | Set | a token with the Viewer role | sanity.io/manage → API → Tokens |
 | `SANITY_API_WRITE_TOKEN` (secret) | **Not yet**: Launch 2 | an Editor token | section 15.3 |
-| `SITE_URL` | Set | `https://primary.example.org`, the primary domain exactly, without `www` (step 11.4) | links in emails and the digest. robots.txt, the sitemap, link previews and the redirect from the other domains take it from the build. Until a production build has it, robots.txt keeps search engines out (P-7) and the other domains don't redirect |
+| `SITE_URL` | Set | `https://primary.example.org`, the primary domain exactly, without `www` (step 11.4) | links in emails and the digest. robots.txt, the sitemap, link previews and the redirect from the other domains take it from the build. Until a production build has it, the other domains don't redirect, and search engines stay out whatever `ALLOW_SEARCH_ENGINES` says |
+| `ALLOW_SEARCH_ENGINES` | **Launch day only** (step 11.3) | `true` | Lets search engines in: robots.txt then opens the public pages to them and names the sitemap. Unset or `false`, robots.txt turns them all away and the sitemap is empty (decision 0036). It counts only on the production deploy, as the build read it |
 | `EMAIL_FROM` | Set (Parker has) | `noreply@mail.primary.example.org` ([decision 0005](../decisions/0005-resend-sending-subdomain.md)), the address only | Without it, or without `RESEND_API_KEY`, the site's own emails fail, and the log names the missing variable. Sign-in emails don't depend on them (step 7.2). |
 | `RESEND_API_KEY` (secret) | Set (Parker has) | a key with sending access | Resend → API Keys |
 | `CRON_SECRET` (secret) | **Decide** (section 1) | the output of `openssl rand -hex 32` on your own machine | |
@@ -639,18 +642,30 @@ plus its end-to-end test).
 
 ### 11.3 Merge and deploy
 
-1. Open a pull request from `develop` to `main`. CI must pass (`main`'s ruleset requires it).
-2. Merge it with **Create a merge commit**, not squash: a squash gives `main` commits that `develop`
-   doesn't have, and the next `develop` → `main` pull request would conflict.
-3. Netlify builds the production deploy. Check it on the site's own Netlify address (Domain
+1. In Netlify (section 4.1), change two **Production** values, so that one deploy covers both:
+   - `SITE_URL` to `https://primary.example.org`, in place of the test site's address. This has to
+     happen before DNS moves: the site sends every other domain to `SITE_URL` with a 301 (step
+     11.4), which browsers remember.
+   - `ALLOW_SEARCH_ENGINES` to `true`. From this deploy on, search engines may list every public
+     page, so the sample content has to be gone first.
+2. Open a pull request from `develop` to `main`. CI must pass (`main`'s ruleset requires it).
+3. Merge it with **Create a merge commit**, not squash: a squash gives `main` commits that `develop`
+   doesn't have, and the next `develop` → `main` pull request would conflict. With nothing to merge,
+   use **Trigger deploy** in Netlify instead.
+4. Netlify builds the production deploy. Check it on the site's own Netlify address (Domain
    management lists it): `/sign-in` answers 200, `/server/app/index.html` answers 404 (Netlify's
    Next.js adapter ran), and `/join` shows the Join buttons.
-4. On the same address, `/robots.txt` ends with
-   `Sitemap: https://primary.example.org/sitemap.xml`, letter for letter. That's `SITE_URL` as the
-   build read it, and the site sends every other domain there with a 301 (step 11.4), which browsers
-   remember. So a wrong value, such as the rehearsal site's address, would send the primary domain's
-   own visitors away. If it's wrong or missing, correct `SITE_URL` (section 4.1), deploy and check
-   again before going on.
+5. On the same address, `/robots.txt` ends with
+   `Sitemap: https://primary.example.org/sitemap.xml`, letter for letter. That's both values as the
+   build read them. Any other address would send the primary domain's own visitors away. Only
+   `Disallow: /` means the build had no `SITE_URL`, or `ALLOW_SEARCH_ENGINES` wasn't `true`. Correct
+   the value, deploy and check again before going on.
+6. On the same address, `/sitemap.xml` lists the public pages, and nothing that is a sample,
+   members-only or a draft. It's what search engines will read, so fix the content before DNS moves.
+
+From this deploy until DNS moves, the test site's address sends its visitors to the primary domain,
+where the old site still is: check the site on its Netlify address only. If the launch is put off
+now, set `SITE_URL` back to the test site's address, remove `ALLOW_SEARCH_ENGINES`, and deploy.
 
 ### 11.4 The three domains in Netlify
 
@@ -780,10 +795,10 @@ Use your own test accounts, never a member's.
       address that doesn't exist (the not-found page).
 - [ ] The calendar feed, `/events/feed.ics`, opens in a calendar app.
 - [ ] `/robots.txt` names `https://primary.example.org/sitemap.xml` and keeps search engines out of
-      only the private paths. If it says `Disallow: /`, the production deploy was built without
-      `SITE_URL`: set it and deploy again (backlog P-7).
+      only the private paths. If it says `Disallow: /`, search engines are still turned away: go
+      back to step 11.3 (backlog P-7). On the test site, `Disallow: /` is what it should say.
 - [ ] `/sitemap.xml` lists the site's pages at `https://primary.example.org/`, and no members-only
-      or draft page (backlog P-7).
+      or draft page (backlog P-7). On the test site it's empty.
 - [ ] Each address in the redirects map (`lib/site/redirects.ts`) leads to its new page, from the
       primary domain and from each of the other two (decision 0032).
 
@@ -862,6 +877,11 @@ merge to `main` replaces it. Fix on `develop` and merge again, then unlock and p
 deploy. Database migrations don't
 roll back with the code: if the bad deploy came with a migration, ask the factory whether the
 earlier code works with it.
+
+**Never go back to a deploy from before step 11.3.** It was built with the test site's address, so
+it would send the primary domain's visitors there, with a 301 their browsers remember, and turn
+search engines away. If the launch deploy itself is the bad one, fix it and deploy again, or move
+the domains back.
 
 **The domains must go back to the old site.** Restore each domain's records, and its forwarding,
 from the rollback copy (11.1). With the 600-second TTL, most visitors are back on the old site

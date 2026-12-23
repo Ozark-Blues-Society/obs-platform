@@ -187,6 +187,13 @@ export const SERVER_VARS = {
     isWebAddress,
     "must be the site's address, such as https://<Society domain>.",
   ]),
+  // Off until launch day: before that, the production deploy is the test site (decision 0036).
+  ALLOW_SEARCH_ENGINES: withDefault(
+    "false",
+    (value) => value === "true" || value === "false",
+    "must be true, which lets search engines list the production site, or false, which keeps " +
+      "them out, as when it isn't set.",
+  ),
   EMAIL_FROM: optional([
     (value) => BARE_ADDRESS.test(value),
     "must be the address emails are sent from, such as noreply@mail.<Society domain> (decision " +

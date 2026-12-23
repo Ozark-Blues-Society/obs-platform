@@ -39,5 +39,7 @@ test("answers what the running server has, true or false, and never a value", as
     zeffy: false,
     zeffyWebhookSecret: true,
     mailerlite: true,
+    // The tests' build isn't production, so its robots.txt turns search engines away.
+    searchEngines: false,
   });
 });
