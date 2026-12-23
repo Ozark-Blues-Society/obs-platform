@@ -15,9 +15,11 @@ How to read it:
   `alias-one.example.org` and `alias-two.example.com` stand for the other two. They and every `www`
   name only send visitors on to the primary (step 11.4). The real domains are never written in this
   repository: Parker has them.
-- **The rehearsal site** is the develop branch deploy while it is connected to the Society's
-  services, until launch (step 4.2). Its address is never written in this repository, in pull
-  requests or in comments ([decision 0017](../decisions/0017-deploy-address-not-in-repo.md)).
+- **The test site** is the production deploy until launch, at a temporary domain of Parker's:
+  `test.example.com` here ([decision 0036](../decisions/0036-test-site-on-production-deploy.md)).
+  Start with section 9, which puts sections 4 to 8 in order for it. The real address is never
+  written in this repository, in pull requests or in comments, and neither is the develop deploy's
+  ([decision 0017](../decisions/0017-deploy-address-not-in-repo.md)).
 - Keys, tokens and passwords go straight from each service's dashboard into Netlify or the
   service that needs them. Never onto the factory server, into CI, into chat, or into the
   repository (decisions 0007 and 0027).
@@ -29,7 +31,7 @@ Contents: [1 What each launch switches on](#1-what-each-launch-switches-on) ·
 [5 Supabase](#5-supabase-production-project) ·
 [6 Sanity](#6-sanity-production-project-and-content) ·
 [7 Email](#7-email-resend-and-email-authentication) ·
-[8 Payments go live](#8-payments-go-live-zeffy) · [9 Rehearsal](#9-the-rehearsal-dec-9) ·
+[8 Payments go live](#8-payments-go-live-zeffy) · [9 The test site](#9-the-test-site) ·
 [10 Go/no-go](#10-gono-go) · [11 Launch day](#11-launch-day) · [12 Smoke tests](#12-smoke-tests) ·
 [13 The first days](#13-the-first-days) · [14 Rollback](#14-rollback) · [15 Launch 2](#15-launch-2)
 
@@ -59,7 +61,7 @@ setting is made, except the classifieds:
 1. **Classifieds in Launch 1?** Either they ship with Launch 1 (then Kelly needs an account and
    the Moderator role, step 5.6; posters' and visitors' messages go out through Resend; listing
    expiry reminders need `CRON_SECRET`), or the factory makes a small change that hides them until
-   Launch 2. Ask before the `develop` → `main` merge.
+   Launch 2. Ask before launch day's merge (step 11.3). Until then the test site shows them.
 2. **`CRON_SECRET` at Launch 1?** It turns on every daily job at once (README, "Daily jobs"): the
    nightly Zeffy reconciliation (payments whose webhook was missed are applied the next morning;
    it reads at most 30 days back), the nightly retry of check and cash payments Zeffy refused,
@@ -76,15 +78,13 @@ setting is made, except the classifieds:
    classifieds listings, which the privacy policy says happens 30 days after they expire (decision
    0029): the first would be due 90 days after a listing goes live.
 3. **Rollback and HSTS** (step 11.2): check whether the old site serves HTTPS on all its names.
-4. **The develop deploy after launch** (step 11.8): recommended, disconnect it from the Society's
-   services.
-5. **Email volume** (step 7.3): Resend's free plan sends 100 emails a day, sign-in emails
+4. **Email volume** (step 7.3): Resend's free plan sends 100 emails a day, sign-in emails
    included. Launch-day sign-ins may need a paid month (a money decision, architecture
    "Known gotchas").
-6. **Who sends renewal reminders**, Zeffy or the site (step 8.6). Never both. Zeffy's reach only
+5. **Who sends renewal reminders**, Zeffy or the site (step 8.6). Never both. Zeffy's reach only
    members who paid on Zeffy or were added to its form by hand, so members imported from
    ClubExpress would get none.
-7. **The ClubExpress import** (section 15.4): Launch 1 or Launch 2, depending on the export.
+6. **The ClubExpress import** (section 15.4): Launch 1 or Launch 2, depending on the export.
 
 ## 2. Timeline
 
@@ -98,7 +98,7 @@ silently.
 | Dec 3 | Production accounts: Supabase, Sanity, Netlify, Resend (Society-owned) | 3 |
 | Dec 4 | Content (logo, photos, About, board list, volunteer roles, events, venues, sponsors) and the ClubExpress export | 6.5, 15.4 |
 | Dec 8 | Domain and DNS access, for all three domains (the GoDaddy call with Diane): the Resend records on the primary domain, and the website's records for launch day on each | 7.1, 11.1 |
-| Dec 9 | Content freeze; launch rehearsal | 9 |
+| Dec 9 | Content freeze; launch rehearsal | 9.4 |
 | Dec 10–11 | Launch (a human gate) | 10, 11, 12 |
 
 ## 3. Accounts
@@ -126,8 +126,11 @@ and nothing in the site reads a Stripe key.
 Netlify → the site's configuration → **Environment variables**. The list comes from
 `lib/env/schema.ts` and the README's "Environment variables" table.
 
-- **Production values.** Give each variable a value for the **Production** deploy context.
-  Step 4.2 adds values for the develop branch, for the rehearsal.
+- **Production only.** Netlify gives a new variable one value for every deploy context unless you
+  choose a different value for each: do that, and fill in **Production** alone. The develop deploy
+  runs code that isn't on `main` yet, so it never gets the Supabase, Sanity or Zeffy values.
+- **Until launch, Production is the test site.** It takes the values below, except `SITE_URL` and
+  `ALLOW_SEARCH_ENGINES` (step 9.1).
 - **Scopes:** all of them (the default). Netlify offers scopes on Pro teams only; if they're there,
   keep **Builds** and **Functions** ticked. The build checks every value it can see, and the proxy
   (an edge function) reads `SUPABASE_SECRET_KEY`.
@@ -166,34 +169,16 @@ Netlify → the site's configuration → **Environment variables**. The list com
 | `MAILERLITE_API_KEY` (secret) | **Not yet**: Launch 2 | | section 15.1 |
 | `SANITY_API_HOST_STAND_IN`, `MAILERLITE_API_URL_STAND_IN`, `ZEFFY_API_URL_STAND_IN`, `MAILPIT_URL` | **Never** | | Tests and local only. The build refuses any address but this machine's anyway. |
 
-### 4.2 Values for the rehearsal site
-
-Until launch, the develop branch deploy is the rehearsal site: the "staging" of decision 0007's
-payment test (step 8.7), and where the sign-in email check (step 7.2) runs. Give the `develop`
-branch its own value for each variable above (the variable's **Branch deploys** value, or one for
-the branch `develop`), the same as production's, except:
-
-- `SITE_URL`: the rehearsal site's address (from Netlify). Search engines stay out of the
-  rehearsal site anyway: robots.txt invites them only on the production deploy (decision 0017).
-- `CRON_SECRET`: none. Netlify runs scheduled functions only on the production deploy, so the
-  daily job's checks wait for launch day (step 11.7).
-
-Then deploy `develop` again. Sections 5 to 8 point the Supabase Site URL, Sanity's CORS origins and
-Zeffy's webhook and thank-you page at the rehearsal site, and step 11.6 moves them to the primary
-domain.
-
-While it's connected, the develop deploy runs code that isn't on `main` yet against the Society's
-real data, and the preview stays unlocked (decision 0027, item 4). Step 11.8 disconnects it.
-
 ## 5. Supabase production project
 
 ### 5.1 Migrations
 
-From a clone of the repository on your own machine (never the factory server), at the commit being
-launched. `supabase db push` targets the local stack unless it's given `--remote`:
+From a clone of the repository on your own machine (never the factory server), before every merge of
+`develop` into `main`: the test site's first, its updates, launch day's and later releases.
+`supabase db push` targets the local stack unless it's given `--remote`:
 
 ```bash
-git switch main && git pull                 # the commit being launched
+git switch develop && git pull              # what the merge is about to put on main
 supabase login                              # your own Supabase account, in the browser
 supabase link --project-ref <project ref>   # the production project
 supabase db push --remote --dry-run         # lists the migrations it would apply; applies nothing
@@ -204,9 +189,9 @@ supabase migration list --remote            # every migration now shows on both 
 A command that reaches the database asks for its password (Project Settings → Database), or takes
 `--password`.
 
-For the rehearsal, run the same from `develop`. On launch day, run the dry run again from `main`:
-push anything new before the merge's deploy goes out. Later releases do the same, migrations first
-and then the merge, and ask the factory first if a migration removes or renames anything.
+`develop` can move before you merge it. So after the merge, run the dry run once more from `main`,
+and push anything it still lists. Ask the factory first if a migration removes or renames anything:
+the older code runs until the merge's deploy is out.
 
 **Never** against the production project:
 
@@ -224,8 +209,8 @@ seed isn't run (step 8.3).
 
 In the Supabase dashboard. The README section in brackets says why.
 
-- [ ] **Authentication → URL Configuration:** Site URL = the rehearsal site's address during the
-      rehearsal, then `https://primary.example.org` at launch (step 11.6). Sign-in emails link to
+- [ ] **Authentication → URL Configuration:** Site URL = `https://test.example.com` for the test
+      site, then `https://primary.example.org` at launch (step 11.6). Sign-in emails link to
       `{{ .SiteURL }}`, so one project sends links to one address at a time. Put the same address
       in **Redirect URLs**, and none of the other domains (decision 0032).
 - [ ] **Authentication → Sign In / Providers → User Signups:** **Allow new users to sign up**
@@ -273,7 +258,7 @@ Sign-ups are off, so accounts come from joining on Zeffy, the ClubExpress import
 
 1. Authentication → Users → **Add user** → **Create new user**, with your own address and a
    password. Tick **Auto Confirm User**: an unconfirmed account can't get a sign-in link.
-2. Sign in on the rehearsal site with that password (emailed links work once section 7 is done).
+2. Sign in on the test site with that password (emailed links work once section 7 is done).
 3. In the SQL Editor, give yourself the role (README, "Member profiles and staff roles"):
    `insert into public.user_roles (profile_id, role) select id, 'admin' from public.profiles where email = '<your address>';`
 
@@ -303,9 +288,9 @@ Only if the classifieds ship (section 1): an account and the **Moderator** role
 ### 6.2 CORS origins
 
 sanity.io/manage → API → **CORS origins**: add each address that serves the Studio, with
-**Allow credentials** ticked. During the rehearsal that's the rehearsal site's address; at launch,
-`https://primary.example.org` (step 11.6). The Studio never opens on the other domains, so they
-don't go here (decision 0032). Remove the rehearsal site's address after launch.
+**Allow credentials** ticked. For the test site that's `https://test.example.com`; at launch,
+`https://primary.example.org` takes its place (step 11.6). The Studio never opens on the other
+domains, so they don't go here (decision 0032).
 
 ### 6.3 Studio sign-in
 
@@ -372,7 +357,7 @@ its page shows a marked placeholder or leaves it out.
 ### 6.6 Live updates and draft mode
 
 The first deploy with Sanity settings is the first time these run on Netlify (decision
-[0008](../decisions/0008-cache-components.md)). On the rehearsal site:
+[0008](../decisions/0008-cache-components.md)). On the test site:
 
 1. Publish a small change in the Studio, then reload the page twice. The first load may still show
    the old version; the second must show the new one.
@@ -403,8 +388,8 @@ Authentication → Emails → **SMTP settings** (README, "Sign-in emails through
 
 **Check** (in place of the factory's local test, op-0vy.2, which can't run: the Resend key never
 goes on the factory server, decision 0027): once Resend shows the domain Verified,
-ask for a sign-in link on the rehearsal site for your own account. It arrives from
-"Ozark Blues Society", with the Society's logo at the top, and its link opens the rehearsal site.
+ask for a sign-in link on the test site for your own account. It arrives from
+"Ozark Blues Society", with the Society's logo at the top, and its link opens the test site.
 In Gmail, open it, choose **⋮** → **Show original**, and check that SPF and DKIM both say `PASS`.
 
 ### 7.3 How many emails
@@ -441,8 +426,10 @@ own campaign, still to come.
 
 - [ ] Its **Share** address goes in production **Site settings → Membership → Zeffy membership
       form**. Until then `/join` shows a placeholder instead of the Join buttons.
-- [ ] **Redirect to a custom thank-you page:** the rehearsal site's `/join/thanks` during the
-      rehearsal, then `https://primary.example.org/join/thanks` (step 11.6).
+- [ ] **Redirect to your own thank-you page** (edit the campaign → **Advanced settings** → **More
+      options**): `https://test.example.com/join/thanks` for the test site, then
+      `https://primary.example.org/join/thanks` (step 11.6). Leave **Apply to all my campaigns**
+      off: the donation form keeps Zeffy's own page (section 6.5).
 
 ### 8.3 The level mapping
 
@@ -465,11 +452,11 @@ there. A payment on a rate that isn't mapped waits on the review list.
 
 ### 8.4 The keys and the webhook
 
-Before the first real payment, and after the level mapping (8.3):
+Before the first real payment, like the level mapping (8.3):
 
 1. In Zeffy, **Settings → Integrations** (the organization owner), set up the webhook. The
-   endpoint is the site's `/api/zeffy/webhook` (the rehearsal site's first, then exactly
-   `https://primary.example.org/api/zeffy/webhook`, step 11.6), and the events are
+   endpoint is `https://test.example.com/api/zeffy/webhook` for the test site, then exactly
+   `https://primary.example.org/api/zeffy/webhook` (step 11.6), and the events are
    `payment.completed`, `payment.created`, `payment.updated` and `payment.deleted`. The site uses
    no `contact.*` events.
 2. From the same dialog, put the API key in Netlify's `ZEFFY_API_KEY` and the webhook's signing
@@ -499,8 +486,8 @@ changes, and before `CRON_SECRET` is set.
 
 ### 8.7 The live check (decision 0007)
 
-On the rehearsal site, with the Society's keys, after 8.3 and 8.4. Use addresses of your own, never
-a member's. Zeffy has no test mode, so these are real payments, refunded afterwards.
+On the test site (decision 0007's "staging"), after 8.3 and 8.4. Use addresses of your own, never a
+member's. Zeffy has no test mode, so these are real payments, refunded afterwards.
 
 **Joining as a new member**
 
@@ -521,7 +508,7 @@ a member's. Zeffy has no test mode, so these are real payments, refunded afterwa
    ([decision 0022](../decisions/0022-zeffy-receipts-and-manage-link.md)). Press **Cancel Renewal**.
    Within a few minutes My Account should show **Auto-renew: Off**. If it doesn't, tell the factory
    what Zeffy's webhook log shows for that payment (a `payment.updated` delivery, or nothing), and
-   check the nightly path on launch day (step 11.7). If you can, also tell the factory the
+   check the nightly path (step 11.7). If you can, also tell the factory the
    payment's `status` and `recurring.status` in Zeffy's API now: the review list's **Process
    again** expects `stopped` after a cancelled renewal.
 6. Change the test member's phone on My Account to a US format such as `(479) 555-0123`. The Zeffy
@@ -563,14 +550,100 @@ a member's. Zeffy has no test mode, so these are real payments, refunded afterwa
 Keep the test account for the smoke tests (section 12). Delete it afterwards if you like
 (Authentication → Users): the payments stay on record without a member.
 
-## 9. The rehearsal (Dec 9)
+## 9. The test site
 
-On the rehearsal site (step 4.2), after the content freeze:
+Until launch, the production deploy is the test site, at a temporary domain of yours (decision
+0036). It runs on the Society's own accounts and its real sending domain, so launch day changes
+little but the addresses (steps 11.3 to 11.6). It takes the place of a rehearsal on the develop
+deploy, which stays unconnected.
 
-- [ ] Sections 4 to 8 are done, including the dataset check (6.4) and the first administrator
-      (5.4).
+- **What happens on it is real.** Whoever pays on the membership form gets an account, and a welcome
+  email that links to the test site. So until launch, only you pay, with addresses of your own (step
+  8.7). Keep a list of those accounts and payments: they're cleared out before launch.
+- **It has no password.** Anyone who has the address can open it.
+
+### 9.1 Put it up, in this order
+
+Each merge into `main` is a production deploy, which uses 15 of the free plan's 300 Netlify credits
+a month. No other step uses any, and a changed variable waits for the next deploy. So make every
+setting first, then merge once.
+
+1. **The domain, in Netlify.** Domain management → **Add a domain** → **Add a domain you already
+   own** → `test.example.com`, with an external DNS provider. Netlify calls it the site's **primary
+   domain** until step 11.4, which adds the Society's domains. Don't add those yet.
+2. **Its DNS record, where your domain's DNS is.** One CNAME: name `test`, value the site's own
+   Netlify address, `<site>.netlify.app` (Netlify shows it under **Pending DNS verification**). If
+   your provider offers to proxy the record, as Cloudflare does, turn that off, or Netlify can't
+   issue the certificate. DNS can take hours: go on meanwhile.
+3. **Supabase** (section 5). The migrations, from `develop` (5.1), the settings (5.2) and the check
+   from outside (5.3). Under **URL Configuration**, the Site URL and the only Redirect URL are
+   `https://test.example.com`.
+4. **Sanity** (section 6). The private dataset and its Viewer token (6.1), and the CORS origin
+   `https://test.example.com` with **Allow credentials** (6.2). Then the starter content
+   (`docs/launch/starter-content.md`) and the dataset check (6.4).
+5. **Email** (section 7). The sending domain is **Verified** (7.1) and Supabase sends through it
+   (7.2). Nothing here changes at launch.
+6. **Zeffy** (section 8). The membership form's thank-you page is
+   `https://test.example.com/join/thanks` (8.2), and the webhook's endpoint is
+   `https://test.example.com/api/zeffy/webhook` (8.4). Zeffy takes only public addresses there, so
+   if it refuses this one, wait until the DNS record works. Zeffy's own renewal reminders match the
+   site's switch (8.6).
+7. **Netlify's variables** (4.1), for **Production** only: every row marked **Set**. On the test
+   site:
+   - `SITE_URL` is `https://test.example.com`.
+   - `ALLOW_SEARCH_ENGINES` stays unset, which keeps search engines out.
+   - `CRON_SECRET` can be set already, if you want it at Launch 1 (section 1). Netlify runs the
+     daily job on the production deploy only, so this is the one place to try it before launch (step
+     11.7).
+8. **Merge.** Open a pull request from `develop` to `main`, wait for CI, and merge it with **Create
+   a merge commit** (step 11.3 says why). Netlify builds the test site. If the build stops, its log
+   names the variable to correct. A failed build uses no credits: correct it, then **Deploys** →
+   **Trigger deploy**.
+9. **Check it** (step 9.2).
+10. **Then, on the site itself:** the first administrator (5.4), the level mapping, before anyone
+    pays (8.3), and the editors' Studio sign-in (6.3). Real content goes in as it arrives (6.5).
+
+### 9.2 Check it
+
+On your own machine:
+
+```bash
+site=https://test.example.com
+curl -s $site/api/health; echo
+curl -s $site/robots.txt
+curl -s $site/ | grep -o 'og:image" content="[^"]*'
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $site/api/zeffy/webhook
+```
+
+| Check | Expect | Otherwise |
+| --- | --- | --- |
+| `/api/health` | `true` for all but `sanityWriteToken`, `mailerlite` and `searchEngines` | that variable is missing, or isn't set for Production |
+| `/robots.txt` | `Disallow: /` and no `Sitemap` line | search engines are let in: remove `ALLOW_SEARCH_ENGINES` |
+| `og:image` | an address that starts with `https://test.example.com/` | `SITE_URL` is wrong |
+| the webhook | `400`: it's there, and refuses a message Zeffy didn't sign | 503: `ZEFFY_WEBHOOK_SECRET` isn't set. 301: `SITE_URL` is another address |
+
+If `curl` can't connect, the DNS or the certificate isn't ready (Domain management → **HTTPS**).
+Meanwhile the same checks work on the site's Netlify address. A corrected variable needs another
+deploy (**Trigger deploy**, 15 credits).
+
+After the next push to `develop`, check that the develop deploy's `/api/health` still says `false`
+for `supabase`, `sanity` and `zeffy`. If it doesn't, a variable was set for every deploy context
+(4.1).
+
+### 9.3 Update it
+
+When `develop` has something new to try, run the migrations (5.1), then merge as in step 9.1.8. Each
+merge is one deploy, so let changes collect. What editors publish in the Studio shows without one.
+
+### 9.4 The rehearsal
+
+After the content freeze:
+
+- [ ] Step 9.1 is done, and with it sections 4 to 8, including the dataset check (6.4) and the first
+      administrator (5.4).
 - [ ] The sign-in email check (7.2), and the live updates and draft mode (6.6).
 - [ ] The live check (8.7).
+- [ ] The daily job, if `CRON_SECRET` is set (11.7).
 - [ ] Every smoke test in section 12 except the domain and DNS ones.
 - [ ] A person spot-checks the home page, an event, Sign in, My Account and the volunteer form with
       a screen reader (VoiceOver on a Mac or iPhone, NVDA on Windows): the headings and landmarks
@@ -584,7 +657,8 @@ On the rehearsal site (step 4.2), after the content freeze:
 
 ## 10. Go/no-go
 
-All of these before the `develop` → `main` merge:
+All of these before launch day's `develop` → `main` merge (step 11.3). Earlier merges only update
+the test site.
 
 - [ ] Every Launch 1 item in [`docs/backlog.md`](../backlog.md), and every Launch 1 fix filed since
       (the Foreman has the open list), is merged into `develop`, and CI on `develop` is green.
@@ -606,7 +680,8 @@ All of these before the `develop` → `main` merge:
 - [ ] Zeffy's Stripe verification is finished (8.1), or Parker accepts that check and cash payments
       wait until it is.
 - [ ] The level mapping holds the real rates (8.3).
-- [ ] The rehearsal (section 9) passed.
+- [ ] The rehearsal (step 9.4) passed.
+- [ ] The migrations are in: step 5.1's dry run, from `develop`, lists nothing.
 - [ ] `pnpm audit` shows nothing new in a package the site serves (docs/security-review.md,
       Dependencies).
 - [ ] The decisions in section 1 are made.
@@ -674,9 +749,10 @@ Do this right before step 11.5. Once the primary domain is here, Netlify calls t
 
 Domain management → **Production domains**. All six names go on this one site:
 
-1. **Add domain** → **Add a domain you already own**: `primary.example.org`. It becomes the
-   **primary domain**. Netlify adds `www.primary.example.org` with it, and redirects that name to
-   the primary itself.
+1. **Add a domain** → **Add a domain you already own**: `primary.example.org`. Netlify adds
+   `www.primary.example.org` with it. The test site's domain is still the **primary domain**, so
+   select **Options** next to `primary.example.org` → **Set as primary domain**. Netlify then sends
+   `www.primary.example.org` to it, and calls the daily job there.
 2. **Add domain alias**, for `alias-one.example.org`, `www.alias-one.example.org`,
    `alias-two.example.com` and `www.alias-two.example.com` (skip a `www` name that Netlify has
    added already).
@@ -715,32 +791,38 @@ alone: the Resend records, and any MX or TXT record.
 **Then the certificate.** DNS can take hours to spread, up to a day. Until then some visitors still
 see the old site. Domain management shows each name verified as its records arrive, and **HTTPS**
 shows one Let's Encrypt certificate for the whole site. It covers only the names whose DNS already
-pointed at Netlify when it was issued, so check that it lists all six. If one is missing after its
-DNS has spread, select **Renew certificate**. Until a name is on it, browsers warn visitors who open
-that name over HTTPS.
+pointed at Netlify when it was issued: at first, just the test site's. So check that it lists all
+six. If one is missing after its DNS has spread, select **Renew certificate**. Until a name is on
+it, browsers warn visitors who open that name over HTTPS.
 
 ### 11.6 Point the services at the primary domain
 
-At the switch, and only ever the primary domain: no `www` name and neither of the other two
-(decision 0032).
+At the switch, move everything that step 9.1 pointed at the test site. Only ever to the primary
+domain: no `www` name and neither of the other two (decision 0032).
 
-- [ ] Netlify: `SITE_URL` (production) is still `https://primary.example.org`, as checked in step
-      11.3 before DNS moved. Robots.txt, the sitemap, link previews and the other domains' redirect
-      take it from the build, so a change needs a deploy.
-- [ ] Supabase: Authentication → URL Configuration → Site URL and Redirect URLs =
-      `https://primary.example.org`.
-- [ ] Sanity: CORS origin `https://primary.example.org`, with credentials.
-- [ ] Resend: nothing to change. Its one domain is `mail.primary.example.org` (step 7.1).
-- [ ] Zeffy: the webhook endpoint `https://primary.example.org/api/zeffy/webhook`, and the thank-you
-      page `https://primary.example.org/join/thanks`.
+- [ ] **Supabase:** Authentication → URL Configuration → the Site URL is
+      `https://primary.example.org`, and so is the only Redirect URL.
+- [ ] **Sanity:** API → CORS origins: add `https://primary.example.org`, with **Allow credentials**,
+      and remove the test site's.
+- [ ] **Zeffy's webhook** (8.4): its endpoint is `https://primary.example.org/api/zeffy/webhook`.
+      Change the address of the one that's there: if you delete it, Zeffy drops the deliveries it
+      still has to retry. Note the signing secret's last characters first. If they change, follow
+      step 8.4.3.
+- [ ] **Zeffy's thank-you page** (8.2): `https://primary.example.org/join/thanks`.
+- [ ] **Netlify:** nothing to do. `SITE_URL` and `ALLOW_SEARCH_ENGINES` changed in step 11.3, before
+      DNS moved, and the primary domain in step 11.4.
+- [ ] **Resend:** nothing to do. Its one domain is `mail.primary.example.org` (step 7.1).
 
-Deliveries that reach the old site while DNS spreads fail, and Zeffy sends them again.
+Once the certificate covers the primary domain, check the webhook's address as in step 9.2, with
+`site=https://primary.example.org`: 400 again. Deliveries that fail while the addresses change are
+sent again, for up to 3 days.
 
 ### 11.7 Daily jobs
 
 If `CRON_SECRET` is set (section 1): Netlify → Functions → `daily-jobs` → **Run now**. Its log shows
 the summary, counts only, with the Zeffy step complete. Running it again the same day sends
-nothing twice. It then runs every day at 13:00 UTC.
+nothing twice. It then runs every day at 13:00 UTC. The test site runs it too, so all of this can be
+tried before launch day.
 
 If step 8.7.5 left the test member's Auto-renew on (Zeffy sent no update), check the nightly path,
 which reads again the auto-renewals ending within 35 days. In the SQL Editor, for the test member
@@ -754,17 +836,11 @@ Then press **Run now** again. The summary's `zeffy.renewals` should show `checke
 1, and My Account should show **Auto-renew: Off**. The test member may get a renewal email too.
 Tell the factory what you saw.
 
-### 11.8 Disconnect the develop deploy
-
-Recommended: remove the `develop` branch values added in step 4.2 and deploy `develop` again, so
-code that isn't on `main` never touches members' data, and remove the rehearsal site from
-Sanity's CORS origins. A staging site that stays connected after launch needs its own Supabase
-project, a cost and so a decision.
-
 ## 12. Smoke tests
 
-On the rehearsal site (Dec 9), then on `https://primary.example.org` once the certificate is there.
-Use your own test accounts, never a member's.
+On the test site first, with its address in place of the primary domain's (step 9.4), then on
+`https://primary.example.org` once the certificate is there. Use your own test accounts, never a
+member's.
 
 **The site**
 
@@ -830,7 +906,7 @@ Use your own test accounts, never a member's.
 
 **Payments, email and the Studio**
 
-- [ ] The live check (8.7), on the rehearsal site.
+- [ ] The live check (8.7), on the test site.
 - [ ] One volunteer sign-up from the live page reaches the coordinator's inbox, with the volunteer
       as Reply-To.
 - [ ] If the classifieds ship: a listing from a test member reaches the moderation queue, and a
@@ -988,8 +1064,9 @@ nothing written), then the import with `--write`, against the production project
 the shell: enter the key with `read -rs`, as in step 6.4. Note the time first (section 14). If the
 site's reminders are already on (`CRON_SECRET` is set), turn ClubExpress's renewal reminders off
 at the import, and expect the next daily run to send the imported members' first reminders at
-once (15.2). Otherwise turn them off when the site's go on. What members are told about the move
-is Parker's call.
+once (15.2). Otherwise turn them off when the site's go on. Before launch day, import only while
+`CRON_SECRET` is unset: the daily job would email real members links to the test site. What members
+are told about the move is Parker's call.
 
 The import leaves out anyone whose membership ended more than 5 years ago
 ([decision 0033](../decisions/0033-five-year-record-limit.md)). The former members it does bring in

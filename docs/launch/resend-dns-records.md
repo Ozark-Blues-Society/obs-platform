@@ -161,5 +161,5 @@ back, Resend can't send from the domain.
   Supabase Auth and the app during launch prep (backlog Q-5, the
   [launch runbook](launch-runbook.md), section 7). Production environment variables are a human
   gate.
-- At the Dec 9 launch rehearsal, request a sign-in link to your own address. In Gmail, open the
-  email, choose **⋮** → **Show original**, and check that SPF and DKIM both say `PASS`.
+- On the test site (the runbook's step 7.2), request a sign-in link to your own address. In Gmail,
+  open the email, choose **⋮** → **Show original**, and check that SPF and DKIM both say `PASS`.
