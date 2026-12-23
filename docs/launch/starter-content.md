@@ -30,8 +30,8 @@ address, and the other items in
 
 Two things to know:
 
-- **The sample posts don't show until January 1, 2027.** The site hides a post until its date. Until
-  then, editors can see them in the Studio's Presentation tool.
+- **The sample posts don't show until January 1, 2027.** The site hides a post until its date. To see
+  one sooner, give it an earlier **When to publish** in the Studio and publish it.
 - **A sample can't become a real event or post.** It keeps its `sample-` ID, so it would be deleted
   with the others. Create a new one instead. Each sample's text says so too.
 
