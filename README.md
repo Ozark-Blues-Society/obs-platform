@@ -579,11 +579,11 @@ hosted Content Lake, with no local copy, so local development connects to a Sani
 
 ### Connecting a Sanity project
 
-The Society's Sanity project doesn't exist yet. Creating Sanity projects, datasets and tokens is a
-human gate ([`docs/HUMAN_GATES.md`](docs/HUMAN_GATES.md); due Dec 3 in decision 0002). Until a
-project is connected, leave the Sanity variables in `.env.local` empty. The app then uses the
-project ID `placeholder`: it builds and runs, `/studio` shows Sanity's "Project not found" screen,
-and no content loads.
+The Society's own Sanity project holds the live content, and no token for it goes on the factory
+server (decision 0036). Creating Sanity projects, datasets and tokens is a human gate
+([`docs/HUMAN_GATES.md`](docs/HUMAN_GATES.md)). Until a project is connected, leave the Sanity
+variables in `.env.local` empty. The app then uses the project ID `placeholder`: it builds and runs,
+`/studio` shows Sanity's "Project not found" screen, and no content loads.
 
 With a project, set these in `.env.local`:
 
@@ -629,6 +629,16 @@ the command, not the token.
 - Event dates count from today's date in Central Time, so a run on a later day moves them along.
 - An editor's change to a fixture document is undone by the next run. Site settings is the
   exception: the import creates it, with the board's benefits table, only if it doesn't exist yet.
+
+### The Society's starter content
+
+`pnpm content:starter` writes a file with the Society's Site settings and some sample events and
+posts (`scripts/sanity/starter-content.mts`). Parker imports it into the Society's project from his
+own machine, and deletes the samples before launch:
+[`docs/launch/starter-content.md`](docs/launch/starter-content.md).
+
+Those commands use Sanity's own CLI, `pnpm exec sanity`. Its settings file, `sanity.cli.ts`, names no
+project or dataset, so every command has to say which ones it's for (`--project`, `--dataset`).
 
 ### How it fits together
 
@@ -2258,6 +2268,7 @@ command against the local stack and signs an imported member in.
 | `pnpm test:db`            | Database tests (pgTAP) against the local Supabase stack            |
 | `pnpm fixtures:generate`  | Regenerate `supabase/seed.sql` from `scripts/fixtures/`            |
 | `pnpm fixtures:sanity`    | Load the Sanity fixtures into the development dataset              |
+| `pnpm content:starter`    | Write the Society's starter content to a file (see Content Studio) |
 | `pnpm import:clubexpress` | Import members from a ClubExpress export (see ClubExpress import)  |
 | `pnpm check:dataset`      | Check that anonymous queries can't read the Sanity dataset         |
 | `pnpm email:preview`      | Preview the email templates at http://localhost:3030               |

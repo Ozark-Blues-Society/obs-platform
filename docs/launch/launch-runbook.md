@@ -337,6 +337,9 @@ The Studio is the source of each item ([`site-settings.md`](../volunteer-guide/s
 and the rest of the [volunteer guide](../volunteer-guide/README.md)). Until an item is filled in,
 its page shows a marked placeholder or leaves it out.
 
+[`starter-content.md`](starter-content.md) fills in part of this list with one import, and adds
+sample events and posts for the test site. They're deleted before launch.
+
 - [ ] **Site settings → Home page:** the headline, introduction and photo.
 - [ ] **Site settings → Footer:** the **Contact email** is the Society's email with the spelling
       Parker gave, in place of the older address (decision 0032). Also the sentence about the

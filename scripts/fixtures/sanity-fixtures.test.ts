@@ -1,8 +1,7 @@
 // @vitest-environment node
-import { validateDocument, type SanityDocument, type Workspace } from "sanity";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BOARD_BENEFITS } from "@/sanity/schemas/board-benefits";
-import { createTestWorkspace, stubClient, type Fetch } from "@/sanity/test-workspace";
+import { studioMessages } from "@/sanity/test-workspace";
 import { EVENTS, VENUES } from "./events.mts";
 import {
   directoryEntryId,
@@ -19,58 +18,9 @@ const { fixtures, siteSettings } = fixtureDocuments(NOW);
 const ALL = [...fixtures, siteSettings];
 const byId = (id: string) => ALL.find((document) => document._id === id)!;
 
-/**
- * Answers the Studio's web address check from the fixtures themselves: a slug is taken when
- * another fixture document of the same type has it.
- */
-const fixtureFetch: Fetch = (query, params) => {
-  if (query.includes("slug.current == $slug")) {
-    return !ALL.some(
-      (other) =>
-        other._type === params.docType &&
-        other._id !== params.published &&
-        (other.slug as { current?: string } | undefined)?.current === params.slug,
-    );
-  }
-  throw new Error(`Unexpected query in test: ${query}`);
-};
-
-let workspace: Workspace;
-beforeAll(async () => {
-  workspace = await createTestWorkspace(fixtureFetch);
-});
-
-/** Every message the Studio would show for the document once written ("path: message"). */
-async function studioMarkers(document: FixtureDocument) {
-  const missing: string[] = [];
-  const markers = await validateDocument({
-    document: {
-      ...document,
-      _createdAt: "2026-11-27T18:00:00Z",
-      _updatedAt: "2026-11-27T18:00:00Z",
-      _rev: "fixture",
-    } as SanityDocument,
-    workspace,
-    getClient: () => stubClient(fixtureFetch) as never,
-    // A reference must point at a document the import writes.
-    getDocumentExists: async ({ id }) => {
-      const exists = ALL.some((other) => other._id === id);
-      if (!exists) missing.push(id);
-      return exists;
-    },
-    validateReferenceTypes: false,
-  });
-  return [
-    ...markers.map((marker) => `${marker.level} ${marker.path.join(".")}: ${marker.message}`),
-    ...missing.map((id) => `missing reference ${id}`),
-  ];
-}
-
 describe("fixture documents", () => {
   it("pass the Studio's validation, with every reference pointing at a fixture", async () => {
-    for (const document of ALL) {
-      expect(await studioMarkers(document), document._id).toEqual([]);
-    }
+    expect(await studioMessages(ALL)).toEqual([]);
   });
 
   it("include every fixture venue twice (venue and directory entry), every event, a tier and Site settings", () => {
