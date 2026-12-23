@@ -246,21 +246,24 @@ describe("rows with the same email address", () => {
     const result = household(
       [
         "a@example.com,Primary,6/30/2025,Ann,Lee,Sponsor,(479) 555-0161",
+        "b@example.com,Primary,1/31/2026,Bo,Ray,Band,",
         "b@example.com,Primary,1/31/2027,Bo,Ray,Band,",
         "A@example.com,Primary,6/30/2027,Ann,Lee,Individual,",
         "a@example.com ,Primary,12/31/2026, ann  LEE,,Band,",
       ].join("\n"),
     );
-    // June 30, 2027 Central Time. Nothing comes from the other rows: no phone, no higher level.
+    // Both in the file's order, not by address. June 30, 2027 is Central Time.
     expect(kept(result)).toEqual([
-      [3, "2027-02-01", []],
-      [4, "2027-07-01", []],
+      [4, "2027-02-01", []],
+      [5, "2027-07-01", []],
     ]);
-    expect(result.members[1]).toMatchObject({ level: "individual", phone: null });
     expect(merged(result)).toEqual([
-      [2, 4, "ends_later", false],
-      [5, 4, "ends_later", false],
+      [2, 5, "ends_later", false],
+      [3, 4, "ends_later", false],
+      [6, 5, "ends_later", false],
     ]);
+    // Nothing comes from the other rows: no phone, no higher level.
+    expect(result.members[1]).toMatchObject({ level: "individual", phone: null });
     expect(result.skipped).toEqual([]);
   });
 
@@ -273,8 +276,8 @@ describe("rows with the same email address", () => {
         // The secondary member's later date still counts.
         "b@example.com,Primary,1/31/2026,Cy,Ray,Band,",
         "b@example.com,Secondary,1/31/2027,Di,Ray,Band,",
-        // No word for the household: as good as primary.
-        "c@example.com,Secondary,1/31/2027,Ed,Fox,Band,",
+        // Blank is as good as primary; any other word isn't.
+        "c@example.com,Tertiary,1/31/2027,Ed,Fox,Band,",
         "c@example.com,,1/31/2027,Flo,Fox,Band,",
       ].join("\n"),
     );
