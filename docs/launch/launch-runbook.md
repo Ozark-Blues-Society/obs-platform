@@ -810,7 +810,7 @@ now, set `SITE_URL` back to the test site's address, remove `ALLOW_SEARCH_ENGINE
 ### 11.4 The three domains in Netlify
 
 Do this right before step 11.5. From step 11.3's deploy until DNS moves, the daily job (if
-`CRON_SECRET` is set) ends up at the old site and fails. Step 11.7 runs it by hand.
+`CRON_SECRET` is set) ends up at the old site and does nothing. Step 11.7 runs it by hand.
 
 Domain management → **Production domains**. All six names go on this one site:
 
@@ -1083,9 +1083,10 @@ issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In s
    If the two come to more than 250, Parker revisits the plan before the key is set (decision
    0031). Lapsed members count too, since the sync adds them:
    `select count(*) from public.profiles where level is not null and status is not null;`
-4. The README's check with one `curl` and an address of your own: it must come back `active`, and
-   no confirmation email may arrive (decision 0019). If it says `unconfirmed`, or an email
-   arrives, don't set the key.
+4. The README's check with one `curl` and an address of your own, other than your administrator
+   account's (step 6 needs that one new to MailerLite): it must come back `active`, and no
+   confirmation email may arrive (decision 0019). If it says `unconfirmed`, or an email arrives,
+   don't set the key.
 
    Optional, with a test subscriber and a group they aren't in (`TOKEN` as in the README's step
    3): the member sync's tidy-up relies on MailerLite answering this with 204 or 404. Any other
