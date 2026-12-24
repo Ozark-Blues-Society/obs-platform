@@ -2429,8 +2429,12 @@ every page is a 404, and the build's manifest files are public.
 - Every push to `develop` updates the develop branch deploy. Its address is never written in this
   public repository, in pull requests or in their comments
   ([decision 0017](docs/decisions/0017-deploy-address-not-in-repo.md)): agents that need it for a
-  deploy check read it from Netlify or local, untracked config. `main` is production. Pull requests
-  get no deploy preview.
+  deploy check read it from Netlify or local, untracked config. Pull requests get no deploy preview.
+- `main` is production. Until launch its deploy is the test site, at a temporary domain that is never
+  written here either
+  ([decision 0036](docs/decisions/0036-test-site-on-production-deploy.md)). Setting it up, updating
+  it and moving it to the primary domain are in the
+  [launch runbook](docs/launch/launch-runbook.md), sections 9 and 11.
 - **One primary domain** ([decision 0032](docs/decisions/0032-domains-and-society-email.md)). The
   Society's other domains, and every `www` name, are Netlify domain aliases that answer with a 301
   to the same page on the primary. Netlify does that itself only for the primary's own `www` name,
