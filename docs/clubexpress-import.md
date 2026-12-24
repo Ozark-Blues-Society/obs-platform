@@ -77,6 +77,12 @@ cp scripts/import/clubexpress-mapping.json ~/clubexpress/mapping.json
 - Leave `null` for a type whose members shouldn't get an account and the website's emails.
 - Do it before `--write`: the import never changes a member it has already imported.
 
+**Parker's choices (decision 0037):** every member type maps to `individual`. Musician Member gets an
+upgrade offer later. Family members are each individual, and people who share an email merge as
+above. Pending and Dropped members are left out of the import file. The join date comes from the
+Join Date report, joined to the export on Parker's laptop and named `joinedOn` in his mapping. The
+member files stay on his laptop.
+
 ### Rows with the same email address
 
 One address signs in one person, so these rows become one member. The row with the latest expiration
