@@ -2,9 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isPhoneNumber, PHONE_MAX_LENGTH } from "../../lib/account/profile-state.ts";
-import { DEFAULT_MAPPING } from "./cli.mts";
 import { parseCsv } from "./csv.mts";
-import { parseMapping, type Mapping } from "./mapping.mts";
+import { otherMapping, SAMPLE_TEXT, sampleMapping } from "./fixtures/sample.mts";
 import {
   endOfDay,
   parseDate,
@@ -18,15 +17,9 @@ import {
 
 // Noon on December 11, 2026, Central Time.
 const NOW = new Date("2026-12-11T18:00:00Z");
-const SAMPLE = new URL("./fixtures/clubexpress-sample.csv", import.meta.url);
 
-const mapping = (change?: (config: Mapping) => void): Mapping => {
-  const config = parseMapping(readFileSync(DEFAULT_MAPPING, "utf8"));
-  change?.(config);
-  return config;
-};
-const sample = () => planImport(parseCsv(readFileSync(SAMPLE, "utf8")), mapping(), NOW);
-const plan = (csv: string, config = mapping()) => planImport(parseCsv(csv), config, NOW);
+const sample = () => planImport(parseCsv(SAMPLE_TEXT), sampleMapping(), NOW);
+const plan = (csv: string, config = otherMapping()) => planImport(parseCsv(csv), config, NOW);
 const HEADER =
   "Email,Member Type,Expiration Date,First Name,Last Name,Date Joined,Auto Renew,Cell Phone,Home Phone";
 
@@ -43,23 +36,39 @@ describe("planImport on the sample export", () => {
       [5, "10004", "gus.whitaker@example.com", "sponsor", "active"],
       [6, "10005", "ines.calloway@example.com", "individual", "lapsed"],
       [7, "10006", "wendell.pricehale@example.com", "band", "active"],
-      [15, "10014", "j.okafor@example.com", "business", "active"],
+      [14, "10013", "shared.household@example.com", "individual", "active"],
+      // A member number needn't be digits only.
+      [15, "A1", "j.okafor@example.com", "business", "active"],
       [17, "10015", "fern.tolliver@example.com", "individual", "active"],
       [18, "10016", "basil.rourke@example.com", "sponsor", "active"],
       [19, "10017", "della.mayhew@example.com", "individual", "active"],
     ]);
-    expect(result.skipped).toEqual([
-      { row: 8, memberNumber: "10007", skip: { code: "no_email" } },
-      { row: 9, memberNumber: "10008", skip: { code: "bad_email" } },
+    expect(result.skipped.map((s) => [s.row, s.memberNumber, s.status, s.skip])).toEqual([
+      [8, "10007", "active", { code: "no_email" }],
+      [9, "10008", "active", { code: "bad_email" }],
+      [10, "10009", "active", { code: "unmapped_member_type", memberType: "Lifetime" }],
+      [11, "10010", null, { code: "no_expiry" }],
+      [12, "10011", null, { code: "bad_expiry", value: "2027-10-31" }],
+      // Silas Grove's two rows: the other has no date, so neither is known to end last.
+      [22, "9010", "lapsed", { code: "same_email_undated", rows: [11] }],
+      [23, "10021", "lapsed", { code: "no_email" }],
+      [24, "10022", "active", { code: "no_level", memberType: "Student" }],
+    ]);
+    expect(result.merged).toEqual([
       {
-        row: 10,
-        memberNumber: "10009",
-        skip: { code: "unmapped_member_type", memberType: "Lifetime" },
+        row: 13,
+        memberNumber: "10012",
+        into: { row: 14, memberNumber: "10013" },
+        reason: "primary",
+        otherName: true,
       },
-      { row: 11, memberNumber: "10010", skip: { code: "no_expiry" } },
-      { row: 12, memberNumber: "10011", skip: { code: "bad_expiry", value: "2027-10-31" } },
-      { row: 13, memberNumber: "10012", skip: { code: "same_email", rows: [14] } },
-      { row: 14, memberNumber: "10013", skip: { code: "same_email", rows: [13] } },
+      {
+        row: 21,
+        memberNumber: "9015",
+        into: { row: 17, memberNumber: "10015" },
+        reason: "ends_later",
+        otherName: false,
+      },
     ]);
     // Orrin Vance's membership ended in 2019.
     expect(result.leftOut).toEqual([20]);
@@ -73,16 +82,18 @@ describe("planImport on the sample export", () => {
     };
     expect(facts(2)).toEqual(["Lucinda", "Marsh", "(479) 555-0141", []]);
     // The cell phone comes first in the mapping.
-    expect(facts(3)).toEqual(["Theo", "Banks", "479-555-0142", ["auto_renew"]]);
+    expect(facts(3)).toEqual(["Theo", "Banks", "479-555-0142", []]);
     // Seven digits: no area code.
     expect(facts(4)).toEqual(["Marisol", "Ortega", null, ["phone_left_out"]]);
     expect(facts(5)).toEqual(["Gus", "Whitaker", "(479) 555-0144 x12", []]);
-    expect(facts(7)).toEqual(['Wendell "Dell"', "Price-Hale", "+1 479 555 0146", ["no_join_date"]]);
+    expect(facts(7)).toEqual(['Wendell "Dell"', "Price-Hale", "+1 479 555 0146", []]);
+    // The household's primary member, though the secondary one comes first in the file.
+    expect(facts(14)).toEqual(["Amos", "Quarry", "(479) 555-0155", []]);
     expect(facts(15)).toEqual([null, "Okafor", null, ["no_first_name"]]);
-    expect(facts(17)).toEqual(["Fern", "Tolliver", null, ["auto_renew"]]);
     // Two numbers in one cell aren't a phone number.
     expect(facts(18)).toEqual(["Basil", "Rourke", null, ["phone_left_out", "expires_far_ahead"]]);
-    expect(facts(19)).toEqual(["Della", "Mayhew", null, ["join_date_later"]]);
+    // A household's secondary member, with an address of their own.
+    expect(facts(19)).toEqual(["Della", "Mayhew", null, ["secondary"]]);
   });
 
   it("dates each membership on the Society's calendar", () => {
@@ -91,32 +102,21 @@ describe("planImport on the sample export", () => {
       const m = byRow.get(row) as PlannedMember;
       return [iso(m.expiresAt), iso(m.paidAt), iso(m.joinedAt)];
     };
-    // Expires at the end of March 31 (daylight time); the year began April 1, 2026; joined at noon.
+    // Expires at the end of March 31 (daylight time); the year began April 1, 2026. The export has
+    // no join date: joined the day the year began.
     expect(dates(2)).toEqual([
       "2027-04-01T04:59:59.999Z",
       "2026-04-01T17:00:00.000Z",
-      "2019-03-14T17:00:00.000Z",
+      "2026-04-01T17:00:00.000Z",
     ]);
     // Standard time.
     expect(dates(4)).toEqual([
       "2026-12-21T05:59:59.999Z",
       "2025-12-21T18:00:00.000Z",
-      "2020-01-05T18:00:00.000Z",
-    ]);
-    // No join date: joined the day the year began.
-    expect(dates(7)).toEqual([
-      "2027-08-16T04:59:59.999Z",
-      "2026-08-16T17:00:00.000Z",
-      "2026-08-16T17:00:00.000Z",
+      "2025-12-21T18:00:00.000Z",
     ]);
     // A year that starts after today is paid today.
-    expect(dates(18)).toEqual(["2029-04-01T04:59:59.999Z", iso(NOW), "2025-03-03T18:00:00.000Z"]);
-    // A join date after today isn't kept.
-    expect(dates(19)).toEqual([
-      "2027-02-01T05:59:59.999Z",
-      "2026-02-01T18:00:00.000Z",
-      "2026-02-01T18:00:00.000Z",
-    ]);
+    expect(dates(18)).toEqual(["2029-04-01T04:59:59.999Z", iso(NOW), iso(NOW)]);
   });
 });
 
@@ -145,7 +145,7 @@ describe("planImport", () => {
     ]);
     const custom = plan(
       `${HEADER}\na@example.com,Band,1/31/2027,A,,1/1/2026,X\nb@example.com,Band,1/31/2027,B,,1/1/2026,Yes\n`,
-      mapping((config) => (config.yes = ["x"])),
+      otherMapping((config) => (config.yes = ["x"])),
     );
     expect(custom.members.map((m) => m.warnings.map((w) => w.code))).toEqual([["auto_renew"], []]);
   });
@@ -184,6 +184,16 @@ describe("planImport", () => {
     expect(member.joinedAt).toEqual(member.paidAt);
   });
 
+  it("joins at noon on the join date, or keeps the year's start for a date after today", () => {
+    const rows = plan(
+      `${HEADER}\na@example.com,Band,3/31/2027,A,,03/14/2019\nb@example.com,Band,1/31/2027,B,,01/20/2027\n`,
+    ).members;
+    expect(rows.map((m) => [iso(m.joinedAt), m.warnings.map((w) => w.code)])).toEqual([
+      ["2019-03-14T17:00:00.000Z", []],
+      ["2026-02-01T18:00:00.000Z", ["join_date_later"]],
+    ]);
+  });
+
   it("keeps the year's start for a join date after the expiration date, though before today", () => {
     const [member] = plan(`${HEADER}\na@example.com,Band,6/30/2026,A,,8/1/2026\n`).members;
     expect(member.warnings).toEqual([{ code: "join_date_later" }]);
@@ -194,7 +204,7 @@ describe("planImport", () => {
     const morning = new Date("2026-12-11T15:00:00Z"); // 9 a.m. Central Time
     const [member] = planImport(
       parseCsv(`${HEADER}\na@example.com,Band,6/30/2027,A,,12/11/2026\n`),
-      mapping(),
+      otherMapping(),
       morning,
     ).members;
     expect(member.warnings).toEqual([]);
@@ -214,13 +224,117 @@ describe("planImport", () => {
   });
 });
 
+describe("rows with the same email address", () => {
+  const household = (rows: string) =>
+    plan(
+      `Email,Household,Expiration Date,First Name,Last Name,Member Type,Cell Phone\n${rows}\n`,
+      otherMapping((config) => {
+        config.columns.household = "Household";
+        config.levels.Family = null;
+      }),
+    );
+  const kept = (result: ReturnType<typeof plan>) =>
+    result.members.map((m) => [
+      m.row,
+      iso(m.expiresAt).slice(0, 10),
+      m.warnings.map((w) => w.code),
+    ]);
+  const merged = (result: ReturnType<typeof plan>) =>
+    result.merged.map((m) => [m.row, m.into.row, m.reason, m.otherName]);
+
+  it("make one member, from the row that ends last, wherever it is in the file", () => {
+    const result = household(
+      [
+        "a@example.com,Primary,6/30/2025,Ann,Lee,Sponsor,(479) 555-0161",
+        "b@example.com,Primary,1/31/2026,Bo,Ray,Band,",
+        "b@example.com,Primary,1/31/2027,Bo,Ray,Band,",
+        "A@example.com,Primary,6/30/2027,Ann,Lee,Individual,",
+        "a@example.com ,Primary,12/31/2026, ann  LEE,,Band,",
+      ].join("\n"),
+    );
+    // Both in the file's order, not by address. June 30, 2027 is Central Time.
+    expect(kept(result)).toEqual([
+      [4, "2027-02-01", []],
+      [5, "2027-07-01", []],
+    ]);
+    expect(merged(result)).toEqual([
+      [2, 5, "ends_later", false],
+      [3, 4, "ends_later", false],
+      [6, 5, "ends_later", false],
+    ]);
+    // Nothing comes from the other rows: no phone, no higher level.
+    expect(result.members[1]).toMatchObject({ level: "individual", phone: null });
+    expect(result.skipped).toEqual([]);
+  });
+
+  it("go by the primary household member when they end the same day, else by the first row", () => {
+    const result = household(
+      [
+        "a@example.com,Secondary,1/31/2027,Bea,Lee,Band,",
+        "a@example.com,PRIMARY,1/31/2027,Ann,Lee,Band,",
+        "a@example.com,Primary,1/31/2027,Ann,Lee,Band,",
+        // The secondary member's later date still counts.
+        "b@example.com,Primary,1/31/2026,Cy,Ray,Band,",
+        "b@example.com,Secondary,1/31/2027,Di,Ray,Band,",
+        // Blank is as good as primary; any other word isn't.
+        "c@example.com,Tertiary,1/31/2027,Ed,Fox,Band,",
+        "c@example.com,,1/31/2027,Flo,Fox,Band,",
+      ].join("\n"),
+    );
+    expect(kept(result)).toEqual([
+      [3, "2027-02-01", []],
+      [6, "2027-02-01", ["secondary"]],
+      [8, "2027-02-01", []],
+    ]);
+    expect(merged(result)).toEqual([
+      [2, 3, "primary", true],
+      [4, 3, "first", false],
+      [5, 6, "ends_later", true],
+      [7, 8, "primary", true],
+    ]);
+  });
+
+  it("import no one while the row that ends last can't be, or isn't known", () => {
+    const result = household(
+      [
+        // The newer membership's type isn't in the mapping, or has no level yet, or is blank.
+        "a@example.com,Primary,1/31/2027,Ann,Lee,Lifetime,",
+        "a@example.com,Primary,1/31/2026,Ann,Lee,Band,",
+        "b@example.com,Primary,1/31/2026,Bo,Ray,Band,",
+        "b@example.com,Primary,1/31/2027,Bo,Ray,family,",
+        "c@example.com,Primary,1/31/2027,Cy,Fox,,",
+        "c@example.com,Primary,1/31/2026,Cy,Fox,Band,",
+        // A date can't be read.
+        "d@example.com,Primary,1/31/2027,Di,Roe,Band,",
+        "d@example.com,Primary,never,Di,Roe,Band,",
+        "d@example.com,Primary,,Di,Roe,Band,",
+      ].join("\n"),
+    );
+    expect(result.members).toEqual([]);
+    expect(merged(result)).toEqual([
+      [3, 2, "ends_later", false],
+      [4, 5, "ends_later", false],
+      [7, 6, "ends_later", false],
+    ]);
+    expect(result.skipped.map(({ row, skip }) => [row, skip])).toEqual([
+      [2, { code: "unmapped_member_type", memberType: "Lifetime" }],
+      // By its name in the mapping, however the export writes it.
+      [5, { code: "no_level", memberType: "Family" }],
+      [6, { code: "no_member_type" }],
+      [8, { code: "same_email_undated", rows: [9, 10] }],
+      [9, { code: "bad_expiry", value: "never" }],
+      [10, { code: "no_expiry" }],
+    ]);
+  });
+});
+
 describe("the Society's 5-year record limit (decision 0033)", () => {
   const at = (now: string, ...expires: string[]) =>
     planImport(
       parseCsv(
         `${HEADER}\n${expires.map((date, i) => `m${i}@example.com,Band,${date},M,,1/1/2010`).join("\n")}\n`,
       ),
-      mapping(),
+      otherMapping(),
       new Date(now),
     );
   const imported = (result: ReturnType<typeof at>) => result.members.map((m) => m.row);

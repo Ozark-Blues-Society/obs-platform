@@ -80,7 +80,8 @@ The board's target is **December 11, 2026 or earlier**. **Decided: a reduced sof
 | GitHub | Done: Ozark-Blues-Society organization, repo `obs-platform` |
 | Domain | Registered at GoDaddy. Login: Parker to set up on a call. **No email is used on the domain.** |
 | Current website | Hosted at GoDaddy under Diane's account. What must carry over: ask Diane (**PENDING**). What it shows today: see "The current site" below. |
-| ClubExpress member export, contract terms, mailing list export | **PENDING** |
+| ClubExpress member export | Parker has it, on his laptop only (decision 0036). Its columns and shape: `docs/clubexpress-import.md`. |
+| ClubExpress contract terms, mailing list export | **PENDING** |
 | Social media links | Not sent by the board. The current site links three pages (see "The current site" below). |
 | Analytics | **PENDING** |
 

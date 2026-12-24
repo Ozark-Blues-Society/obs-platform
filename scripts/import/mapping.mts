@@ -23,6 +23,7 @@ export const FIELDS = {
   email: { required: true, label: "email address" },
   phone: { required: false, label: "phone" },
   memberType: { required: true, label: "member type" },
+  household: { required: false, label: "primary or secondary household member" },
   expiresOn: { required: true, label: "expiration date" },
   joinedOn: { required: false, label: "date joined" },
   autoRenew: { required: false, label: "automatic renewal" },
@@ -44,14 +45,17 @@ const mappingSchema = z.strictObject({
     // The first of these columns with a usable number wins (home, cell, work...).
     phone: z.union([columnName, z.array(columnName).min(1).max(5)]).optional(),
     memberType: columnName,
+    // ClubExpress calls this column "level". It isn't the membership level, which `levels` gives.
+    household: columnName.optional(),
     expiresOn: columnName,
     joinedOn: columnName.optional(),
     autoRenew: columnName.optional(),
   }),
   dateFormat: z.enum(DATE_FORMATS),
-  // ClubExpress member type (as the export writes it) → membership level.
+  // ClubExpress member type (as the export writes it) → membership level, or null while nobody has
+  // decided it: that type's members aren't imported.
   levels: z
-    .record(columnName, z.enum(LEVELS))
+    .record(columnName, z.enum(LEVELS).nullable())
     .refine((levels) => Object.keys(levels).length > 0, "map at least one member type"),
   // The values in the automatic-renewal column that mean yes. Anything else means no.
   yes: z.array(z.string().trim().min(1)).default(["Yes", "Y", "True", "1"]),

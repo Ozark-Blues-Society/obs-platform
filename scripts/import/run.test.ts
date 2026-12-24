@@ -1,9 +1,7 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MAPPING } from "./cli.mts";
 import { parseCsv } from "./csv.mts";
-import { parseMapping } from "./mapping.mts";
+import { otherMapping } from "./fixtures/sample.mts";
 import { planImport, type PlannedMember } from "./plan.mts";
 import { runImport, type ImportStore } from "./run.mts";
 
@@ -11,8 +9,7 @@ const NOW = new Date("2026-12-11T18:00:00Z");
 
 function members(...emails: string[]): PlannedMember[] {
   const csv = `Email,Member Type,Expiration Date\n${emails.map((e) => `${e},Band,03/31/2027`).join("\n")}\n`;
-  return planImport(parseCsv(csv), parseMapping(readFileSync(DEFAULT_MAPPING, "utf8")), NOW)
-    .members;
+  return planImport(parseCsv(csv), otherMapping(), NOW).members;
 }
 
 type Profile = { id: string; email: string; expiresAt: string | null };

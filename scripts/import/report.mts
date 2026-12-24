@@ -10,6 +10,7 @@ import {
   RECORD_YEARS,
   type ImportPlan,
   type MembershipStatus,
+  type MergeReason,
   type Skip,
   type Warning,
 } from "./plan.mts";
@@ -26,35 +27,41 @@ export function shape(value: string): string {
 }
 
 /**
- * Whether the member types that aren't in the mapping can be named, given how many rows each is
- * on. A member type column holds a few types, each on many rows. A mapping that names the wrong
- * column (names, addresses, phones) gives a different value on nearly every row instead: then the
- * report counts them and names none.
+ * Whether the member types that aren't in the mapping can be named: only when other rows' types are
+ * in it (`othersMapped`), which shows that this is the member type column. A mapping that names the
+ * wrong column (names, addresses, phones) gives values it doesn't have: then the report counts them
+ * and names none. How many rows have a value doesn't tell: a household's members share an address.
  */
-export function canNameMemberTypes(types: ReadonlyMap<string, number>): boolean {
-  const rows = [...types.values()].reduce((sum, n) => sum + n, 0);
-  const plausible = [...types.keys()].every((type) => !/@|\d{4}/.test(type));
-  return plausible && (types.size === 1 || (types.size <= 10 && types.size * 2 <= rows));
+export function canNameMemberTypes(types: readonly string[], othersMapped: boolean): boolean {
+  return othersMapped && types.length <= 10 && types.every((type) => !/@|\d{4}/.test(type));
 }
 
 /**
- * Whether rows can be named by member number: only when every one looks like a member number,
- * digits after at most a few letters ("10001", "OBS-1234"). A mapping that names the wrong column
- * would put a member's name, address or phone beside every row instead: then rows go by their
- * number in the export alone.
+ * Whether rows can be named by member number: only when most have one and every one looks like a
+ * member number, digits after at most a few letters ("10001", "OBS-1234"). A mapping that names the
+ * wrong column would put a member's name, address or phone beside the row instead ("Apt 7", on the
+ * few rows with an address2): then rows go by their number in the export alone.
  */
 export function canShowMemberNumbers(numbers: readonly (string | null)[]): boolean {
-  return numbers.every((number) => number === null || /^[A-Za-z]{0,4}[- ]?\d{1,9}$/.test(number));
+  const given = numbers.filter((number) => number !== null);
+  if (given.length === 0) return true; // None to show, as without a member number column.
+  return (
+    given.length * 2 > numbers.length &&
+    given.every((number) => /^[A-Za-z]{0,4}[- ]?\d{1,9}$/.test(number))
+  );
 }
 
-export function describeSkip(skip: Skip, nameMemberType = true): string {
+export function describeSkip(
+  skip: Exclude<Skip, { code: "no_level" }>,
+  nameMemberType = true,
+): string {
   switch (skip.code) {
     case "no_email":
       return "no email address, which members sign in with";
     case "bad_email":
       return "the email address isn't a valid one";
-    case "same_email":
-      return `the same email address as row ${skip.rows.join(", ")}: one address signs in one person`;
+    case "same_email_undated":
+      return `the same email address as row ${skip.rows.join(", ")}, which has no expiration date to compare: fix that first`;
     case "no_member_type":
       return "no member type";
     case "unmapped_member_type":
@@ -86,8 +93,16 @@ export function describeWarning(warning: Warning): string {
       return "ClubExpress renews this membership by itself: imported with automatic renewal off";
     case "expires_far_ahead":
       return "the membership ends more than two years from now: check the expiration date";
+    case "secondary":
+      return "a secondary household member: gets an account of their own";
   }
 }
+
+const MERGE_REASONS: Record<MergeReason, string> = {
+  ends_later: "which ends later",
+  primary: "the primary household member's, which ends the same day",
+  first: "which ends the same day and comes first",
+};
 
 const OUTCOMES: Record<Outcome, string> = {
   new_account: "new accounts",
@@ -127,11 +142,13 @@ export function formatReport({
 }: ReportInput): string {
   const lines: string[] = [];
   const section = (title: string) => lines.push("", title);
+  // Each row once: the results name the imported rows again.
   const showNumbers = canShowMemberNumbers(
-    [...plan.members, ...plan.skipped, ...(results ?? [])].map((each) => each.memberNumber),
+    [...plan.members, ...plan.skipped, ...plan.merged].map((each) => each.memberNumber),
   );
-  const rowName = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
-    memberNumber && showNumbers ? `Row ${row} (member ${memberNumber})` : `Row ${row}`;
+  const number = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
+    memberNumber && showNumbers ? `${row} (member ${memberNumber})` : `${row}`;
+  const rowName = (each: { row: number; memberNumber: string | null }) => `Row ${number(each)}`;
 
   lines.push(
     write
@@ -160,7 +177,7 @@ export function formatReport({
   }
   if (!showNumbers) {
     lines.push(
-      "  Member numbers not shown: they don't all look like member numbers (digits, maybe after a few letters). Check that the mapping's memberNumber names the right column.",
+      "  Member numbers not shown: the column doesn't look like member numbers (digits, maybe after a few letters, on most rows). Check that the mapping's memberNumber names the right column.",
     );
   }
   if (plan.blocked) {
@@ -168,10 +185,10 @@ export function formatReport({
     return `${lines.join("\n")}\n`;
   }
 
-  const { members, skipped, leftOut } = plan;
+  const { members, skipped, merged, leftOut } = plan;
   section("Rows");
   lines.push(
-    `  ${plural(rowCount, "row")}: ${members.length} can be imported, ${skipped.length} can't, ${leftOut.length} left out (ended more than ${RECORD_YEARS} years ago)`,
+    `  ${plural(rowCount, "row")}: ${members.length} can be imported, ${merged.length} merged into another row (the same email address), ${skipped.length} can't, ${leftOut.length} left out (ended more than ${RECORD_YEARS} years ago)`,
   );
   const levels = countBy(members, (member) => member.level);
   lines.push(
@@ -198,9 +215,24 @@ export function formatReport({
       skipped.flatMap(({ skip }) => (skip.code === "unmapped_member_type" ? [skip] : [])),
       (skip) => skip.memberType,
     );
-    const named = canNameMemberTypes(unmapped);
-    for (const each of skipped) {
-      lines.push(`  ${rowName(each)}: ${describeSkip(each.skip, named)}`);
+    const othersMapped = members.length > 0 || skipped.some(({ skip }) => skip.code === "no_level");
+    const named = canNameMemberTypes([...unmapped.keys()], othersMapped);
+    const noLevel = new Map<string, number>();
+    for (const { skip, status, ...each } of skipped) {
+      if (skip.code === "no_level") {
+        // Only the mapping needs fixing, so by member type, not a line for each of its rows.
+        noLevel.set(skip.memberType, (noLevel.get(skip.memberType) ?? 0) + 1);
+        continue;
+      }
+      const now = status ? `, ${status}` : "";
+      lines.push(`  ${rowName(each)}${now}: ${describeSkip(skip, named)}`);
+    }
+    if (noLevel.size > 0) {
+      lines.push(
+        `  Member types with no level in the mapping yet: ${[...noLevel]
+          .map(([memberType, n]) => `"${memberType}" (${plural(n, "row")})`)
+          .join(", ")}`,
+      );
     }
     if (unmapped.size > 0 && named) {
       lines.push(
@@ -211,7 +243,29 @@ export function formatReport({
     } else if (unmapped.size > 0) {
       const rows = [...unmapped.values()].reduce((sum, n) => sum + n, 0);
       lines.push(
-        `  Member types not in the mapping: ${plural(unmapped.size, "different value")} on ${plural(rows, "row")}, not listed: they look like members' details, not member types. Check that the mapping's memberType names the right column.`,
+        `  Member types not in the mapping: ${plural(unmapped.size, "different value")} on ${plural(rows, "row")}, not listed: they may be members' details. Check that the mapping's memberType names the right column.`,
+      );
+    }
+  }
+
+  if (merged.length > 0) {
+    section("Merged: rows with the same email address make one member (one address, one sign-in)");
+    const notImported = new Set(skipped.map((each) => each.row));
+    for (const each of merged) {
+      const stopped = notImported.has(each.into.row) ? " but can't be imported" : "";
+      const name = each.otherName ? "; the names differ" : "";
+      lines.push(
+        `  ${rowName(each)}: merged into row ${number(each.into)}, ${MERGE_REASONS[each.reason]}${stopped}${name}`,
+      );
+    }
+    if (merged.some((each) => notImported.has(each.into.row))) {
+      lines.push(
+        "  Where that row can't be imported, nobody with the address is, even if this one is current: fix that row, or give its member type a level.",
+      );
+    }
+    if (merged.some((each) => each.otherName)) {
+      lines.push(
+        "  Where the names differ, it may be another person, such as a household member: they get no account until they have an email address of their own.",
       );
     }
   }
@@ -235,6 +289,14 @@ export function formatReport({
     if (autoRenew.length > 0) {
       lines.push(
         `  ClubExpress renews ${plural(autoRenew.length, "of these memberships", "of these memberships")} by itself. On the website they renew on Zeffy, so decide how these members hear that.`,
+      );
+    }
+    const secondary = members.filter((member) =>
+      member.warnings.some((warning) => warning.code === "secondary"),
+    );
+    if (secondary.length > 0) {
+      lines.push(
+        `  ${plural(secondary.length, "of these is a secondary household member", "of these are secondary household members")}. The website has no family memberships: once the household's ends, each of them renews their own, so decide how they hear that.`,
       );
     }
   }
