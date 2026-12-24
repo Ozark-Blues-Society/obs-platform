@@ -13,3 +13,20 @@ test-results/
 supabase/.temp/
 .vercel
 .netlify
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+
+# Next.js / TypeScript
+next-env.d.ts
+*.tsbuildinfo
+/build/
+*.pem
+
+# Playwright
+blob-report/
+playwright/.cache/

@@ -1,0 +1,26 @@
+{
+  "$comment": "The Society's ClubExpress export -> member fields (docs/clubexpress-import.md). Give each member type its level in a copy of this file: individual, band, business or sponsor. Parker confirms them; null means none yet, and nobody of that type is imported. Staff notes have no field on purpose: members can read their own profile's notes.",
+  "columns": {
+    "memberNumber": "member_number",
+    "firstName": "first_name",
+    "lastName": "last_name",
+    "email": "primary_email",
+    "phone": ["cell_phone", "phone"],
+    "memberType": "member_type_name",
+    "household": "level",
+    "expiresOn": "expiration_date"
+  },
+  "dateFormat": "MM/DD/YYYY",
+  "levels": {
+    "Member": null,
+    "Musician Member": null,
+    "Family": null,
+    "Sustaining Member ($20 annually)": null,
+    "Student": null,
+    "Friend of OBS": null,
+    "Dearly Beloved": null,
+    "Board Member": null,
+    "Beloved Friend": null,
+    "Gift Membership": null
+  }
+}

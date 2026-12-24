@@ -1,0 +1,4 @@
+# A ClubExpress export holds members' personal details (backlog G-2): keep it outside the
+# repository. The synthetic test exports are in fixtures/.
+*.csv
+!fixtures/*.csv

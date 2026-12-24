@@ -1,0 +1,309 @@
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
+import { MEMBERS_ONLY_MARKER, POSTS, SPONSORS } from "./fixtures/sanity-content.mts";
+import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
+import { HOME_PAGE } from "./fixtures/sanity-site-settings.mts";
+import { FIXTURE_PASSWORD } from "./support/member-files";
+import { blockSanity } from "./support/sanity";
+
+// The home page (backlog P-1), filled from the e2e stand-in for Sanity: Site settings' words and
+// photo (fixtures/sanity-site-settings.mts), the events (fixtures/sanity-events.mts), and the posts
+// and sponsors (fixtures/sanity-content.mts). Next up is the soonest event that doesn't repeat: the
+// concert, in 6 days. Upcoming events lists the others coming within a year, each once: the weekly
+// jam (next in 5 days) and the members' social (in 9). The latest posts that are out are the recap,
+// then the two members-only posts, which hold MEMBERS_ONLY_MARKER.
+
+const onPhone = (testInfo: TestInfo) => testInfo.project.name === "phone";
+
+// The hero's photo, the posts' covers and the sponsors' logos are on Sanity's image CDN: keep those
+// requests on the machine.
+test.beforeEach(async ({ page }) => {
+  await blockSanity(page);
+});
+
+/** Everything the server sends for the page: its HTML, and the RSC payload of a client-side visit. */
+async function everythingSent(request: APIRequestContext, path: string): Promise<string> {
+  const html = await request.get(path);
+  const rsc = await request.get(path, { headers: { RSC: "1" } });
+  expect(html.status()).toBe(200);
+  expect(rsc.status()).toBe(200);
+  return `${await html.text()}\n${await rsc.text()}`;
+}
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/sign-in?next=%2Faccount");
+  const form = page.getByRole("region", { name: "Sign in with a password" });
+  await form.getByLabel("Email address").fill(email);
+  await form.getByLabel("Password").fill(FIXTURE_PASSWORD);
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+}
+
+test("home page renders its heading and title", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(page).toHaveTitle(/Ozark Blues Society/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("main")).toBeVisible();
+});
+
+test("home page fits the viewport without horizontal scrolling", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("region", { name: "Membership starts at $30 a year." }),
+  ).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("a visitor sees the Studio's words, the next events, the latest posts, the sponsors and the membership band", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const main = page.getByRole("main");
+
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(HOME_PAGE.headline);
+  await expect(main.getByText(HOME_PAGE.eyebrow)).toBeVisible();
+  await expect(main.getByText(HOME_PAGE.intro)).toBeVisible();
+  await expect(main.getByRole("link", { name: "Become a Member" })).toHaveAttribute(
+    "href",
+    "/join",
+  );
+  await expect(main.getByRole("link", { name: "See Upcoming Shows" })).toHaveAttribute(
+    "href",
+    "/events",
+  );
+
+  const nextUp = main.getByRole("region", { name: "Next up" });
+  await expect(nextUp.getByRole("heading", { level: 3 })).toHaveText(EVENTS.concert.title);
+  await expect(nextUp.getByText(`${VENUES.open.name} · `, { exact: false })).toBeVisible();
+  const details = nextUp.getByRole("link");
+  await expect(details).toHaveAttribute("href", `/events/${EVENTS.concert.slug}`);
+  // "Details", with the event's name for screen readers. Chromium puts a space before the colon:
+  // the name's last part is in its own box inside the button's flex box.
+  await expect(details).toHaveAccessibleName(new RegExp(`^Details ?: ${EVENTS.concert.title}$`));
+
+  const upcoming = main.getByRole("region", { name: "Upcoming events" });
+  await expect(upcoming.getByRole("heading", { level: 3 })).toHaveText([
+    EVENTS.jam.title,
+    EVENTS.social.title,
+  ]);
+  const social = upcoming.getByRole("article").filter({ hasText: EVENTS.social.title });
+  await expect(social.getByText("Members only")).toBeVisible();
+  await expect(social.getByText("Location visible to members")).toBeVisible();
+  await expect(upcoming.getByRole("link", { name: /Full calendar/ })).toHaveAttribute(
+    "href",
+    "/events",
+  );
+
+  const posts = main.getByRole("region", { name: "News, recaps & band spotlights" });
+  await expect(posts.getByRole("heading", { level: 3 })).toHaveText([
+    POSTS.recap.title,
+    POSTS.bandUp.title,
+    POSTS.members.title,
+  ]);
+  await expect(posts.getByText(`The summary of ${POSTS.recap.title}.`)).toBeVisible();
+  await expect(posts.getByText("Members only")).toHaveCount(2);
+  await expect(posts.getByRole("link", { name: /All posts/ })).toHaveAttribute("href", "/blog");
+
+  const sponsors = main.getByRole("region", { name: "Our sponsors" });
+  await expect(sponsors.getByText(SPONSORS.current.blurb)).toBeVisible();
+
+  const band = main.getByRole("region", { name: "Membership starts at $30 a year." });
+  await expect(band.getByText(HOME_PAGE.membershipText)).toBeVisible();
+  await expect(band.getByRole("link", { name: "See membership benefits" })).toHaveAttribute(
+    "href",
+    "/join",
+  );
+
+  // The Studio's photo, faintly behind the headline: decoration, so screen readers skip it.
+  const photo = main.locator("[aria-hidden='true'] img");
+  await expect(photo).toHaveCount(1);
+  await expect(photo).toHaveAttribute("alt", "");
+  await expect(photo).toHaveAttribute("src", /e2eHomePhoto1-1600x900\.jpg/);
+});
+
+test("a visitor gets nothing members-only from the home page", async ({ request }) => {
+  const sent = await everythingSent(request, "/");
+
+  // The members-only items are there, with only what everyone may see.
+  expect(sent).toContain(EVENTS.social.title);
+  expect(sent).toContain(POSTS.members.title);
+  expect(sent).toContain(POSTS.bandUp.title);
+  expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
+  expect(sent).not.toContain(`The summary of ${POSTS.members.title}`);
+  expect(sent).not.toContain(`The summary of ${POSTS.bandUp.title}`);
+});
+
+test("a signed-in member sees the members-only event's venue and the posts' summaries", async ({
+  page,
+}, testInfo) => {
+  // Active Business and Sponsor members (scripts/fixtures/members.mts) that no other test signs in
+  // as: they may see the social and both members-only posts.
+  await signIn(page, onPhone(testInfo) ? "russell.boyd@example.com" : "frank.delaney@example.com");
+  await page.goto("/");
+  const main = page.getByRole("main");
+
+  const social = main
+    .getByRole("region", { name: "Upcoming events" })
+    .getByRole("article")
+    .filter({ hasText: EVENTS.social.title });
+  await expect(social.getByText(VENUES.secret.name)).toBeVisible();
+  await expect(social.getByText("Location visible to members")).toHaveCount(0);
+
+  const posts = main.getByRole("region", { name: "News, recaps & band spotlights" });
+  await expect(posts.getByText(`The summary of ${POSTS.members.title}.`)).toBeVisible();
+  await expect(posts.getByText(`The summary of ${POSTS.bandUp.title}.`)).toBeVisible();
+  // So the visitor's check above would see the marker if it were sent.
+  expect(await everythingSent(page.request, "/")).toContain(MEMBERS_ONLY_MARKER);
+});
+
+test("Next up sits under the headline on a phone and beside it on a computer", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  const main = page.getByRole("main");
+  const headline = await main.getByRole("heading", { level: 1 }).boundingBox();
+  const nextUp = await main.getByRole("region", { name: "Next up" }).boundingBox();
+  expect(headline && nextUp).toBeTruthy();
+
+  if (onPhone(testInfo)) {
+    expect(nextUp!.y).toBeGreaterThanOrEqual(headline!.y + headline!.height);
+  } else {
+    expect(nextUp!.x).toBeGreaterThanOrEqual(headline!.x + headline!.width);
+  }
+});
+
+test("section 2's words right on the stage keep AA contrast under its lights", async ({ page }) => {
+  // Axe can't measure text over the stage's lights (components/home/home-upcoming-events.tsx), so
+  // this does: the background under each line of that text, photographed with the text hidden.
+  await page.goto("/");
+  const section = page.getByRole("main").getByRole("region", { name: "Upcoming events" });
+  await expect(section.getByRole("article")).toHaveCount(2);
+
+  const lines = await section.evaluate(linesOnTheStage);
+  expect(lines.map((line) => line.text)).toEqual(["On the calendar", "Upcoming events"]);
+
+  // Hide that text, and the skip link, which a capture beyond the screen can draw over the page.
+  await section.evaluate((root) => {
+    for (const box of root.querySelectorAll<HTMLElement>("[data-stage-text]")) {
+      box.style.visibility = "hidden";
+    }
+  });
+  await page.addStyleTag({ content: ".fixed { visibility: hidden !important; }" });
+  const clip = {
+    x: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.x)))),
+    y: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.y)))),
+  };
+  const right = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.x + b.width))));
+  const bottom = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.y + b.height))));
+  const photo = await page.screenshot({
+    fullPage: true,
+    scale: "css",
+    clip: { ...clip, width: right - clip.x, height: bottom - clip.y },
+  });
+
+  const ratios = await page.evaluate(lowestContrast, {
+    png: photo.toString("base64"),
+    origin: clip,
+    lines,
+  });
+  for (const [i, line] of lines.entries()) {
+    expect(ratios[i], `"${line.text}" on the stage`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+type StageLine = {
+  text: string;
+  /** The text's color, as red, green and blue from 0 to 255. */
+  color: [number, number, number];
+  /** Each line of the text, in page coordinates. */
+  boxes: { x: number; y: number; width: number; height: number }[];
+};
+
+/**
+ * The section's text whose background is the stage itself, not a ticket or a button, marked with
+ * data-stage-text so it can be hidden. Runs in the page.
+ */
+function linesOnTheStage(section: Element): StageLine[] {
+  // A box's own background hides what's behind it when it's opaque: "rgb(…)" or "rgba(…, 1)".
+  const opaque = (box: Element) => /^rgb\(|, 1\)$/.test(getComputedStyle(box).backgroundColor);
+  const lines: StageLine[] = [];
+  const texts = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+  for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+    const words = text.textContent?.trim();
+    const parent = text.parentElement;
+    if (!words || !parent?.checkVisibility({ visibilityProperty: true })) continue;
+    let backdrop: Element | null = parent;
+    while (backdrop && backdrop !== section && !opaque(backdrop)) backdrop = backdrop.parentElement;
+    if (backdrop !== section) continue;
+    const rgb = getComputedStyle(parent).color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+    if (!rgb) throw new Error(`"${words}" has a color this check can't read`);
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    parent.dataset.stageText = "";
+    lines.push({
+      text: words,
+      color: [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])],
+      boxes: [...range.getClientRects()]
+        .filter((box) => box.width > 0)
+        .map((box) => ({
+          x: box.x + window.scrollX,
+          y: box.y + window.scrollY,
+          width: box.width,
+          height: box.height,
+        })),
+    });
+  }
+  return lines;
+}
+
+/**
+ * For each line, the WCAG contrast between its color and the background pixel under it that comes
+ * closest to that color. Runs in the page, which decodes the photo (a PNG at 1 pixel per CSS px).
+ */
+async function lowestContrast({
+  png,
+  origin,
+  lines,
+}: {
+  png: string;
+  origin: { x: number; y: number };
+  lines: StageLine[];
+}): Promise<number[]> {
+  const image = new Image();
+  image.src = `data:image/png;base64,${png}`;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [image.width, image.height];
+  const context = canvas.getContext("2d")!;
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, image.width, image.height).data;
+  const luminance = ([r, g, b]: number[]) => {
+    const [lr, lg, lb] = [r, g, b].map((value) => {
+      const c = value / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+  };
+  return lines.map(({ color, boxes }) => {
+    const text = luminance(color);
+    let lowest = Infinity;
+    for (const box of boxes) {
+      const [left, top] = [Math.floor(box.x - origin.x), Math.floor(box.y - origin.y)];
+      const right = Math.min(image.width, Math.ceil(box.x + box.width - origin.x));
+      const bottom = Math.min(image.height, Math.ceil(box.y + box.height - origin.y));
+      for (let y = Math.max(0, top); y < bottom; y++) {
+        for (let x = Math.max(0, left); x < right; x++) {
+          const i = (y * image.width + x) * 4;
+          const behind = luminance([pixels[i], pixels[i + 1], pixels[i + 2]]);
+          const [light, dark] = text > behind ? [text, behind] : [behind, text];
+          lowest = Math.min(lowest, (light + 0.05) / (dark + 0.05));
+        }
+      }
+    }
+    return lowest;
+  });
+}
