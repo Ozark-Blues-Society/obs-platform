@@ -809,15 +809,15 @@ now, set `SITE_URL` back to the test site's address, remove `ALLOW_SEARCH_ENGINE
 
 ### 11.4 The three domains in Netlify
 
-Do this right before step 11.5. Once the primary domain is here, Netlify calls the daily job at it
-(if `CRON_SECRET` is set), and until DNS moves that's still the old site.
+Do this right before step 11.5. From step 11.3's deploy until DNS moves, the daily job (if
+`CRON_SECRET` is set) ends up at the old site and fails. Step 11.7 runs it by hand.
 
 Domain management → **Production domains**. All six names go on this one site:
 
 1. **Add a domain** → **Add a domain you already own**: `primary.example.org`. Netlify adds
-   `www.primary.example.org` with it. The test site's domain is still the **primary domain**, so
-   select **Options** next to `primary.example.org` → **Set as primary domain**. Netlify then sends
-   `www.primary.example.org` to it, and calls the daily job there.
+   `www.primary.example.org` with it. If the test site's domain is still marked the **primary
+   domain**, select **Options** next to `primary.example.org` → **Set as primary domain**. Netlify
+   then sends `www.primary.example.org` to it, and calls the daily job there.
 2. **Add domain alias**, for `alias-one.example.org`, `www.alias-one.example.org`,
    `alias-two.example.com` and `www.alias-two.example.com` (skip a `www` name that Netlify has
    added already).
@@ -980,7 +980,8 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 
 - [ ] Signed out: a members-only event hides its location, a members-only post is locked, the
       venue directory lists the venues but no booking contacts, and a members-only file doesn't
-      download.
+      download. On the primary domain the samples are gone (step 9.5): use the Society's own event
+      and post, if it has any.
 - [ ] Signed in as the Individual test member: booking contacts are still hidden (Band and up).
 - [ ] Step 6.4's check exits 0.
 
@@ -1047,6 +1048,9 @@ within minutes. Meanwhile:
 - Browsers remember a 301. Someone who came by one of the other domains still goes to the primary,
   so the old site has to answer there too.
 - Members can't sign in: Supabase's links point at the primary domain.
+- The test site's address, until step 11.8 takes it down, still sends its visitors to the primary
+  domain, and the site's Netlify address still lets search engines in. If the old site stays, change
+  both settings back as at the end of step 11.3.
 - Zeffy keeps taking payments. Deliveries to the domain fail and Zeffy retries them for 3 days.
   Once the site is back, the nightly reconciliation, if it's on, reads up to 30 days back, so the
   payments are applied then.
@@ -1095,9 +1099,10 @@ issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In s
 5. Set `MAILERLITE_API_KEY` and deploy. Then press **Run now** on the daily job a few times (each
    member takes two requests), so every member is in MailerLite before they see the switches on My
    Account. The sync runs inside the daily job, so it needs `CRON_SECRET`.
-6. The README's step 4, with the test member's address (8.7): sign up from the blog and confirm it.
-   Signed in as the test member, My Account shows **Monthly newsletter** on. If it shows off,
-   unset the key, deploy, and tell the factory.
+6. The README's step 4, with the address of your administrator account (5.4), because step 11.8
+   deleted the test member: sign up from the blog and confirm it. Signed in to that account, My
+   Account shows **Monthly newsletter** on. If it shows off, unset the key, deploy, and tell the
+   factory.
 7. Give the newsletter's writer its sender address: a no-reply address on the primary domain, with
    replies going to the Society's email (decision 0031). It names the real domain, so don't add it
    to the volunteer guide, which is in this repository.
