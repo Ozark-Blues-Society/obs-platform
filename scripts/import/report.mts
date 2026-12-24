@@ -27,29 +27,28 @@ export function shape(value: string): string {
 }
 
 /**
- * Whether the member types that aren't in the mapping can be named, given how many rows each is
- * on. A member type column holds a few types, and other rows' types are in the mapping
- * (`othersMapped`) or each is on many rows. A mapping that names the wrong column (names,
- * addresses, phones) gives values it doesn't have, a different one on nearly every row: then the
- * report counts them and names none.
+ * Whether the member types that aren't in the mapping can be named: only when other rows' types are
+ * in it (`othersMapped`), which shows that this is the member type column. A mapping that names the
+ * wrong column (names, addresses, phones) gives values it doesn't have: then the report counts them
+ * and names none. How many rows have a value doesn't tell: a household's members share an address.
  */
-export function canNameMemberTypes(
-  types: ReadonlyMap<string, number>,
-  othersMapped: boolean,
-): boolean {
-  const rows = [...types.values()].reduce((sum, n) => sum + n, 0);
-  const plausible = [...types.keys()].every((type) => !/@|\d{4}/.test(type));
-  return plausible && types.size <= 10 && (othersMapped || types.size * 2 <= rows);
+export function canNameMemberTypes(types: readonly string[], othersMapped: boolean): boolean {
+  return othersMapped && types.length <= 10 && types.every((type) => !/@|\d{4}/.test(type));
 }
 
 /**
- * Whether rows can be named by member number: only when every one looks like a member number,
- * digits after at most a few letters ("10001", "OBS-1234"). A mapping that names the wrong column
- * would put a member's name, address or phone beside every row instead: then rows go by their
- * number in the export alone.
+ * Whether rows can be named by member number: only when most have one and every one looks like a
+ * member number, digits after at most a few letters ("10001", "OBS-1234"). A mapping that names the
+ * wrong column would put a member's name, address or phone beside the row instead ("Apt 7", on the
+ * few rows with an address2): then rows go by their number in the export alone.
  */
 export function canShowMemberNumbers(numbers: readonly (string | null)[]): boolean {
-  return numbers.every((number) => number === null || /^[A-Za-z]{0,4}[- ]?\d{1,9}$/.test(number));
+  const given = numbers.filter((number) => number !== null);
+  if (given.length === 0) return true; // None to show, as without a member number column.
+  return (
+    given.length * 2 > numbers.length &&
+    given.every((number) => /^[A-Za-z]{0,4}[- ]?\d{1,9}$/.test(number))
+  );
 }
 
 export function describeSkip(
@@ -143,10 +142,9 @@ export function formatReport({
 }: ReportInput): string {
   const lines: string[] = [];
   const section = (title: string) => lines.push("", title);
+  // Each row once: the results name the imported rows again.
   const showNumbers = canShowMemberNumbers(
-    [...plan.members, ...plan.skipped, ...plan.merged, ...(results ?? [])].map(
-      (each) => each.memberNumber,
-    ),
+    [...plan.members, ...plan.skipped, ...plan.merged].map((each) => each.memberNumber),
   );
   const number = ({ row, memberNumber }: { row: number; memberNumber: string | null }) =>
     memberNumber && showNumbers ? `${row} (member ${memberNumber})` : `${row}`;
@@ -179,7 +177,7 @@ export function formatReport({
   }
   if (!showNumbers) {
     lines.push(
-      "  Member numbers not shown: they don't all look like member numbers (digits, maybe after a few letters). Check that the mapping's memberNumber names the right column.",
+      "  Member numbers not shown: the column doesn't look like member numbers (digits, maybe after a few letters, on most rows). Check that the mapping's memberNumber names the right column.",
     );
   }
   if (plan.blocked) {
@@ -218,7 +216,7 @@ export function formatReport({
       (skip) => skip.memberType,
     );
     const othersMapped = members.length > 0 || skipped.some(({ skip }) => skip.code === "no_level");
-    const named = canNameMemberTypes(unmapped, othersMapped);
+    const named = canNameMemberTypes([...unmapped.keys()], othersMapped);
     const noLevel = new Map<string, number>();
     for (const { skip, status, ...each } of skipped) {
       if (skip.code === "no_level") {
@@ -245,17 +243,24 @@ export function formatReport({
     } else if (unmapped.size > 0) {
       const rows = [...unmapped.values()].reduce((sum, n) => sum + n, 0);
       lines.push(
-        `  Member types not in the mapping: ${plural(unmapped.size, "different value")} on ${plural(rows, "row")}, not listed: they look like members' details, not member types. Check that the mapping's memberType names the right column.`,
+        `  Member types not in the mapping: ${plural(unmapped.size, "different value")} on ${plural(rows, "row")}, not listed: they may be members' details. Check that the mapping's memberType names the right column.`,
       );
     }
   }
 
   if (merged.length > 0) {
     section("Merged: rows with the same email address make one member (one address, one sign-in)");
+    const notImported = new Set(skipped.map((each) => each.row));
     for (const each of merged) {
+      const stopped = notImported.has(each.into.row) ? " but can't be imported" : "";
       const name = each.otherName ? "; the names differ" : "";
       lines.push(
-        `  ${rowName(each)}: merged into row ${number(each.into)}, ${MERGE_REASONS[each.reason]}${name}`,
+        `  ${rowName(each)}: merged into row ${number(each.into)}, ${MERGE_REASONS[each.reason]}${stopped}${name}`,
+      );
+    }
+    if (merged.some((each) => notImported.has(each.into.row))) {
+      lines.push(
+        "  Where that row can't be imported, nobody with the address is, even if this one is current: fix that row, or give its member type a level.",
       );
     }
     if (merged.some((each) => each.otherName)) {

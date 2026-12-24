@@ -98,22 +98,23 @@ describe("formatReport", () => {
     );
 
     // Names, addresses or phones where the member types should be: counted, not listed, even when
-    // only one row has a value (address2).
+    // two rows share the column's only value (address2).
     for (const memberType of PERSONAL) {
       const types = report({ memberType });
       for (const value of values) expect(types, `${memberType}: ${value}`).not.toContain(value);
-      expect(types).toContain("they look like members' details, not member types.");
+      expect(types).toContain("not listed: they may be members' details.");
     }
     expect(report({ memberType: "last_name" })).toContain(
       "  Row 2 (member 10001), active: the member type isn't in the mapping",
     );
 
-    // Names, addresses or phones where the member numbers should be: rows go by number alone.
+    // Names, addresses or phones where the member numbers should be: rows go by number alone, even
+    // when every value looks like a member number (address2 again: "Apt 7").
     for (const memberNumber of PERSONAL) {
       const numbers = report({ memberNumber });
       for (const value of values) expect(numbers, `${memberNumber}: ${value}`).not.toContain(value);
       expect(numbers).toContain(
-        "  Member numbers not shown: they don't all look like member numbers (digits, maybe after a few letters).",
+        "  Member numbers not shown: the column doesn't look like member numbers (digits, maybe after a few letters, on most rows).",
       );
       expect(numbers).not.toContain("(member ");
     }
@@ -140,22 +141,15 @@ describe("formatReport", () => {
   });
 
   it("names member types a member type column holds, each on its rows", () => {
-    const few = new Map([
-      ["Family", 30],
-      ["Student", 4],
-    ]);
-    expect(canNameMemberTypes(few, false)).toBe(true);
-    // Each on one row: only when other rows show that it's the member type column.
-    const single = new Map([["Lifetime", 1]]);
-    const singles = new Map([...single, ["Corporate", 1]]);
-    for (const types of [single, singles]) {
+    // Only when other rows show that it's the member type column.
+    const ten = [..."abcdefghij"].map((letter) => `Type ${letter}`);
+    for (const types of [["Lifetime"], ["Lifetime", "Corporate"], ten]) {
       expect(canNameMemberTypes(types, true)).toBe(true);
       expect(canNameMemberTypes(types, false)).toBe(false);
     }
-    expect(canNameMemberTypes(new Map([["x@example.com", 2]]), true)).toBe(false);
-    expect(canNameMemberTypes(new Map([["479-555-0141", 2]]), true)).toBe(false);
-    const many = new Map(Array.from({ length: 11 }, (_, i) => [`Type ${"abcdefghijk"[i]}`, 30]));
-    expect(canNameMemberTypes(many, true)).toBe(false);
+    expect(canNameMemberTypes(["x@example.com"], true)).toBe(false);
+    expect(canNameMemberTypes(["479-555-0141"], true)).toBe(false);
+    expect(canNameMemberTypes([...ten, "Type k"], true)).toBe(false);
 
     // Any other row's type in the mapping shows it, whether or not it has a level yet.
     for (const level of ["band", null] as const) {
@@ -167,7 +161,7 @@ describe("formatReport", () => {
     }
   });
 
-  it("shows member numbers only when every one looks like a member number", () => {
+  it("shows member numbers only when most rows have one and every one looks like one", () => {
     expect(canShowMemberNumbers(["10001", "A1", "OBS-1234", "A 7", "123456789", null])).toBe(true);
     for (const value of [
       "Marsh",
@@ -179,6 +173,18 @@ describe("formatReport", () => {
     ]) {
       expect(canShowMemberNumbers(["10001", value]), value).toBe(false);
     }
+    expect(canShowMemberNumbers(["Apt 7", "7", null])).toBe(true);
+    expect(canShowMemberNumbers(["Apt 7", "7", null, null])).toBe(false);
+    // No column for them: nothing to say.
+    expect(canShowMemberNumbers([null, null])).toBe(true);
+
+    // One of two rows has one, whether or not the results name it again.
+    const report = reportOn(
+      "Email,Member Type,Expiration Date,Member Number\na@example.com,Band,1/1/2027,Apt 7\n,Band,1/1/2027,\n",
+      otherMapping(),
+      { results: [{ row: 2, memberNumber: "Apt 7", outcome: "failed", error: "boom" }] },
+    );
+    expect(report).toContain("\n  Row 2: failed: boom\n");
   });
 
   it("lists the columns it reads and leaves out, and what it would do with each row", () => {
@@ -256,6 +262,20 @@ describe("formatReport", () => {
       "  Row 3: merged into row 2, which ends the same day and comes first\n",
     );
     expect(report).not.toContain("names differ");
+    expect(report).not.toContain("can't be imported");
+  });
+
+  it("says when the row another was merged into can't be imported, so neither is", () => {
+    // A current member, whose newer row's type has no level: left out on purpose, or not yet given.
+    const report = reportOn(
+      "Email,Member Type,Expiration Date,First Name\nx@example.com,Band,3/1/2027,Ann\nx@example.com,Gift,6/1/2027,Bo\ny@example.com,Band,1/1/2026,\ny@example.com,Band,1/1/2027,\n",
+      otherMapping((config) => (config.levels.Gift = null)),
+    );
+    expect(report).toContain(
+      "\n  Row 2: merged into row 3, which ends later but can't be imported; the names differ\n" +
+        "  Row 4: merged into row 5, which ends later\n" +
+        "  Where that row can't be imported, nobody with the address is, even if this one is current: ",
+    );
   });
 
   it("counts the member types with no level by type, not a line for each of their rows", () => {

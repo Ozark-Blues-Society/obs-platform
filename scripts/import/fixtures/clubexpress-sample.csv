@@ -2,7 +2,7 @@ member_number,last_name,first_name,login_name,work_company,address1,address2,cit
 10001,Marsh,Lucinda,lucindamarsh1,,101 Sample Rd,,Fayetteville,AR,72701,United States,(479) 555-0141,,lucinda.marsh@example.com,Member,Active,Primary,3/31/2027 12:00:00 AM
 10002,Banks,Theo,theobanks2,Banks Sample Audio,102 Sample Rd,,Fayetteville,AR,72701,United States,(479) 555-0153,479-555-0142,THEO.BANKS@Example.com,Musician Member,Active,Primary,6/30/2027 12:00:00 AM
 10003,Ortega,Marisol,marisolortega3,,103 Sample Rd,,Rogers,AR,72756,United States,555-0143,,marisol.ortega@example.com,Board Member,Active,Primary,12/20/2026 12:00:00 AM
-10004,Whitaker,Gus,guswhitaker4,"Whitaker, Sample & Co",104 Sample Rd,Suite 4B,Bentonville,AR,72712,United States,,(479) 555-0144 x12,gus.whitaker@example.com,Friend of OBS,Active,Primary,2/28/2027 12:00:00 AM
+10004,Whitaker,Gus,guswhitaker4,"Whitaker, Sample & Co",104 Sample Rd,Apt 7,Bentonville,AR,72712,United States,,(479) 555-0144 x12,gus.whitaker@example.com,Friend of OBS,Active,Primary,2/28/2027 12:00:00 AM
 10005,Calloway,Ines,inescalloway5,,105 Sample Rd,,Springdale,AR,72764,United States,4795550145,,ines.calloway@example.com,Member,Expired,Primary,5/31/2024 12:00:00 AM
 10006,Price-Hale,"Wendell ""Dell""",wendellpricehale6,,"106 Sample Rd, Apt 4",,Fayetteville,AR,72701,United States,+1 479 555 0146,,wendell.pricehale@example.com,Musician Member,Active,Primary,8/15/2027 12:00:00 AM
 10007,Lindell,Rae,raelindell7,,107 Sample Rd,,Rogers,AR,72756,United States,,(479) 555-0147,,Member,Active,Primary,4/30/2027 12:00:00 AM
@@ -16,7 +16,7 @@ A1,Okafor,,okafor14,,114 Sample Rd,,Fayetteville,AR,72701,United States,,,j.okaf
 
 10015,Tolliver,Fern,ferntolliver15,,115 Sample Rd,,Fayetteville,AR,72701,United States,,,fern.tolliver@example.com,member,Active,Primary,11/30/2027 12:00:00 AM
 10016,Rourke,Basil,basilrourke16,,116 Sample Rd,,Rogers,AR,72756,United States,479-555-0150 / 479-555-0151,,basil.rourke@example.com,Friend of OBS,Active,Primary,3/31/2029 12:00:00 AM
-10017,Mayhew,Della,dellamayhew17,,117 Sample Rd,,Rogers,AR,72756,United States,,,della.mayhew@example.com,Family,Active,Secondary,1/31/2027 12:00:00 AM
+10017,Mayhew,Della,dellamayhew17,,117 Sample Rd,Apt 7,Rogers,AR,72756,United States,,,della.mayhew@example.com,Family,Active,Secondary,1/31/2027 12:00:00 AM
 10018,Vance,Orrin,orrinvance18,,118 Sample Rd,,Lowell,AR,72745,United States,(479) 555-0152,,orrin.vance@example.com,Member,Expired,Primary,6/30/2019 12:00:00 AM
 9015,Tolliver,Fern,ferntolliver19,,15 Sample Ct,,Rogers,AR,72756,United States,,,Fern.Tolliver@example.com,Student,Expired,Primary,11/30/2024 12:00:00 AM
 9010,Grove,Silas,silasgrove20,,110 Sample Rd,,Lowell,AR,72745,United States,,,silas.grove@example.com,Member,Expired,Primary,9/30/2025 12:00:00 AM

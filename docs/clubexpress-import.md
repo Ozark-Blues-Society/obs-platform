@@ -45,7 +45,7 @@ It emails nobody. Running it again changes nothing for a member already imported
 | `member_type_name` | `memberType` | Gives the membership level, through the mapping's `levels`. |
 | `level` | `household` | **Not the membership level:** `Primary` or `Secondary` member of a household. |
 | `expiration_date` | `expiresOn` | The membership's last day. The time after it (`5/23/2020 12:00:00 AM`) is ignored. |
-| `membership_status_description` | not used | The website works out the status from the expiration date. It has no grace period, so someone ClubExpress still calls active after that date is lapsed here. |
+| `membership_status_description` | not used | The website works out the status from the expiration date. It has no grace period, so someone ClubExpress still calls active after that date is lapsed here. Before you import, check anyone it calls neither active nor expired (dropped, say): they come in by that date all the same. |
 | `login_name`, `work_company`, `address1`, `address2`, `city`, `state`, `zip`, `country` | not used | Not imported. |
 
 Two things aren't in it:
@@ -144,9 +144,10 @@ file.
 The report names rows by their number in the export, as a spreadsheet shows them (the header is row
 1), and by ClubExpress member number. It never shows a member's name, address or phone, so it can be
 kept or passed on. Even when the mapping names the wrong column, a date it can't read shows only how
-it's written (`99-99-9999`), member types that look like members' details are counted, not listed,
-and member numbers show only when every one looks like a member number (digits, maybe after a few
-letters, such as `10001`): otherwise the report says so and names rows by their number alone.
+it's written (`99-99-9999`), member types that aren't in the mapping are counted, not listed, unless
+other rows' types are in it, and member numbers show only when most rows have one and every one looks
+like a member number (digits, maybe after a few letters, such as `10001`): otherwise the report says
+so and names rows by their number alone.
 
 - **Columns:** the columns it reads, the ones nothing is imported from (address and so on), and
   mapped columns the file doesn't have. A missing email, member type or expiration date column
@@ -160,7 +161,8 @@ letters, such as `10001`): otherwise the report says so and names rows by their 
   member type that isn't in the mapping. Each row's status comes after its number, so you can see
   which are current members: ask those for an email address first. Member types with no level yet
   are counted by type, not row by row.
-- **Merged**: the rows whose address another row has too, the row each went into and why. Where the
+- **Merged**: the rows whose address another row has too, the row each went into and why. If that row
+  can't be imported, the line says so: nobody with the address is, even a current member. Where the
   names differ, it may be a second person, who gets no account.
 - **Left out**: the rows whose membership ended more than 5 years ago, by number. There's nothing to
   fix in them, whatever else is wrong. If the list is longer than you expect, or a current member is
