@@ -72,6 +72,8 @@
   /* Layout. Tailwind's spacing scale (p-1 = 4px) covers the rest of the concept's spacing. */
   --spacing-gutter: 1.25rem; /* page side padding (20px) */
   --spacing-section: 3.5rem; /* vertical padding of a page section (56px) */
+  --spacing-netlify-badge: 64px; /* room at a page's end for Netlify's badge, as measured (decision
+                                    0038); in px, as the badge doesn't grow with the text size */
   --container-site: 72.5rem; /* content width (1160px): max-w-site */
 
   /* Radii. Tailwind's defaults cover the rest: rounded-sm (4px) tags, rounded-md (6px) nav links,
@@ -144,4 +146,14 @@
 body:has([data-page-loading]) > footer {
   position: fixed;
   visibility: hidden;
+}
+
+/* The Content Studio fills the window, so the badge Netlify adds to the production deploy covered
+   its Publish button (decision 0038). While the badge is on the page, the Studio ends above it.
+   - !important, because next-sanity sets the Studio's height in its style attribute.
+   - contain: layout, so that what the Studio fixes to the window ends there too: on a phone, its
+     menu, and its dialogs with their buttons at the bottom. */
+body:has(#nl-badge-frame) #sanity {
+  max-height: calc(100dvh - var(--spacing-netlify-badge)) !important;
+  contain: layout;
 }

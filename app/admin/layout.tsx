@@ -8,7 +8,8 @@ import { AdminNavLink } from "./admin-nav-link";
 // down the side on wide screens, a row of links above the page on phones. Each page checks the
 // member's role itself, because a layout doesn't render again on every navigation. As on the site
 // (app/(site)/layout.tsx), the skip link is the first stop and goes past the menu to the page's
-// <main>, which is here, so pages render their content without a <main> of their own.
+// <main>, which is here, so pages render their content without a <main> of their own. There's no
+// footer, so <main> keeps the room at the end of the page for Netlify's badge (decision 0038).
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="flex flex-1 flex-col md:flex-row">
@@ -42,7 +43,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
       <main
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
-        className="flex min-w-0 flex-1 flex-col outline-none"
+        className="flex min-w-0 flex-1 flex-col pb-netlify-badge outline-none"
       >
         {children}
       </main>
