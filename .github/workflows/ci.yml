@@ -11,11 +11,10 @@
 # minutes, mostly pulling Docker images), so it starts in the background right after pnpm's setup,
 # and the Playwright browser install starts in the background after the install. While they run, the
 # job runs lint, the format check, typecheck, the unit tests and the build, which doesn't call
-# Supabase. The database tests and the end-to-end tests run once the stack is up. The build reuses
-# the latest develop run's Next.js cache, and the unit tests use both of the runner's CPUs. (The
-# end-to-end tests stay on one worker: with two, the Studio test sometimes never drew its screen.) A
-# run of a tree that an earlier run already passed skips the checks (see "Look for an earlier run
-# that passed this tree").
+# Supabase. The database tests and the end-to-end tests run once the stack is up. The unit tests use
+# both of the runner's CPUs. (The end-to-end tests stay on one worker: with two, the Studio test
+# sometimes never drew its screen.) A run of a tree that an earlier run already passed skips the
+# checks (see "Look for an earlier run that passed this tree").
 #
 # No secrets: CI uses test-mode or dummy values only (CLAUDE.md hard rules). The Supabase URL and
 # key are the well-known local values from .env.example, which only work against a local stack.
@@ -204,22 +203,15 @@ jobs:
           fi
           printf '%s\n' "$vars" >> "$GITHUB_ENV"
 
-      # Next.js keeps Turbopack's build cache in .next/cache (on by default since 16.3), and
-      # Turbopack rebuilds only what changed. Pull requests restore the latest develop run's cache
-      # but don't save their own, so the repository's 10 GB of cache storage holds develop's only.
-      - name: Restore the Next.js build cache
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .next/cache
-          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-
       # Content in the end-to-end tests comes from a local stand-in for Sanity
       # (e2e/support/sanity-stand-in.mts), not from Sanity: CI has no Sanity project. Next.js reads
       # NEXT_PUBLIC_SANITY_PROJECT_ID when it builds, so the build gets the same made-up values that
       # playwright.config.ts gives the server. The stand-in isn't running yet, so the build's own
       # content reads fail at once and fall back, without calling Sanity.
+      #
+      # No step keeps .next/cache between runs: next.config.ts turns Turbopack's build cache off,
+      # because it could put old CSS in a new build. So Next.js's "No build cache found" warning is
+      # expected.
       - name: Build
         id: build
         if: >-
@@ -230,14 +222,6 @@ jobs:
           SANITY_API_HOST_STAND_IN: http://127.0.0.1:3400
           SANITY_API_READ_TOKEN: e2e-stand-in-token
         run: pnpm build
-
-      # Local Supabase is usually still starting at this point, so saving costs little.
-      - name: Save the Next.js build cache
-        if: ${{ !cancelled() && github.event_name == 'push' && steps.build.outcome == 'success' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .next/cache
-          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
       # Joins the background start: prints its output and fails if it failed.
       - name: Wait for local Supabase
