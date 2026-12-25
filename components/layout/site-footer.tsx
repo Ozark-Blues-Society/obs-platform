@@ -20,7 +20,8 @@ export function SiteFooter({ columns, settings }: SiteFooterProps) {
   const { about, mailingAddress, email, phone, socialLinks } = settings;
 
   return (
-    <footer className="bg-primary-dark py-10 text-sm text-muted-on-dark">
+    // pb-netlify-badge keeps the last links clear of the badge on the production deploy (0038).
+    <footer className="bg-primary-dark pt-10 pb-netlify-badge text-sm text-muted-on-dark">
       <div className="mx-auto grid max-w-site gap-8 px-gutter lg:grid-cols-4">
         <div>
           <h2 className={HEADING}>Ozark Blues Society</h2>

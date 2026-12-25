@@ -2473,6 +2473,9 @@ every page is a 404, and the build's manifest files are public.
   "Set" means set to a value the site accepts (a malformed one stops the build anyway). Anyone can
   open it, and no browser or CDN keeps a copy. A changed variable shows after the next deploy.
 
+- On the free plan, Netlify adds a "Powered by Netlify" badge to the bottom right corner of every page
+  of the production deploy, and of no other. It stays, and the pages leave room for it
+  ([decision 0038](docs/decisions/0038-netlify-badge-stays.md)).
 - `curl -H 'x-nf-debug-logging: 1'` shows the cache headers Netlify's CDN otherwise keeps to
   itself: `debug-netlify-cdn-cache-control`, `debug-netlify-cache-tag`, and
   `debug-x-nf-edge-functions` when the proxy ran.

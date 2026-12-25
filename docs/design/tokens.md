@@ -162,6 +162,7 @@ prices and totals at 26-44px) belong to their components (D-3).
 | `px-gutter`     | 20px                 | `.wrap` side padding         |
 | `py-section`    | 56px                 | `.section` padding           |
 | `max-w-site`    | 1160px               | `.wrap` width                |
+| `pb-netlify-badge` | 64px | none: room for Netlify's badge ([decision 0038](../decisions/0038-netlify-badge-stays.md)) |
 | `rounded-card`  | 10px                 | `--r`: cards, toasts         |
 | `rounded-panel` | 14px                 | the hero's "Next up" panel   |
 | `shadow-card`   | two soft navy layers | `--shadow`                   |
