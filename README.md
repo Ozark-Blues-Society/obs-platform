@@ -2412,8 +2412,6 @@ short:
 
 - Starting local Supabase takes about two minutes, mostly pulling its Docker images, so everything
   up to the database tests runs while it starts.
-- The build restores the latest `develop` run's Next.js build cache (`.next/cache`, where Turbopack
-  keeps its build cache since Next.js 16.3). Only pushes to `develop` save it.
 - The unit tests run two workers, one per CPU of the runner. The end-to-end tests stay on one: with
   two, the Sanity Studio test sometimes never drew its screen, even given 15 s.
 - A run that passes every check records the tree it tested as a `passed-tree-<tree>` artifact,
@@ -2548,6 +2546,10 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
   ([decision 0008](docs/decisions/0008-cache-components.md)). Some APIs differ from older
   versions: read the docs bundled in `node_modules/next/dist/docs/` before relying on memory (see
   `AGENTS.md`).
+- Every build compiles from scratch: `next.config.ts` turns Turbopack's build cache off
+  (`turbopackFileSystemCacheForBuild`). With it on, a build that started from an older `.next/cache`
+  sometimes shipped the old CSS, and Netlify keeps that folder from one deploy to the next. CI
+  doesn't keep it, so the "No build cache found" warning in CI's log is expected.
 - With Cache Components on, the route segment configs `dynamic`, `dynamicParams`, `revalidate` and
   `fetchCache` don't exist, and `runtime` must go, even `runtime = 'nodejs'`. Cache with
   `"use cache"` and `cacheLife` instead, and adapt recipes from other docs that export them.

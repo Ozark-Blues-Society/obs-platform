@@ -26,6 +26,12 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Every build compiles from scratch. With Turbopack's build cache on (the default), a build
+    // that started from an older .next/cache sometimes shipped the old CSS: app/globals.css had
+    // changed, the build passed, and the builds after it kept the old styles too (op-73f.45).
+    // Netlify keeps .next/cache from one deploy to the next. Turn this on again only once a newer
+    // Next.js is shown to have fixed it.
+    turbopackFileSystemCacheForBuild: false,
     serverActions: {
       // A gig's photo travels with its form, up to 4 MB (lib/gigs/gig-state.ts MAX_PHOTO_BYTES),
       // so Server Functions take requests a little bigger than that rather than the 1 MB default.

@@ -149,8 +149,7 @@ Every Server Function is a public endpoint, so each one checks for itself:
   Supabase CLI's well-known local key, since replaced by a made-up one. Only `.env.example` is
   tracked, and the files hold no personal email addresses.
 - CI runs on `pull_request` (never `pull_request_target`), with read-only permissions and no
-  secrets; actions are pinned to commit SHAs; the build cache is saved only on `develop` pushes;
-  the passed-tree shortcut ignores runs from forks.
+  secrets; actions are pinned to commit SHAs; the passed-tree shortcut ignores runs from forks.
 - `lib/env` refuses a secret Supabase key in a public variable, a `whsec_` value as the Zeffy API
   key, and stand-in addresses that aren't on this machine.
 
