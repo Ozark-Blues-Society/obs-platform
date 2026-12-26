@@ -165,15 +165,24 @@ until `supabase stop` removes it. On Linux, `ss -ltn | grep ':543'` should then 
   `/rest/v1/rpc/<name>`, and it would skip row level security.
 - Every new table needs row level security, policies and pgTAP tests (see `CLAUDE.md`). Tests go in
   `supabase/tests/` as `<name>_test.sql`; `supabase test new <name>` writes a template.
+- **Grant every right in the migration that makes the table or function.** Supabase used to let the
+  API's roles (`anon`, `authenticated`, and `service_role` for server code) use every new one in
+  `public`. In a project made since May 30, 2026 it doesn't. `service_role` skips row level
+  security, but not grants, and the functions it calls in `public` need them too, for every table
+  they touch. A missing grant fails with `permission denied for table …`. The local stack and CI
+  work the same way, so a test meets it before production does (op-nbj21):
+  `auto_expose_new_tables` is off in `supabase/config.jsonc`, and
+  `supabase/migrations/20261226190000_service_role_grants.sql` does the same for a database made
+  before that. Grant only what the code uses, by column where that's enough, and add it to the
+  lists in `rls_baseline_test.sql`, which pin what each role may do.
 - `supabase/tests/rls_baseline_test.sql` fails if any table in `public` has row level security
   off, any view there bypasses it (no `security_invoker`), or `public` holds a materialized view,
   a foreign table, or a function other than a trigger function (the API can't call those) that is
   SECURITY DEFINER or switches role in its SET clause (`set role = 'service_role'`). Materialized
   views and foreign tables can't have row level security, so keep them in a schema the API doesn't
   expose. Put a SECURITY DEFINER function in `private`, or make it SECURITY INVOKER: revoking
-  EXECUTE doesn't count, because a later grant can undo it, and revoking it from PUBLIC leaves the
-  grants Supabase's default privileges give anon and authenticated by name. A role switch runs the
-  call as that role, and `service_role` skips row level security: drop the setting, or move the
+  EXECUTE doesn't count, because a later grant can undo it. A role switch runs the call as that
+  role, and `service_role` skips row level security: drop the setting, or move the
   function to `private`. Don't switch role in a function body either (`set local role` or
   `set_config('role', ...)`): the test reads only the SET clause, and no check could catch every
   such switch (dynamic SQL gets past a source search), so reviewers read function bodies by hand.
@@ -427,22 +436,22 @@ auto-renew. Staff roles are rows in `user_roles`: `admin`, `membership_manager`,
 `supabase/tests/profiles_test.sql` tests who can read and change what. There are no households:
 the board created no family memberships (board decisions §2).
 
-| Who                                  | `profiles`                                     | `user_roles`                        |
-| ------------------------------------ | ---------------------------------------------- | ----------------------------------- |
-| A visitor                            | nothing                                        | nothing                             |
-| A member, moderators and editors too | reads their own; changes their name and phone  | reads their own                     |
-| An administrator                     | reads every profile; changes their name, phone | reads, gives and removes every role |
-| A membership manager                 | reads every profile; changes their name, phone | reads their own                     |
-| Server code using the service role   | everything                                     | everything                          |
+| Who                                  | `profiles`                                                  | `user_roles`                        |
+| ------------------------------------ | ----------------------------------------------------------- | ----------------------------------- |
+| A visitor                            | nothing                                                     | nothing                             |
+| A member, moderators and editors too | reads their own; changes their name and phone               | reads their own                     |
+| An administrator                     | reads every profile; changes their name, phone              | reads, gives and removes every role |
+| A membership manager                 | reads every profile; changes their name, phone              | reads their own                     |
+| Server code using the service role   | reads every profile; changes the name, phone and membership | reads every role                    |
 
 - **Signing up creates the profile.** A trigger on `auth.users` copies the address, plus
   `first_name` and `last_name` from the sign-up's user metadata (`options.data` in
   `supabase.auth.signUp`). Level, status and the dates stay empty until the first payment. When a
   member changes their address through Supabase Auth, the profile follows.
-- **Members can't change their membership.** Level, status, `expires_at`, auto-renew, `joined_at`
-  and the staff notes are written by server code with the service role (the Zeffy webhook,
-  scheduled jobs, the importer). Column privileges block a member's own update of
-  them, whatever the policies say. Members can read their own staff notes.
+- **Members can't change their membership.** Level, status, `expires_at`, auto-renew and
+  `joined_at` are written by server code with the service role (the Zeffy webhook, scheduled jobs,
+  the importer). Nothing on the site writes the staff notes yet. Column privileges block a member's
+  own update of all of these, whatever the policies say. Members can read their own staff notes.
 - **Role checks** in policies call `private.has_role(...)`, in the `private` schema (see
   [Migrations and database tests](#migrations-and-database-tests)).
 - **Giving and removing roles:** administrators do it on the Roles screen, `/admin/roles`
@@ -514,7 +523,7 @@ the board created no family memberships (board decisions §2).
   and the webhook storing one Zeffy payment at once) and `e2e/admin-member-payments.spec.ts`.
 
 - **There's always an administrator.** A trigger refuses to remove the last one, whoever tries: an
-  administrator, server code with the service role, or deleting their account (deleting that user
+  administrator, someone in Supabase's SQL Editor, or deleting their account (deleting that user
   in Supabase Auth fails). Its error code, `OB001`, is what the Roles screen explains. Removals take
   turns (an advisory lock), so two administrators can't remove each other at the same moment.
 - **A new project's first administrator** gets the role in SQL, because only an administrator can
@@ -1050,7 +1059,7 @@ do what, and `e2e/listings.spec.ts` tests the form.
 | An active member                               | reads live listings and all their own; submits; changes what they wrote; deletes their own | uploads into their own folder; sees and removes their own |
 | A member whose membership ended, or never paid | reads live listings and all their own; deletes their own; can't submit or change them      | sees their own                                            |
 | Moderators and administrators                  | read every listing; change its status and `reject_reason`, never what the poster wrote     | see every listing's photo                                 |
-| Server code using the service role             | everything                                                                                 | everything                                                |
+| Server code using the service role             | reads and deletes any listing; changes its status and dates                                | everything                                                |
 
 - **A new listing waits for a moderator.** It starts `pending` whatever the request says: members
   can't insert the status or the dates. Approving it (`status` `live`) sets `approved_at`, and
@@ -1060,7 +1069,7 @@ do what, and `e2e/listings.spec.ts` tests the form.
   0029).
 - **Who may change which columns** is checked by a trigger, `private.check_listing_change()`:
   posters and moderators are the same database role, so row level security alone can't tell their
-  changes apart. Server code with the service role isn't limited by it.
+  changes apart. Server code with the service role may change only the status and the dates.
 - **Photos** go in the private bucket `listing-photos`: JPEG, PNG or WebP, up to 10 MB. As with
   members-only files, the browser uploads the photo straight to Storage through a one-time link the
   server makes, then the server checks Storage has it and adds the listing. A photo's name is
@@ -2327,6 +2336,12 @@ command against the local stack and signs an imported member in.
   gives the app server `EMAIL_FROM`, `MAILPIT_URL` and an empty `RESEND_API_KEY`, which wins over
   `.env.local`. It also gives it the local service role key (`SUPABASE_SECRET_KEY`, or what
   `supabase status` prints), which the classifieds queue needs to email posters.
+- **Roles, listings and files in end-to-end tests:** the tests' admin client is the service role, so
+  it may do only what the site's server code does (see
+  [Migrations and database tests](#migrations-and-database-tests)). What the site does as whoever is
+  signed in, a test does as them too: `addListings()` (`e2e/support/listings.ts`), `giveRole()`
+  (`e2e/support/supabase-roles.ts`), or `clientAs()` (`e2e/support/supabase-auth.ts`) for the rest.
+  Don't grant the service role more for a test: that would hide a grant production is missing.
 - **Zeffy in end-to-end tests:** the app server runs with an empty `ZEFFY_API_KEY`, so the site's
   Zeffy features stay off, except what it reads from Zeffy to show people
   (`lib/zeffy/read-client.ts`): the event pages' ticket prices and My tickets. They ask a stand-in

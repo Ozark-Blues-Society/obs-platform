@@ -34,7 +34,9 @@ serve.
   lists the tables in `public` (a new table fails until it's added there with its test file), and
   test 7 lists every privilege `anon` and `authenticated` hold there, columns and functions
   included (a missed revoke of Supabase's default grants fails). A probe table, an extra column
-  grant and a new function made both fail, naming each extra privilege.
+  grant and a new function made both fail, naming each extra privilege. Since 2026-12-26 test 8
+  lists the service role's rights on each table too, which are only what the server code uses, and
+  test 9 fails if a new table gives the API's roles any by default (op-nbj21).
 - No function in `public` can be called by `anon` or `authenticated`: the daily jobs, the webhook,
   the classifieds messages, the newsletter box and listing renewal call them with the service role.
   The six SECURITY DEFINER helpers in `private` (`has_role()` and the like) answer only about the

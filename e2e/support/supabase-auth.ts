@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, type APIRequestContext } from "@playwright/test";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // The local Supabase stack. CI sets these from `supabase status`; locally the defaults are the
 // stack's well-known values, the same as in .env.example.
@@ -16,6 +17,20 @@ export function secretKey(): string {
   ) as { SECRET_KEY?: string };
   if (!status.SECRET_KEY) throw new Error("`supabase status` printed no SECRET_KEY");
   return status.SECRET_KEY;
+}
+
+/**
+ * A client signed in as this person, for what the site does as them. The service role has only the
+ * rights the site's server code uses (supabase/tests/rls_baseline_test.sql lists them), so it can't
+ * stand in for everyone. Don't grant it more for a test: that hides a grant production misses.
+ */
+export async function clientAs(email: string, password: string): Promise<SupabaseClient> {
+  const client = createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await client.auth.signInWithPassword({ email, password });
+  expect(error, `signing in ${email}`).toBeNull();
+  return client;
 }
 
 /**

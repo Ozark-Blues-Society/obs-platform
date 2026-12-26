@@ -23,9 +23,10 @@
     // "db_pool": 10,
     // Controls whether new tables, views, sequences and functions created in the `public` schema by
     // `postgres` are reachable through the Data API roles (`anon`, `authenticated`, `service_role`)
-    // without explicit GRANTs, matching the cloud default. Set to `false` to require explicit GRANTs
-    // instead. Left unset, a fresh project falls back to `true`.
-    // "auto_expose_new_tables": true,
+    // without explicit GRANTs. `false` requires explicit GRANTs, as a new hosted project does, so a
+    // migration that forgets one fails here and in CI, not only in production (README, "Migrations
+    // and database tests"). It takes effect when a local database is created or reset.
+    "auto_expose_new_tables": false,
 
     "tls": {
       // Enable HTTPS endpoints locally using a self-signed certificate.
