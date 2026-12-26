@@ -14,7 +14,8 @@ Venues, Directory entries and People, with Site settings at the bottom. Member s
 under Events, holds the gigs members sent, and the events venue directors sent, that wait for an
 editor (see [Gigs members send](events-and-venues.md#gigs-members-send)). Every field in a form has
 a short note under it that says what it's for. A field the Studio marks in red needs fixing before
-you can publish.
+you can publish. The **Powered by Netlify** badge in the bottom right corner isn't part of the
+Studio: it belongs to the company that hosts the website, and you can leave it alone.
 
 ![The Content Studio with Events open: the list of content on the left, the events in the middle, and an event's form on the right, with its title, web address and date, and the Publish button at the bottom](images/studio-event.png)
 

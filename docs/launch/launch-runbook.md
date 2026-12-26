@@ -109,7 +109,7 @@ Every account is the Society's. Creating or changing one, its plan or its billin
 | Service | Plan | Needed for | Check |
 | --- | --- | --- | --- |
 | Supabase | Pro: free projects pause after a week idle and have no backups (architecture) | sign-in, members, payments | One production project in a US region. |
-| Sanity | The non-profit plan, or Growth ($15 per editor a month) until it's approved ([decision 0001](../decisions/0001-members-only-storage.md)) | content; the private dataset for members-only content | Who tracks the non-profit application (Sanity replies within 14 business days) and any trial's end date: FILL IN. A lapsed trial or a downgrade turns private datasets public. |
+| Sanity | Growth ($15 per editor a month), until the non-profit plan is approved (decisions [0001](../decisions/0001-members-only-storage.md) and [0035](../decisions/0035-sanity-growth-during-trial.md)) | content; the private dataset for members-only content | The project is on paid Growth, converted from the trial (confirmed by Parker on 2026-12-24), so there's no end date to track and the private dataset no longer depends on a trial. A downgrade to the free plan would still make it public. Parker is applying for the non-profit plan; Sanity replies within 14 business days. |
 | Netlify | The `obs-platform` site on Parker's team, until it moves to a Society account ([decision 0010](../decisions/0010-netlify-site.md)) | hosting | On Netlify's free plan each production deploy uses 15 of the month's 300 credits, and at zero every site pauses. Every variable change needs a deploy, so make changes in batches. |
 | Resend | The Society's account; the sending domain is added (decision 0027) | sign-in and site emails | Free plan: 100 emails a day (step 7.3). |
 | Zeffy | The Society's account; the membership form is built ([decision 0026](../decisions/0026-zeffy-campaigns-as-built.md)) | memberships, tickets, donations | Zeffy's Stripe verification is finished (step 8.1). The organization owner can open **Settings → Integrations**. |
@@ -994,6 +994,9 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
       message through its contact form reaches the poster.
 - [ ] Studio sign-in (6.3), live updates and draft mode (6.6). The ticket sale picker on an event
       lists the Society's ticket sales and not the membership form.
+- [ ] In the Studio, on a computer and on a phone, open an event: the "Powered by Netlify" badge in
+      the corner is below **Publish**, not on it. If it's on it, tell the factory: Netlify may have
+      changed the badge ([decision 0038](../decisions/0038-netlify-badge-stays.md)).
 - [ ] `/admin/members` and its CSV export, `/admin/payments` with the level mapping, `/admin/roles`.
 
 **Speed**
@@ -1015,7 +1018,7 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 - [ ] The first time a member who changed their sign-in address renews automatically, note whether
       Zeffy's payment carries the old address or the new one, and tell the factory. A payment under
       the old address waits on the review list, where **Apply to this member** credits it.
-- [ ] The Sanity non-profit application and any trial's end date (section 3).
+- [ ] The Sanity non-profit application (section 3).
 - [ ] Tell the factory which FILL IN values in this runbook and in the DNS guides can be filled in.
       Values that aren't secret, such as record values, can go in the repository. The real domains,
       and addresses at them, never do (decision 0032).
