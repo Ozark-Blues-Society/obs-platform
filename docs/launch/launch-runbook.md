@@ -588,8 +588,8 @@ again. The site keeps it, and tries again whenever another event arrives and in 
    ```
 
 4. Make another event arrive. The donation of step 8.7.8 does that: the site ignores the donation
-   itself, but processes what waits, oldest first, 10 events at a time. If `CRON_SECRET` is set,
-   **Run now** on the daily job (11.7) works too.
+   itself, but processes what waits, oldest first, 10 events at a time. If more wait, do it again.
+   If `CRON_SECRET` is set, **Run now** on the daily job (11.7) works too.
 5. A minute later, step 1 no longer lists the ones that waited. The payment is on the member's page
    under `/admin/members`, and the welcome email has arrived. Go on with the live check.
 
