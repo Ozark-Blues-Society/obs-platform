@@ -175,6 +175,11 @@ until `supabase stop` removes it. On Linux, `ss -ltn | grep ':543'` should then 
   `supabase/migrations/20261226190000_service_role_grants.sql` does the same for a database made
   before that. Grant only what the code uses, by column where that's enough, and add it to the
   lists in `rls_baseline_test.sql`, which pin what each role may do.
+- **A new function starts open, so revoke it first.** Postgres lets everyone run a new function,
+  visitors included, whatever Supabase's defaults are. So its migration runs
+  `revoke all on function … from public, anon, authenticated` (`public` there means everyone, not
+  the schema) before it grants the role that calls it. `rls_baseline_test.sql` fails if a function
+  in the `public` schema is left open.
 - `supabase/tests/rls_baseline_test.sql` fails if any table in `public` has row level security
   off, any view there bypasses it (no `security_invoker`), or `public` holds a materialized view,
   a foreign table, or a function other than a trigger function (the API can't call those) that is
