@@ -326,7 +326,9 @@ and the rest of the [volunteer guide](../volunteer-guide/README.md)). Until an i
 its page shows a marked placeholder or leaves it out.
 
 [`starter-content.md`](starter-content.md) fills in part of this list with one import, and adds
-sample events and posts for the test site. They're deleted before launch.
+sample events and posts for the test site. They're deleted before launch, and so is the content
+the board demo left there, its sponsors included (step 9.5). Enter the Society's content as new
+documents, never by editing one of those.
 
 - [ ] **Site settings → Home page:** the headline, introduction and photo.
 - [ ] **Site settings → Footer:** the **Contact email** is the Society's email with the spelling
@@ -709,6 +711,49 @@ with another welcome email.
       live check paid for Individual only, so a slip in Band or Business hasn't shown yet.
 - [ ] **The sample content:**
       [Delete the samples before launch](starter-content.md#delete-the-samples-before-launch).
+- [ ] **The board-demo content,** once the board has given its final look-and-feel approval. Parker
+      decides when (decision 0039). The board demo on December 2, 2026 put 36 documents in the
+      `production` dataset: made-up events, venues with their directory entries, posts and pages,
+      and 8 sponsors with the sponsor tier they use. Their IDs don't start with `sample-`, so the
+      step above leaves them in. The sponsors are the Society's real ones, from the old site, but
+      they go too: enter the Society's sponsors as new documents (6.5), never by editing these.
+
+  See what will go, in a clone of the repository, signed in to Sanity
+  ([`starter-content.md`](starter-content.md#import-it), step 2):
+
+  ```bash
+  PROJECT="<project id>"
+  DEMO='*[_createdAt >= "2026-12-02" && _createdAt < "2026-12-03" && _type in ["event", "venue", "directoryEntry", "post", "page", "sponsor", "sponsorTier"]]'
+  pnpm exec sanity documents query "${DEMO}{_id, _type, title, name, _updatedAt}" \
+    --project "$PROJECT" --dataset production --api-version 2021-06-07
+  ```
+
+  It lists everything the demo made except its pictures, which can stay, and Site settings, which
+  must: it holds the Society's own settings now. Keep the API version: newer ones leave out
+  unpublished edits, such as the one of the About page. An `_updatedAt` later than December 3 means
+  someone has changed that document since the demo. If they turned it into something real, duplicate
+  it in the Studio before you go on, give the copy its own **Web address** if it has one, and
+  publish it.
+
+  Delete them, in the same terminal:
+
+  ```bash
+  pnpm exec sanity documents delete --project "$PROJECT" --dataset production \
+    $(pnpm exec sanity documents query "array::join(${DEMO}._id, ' ')" \
+      --project "$PROJECT" --dataset production --api-version 2021-06-07 | tr -d '"')
+  ```
+
+  It says `Deleted 36 documents`, or as many as the list showed. It deletes all of them or none. If
+  something real still uses one, such as a sponsor on the demo's tier, it stops with "cannot be
+  deleted as there are references to it from" and that document's ID: give that one a tier or venue
+  of its own, publish it, and run the command again. Then run the first command again: `[]` means
+  they're gone.
+
+  Last, take out what the demo left in Site settings:
+  - **Member perks:** the two made-up codes that start with `SAMPLE-`, which members would see on
+    My Account. Put the Society's codes in their place (6.5).
+  - **Menus:** the **Venues** link, which goes to the demo's venue directory page. The Society's own
+    directory page puts itself in a menu with its **Show in menu** setting.
 - [ ] **Anything else made for a test:** the event from the test ticket sale (8.7.11), a
       members-only file, a listing from an account that stays.
 
@@ -746,6 +791,8 @@ the test site.
 - [ ] The level mapping holds the real rates (8.3).
 - [ ] The rehearsal (step 9.4) passed.
 - [ ] The tests are cleared out (step 9.5), and no test payment has come back to `/admin/payments`.
+- [ ] The board has given its final look-and-feel approval, and the board-demo content is gone (step
+      9.5, decision 0039).
 - [ ] The migrations are in: step 5.1's dry run, from `develop`, lists nothing.
 - [ ] `pnpm audit` shows nothing new in a package the site serves (docs/security-review.md,
       Dependencies).
@@ -787,7 +834,7 @@ plus its end-to-end test).
      happen before DNS moves: the site sends every other domain to `SITE_URL` with a 301 (step
      11.4), which browsers remember.
    - `ALLOW_SEARCH_ENGINES` to `true`. From this deploy on, search engines may list every public
-     page, so the sample content has to be gone first (step 9.5).
+     page, so the sample and board-demo content has to be gone first (step 9.5).
 2. Open a pull request from `develop` to `main`. CI must pass (`main`'s ruleset requires it).
 3. Merge it with **Create a merge commit**, not squash: a squash gives `main` commits that `develop`
    doesn't have, and the next `develop` → `main` pull request would conflict. With nothing to merge,
@@ -800,8 +847,9 @@ plus its end-to-end test).
    build read them. Any other address would send the primary domain's own visitors away. Only
    `Disallow: /` means the build had no `SITE_URL`, or `ALLOW_SEARCH_ENGINES` wasn't `true`. Correct
    the value, deploy and check again before going on.
-6. On the same address, `/sitemap.xml` lists the public pages, and nothing that is a sample,
-   members-only or a draft. It's what search engines will read, so fix the content before DNS moves.
+6. On the same address, `/sitemap.xml` lists the public pages, and nothing that is a sample, from
+   the board demo, members-only or a draft. It's what search engines will read, so fix the content
+   before DNS moves.
 
 From this deploy until DNS moves, the test site's address sends its visitors to the primary domain,
 where the old site still is: check the site on its Netlify address only. If the launch is put off
@@ -980,8 +1028,8 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 
 - [ ] Signed out: a members-only event hides its location, a members-only post is locked, the
       venue directory lists the venues but no booking contacts, and a members-only file doesn't
-      download. On the primary domain the samples are gone (step 9.5): use the Society's own event
-      and post, if it has any.
+      download. On the primary domain the samples and the board-demo content are gone (step 9.5),
+      so use the Society's own event and post, if it has any.
 - [ ] Signed in as the Individual test member: booking contacts are still hidden (Band and up).
 - [ ] Step 6.4's check exits 0.
 
