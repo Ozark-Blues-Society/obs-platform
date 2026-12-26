@@ -345,11 +345,13 @@ documents, never by editing one of those.
       them, and whoever checks codes at the merch table and the door needs the same ones.
 - [ ] **Site settings → Volunteer sign-ups:** the **Volunteer coordinator's email**, the
       coordinator's own address or a shared Society one. FILL IN.
-- [ ] **Site settings → Donate page** (backlog P-6): the **Zeffy donation form** address (Parker has
-      it; the development dataset has had it since Dec 11), the **Introduction** and **Where your
-      gift goes**, in the board's words, including the line on the Society's nonprofit status and
-      whether gifts are tax-deductible. The donation form keeps Zeffy's own thank-you page: set no
-      redirect on it, because a redirect would open inside the frame (decision 0027).
+- [x] **Site settings → Donate page** (backlog P-6): done in production on 2026-12-26 (Parker,
+      Discord). The **Zeffy donation form** is set, and its embed works on `/donate`. **Where your
+      gift goes** reads: "The Ozark Blues Society is a 501(c)(3) nonprofit organization, and gifts
+      are tax-deductible to the extent allowed by law." The 501(c)(3) status is confirmed. While the
+      **Introduction** is empty, the page shows its built-in sentence. The donation form keeps
+      Zeffy's own thank-you page: set no redirect on it, because a redirect would open inside the
+      frame (decision 0027).
 - [ ] Pages: About & Volunteer, and any other page the menus link to. Contact, the privacy policy
       and the terms of use come with the site (backlog P-7): Contact shows the footer's details
       above. The policy tells people to send requests about their information to the footer's email
@@ -695,8 +697,9 @@ After the content freeze:
       ([`accessibility-review.md`](../accessibility-review.md), Limitations).
 - [ ] `/donate` with the real donation form, on a phone and a computer: the form shows in its
       frame, its longest step fits, and Tab moves through it. Step 8.7.8 makes the one real
-      donation. Zeffy's bot check refuses the factory's headless browser, so nobody has seen the
-      form in the frame yet.
+      donation. Zeffy's bot check refuses the factory's headless browser, so a person has to look.
+      The form works in its frame in production (Parker, 2026-12-26, step 6.5). Its longest step and
+      Tab are still to check, on both.
 
 ### 9.5 Clear out the tests
 
