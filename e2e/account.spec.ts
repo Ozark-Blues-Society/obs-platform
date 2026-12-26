@@ -15,7 +15,9 @@ import { parseMembershipPayment, type MembershipPayment } from "../lib/zeffy/mem
 import { createPaymentStore } from "../lib/zeffy/payment-store";
 import { recordMembershipPayment, type RecordOptions } from "../lib/zeffy/payments";
 import { BENEFITS, MEMBER_PERK_CODE, SPONSOR_PERK_CODE } from "./fixtures/sanity-site-settings.mts";
+import { FIXTURE_PASSWORD } from "./support/member-files";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
+import { giveRole } from "./support/supabase-roles";
 
 // My Account (backlog M-8), against the local Supabase stack and the e2e stand-in for Sanity, whose
 // Site settings hold a perk code for every level and one for Sponsor members
@@ -27,6 +29,7 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 const ADDRESS_PREFIX = "my-account.";
 const PASSWORD = "my-account-e2e-only";
+const ADMINISTRATOR = { admin: "avery.collins@example.com", password: FIXTURE_PASSWORD };
 const DAY = 24 * 60 * 60 * 1000;
 
 type Membership = {
@@ -558,15 +561,13 @@ for (const { name, autoRenew, reason, links } of [
 
 test("staff who may read everyone's payments see only their own on My Account and the Join page", async ({
   page,
+  request,
 }, testInfo) => {
   const membership = { level: "individual", expiresInDays: -3, autoRenew: false } as const;
   await withMember(testInfo, "in-review-other", membership, async (other) => {
     await payForReview(other, "unmapped_rate");
     await withMember(testInfo, "in-review-manager", membership, async (manager) => {
-      const { error } = await adminClient()
-        .from("user_roles")
-        .insert({ profile_id: manager.id, role: "membership_manager" });
-      expect(error).toBeNull();
+      await giveRole(request, ADMINISTRATOR, manager.email, "membership_manager");
       await signIn(page, manager.email);
 
       const card = page.getByRole("region", { name: "Your membership has ended" });

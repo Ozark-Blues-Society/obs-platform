@@ -5,7 +5,7 @@ import { recurringMembershipPayment } from "../../lib/zeffy/fixtures";
 import { parseMembershipPayment } from "../../lib/zeffy/membership";
 import { FIXTURE_PASSWORD } from "../support/member-files";
 import { deleteFromStandIn, SANITY_STAND_IN_URL } from "../support/sanity";
-import { SUPABASE_URL, secretKey } from "../support/supabase-auth";
+import { SUPABASE_URL, clientAs, secretKey } from "../support/supabase-auth";
 import { savePng } from "./save";
 
 // Screenshots of the admin screens for the volunteer guide (docs/volunteer-guide/), from the local
@@ -91,13 +91,16 @@ async function deleteMade() {
   // Recording the check syncs the member to the MailerLite stand-in. That record outlives its
   // profile (it isn't a foreign key), so delete it by address, as the e2e tests do.
   await db.from("mailerlite_subscribers").delete().in("email", [MEMBER.email, BUYER.email]);
-  const { data: files } = await db
+  // Files are the editor's to delete: the site's server code can't reach their table.
+  const editor = await clientAs(EDITOR, FIXTURE_PASSWORD);
+  const { data: files, error } = await editor
     .from("member_files")
     .select("id, object_path")
     .eq("title", FILE_TITLE);
+  expect(error, error?.message).toBeNull();
   for (const file of files ?? []) {
-    await db.storage.from(FILE_BUCKET).remove([file.object_path]);
-    await db.from("member_files").delete().eq("id", file.id);
+    await editor.storage.from(FILE_BUCKET).remove([file.object_path]);
+    await editor.from("member_files").delete().eq("id", file.id);
   }
 }
 

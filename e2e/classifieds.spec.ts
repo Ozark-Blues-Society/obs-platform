@@ -1,8 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
+import { addListings, type ListingFixture } from "./support/listings";
 import { MAILPIT_URL, clearInbox, emailsTo } from "./support/mailpit";
+import { FIXTURE_PASSWORD } from "./support/member-files";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
+import { giveRole } from "./support/supabase-roles";
 
 // The public classifieds (backlog K-3) against the local Supabase stack and Mailpit: the live
 // listings by category, a listing's page, and writing to its poster, whose address stays private.
@@ -16,11 +19,12 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 const ADDRESS_PREFIX = "classifieds.";
 const PASSWORD = "classifieds-e2e-only";
+const ADMINISTRATOR = { admin: "avery.collins@example.com", password: FIXTURE_PASSWORD };
 const POSTER_PHONE = "(479) 555-0142";
 /** How long after the page appears a message may go (MIN_SECONDS_TO_SEND), plus a margin. */
 const WRITING_TIME_MS = 3_300;
 
-type TestMember = { id: string; email: string };
+type TestMember = { id: string; email: string; password: string };
 type TestListing = { id: string; title: string; path: string };
 
 function adminClient(): SupabaseClient {
@@ -64,33 +68,16 @@ async function addMember(
     })
     .eq("id", id);
   expect(updateError).toBeNull();
-  return { id, email };
+  return { id, email, password: PASSWORD };
 }
 
 /** A live listing by `poster`: submitted, then approved, as a moderator would. */
 async function addLiveListing(
   admin: SupabaseClient,
   poster: TestMember,
-  listing: {
-    category: string;
-    title: string;
-    body: string;
-    price?: number;
-    contact_pref?: "email" | "phone";
-  },
+  listing: ListingFixture,
 ): Promise<TestListing> {
-  const { data, error } = await admin
-    .from("listings")
-    .insert({ profile_id: poster.id, contact_pref: "email", ...listing })
-    .select("id")
-    .single();
-  expect(error).toBeNull();
-  const id = (data as { id: string }).id;
-  const { error: approveError } = await admin
-    .from("listings")
-    .update({ status: "live" })
-    .eq("id", id);
-  expect(approveError).toBeNull();
+  const [id] = await addListings(admin, poster, [{ ...listing, status: "live" }]);
   return { id, title: listing.title, path: `/classifieds/${id}` };
 }
 
@@ -439,6 +426,7 @@ test.describe("a listing's page", () => {
 
   test("a poster's name that is one long word wraps on the list, the page and the queue", async ({
     page,
+    request,
   }, testInfo) => {
     await withMembers(testInfo, "long-name", async ({ admin, poster, sender }) => {
       // A first name can be 100 characters, with no space to break at.
@@ -475,18 +463,9 @@ test.describe("a listing's page", () => {
 
       // The moderators' queue names the poster of a listing waiting for review. The sender, a
       // member of this test's own, is the moderator.
-      const waiting = await admin.from("listings").insert({
-        profile_id: poster.id,
-        category: "gear",
-        title: `E2E long name, waiting ${testInfo.project.name}`,
-        body: "Details.",
-        contact_pref: "email",
-      });
-      expect(waiting.error).toBeNull();
-      const role = await admin
-        .from("user_roles")
-        .insert({ profile_id: sender.id, role: "moderator" });
-      expect(role.error).toBeNull();
+      const title = `E2E long name, waiting ${testInfo.project.name}`;
+      await addListings(admin, poster, [{ category: "gear", title, body: "Details." }]);
+      await giveRole(request, ADMINISTRATOR, sender.email, "moderator");
       await signIn(page, sender.email, "/admin/classifieds");
       await expect(page.getByRole("main")).toContainText(`by ${name} T.`);
       await expectNoSidewaysScroll(page);

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { addListings } from "./support/listings";
 import { supabaseHeaders } from "./support/member-files";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
@@ -38,7 +39,15 @@ const LISTINGS: Seed[] = [
   },
 ];
 
-type TestMember = { id: string; email: string; listingIds: Record<string, string> };
+type TestMember = {
+  id: string;
+  email: string;
+  password: string;
+  listingIds: Record<string, string>;
+};
+
+/** A timestamp `days` days from now. */
+const at = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
 function adminClient(): SupabaseClient {
   return createClient(SUPABASE_URL, secretKey(), {
@@ -86,29 +95,21 @@ async function withMember(
       .eq("id", id);
     expect(updateError).toBeNull();
 
-    // As K-1's form and K-2's moderators leave them; one posted a day before the next.
-    const at = (days: number) => new Date(Date.now() + days * DAY).toISOString();
-    const { data: rows, error: insertError } = await admin
-      .from("listings")
-      .insert(
-        LISTINGS.map((seed, index) => ({
-          profile_id: id,
-          category: "gear",
-          title: seed.title,
-          body: "Details.",
-          status: seed.status,
-          reject_reason: seed.rejectReason ?? null,
-          created_at: at(-70 + index),
-          approved_at: seed.expiresInDays === null ? null : at(seed.expiresInDays - 60),
-          expires_at: seed.expiresInDays === null ? null : at(seed.expiresInDays),
-        })),
-      )
-      .select("id, title");
-    expect(insertError).toBeNull();
-    const listingIds = Object.fromEntries(
-      LISTINGS.map((seed) => [seed.key, rows!.find((row) => row.title === seed.title)!.id]),
+    const member = { id, email, password: PASSWORD };
+    const ids = await addListings(
+      admin,
+      member,
+      LISTINGS.map(({ title, status, expiresInDays, rejectReason }) => ({
+        category: "gear",
+        title,
+        body: "Details.",
+        status,
+        expiresAt: expiresInDays === null ? undefined : at(expiresInDays),
+        rejectReason,
+      })),
     );
-    await body({ id, email, listingIds });
+    const listingIds = Object.fromEntries(LISTINGS.map(({ key }, index) => [key, ids[index]]));
+    await body({ ...member, listingIds });
   } finally {
     await deleteMembers(admin, prefix);
   }
@@ -234,19 +235,9 @@ test("a long word in a listing's title wraps in the confirmation and the message
     // One word wider than a phone, as a pasted link can be. The listing came down 5 days ago, so
     // it can be renewed.
     const title = `Supercalifragilisticexpialidocious${"x".repeat(30)}`;
-    const at = (days: number) => new Date(Date.now() + days * DAY).toISOString();
-    const { error } = await adminClient()
-      .from("listings")
-      .insert({
-        profile_id: member.id,
-        category: "gear",
-        title,
-        body: "Details.",
-        status: "expired",
-        approved_at: at(-65),
-        expires_at: at(-5),
-      });
-    expect(error).toBeNull();
+    await addListings(adminClient(), member, [
+      { category: "gear", title, body: "Details.", status: "expired", expiresAt: at(-5) },
+    ]);
     await signIn(page, member.email, "/account/listings");
     const main = page.getByRole("main");
     const long = card(page, title);

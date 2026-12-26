@@ -502,11 +502,11 @@ choose **Other** for Zeffy's own contribution and enter 0: a refund doesn't give
    Individual** → on Zeffy's form, pay with that address, auto-renew ticked.
 2. Zeffy brings you back to `/join/thanks`: "We'll email you as soon as it's confirmed."
 3. Within a few minutes Zeffy's receipt arrives, and one welcome email from "Ozark Blues Society",
-   whose sign-in link signs you in. If no welcome email comes, stop and tell the factory what
-   Zeffy's webhook log shows for the payment. The site applies only payments whose category starts
-   with `membership`, capitals or not (decision 0026, item 3). Even if the email comes, tell the
-   factory the `campaign_category` that log shows for the payment: decision 0026 left this first
-   real payment to confirm it's `membership`.
+   whose sign-in link signs you in. If no welcome email comes, stop and do step 8.8. If nothing
+   waits there, tell the factory what Zeffy's webhook log shows for the payment. The site applies
+   only payments whose category starts with `membership`, capitals or not (decision 0026, item 3).
+   Even if the email comes, tell the factory the `campaign_category` that log shows for the payment:
+   decision 0026 left this first real payment to confirm it's `membership`.
 4. My Account shows Individual, an end date a year from today and **Auto-renew: On**. The
    member's page on `/admin/members` lists the Zeffy payment.
 5. At `https://www.zeffy.com/login`, signed in with the paying address, **My transactions** shows
@@ -556,6 +556,40 @@ choose **Other** for Zeffy's own contribution and enter 0: a refund doesn't give
 Keep the test account: the smoke tests use it (section 12), on launch day too. Steps 9.5 and 11.8
 delete the tests. Don't delete an account under Authentication → Users: its payments would stay on
 record without a member.
+
+### 8.8 When a payment doesn't reach the site
+
+The site stores each event Zeffy sends, answers 200, and only then processes it. So Zeffy's webhook
+log shows a delivery that worked even when the processing failed, and Zeffy doesn't send that event
+again. The site keeps it, and tries again whenever another event arrives and in the daily job
+(11.7), up to 12 times in all.
+
+1. In Supabase's SQL Editor, list the events that still wait, and why:
+
+   ```sql
+   select id, type, attempts, received_at, last_error
+   from public.zeffy_events
+   where processed_at is null
+   order by received_at;
+   ```
+
+2. Fix what `last_error` names. If it says `permission denied for table …`, the project is missing a
+   migration: run them (5.1). They work at once, without a deploy. For any other error, send the
+   factory these rows, without any email address they name.
+3. If an event's `attempts` is 12, the site has given up on it. Once the cause is fixed, give it its
+   tries back:
+
+   ```sql
+   update public.zeffy_events
+   set attempts = 0
+   where processed_at is null and attempts >= 12;
+   ```
+
+4. Make another event arrive. The donation of step 8.7.8 does that: the site ignores the donation
+   itself, but processes everything that waits, oldest first. If `CRON_SECRET` is set, **Run now**
+   on the daily job (11.7) works too.
+5. A minute later, step 1 lists nothing. The payment is on the member's page under `/admin/members`,
+   and the welcome email has arrived. Go on with the live check.
 
 ## 9. The test site
 
@@ -1057,8 +1091,9 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 
 ## 13. The first days
 
-- [ ] Each morning, the payment review list (`/admin/payments`), and Zeffy's webhook log for
-      failed deliveries.
+- [ ] Each morning, the payment review list (`/admin/payments`), Zeffy's webhook log for failed
+      deliveries, and the events the site couldn't process, which that log doesn't show: step 8.8's
+      first query should list nothing.
 - [ ] Netlify's function logs: the daily job's summary (an error every night needs a look) and any
       email warnings. Netlify keeps function logs for at least a day, not much longer.
 - [ ] Resend's dashboard: bounces, and the day's count against the plan.

@@ -7,7 +7,7 @@
 -- 00000000-0000-4000-8960- and the listings' 00000000-0000-4000-8970-. The sections change the
 -- data as they go, so each section's expected results follow from the ones before it.
 begin;
-select plan(21);
+select plan(22);
 
 insert into auth.users (id, email)
 values
@@ -246,10 +246,10 @@ select results_eq(
 
 reset role;
 
--- Server code with the service role: the revision follows what the poster wrote, even for it
+-- Server code (service_role) can't change what a listing says, only its status and dates. The
+-- revision follows what the poster wrote, even for postgres, Supabase's SQL editor.
 
-set local role service_role;
-set local request.jwt.claims to '{"role": "service_role"}';
+set local request.jwt.claims to '';
 
 select results_eq(
   $$
@@ -258,7 +258,19 @@ select results_eq(
     returning revision
   $$,
   $$ values (2) $$,
-  'the service role can''t set a revision either: it stays what the trigger counted'
+  'the SQL editor can''t set a revision either: it stays what the trigger counted'
+);
+
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+
+select throws_ok(
+  $$
+    update public.listings set body = 'Tweed-style amp, hand-wired.'
+    where id = '00000000-0000-4000-8970-000000000001'
+  $$,
+  '42501', null,
+  'server code can''t change what a listing says'
 );
 
 select results_eq(
@@ -271,6 +283,9 @@ select results_eq(
   'expiring a listing (the scheduled job) isn''t a new revision'
 );
 
+reset role;
+set local request.jwt.claims to '';
+
 select results_eq(
   $$
     update public.listings set body = 'Tweed-style amp, hand-wired.'
@@ -278,7 +293,7 @@ select results_eq(
     returning revision
   $$,
   $$ values (3) $$,
-  'a change the service role makes to what the listing says is a new revision'
+  'a change the SQL editor makes to what the listing says is a new revision'
 );
 
 select * from finish();
