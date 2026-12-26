@@ -564,18 +564,20 @@ log shows a delivery that worked even when the processing failed, and Zeffy does
 again. The site keeps it, and tries again whenever another event arrives and in the daily job
 (11.7), up to 12 times in all.
 
-1. In Supabase's SQL Editor, list the events that still wait, and why:
+1. In Supabase's SQL Editor, list the events that still wait, or that the site couldn't read, and
+   why:
 
    ```sql
-   select id, type, attempts, received_at, last_error
+   select id, type, attempts, received_at, processed_at, last_error
    from public.zeffy_events
-   where processed_at is null
+   where processed_at is null or last_error is not null
    order by received_at;
    ```
 
 2. Fix what `last_error` names. If it says `permission denied for table …`, the project is missing a
    migration: run them (5.1). They work at once, without a deploy. For any other error, send the
-   factory these rows, without any email address they name.
+   factory these rows, without any email address they name. A row with a `processed_at` date is a
+   payment the site couldn't read. It won't be tried again, so send that one to the factory too.
 3. If an event's `attempts` is 12, the site has given up on it. Once the cause is fixed, give it its
    tries back:
 
@@ -586,10 +588,10 @@ again. The site keeps it, and tries again whenever another event arrives and in 
    ```
 
 4. Make another event arrive. The donation of step 8.7.8 does that: the site ignores the donation
-   itself, but processes everything that waits, oldest first. If `CRON_SECRET` is set, **Run now**
-   on the daily job (11.7) works too.
-5. A minute later, step 1 lists nothing. The payment is on the member's page under `/admin/members`,
-   and the welcome email has arrived. Go on with the live check.
+   itself, but processes what waits, oldest first, 10 events at a time. If more wait, do it again.
+   If `CRON_SECRET` is set, **Run now** on the daily job (11.7) works too.
+5. A minute later, step 1 no longer lists the ones that waited. The payment is on the member's page
+   under `/admin/members`, and the welcome email has arrived. Go on with the live check.
 
 ## 9. The test site
 
@@ -1093,7 +1095,7 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 
 - [ ] Each morning, the payment review list (`/admin/payments`), Zeffy's webhook log for failed
       deliveries, and the events the site couldn't process, which that log doesn't show: step 8.8's
-      first query should list nothing.
+      first query should list nothing new.
 - [ ] Netlify's function logs: the daily job's summary (an error every night needs a look) and any
       email warnings. Netlify keeps function logs for at least a day, not much longer.
 - [ ] Resend's dashboard: bounces, and the day's count against the plan.
