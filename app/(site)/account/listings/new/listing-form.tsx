@@ -15,26 +15,29 @@ import {
   BODY_MAX_LENGTH,
   LISTING_CATEGORIES,
   LISTING_MESSAGES,
+  MAX_PHOTOS,
+  PHOTO_FIELDS,
+  PHOTO_LONGEST_SIDE,
   PHOTO_TYPES,
   TITLE_MAX_LENGTH,
   checkListing,
-  checkPhoto,
   isMembersOnly,
   type ListingDraft,
   type ListingField,
-  type PreparePhotoResult,
+  type PreparePhotosResult,
   type SubmitListingResult,
 } from "@/lib/listings/listing-state";
+import { shrinkPhoto } from "@/lib/photos/shrink-photo";
 import { MY_LISTINGS_PATH } from "@/lib/site/navigation";
 
 // The Server Functions arrive as props (from page.tsx), so the form can be tested on its own.
 type Props = {
-  prepare: (photo: { size: number; type: string }) => Promise<PreparePhotoResult>;
-  submit: (input: ListingDraft & { photoPath: string | null }) => Promise<SubmitListingResult>;
+  prepare: (photos: { size: number; type: string }[]) => Promise<PreparePhotosResult>;
+  submit: (input: ListingDraft & { photoPaths: string[] }) => Promise<SubmitListingResult>;
   /** The phone number on the member's profile, which they may offer instead of email. */
   phone: string | null;
-  /** Sends the photo to the one-time upload link; true when Storage accepted it. */
-  upload?: (url: string, photo: File) => Promise<boolean>;
+  /** Sends a photo to its one-time upload link. It may not arrive: `submit` checks that it did. */
+  upload?: (url: string, photo: Blob) => Promise<void>;
 };
 
 type State =
@@ -56,9 +59,11 @@ function controlOf(form: HTMLFormElement | null, field: ListingField) {
 }
 
 /**
- * Posts a classifieds listing for a moderator to review. A photo goes straight from the browser to
- * Storage, through a one-time link the server makes for active members
- * (lib/listings/listing-actions.ts), so it never passes through the website's server.
+ * Posts a classifieds listing for a moderator to review. The browser makes its photos smaller, which
+ * leaves out what the camera wrote in them, such as where they were taken
+ * (lib/photos/shrink-photo.ts). They go straight from the browser to Storage, through one-time links
+ * the server makes for active members (lib/listings/listing-actions.ts), so they never pass through
+ * the website's server.
  */
 export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props) {
   const [state, setState] = useState<State>({ status: "idle" });
@@ -96,8 +101,11 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const input = form.elements.namedItem("photo");
-    const photo = input instanceof HTMLInputElement ? (input.files?.[0] ?? null) : null;
+    const chosen = PHOTO_FIELDS.flatMap((field) => {
+      const input = form.elements.namedItem(field);
+      const file = input instanceof HTMLInputElement ? input.files?.[0] : undefined;
+      return file ? [{ field, file }] : [];
+    });
     const text = (name: string) => {
       const value = data.get(name);
       return typeof value === "string" ? value : "";
@@ -123,26 +131,33 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
       });
     };
 
-    // Checked in the order the fields appear: the photo comes before the contact choice.
+    // The photos come last: reading them takes a moment.
     const checked = checkListing(draft, phone);
-    const photoProblem = photo ? checkPhoto(photo) : null;
-    if ("field" in checked && checked.field !== "contactPref") {
-      return fail(checked.field, checked.message);
-    }
-    if (photoProblem) return fail("photo", photoProblem);
     if ("field" in checked) return fail(checked.field, checked.message);
 
     startTransition(async () => {
-      let photoPath: string | null = null;
-      if (photo) {
-        const prepared = await prepare({ size: photo.size, type: photo.type });
-        if (prepared.status === "error") return fail(null, prepared.message);
-        if (!(await upload(prepared.uploadUrl, photo))) {
-          return fail(null, LISTING_MESSAGES.uploadFailed);
-        }
-        photoPath = prepared.path;
+      const photos: Blob[] = [];
+      // One at a time, because a phone's photo takes a lot of memory while the browser reads it.
+      for (const { field, file } of chosen) {
+        const photo = await shrinkPhoto(file, PHOTO_LONGEST_SIDE);
+        if (!photo) return fail(field, LISTING_MESSAGES.photoUnreadable);
+        photos.push(photo);
       }
-      const result = await submit({ ...draft, photoPath });
+      let result: SubmitListingResult;
+      try {
+        let photoPaths: string[] = [];
+        if (photos.length > 0) {
+          const prepared = await prepare(photos.map(({ size, type }) => ({ size, type })));
+          if (prepared.status === "error") return fail(null, prepared.message);
+          const { uploads } = prepared;
+          await Promise.all(photos.map((photo, n) => upload(uploads[n].uploadUrl, photo)));
+          photoPaths = uploads.map(({ path }) => path);
+        }
+        result = await submit({ ...draft, photoPaths });
+      } catch {
+        // A request didn't get through, or the server couldn't answer it.
+        return fail(null, LISTING_MESSAGES.unavailable);
+      }
       if (result.status === "error") return fail(result.field, result.message);
       form.reset();
       setCategory("");
@@ -202,14 +217,21 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
         inputMode="decimal"
         autoComplete="off"
       />
-      <TextField
-        type="file"
-        name="photo"
-        label="Photo (optional)"
-        hint="A JPEG, PNG or WebP photo, up to 10 MB."
-        error={fieldError("photo")}
-        accept={PHOTO_TYPES}
-      />
+      <Fieldset
+        legend="Photos (optional)"
+        hint={`Up to ${MAX_PHOTOS} JPEG, PNG or WebP photos. They're made smaller before they're sent, and what your camera saved with them, such as where they were taken, is left out.`}
+      >
+        {PHOTO_FIELDS.map((field, index) => (
+          <TextField
+            key={field}
+            type="file"
+            name={field}
+            label={`Photo ${index + 1}`}
+            error={fieldError(field)}
+            accept={PHOTO_TYPES}
+          />
+        ))}
+      </Fieldset>
       {phone ? (
         <Fieldset legend="How should people contact you?" error={fieldError("contactPref")}>
           {[
@@ -273,15 +295,15 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
   );
 }
 
-async function putPhoto(url: string, photo: File): Promise<boolean> {
+async function putPhoto(url: string, photo: Blob): Promise<void> {
   try {
-    const response = await fetch(url, {
+    await fetch(url, {
       method: "PUT",
       body: photo,
       headers: { "content-type": photo.type, "x-upsert": "false" },
     });
-    return response.ok;
   } catch {
-    return false;
+    // It didn't get through. The server refuses a listing whose photos aren't all in Storage, and
+    // removes the ones that are.
   }
 }

@@ -53,13 +53,14 @@ as $$
 $$;
 
 insert into public.listings (
-  id, profile_id, category, title, body, photo_path, status, reject_reason, created_at,
+  id, profile_id, category, title, body, photo_paths, status, reject_reason, created_at,
   approved_at, expires_at
 )
 select
   ('00000000-0000-4000-8940-0000000000' || l.n)::uuid,
   ('00000000-0000-4000-8930-0000000000' || l.poster)::uuid,
-  'gear', l.title, 'Details.', l.photo_path, l.status::public.listing_status, l.reject_reason,
+  'gear', l.title, 'Details.', array_remove(array[l.photo_path], null),
+  l.status::public.listing_status, l.reject_reason,
   coalesce(l.expires_at, now()) - interval '61 days', l.expires_at - interval '60 days',
   l.expires_at
 from (
@@ -126,15 +127,15 @@ select results_eq(
 
 select results_eq(
   $$
-    select status::text, approved_at, revision, photo_path, photo_version, reject_reason
+    select status::text, approved_at, revision, photo_paths, photo_versions, reject_reason
     from public.listings
     where id = '00000000-0000-4000-8940-000000000001'
   $$,
   $$
     values (
       'live', now(), 1,
-      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg', 'v1',
-      null::text
+      array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'],
+      array['v1'], null::text
     )
   $$,
   'a renewed listing is live, approved as of now, and otherwise as it was: the same revision and '

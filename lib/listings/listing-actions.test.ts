@@ -4,7 +4,9 @@ import { LISTING_MESSAGES } from "./listing-state";
 
 const MEMBER_ID = "00000000-0000-4000-8100-000000000019";
 const OTHER_ID = "00000000-0000-4000-8100-000000000018";
-const PHOTO_PATH = `${MEMBER_ID}/3f2b9c1e-8d4a-4e6f-9b2c-7a1d5e8f0c3b.jpg`;
+const PHOTO_PATHS = [1, 2, 3].map(
+  (n) => `${MEMBER_ID}/3f2b9c1e-8d4a-4e6f-9b2c-00000000000${n}.jpg`,
+);
 const DAY = 24 * 60 * 60 * 1000;
 
 // A stand-in for Supabase as the signed-in member: their profile, Storage and the listings table.
@@ -14,7 +16,6 @@ const db = vi.hoisted(() => ({
   profile: null as object | null,
   profileError: null as { code: string; message: string } | null,
   signUploadError: null as object | null,
-  info: { size: 1234, contentType: "image/jpeg" } as object | null,
   insertError: null as { code: string; message: string } | null,
   calls: [] as unknown[][],
 }));
@@ -58,12 +59,6 @@ vi.mock("@/lib/supabase/server", () => ({
             ? { data: null, error: db.signUploadError }
             : { data: { path, signedUrl: `http://storage/upload/${path}?token=t` }, error: null };
         },
-        info: async (path: string) => {
-          db.calls.push(["info", bucket, path]);
-          return db.info
-            ? { data: db.info, error: null }
-            : { data: null, error: { message: "Not found" } };
-        },
         remove: async (paths: string[]) => {
           db.calls.push(["remove", bucket, paths]);
           return { data: [], error: null };
@@ -73,7 +68,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { preparePhotoUpload, submitListing } = await import("./listing-actions");
+const { preparePhotoUploads, submitListing } = await import("./listing-actions");
 
 const activeProfile = (phone: string | null = "(479) 555-0119") => ({
   level: "artist",
@@ -87,7 +82,6 @@ beforeEach(() => {
     profile: activeProfile(),
     profileError: null,
     signUploadError: null,
-    info: { size: 1234, contentType: "image/jpeg" },
     insertError: null,
     calls: [],
   });
@@ -102,45 +96,57 @@ const LISTING = {
   body: "Hand-wired.\r\nLocal pickup only.",
   price: "650",
   contactPref: "phone",
-  photoPath: null,
+  photoPaths: [],
 };
 
-describe("preparePhotoUpload", () => {
-  it("gives an active member a one-time upload link for a new photo in their own folder", async () => {
-    const result = await preparePhotoUpload({ size: 2_000_000, type: "image/jpeg" });
+const jpeg = (size = 1000) => ({ size, type: "image/jpeg" });
 
-    const [[, bucket, path]] = callsOf("signUpload");
-    expect(bucket).toBe("listing-photos");
-    expect(path).toMatch(new RegExp(`^${MEMBER_ID}/[0-9a-f-]{36}\\.jpg$`));
+describe("preparePhotoUploads", () => {
+  it("gives an active member a one-time upload link for each photo, in their own folder", async () => {
+    const result = await preparePhotoUploads([jpeg(), { size: 2_000_000, type: "image/png" }]);
+
+    const signed = callsOf("signUpload");
+    expect(signed.map(([, bucket]) => bucket)).toEqual(["listing-photos", "listing-photos"]);
+    const [first, second] = signed.map(([, , path]) => path);
+    expect(first).toMatch(new RegExp(`^${MEMBER_ID}/[0-9a-f-]{36}\\.jpg$`));
+    expect(second).toMatch(new RegExp(`^${MEMBER_ID}/[0-9a-f-]{36}\\.png$`));
     expect(result).toEqual({
       status: "ready",
-      path,
-      uploadUrl: `http://storage/upload/${path}?token=t`,
+      uploads: [first, second].map((path) => ({
+        path,
+        uploadUrl: `http://storage/upload/${path}?token=t`,
+      })),
     });
     // The membership comes from the member's own profile.
     expect(db.calls).toContainEqual(["eq", "profiles", "id", MEMBER_ID]);
   });
 
-  it("refuses a photo of the wrong type or size before asking Storage", async () => {
-    expect(await preparePhotoUpload({ size: 1000, type: "image/gif" })).toEqual({
-      status: "error",
-      message: LISTING_MESSAGES.photoType,
-    });
-    expect(await preparePhotoUpload({ size: 11 * 1024 * 1024, type: "image/png" })).toEqual({
-      status: "error",
-      message: LISTING_MESSAGES.photoTooBig,
-    });
+  it("refuses photos of the wrong type, too many or too big together before asking Storage", async () => {
+    for (const [photos, message] of [
+      [[jpeg(), { size: 1000, type: "image/gif" }], LISTING_MESSAGES.photoUnreadable],
+      [[jpeg(), jpeg(), jpeg(), jpeg()], LISTING_MESSAGES.photosTooMany],
+      [[jpeg(6 * 1024 * 1024), jpeg(5 * 1024 * 1024)], LISTING_MESSAGES.photosTooBig],
+    ] as const) {
+      expect(await preparePhotoUploads([...photos])).toEqual({ status: "error", message });
+    }
+    expect(callsOf("signUpload")).toEqual([]);
+  });
+
+  it("answers a request the form never sends without failing", async () => {
+    for (const made of [null, {}, [null], "photo"]) {
+      expect((await preparePhotoUploads(made as never)).status, JSON.stringify(made)).toBe("error");
+    }
     expect(callsOf("signUpload")).toEqual([]);
   });
 
   it("refuses members whose membership has ended, and members who never paid", async () => {
     db.profile = { ...activeProfile(), expires_at: new Date(Date.now() - DAY).toISOString() };
-    expect(await preparePhotoUpload({ size: 1000, type: "image/png" })).toEqual({
+    expect(await preparePhotoUploads([jpeg()])).toEqual({
       status: "error",
       message: LISTING_MESSAGES.renew,
     });
     db.profile = { level: null, expires_at: null, phone: null };
-    expect(await preparePhotoUpload({ size: 1000, type: "image/png" })).toEqual({
+    expect(await preparePhotoUploads([jpeg()])).toEqual({
       status: "error",
       message: LISTING_MESSAGES.join,
     });
@@ -149,7 +155,7 @@ describe("preparePhotoUpload", () => {
 
   it("sends a visitor to sign in", async () => {
     db.signedIn = false;
-    await expect(preparePhotoUpload({ size: 1000, type: "image/png" })).rejects.toThrow(
+    await expect(preparePhotoUploads([jpeg()])).rejects.toThrow(
       "redirect /sign-in?next=%2Faccount%2Flistings%2Fnew",
     );
     expect(db.calls).toEqual([]);
@@ -157,12 +163,12 @@ describe("preparePhotoUpload", () => {
 
   it("says to try again when Storage or the profile can't be reached", async () => {
     db.signUploadError = { message: "new row violates row-level security policy" };
-    expect(await preparePhotoUpload({ size: 1000, type: "image/png" })).toEqual({
+    expect(await preparePhotoUploads([jpeg()])).toEqual({
       status: "error",
       message: LISTING_MESSAGES.unavailable,
     });
     db.profileError = { code: "PGRST000", message: "down" };
-    expect(await preparePhotoUpload({ size: 1000, type: "image/png" })).toEqual({
+    expect(await preparePhotoUploads([jpeg()])).toEqual({
       status: "error",
       message: LISTING_MESSAGES.unavailable,
     });
@@ -185,19 +191,19 @@ describe("submitListing", () => {
           body: "Hand-wired.\nLocal pickup only.",
           price: 650,
           contact_pref: "phone",
-          photo_path: null,
+          photo_paths: [],
         },
       ],
     ]);
-    expect(callsOf("info")).toEqual([]);
   });
 
-  it("adds a listing with its photo once Storage has the photo", async () => {
-    const result = await submitListing({ ...LISTING, price: "", photoPath: PHOTO_PATH });
+  it.each([1, 3])("adds a listing with %i photo(s), in the poster's order", async (count) => {
+    const photoPaths = PHOTO_PATHS.slice(0, count).reverse();
+    const result = await submitListing({ ...LISTING, price: "", photoPaths });
 
     expect(result.status).toBe("submitted");
-    expect(callsOf("info")).toEqual([["info", "listing-photos", PHOTO_PATH]]);
-    expect(callsOf("insert")[0][2]).toMatchObject({ price: null, photo_path: PHOTO_PATH });
+    expect(callsOf("insert")[0][2]).toMatchObject({ price: null, photo_paths: photoPaths });
+    expect(callsOf("remove")).toEqual([]);
   });
 
   it("refuses members whose membership has ended, and members who never paid", async () => {
@@ -236,40 +242,35 @@ describe("submitListing", () => {
     expect(callsOf("insert")).toEqual([]);
   });
 
-  it("refuses a photo path the upload step didn't make for this member", async () => {
-    for (const photoPath of [
-      `${OTHER_ID}/3f2b9c1e-8d4a-4e6f-9b2c-7a1d5e8f0c3b.jpg`,
-      `${MEMBER_ID}/photo.gif`,
-      42,
+  it("refuses photo paths the upload step didn't make for this member", async () => {
+    for (const photoPaths of [
+      [PHOTO_PATHS[0], `${OTHER_ID}/3f2b9c1e-8d4a-4e6f-9b2c-7a1d5e8f0c3b.jpg`],
+      [...PHOTO_PATHS, `${MEMBER_ID}/3f2b9c1e-8d4a-4e6f-9b2c-000000000004.jpg`],
+      PHOTO_PATHS[0],
+      null,
     ]) {
-      expect(await submitListing({ ...LISTING, photoPath }), String(photoPath)).toEqual({
+      expect(await submitListing({ ...LISTING, photoPaths }), String(photoPaths)).toEqual({
         status: "error",
         field: null,
         message: LISTING_MESSAGES.unavailable,
       });
     }
-    expect(callsOf("info")).toEqual([]);
     expect(callsOf("insert")).toEqual([]);
+    expect(callsOf("remove")).toEqual([]);
   });
 
-  it("doesn't add the listing when its photo never reached Storage", async () => {
-    db.info = null;
-    expect(await submitListing({ ...LISTING, photoPath: PHOTO_PATH })).toEqual({
-      status: "error",
-      field: "photo",
-      message: LISTING_MESSAGES.photoNotUploaded,
-    });
-    expect(callsOf("insert")).toEqual([]);
-  });
-
-  it("removes the uploaded photo when the listing can't be added", async () => {
-    db.insertError = { code: "42501", message: "new row violates row-level security policy" };
-    expect(await submitListing({ ...LISTING, photoPath: PHOTO_PATH })).toEqual({
+  it.each([
+    ["42501", LISTING_MESSAGES.unavailable],
+    // The database's answer when a photo never reached Storage.
+    ["23503", LISTING_MESSAGES.photoNotUploaded],
+  ])("removes every uploaded photo when the listing can't be added (%s)", async (code, message) => {
+    db.insertError = { code, message: "refused" };
+    expect(await submitListing({ ...LISTING, photoPaths: PHOTO_PATHS })).toEqual({
       status: "error",
       field: null,
-      message: LISTING_MESSAGES.unavailable,
+      message,
     });
-    expect(callsOf("remove")).toEqual([["remove", "listing-photos", [PHOTO_PATH]]]);
+    expect(callsOf("remove")).toEqual([["remove", "listing-photos", PHOTO_PATHS]]);
   });
 
   it("sends a visitor to sign in", async () => {

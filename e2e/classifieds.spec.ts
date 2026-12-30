@@ -502,22 +502,22 @@ test.describe("a listing's page", () => {
 });
 
 test.describe("Member Connect, for members only (decision 0041)", () => {
-  /** A live Member Connect listing with a photo, and words of its own in its title and details. */
-  async function addConnectListing(admin: SupabaseClient, poster: TestMember) {
+  /** A live Member Connect listing with photos, and words of its own in its title and details. */
+  async function addConnectListing(admin: SupabaseClient, poster: TestMember, photos = 1) {
     const word = `connect${randomBytes(6).toString("hex")}`;
-    const photoPath = `${poster.id}/${randomUUID()}.png`;
-    const asPoster = await clientAs(poster.email, poster.password);
-    const { error } = await asPoster.storage
-      .from("listing-photos")
-      .upload(photoPath, PHOTO, { contentType: "image/png" });
-    expect(error, "uploading the photo").toBeNull();
+    const photoPaths = Array.from({ length: photos }, () => `${poster.id}/${randomUUID()}.png`);
+    const bucket = (await clientAs(poster.email, poster.password)).storage.from("listing-photos");
+    for (const path of photoPaths) {
+      const { error } = await bucket.upload(path, PHOTO, { contentType: "image/png" });
+      expect(error, "uploading a photo").toBeNull();
+    }
     const listing = await addLiveListing(admin, poster, {
       category: "member_connect",
       title: `E2E buddy for the Delta Night show ${word}`,
       body: `Two seats in the car. ${word}`,
-      photo_path: photoPath,
+      photo_paths: photoPaths,
     });
-    return { ...listing, word, photoPath };
+    return { ...listing, word, photoPaths };
   }
   type ConnectListing = Awaited<ReturnType<typeof addConnectListing>>;
 
@@ -538,7 +538,7 @@ test.describe("Member Connect, for members only (decision 0041)", () => {
 
   /**
    * What Supabase's own APIs give `token`'s member (or a visitor, without one): the Member Connect
-   * listings, and whether each way to the photo answers with it.
+   * listings, and for each of the listing's three photos, whether each way to it answers with it.
    */
   async function fromTheApis(request: APIRequestContext, listing: ConnectListing, token?: string) {
     const headers = supabaseHeaders(token);
@@ -552,46 +552,51 @@ test.describe("Member Connect, for members only (decision 0041)", () => {
     const everything = await rows({ select: "*" });
 
     const storage = `${SUPABASE_URL}/storage/v1/object`;
-    const photo = `listing-photos/${listing.photoPath}`;
-    const [folder, name] = listing.photoPath.split("/");
-    const downloads = [];
-    for (const path of [photo, `authenticated/${photo}`, `public/${photo}`]) {
-      downloads.push((await request.get(`${storage}/${path}`, { headers })).ok());
-    }
-    const signed = await request.post(`${storage}/sign/${photo}`, {
-      headers,
-      data: { expiresIn: 60 },
-    });
-    const listed = await request.post(`${storage}/list/listing-photos`, {
+    const [folder] = listing.photoPaths[0].split("/");
+    const list = await request.post(`${storage}/list/listing-photos`, {
       headers,
       data: { prefix: folder, limit: 100 },
     });
-    expect(listed.ok()).toBe(true);
+    expect(list.ok()).toBe(true);
+    const listed = ((await list.json()) as { name: string }[]).map(({ name }) => name);
+    const photos = [];
+    for (const path of listing.photoPaths) {
+      const photo = `listing-photos/${path}`;
+      const gets = async (way: string) =>
+        (await request.get(`${storage}/${way}`, { headers })).ok();
+      const data = { expiresIn: 60 };
+      photos.push({
+        downloads: [
+          await gets(photo),
+          await gets(`authenticated/${photo}`),
+          await gets(`public/${photo}`),
+        ],
+        signed: (await request.post(`${storage}/sign/${photo}`, { headers, data })).ok(),
+        listed: listed.includes(path.split("/")[1]),
+      });
+    }
     return {
       byId: byId.length,
       byCategory: byCategory.length,
       amongAll: everything.filter((row) => row.category === "member_connect").length,
       publicOnes: everything.length > 0,
-      downloads,
-      signed: signed.ok(),
-      listed: ((await listed.json()) as { name: string }[]).some((file) => file.name === name),
+      photos,
     };
   }
+  const ofThree = <T>(each: T) => [each, each, each];
   const NOTHING = {
     byId: 0,
     byCategory: 0,
     amongAll: 0,
     publicOnes: true,
-    downloads: [false, false, false],
-    signed: false,
-    listed: false,
+    photos: ofThree({ downloads: [false, false, false], signed: false, listed: false }),
   };
 
   /** Every page that could show the listing, as `request`'s viewer gets it from the server. */
   async function expectNoPageShows(request: APIRequestContext, listing: ConnectListing) {
     for (const path of ["/classifieds", MEMBER_CONNECT, listing.path]) {
       const sent = await everythingSent(request, path);
-      for (const secret of [listing.word, listing.photoPath, POSTER_CREW.title]) {
+      for (const secret of [listing.word, ...listing.photoPaths, POSTER_CREW.title]) {
         expect(sent, `${path} without ${secret}`).not.toContain(secret);
       }
     }
@@ -605,7 +610,7 @@ test.describe("Member Connect, for members only (decision 0041)", () => {
     request,
   }, testInfo) => {
     await withMembers(testInfo, "connect-hidden", async ({ admin, poster, sender }) => {
-      const listing = await addConnectListing(admin, poster);
+      const listing = await addConnectListing(admin, poster, 3);
       const tokenOf = async (member: TestMember) =>
         (await (await clientAs(member.email, member.password)).auth.getSession()).data.session!
           .access_token;
@@ -615,9 +620,8 @@ test.describe("Member Connect, for members only (decision 0041)", () => {
       expect(await fromTheApis(request, listing, token)).toMatchObject({
         byId: 1,
         publicOnes: true,
-        downloads: [true, true, false], // The bucket is private: no photo is public by address.
-        signed: true,
-        listed: true,
+        // The bucket is private: no photo is public by address.
+        photos: ofThree({ downloads: [true, true, false], signed: true, listed: true }),
       });
 
       await test.step("a visitor", async () => {
@@ -666,11 +670,12 @@ test.describe("Member Connect, for members only (decision 0041)", () => {
     });
   });
 
-  test("a member signs in from the listing's address, sees its photo, and finds it on the list", async ({
+  test("a member signs in from the listing's address, sees its photos, and finds it on the list", async ({
     page,
   }, testInfo) => {
     await withMembers(testInfo, "connect-member", async ({ admin, poster, sender }) => {
-      const listing = await addConnectListing(admin, poster);
+      const listing = await addConnectListing(admin, poster, 3);
+      const withOnePhoto = await addConnectListing(admin, poster);
       const main = page.getByRole("main");
       await page.goto(listing.path);
       await main.getByRole("link", { name: "Sign in" }).click();
@@ -680,9 +685,19 @@ test.describe("Member Connect, for members only (decision 0041)", () => {
       await form.getByRole("button", { name: "Sign in" }).click();
       await expect(page).toHaveURL(new RegExp(`${listing.path}$`));
       await expect(main.getByRole("heading", { level: 1 })).toHaveText(listing.title);
-      // The photo itself has come, through its short-lived link: a missing one is 0 pixels wide.
-      const photo = main.getByRole("img", { name: `The poster's photo for “${listing.title}”` });
-      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+      // Each photo itself has come, through its short-lived link: a missing one is 0 pixels wide.
+      const expectPhoto = async (name: string) => {
+        const photo = main.getByRole("img", { name });
+        await expect
+          .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+          .toBe(1);
+      };
+      for (const n of [1, 2, 3]) {
+        await expectPhoto(`The poster's photo ${n} of 3 for “${listing.title}”`);
+      }
+      await expectNoSidewaysScroll(page);
+      await page.goto(withOnePhoto.path);
+      await expectPhoto(`The poster's photo for “${withOnePhoto.title}”`);
 
       // On the list under Member Connect, and under All with the other categories.
       await page.goto(MEMBER_CONNECT);

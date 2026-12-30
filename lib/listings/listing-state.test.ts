@@ -4,13 +4,14 @@ import {
   BODY_MAX_LENGTH,
   LISTING_CATEGORIES,
   LISTING_MESSAGES,
+  MAX_PHOTOS,
   MAX_PHOTO_BYTES,
   PHOTO_TYPES,
   TITLE_MAX_LENGTH,
+  areOwnPhotoPaths,
   checkListing,
-  checkPhoto,
+  checkPhotos,
   isMembersOnly,
-  isOwnPhotoPath,
   parsePrice,
   photoPathFor,
 } from "./listing-state";
@@ -138,22 +139,32 @@ describe("checkListing", () => {
   });
 });
 
-describe("checkPhoto", () => {
-  it("takes JPEG, PNG and WebP photos up to 10 MB", () => {
+describe("checkPhotos", () => {
+  const photo = (size = 100, type = "image/jpeg") => ({ size, type });
+
+  it("takes up to three JPEG, PNG and WebP photos, 10 MB together", () => {
+    expect(MAX_PHOTOS).toBe(3);
     expect(PHOTO_TYPES).toBe("image/jpeg,image/png,image/webp");
-    for (const type of ["image/jpeg", "image/png", "image/webp"]) {
-      expect(checkPhoto({ type, size: MAX_PHOTO_BYTES }), type).toBeNull();
-    }
+    expect(checkPhotos([])).toBeNull();
+    expect(checkPhotos([photo(MAX_PHOTO_BYTES)])).toBeNull();
+    expect(
+      checkPhotos([photo(MAX_PHOTO_BYTES - 2), photo(1, "image/png"), photo(1, "image/webp")]),
+    ).toBeNull();
   });
 
-  it("refuses other types, empty files and anything over 10 MB", () => {
-    for (const type of ["image/gif", "image/heic", "application/pdf", "", "constructor"]) {
-      expect(checkPhoto({ type, size: 100 }), type).toBe(LISTING_MESSAGES.photoType);
-    }
-    expect(checkPhoto({ type: "image/png", size: 0 })).toBe(LISTING_MESSAGES.photoEmpty);
-    expect(checkPhoto({ type: "image/png", size: MAX_PHOTO_BYTES + 1 })).toBe(
-      LISTING_MESSAGES.photoTooBig,
+  it("refuses a fourth photo, and photos over 10 MB together", () => {
+    expect(checkPhotos([photo(), photo(), photo(), photo()])).toBe(LISTING_MESSAGES.photosTooMany);
+    expect(checkPhotos([photo(MAX_PHOTO_BYTES + 1)])).toBe(LISTING_MESSAGES.photosTooBig);
+    expect(checkPhotos([photo(MAX_PHOTO_BYTES - 1), photo(1), photo(1)])).toBe(
+      LISTING_MESSAGES.photosTooBig,
     );
+  });
+
+  it("refuses other types and empty files, whichever photo it is", () => {
+    for (const type of ["image/gif", "image/heic", "application/pdf", "", "constructor"]) {
+      expect(checkPhotos([photo(), photo(100, type)]), type).toBe(LISTING_MESSAGES.photoUnreadable);
+    }
+    expect(checkPhotos([photo(), photo(0)])).toBe(LISTING_MESSAGES.photoUnreadable);
   });
 });
 
@@ -168,13 +179,25 @@ describe("photo paths", () => {
     expect(photoPathFor(USER_ID, "toString")).toBeNull();
   });
 
-  it("accepts only the member's own photo paths", () => {
-    expect(isOwnPhotoPath(USER_ID, photoPathFor(USER_ID, "image/png"))).toBe(true);
-    expect(isOwnPhotoPath(USER_ID, `${USER_ID}/${PHOTO_ID}.webp`)).toBe(true);
-    expect(isOwnPhotoPath(USER_ID, `${OTHER_ID}/${PHOTO_ID}.jpg`)).toBe(false);
-    expect(isOwnPhotoPath(USER_ID, `${USER_ID}/${PHOTO_ID}.gif`)).toBe(false);
-    expect(isOwnPhotoPath(USER_ID, `${USER_ID}/../${OTHER_ID}/${PHOTO_ID}.jpg`)).toBe(false);
-    expect(isOwnPhotoPath(USER_ID, `${USER_ID}/a/${PHOTO_ID}.jpg`)).toBe(false);
-    expect(isOwnPhotoPath(USER_ID, null)).toBe(false);
+  it("accepts only up to three of the member's own photo paths, none twice", () => {
+    const own = () => photoPathFor(USER_ID, "image/png");
+    expect(areOwnPhotoPaths(USER_ID, [])).toBe(true);
+    expect(areOwnPhotoPaths(USER_ID, [own(), `${USER_ID}/${PHOTO_ID}.webp`, own()])).toBe(true);
+    expect(areOwnPhotoPaths(USER_ID, [own(), own(), own(), own()])).toBe(false);
+    const same = own();
+    expect(areOwnPhotoPaths(USER_ID, [same, same])).toBe(false);
+    for (const path of [
+      `${OTHER_ID}/${PHOTO_ID}.jpg`,
+      `${USER_ID}/${PHOTO_ID}.gif`,
+      `${USER_ID}/../${OTHER_ID}/${PHOTO_ID}.jpg`,
+      `${USER_ID}/a/${PHOTO_ID}.jpg`,
+      [own()],
+      null,
+    ]) {
+      expect(areOwnPhotoPaths(USER_ID, [own(), path]), String(path)).toBe(false);
+    }
+    for (const paths of [null, undefined, own(), { length: 0 }]) {
+      expect(areOwnPhotoPaths(USER_ID, paths), String(paths)).toBe(false);
+    }
   });
 });

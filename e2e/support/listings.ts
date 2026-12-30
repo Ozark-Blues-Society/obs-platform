@@ -16,7 +16,8 @@ export type ListingFixture = {
   body: string;
   price?: number;
   contact_pref?: "email" | "phone";
-  photo_path?: string;
+  /** Photos already in Storage, in the poster's folder. */
+  photo_paths?: string[];
   /** Pending, as the form leaves it, unless set. */
   status?: "pending" | "live" | "rejected" | "expired";
   /** When a live or expired listing's 60 days end. Unless set, 60 days from now. */

@@ -13,8 +13,8 @@ const row = (overrides: object) => ({
   title: "Keys player wanted",
   body: "Hammond experience a plus.",
   price: null,
-  photo_path: null,
-  photo_version: null,
+  photo_paths: [],
+  photo_versions: [],
   contact_pref: "email",
   created_at: "2026-11-24T18:00:00+00:00",
   ...overrides,
@@ -86,8 +86,8 @@ beforeEach(() => {
 });
 
 describe("listPendingListings", () => {
-  it("reads the pending listings oldest first, with names and photo links for the version kept", async () => {
-    const photo = `${PAT}/3f2b9c1e-8d4a-4e6f-9b2c-7a1d5e8f0c3b.jpg`;
+  it("reads the pending listings oldest first, with names and photo links for the versions kept", async () => {
+    const photos = [1, 2, 3].map((n) => `${PAT}/3f2b9c1e-8d4a-4e6f-9b2c-00000000000${n}.jpg`);
     db.rows = [
       row({ profile_id: RUTH }),
       row({
@@ -97,8 +97,8 @@ describe("listPendingListings", () => {
         category: "gear",
         title: "Harmonica set",
         price: 120,
-        photo_path: photo,
-        photo_version: "v-reviewed",
+        photo_paths: photos,
+        photo_versions: ["v1", "v2", "v3"],
         contact_pref: "phone",
       }),
       row({ id: "00000000-0000-4000-8200-000000000012", profile_id: PAT }),
@@ -117,14 +117,12 @@ describe("listPendingListings", () => {
     ]);
     // Each poster once, through the service role.
     expect(db.calls).toContainEqual(["names", "id", [RUTH, PAT]]);
-    expect(db.calls).toContainEqual([
-      "sign",
-      "listing-photos",
-      photo,
-      3600,
-      { versionId: "v-reviewed" },
+    expect(db.calls.filter((call) => call[0] === "sign")).toEqual([
+      ["sign", "listing-photos", photos[0], 3600, { versionId: "v1" }],
+      ["sign", "listing-photos", photos[1], 3600, { versionId: "v2" }],
+      ["sign", "listing-photos", photos[2], 3600, { versionId: "v3" }],
     ]);
-    expect(listings[0]).toMatchObject({ poster: null, photo: null, contactPref: "email" });
+    expect(listings[0]).toMatchObject({ poster: null, photos: [], contactPref: "email" });
     expect(listings[1]).toEqual({
       id: "00000000-0000-4000-8200-000000000004",
       revision: 2,
@@ -135,17 +133,21 @@ describe("listPendingListings", () => {
       contactPref: "phone",
       submittedAt: "2026-11-24T18:00:00+00:00",
       poster: "Pat W.",
-      photo: { status: "shown", url: `http://storage/sign/${photo}?token=t` },
+      photos: photos.map((photo) => `http://storage/sign/${photo}?token=t`),
     });
     expect(listings[2].poster).toBe("Pat W.");
   });
 
-  it("marks a photo that can't be signed, such as one replaced in Storage", async () => {
-    const photo = `${PAT}/3f2b9c1e-8d4a-4e6f-9b2c-7a1d5e8f0c3b.png`;
-    db.rows = [row({ photo_path: photo, photo_version: "v1" })];
-    db.unsignable.add(photo);
+  it("marks a photo that can't be signed, such as one replaced in Storage, in its place", async () => {
+    db.rows = [row({ photo_paths: ["a", "b", "c"], photo_versions: ["v1", "v2", null] })];
+    db.unsignable.add("a");
 
-    expect((await listPendingListings())[0].photo).toEqual({ status: "missing" });
+    // Without a version, what Storage has now may not be what goes live, so it isn't shown either.
+    expect((await listPendingListings())[0].photos).toEqual([
+      null,
+      "http://storage/sign/b?token=t",
+      null,
+    ]);
   });
 
   it("still lists the listings when the names can't be read", async () => {

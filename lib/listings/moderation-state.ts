@@ -27,10 +27,10 @@ export type PendingListing = {
   /** The poster's first name and last initial ("Pat W."), or null when their profile has none. */
   poster: string | null;
   /**
-   * The photo as the poster sent it: a short-lived link to that version of it, or "missing" when
-   * it can't be shown (replaced in Storage since, or Storage didn't answer). Null without a photo.
+   * The photos as the poster sent them, in their order: a short-lived link to each, or null for one
+   * that can't be shown (replaced in Storage since, or Storage didn't answer).
    */
-  photo: { status: "shown"; url: string } | { status: "missing" } | null;
+  photos: (string | null)[];
 };
 
 /** What a moderator's decision applies to: a listing, at the revision the queue showed. */
@@ -62,6 +62,11 @@ export function formatPrice(price: number): string {
     currency: "USD",
     minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
   }).format(price);
+}
+
+/** Which of a listing's photos this is, for its alt text: " 2 of 3", or nothing for the only one. */
+export function photoCount(index: number, photos: readonly unknown[]): string {
+  return photos.length > 1 ? ` ${index + 1} of ${photos.length}` : "";
 }
 
 /** "Pat W." from a profile's names; null when it has no first name. */
