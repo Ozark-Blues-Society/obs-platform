@@ -24,6 +24,18 @@ describe("listing approved", () => {
     expect(text).toContain("see on the classifieds https://example.org/classifieds.");
     expect(text).toContain("We'll email you 5 days before it comes down");
   });
+
+  it("says only members see a listing in Member Connect, and links to it there", async () => {
+    const { html, text } = await renderEmail(ListingApprovedEmail, {
+      ...ListingApprovedEmail.PreviewProps,
+      siteUrl: "https://example.org",
+      category: "member_connect",
+    });
+
+    expect(text).toContain("it's now up for members to see in Member Connect on the classifieds");
+    expect(html).toContain('href="https://example.org/classifieds?category=member-connect"');
+    expect(text).not.toContain("everyone");
+  });
 });
 
 describe("listing rejected", () => {
@@ -173,6 +185,15 @@ describe("listing message", () => {
     expect(text).toContain(
       "Anyone can write through the classifieds. We haven't checked that this address belongs to Jordan Ellis",
     );
+  });
+
+  it("says only members can write about a listing in Member Connect", async () => {
+    const { text } = await render({ category: "member_connect" });
+
+    expect(text).toContain(
+      "Only members can write about this listing, but they type their own name and address. We haven't checked that this address belongs to Jordan Ellis",
+    );
+    expect(text).not.toContain("Anyone can write");
   });
 
   it("says replies go to the sender, not to the Society", async () => {

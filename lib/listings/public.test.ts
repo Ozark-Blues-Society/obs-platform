@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { VISITOR, type Viewer } from "@/lib/members/access";
 
 const VIEWER_ID = "00000000-0000-4000-8100-000000000031";
 const POSTER_ID = "00000000-0000-4000-8100-000000000014";
@@ -75,8 +76,18 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({ from: (table: string) => query("admin", table) }),
 }));
+const { getViewer } = vi.hoisted(() => ({ getViewer: vi.fn<() => Promise<Viewer>>() }));
+vi.mock("@/lib/members/viewer", () => ({ getViewer }));
 
-const { contactFor, getLiveListing, listLiveListings, profilePhone } = await import("./public");
+const { contactFor, getLiveListing, profilePhone, readClassifieds } = await import("./public");
+
+/** The viewer as a member whose membership ends `days` from now (or ended, when negative). */
+const memberFor = (days: number): Viewer => ({
+  kind: "member",
+  userId: VIEWER_ID,
+  level: "individual",
+  expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
+});
 
 const ROW = {
   id: LISTING_ID,
@@ -106,10 +117,15 @@ beforeEach(() => {
   db.viewerProfile = { first_name: "Jo", last_name: "Ames" };
   db.signError = null;
   db.calls = [];
+  getViewer.mockReset().mockResolvedValue(memberFor(30));
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-describe("listLiveListings", () => {
+describe("readClassifieds", () => {
+  /** The categories the listings read asked for, or none when nothing was read. */
+  const categoriesRead = () =>
+    db.calls.filter((call) => call[1] === "listings" && call[2] === "in").map((call) => call[4]);
+
   it("reads the live listings, newest first, with their posters' names", async () => {
     db.listings = [
       { ...ROW, id: "a", profile_id: POSTER_ID },
@@ -117,8 +133,9 @@ describe("listLiveListings", () => {
     ];
     db.profiles = [{ id: POSTER_ID, first_name: "Lou", last_name: "Tate" }];
 
-    const listings = await listLiveListings(null);
+    const { listings, locked, signedIn } = await readClassifieds(null);
 
+    expect({ locked, signedIn }).toEqual({ locked: null, signedIn: true });
     expect(listings.map(({ id, poster }) => [id, poster])).toEqual([
       ["a", "Lou T."],
       ["b", null],
@@ -141,25 +158,52 @@ describe("listLiveListings", () => {
       "approved_at",
       { ascending: false },
     ]);
-    expect(db.calls.some((call) => call[2] === "eq" && call[3] === "category")).toBe(false);
     // Names only: never an address or a phone number.
     expect(adminSelects()).toEqual(["id, first_name, last_name"]);
   });
 
-  it("reads one category", async () => {
-    await listLiveListings("street_team");
-    expect(db.calls).toContainEqual(["member", "listings", "eq", "category", "street_team"]);
+  it("asks for every category for an active member, or for the one they picked", async () => {
+    await readClassifieds(null);
+    await readClassifieds("member_connect");
+    expect(categoriesRead()).toEqual([
+      ["musicians_wanted", "gear", "member_connect"],
+      ["member_connect"],
+    ]);
   });
 
-  it("throws when the listings can't be read", async () => {
+  it.each([
+    ["a visitor", () => VISITOR, "sign-in"],
+    ["a member whose membership has ended", () => memberFor(-1), "renew"],
+  ])(
+    "locks Member Connect for %s without reading it, and leaves it out of All",
+    async (...given) => {
+      const [, viewer, reason] = given;
+      getViewer.mockResolvedValue(viewer());
+      db.listings = [{ ...ROW, category: "member_connect" }];
+
+      expect(await readClassifieds("member_connect")).toEqual({
+        listings: [],
+        locked: reason,
+        signedIn: viewer().kind === "member",
+      });
+      expect(db.calls).toEqual([]);
+
+      await readClassifieds(null);
+      expect(categoriesRead()).toEqual([["musicians_wanted", "gear"]]);
+    },
+  );
+
+  it("throws when the listings, or who is asking, can't be read", async () => {
     db.listingsError = { code: "57014", message: "canceling statement due to statement timeout" };
-    await expect(listLiveListings(null)).rejects.toThrow("Reading the live listings failed");
+    await expect(readClassifieds(null)).rejects.toThrow("Reading the live listings failed");
+    getViewer.mockRejectedValue(new Error("Reading the member's profile failed"));
+    await expect(readClassifieds(null)).rejects.toThrow("Reading the member's profile failed");
   });
 
   it("still lists the listings when the names can't be read", async () => {
     db.listings = [{ ...ROW }];
     db.profileError = { code: "57014", message: "timeout" };
-    expect((await listLiveListings(null))[0].poster).toBeNull();
+    expect((await readClassifieds(null)).listings[0].poster).toBeNull();
     expect(console.error).toHaveBeenCalled();
   });
 });

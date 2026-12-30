@@ -2,16 +2,25 @@
 // listing" form and its Server Functions share. No server code, so the form and the tests can use
 // it. The database enforces the same limits (supabase/migrations/20261126210923_listings.sql).
 
-/** The five categories (board-decisions §7), as the listings table stores them. */
+/**
+ * The three categories (board-decisions §7, decision 0041), as the listings table stores them.
+ * `audience` is who sees a category's live listings: everyone, or active members. Row level
+ * security enforces it (supabase/migrations/20261230021500_classifieds_three_categories.sql).
+ */
 export const LISTING_CATEGORIES = [
-  { value: "musicians_wanted", title: "Musicians Wanted" },
-  { value: "gear", title: "Gear" },
-  { value: "merch", title: "Merch" },
-  { value: "street_team", title: "Street Team" },
-  { value: "member_connect", title: "Member Connect" },
+  { value: "musicians_wanted", title: "Musicians Wanted / Available", audience: "everyone" },
+  { value: "gear", title: "Gear", audience: "everyone" },
+  { value: "member_connect", title: "Member Connect", audience: "members" },
 ] as const;
 
 export type ListingCategory = (typeof LISTING_CATEGORIES)[number]["value"];
+
+/** Whether only active members see a category's live listings: Member Connect's. */
+export function isMembersOnly(category: string): boolean {
+  return LISTING_CATEGORIES.some(
+    ({ value, audience }) => value === category && audience === "members",
+  );
+}
 
 /**
  * How the poster wants to be contacted: by email, through the website (their address stays

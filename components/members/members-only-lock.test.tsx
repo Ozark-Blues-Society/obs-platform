@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Visibility } from "@/lib/members/access";
-import { levelTitles, MembersOnlyLock } from "./members-only-lock";
+import { levelTitles, lockWords, MembersOnlyLock } from "./members-only-lock";
 
 const MEMBERS: Visibility = { audience: "members", levels: [] };
 const BAND_UP: Visibility = { audience: "levels", levels: ["band", "business", "sponsor"] };
@@ -59,12 +59,16 @@ describe("MembersOnlyLock", () => {
     expect(screen.getByRole("link", { name: "See membership levels" })).toBeVisible();
   });
 
-  it("says see rather than read for pages and events", () => {
+  it("says see rather than read for pages, events and categories", () => {
     render(
       <MembersOnlyLock reason="sign-in" visibility={MEMBERS} thing="event" returnTo="/events/x" />,
     );
     expect(screen.getByRole("heading", { name: "This event is for members" })).toBeVisible();
     expect(screen.getByText("Sign in or join to see it.")).toBeVisible();
+    expect(lockWords("join", MEMBERS, "category")).toEqual({
+      title: "This category is for members",
+      description: "Join the Society to see it.",
+    });
   });
 });
 

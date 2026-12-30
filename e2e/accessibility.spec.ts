@@ -49,6 +49,8 @@ const VISITOR_PAGES = [
   "/donate",
   "/sign-in",
   "/classifieds",
+  "/classifieds?category=member-connect", // members only: locked
+  "/classifieds/no-such-listing", // the 404 page of a listing that isn't there, or is for members
   `/${PAGES.standard.slug}`,
   `/${PAGES.spotlight.slug}`,
   `/${PAGES.members.slug}`, // locked
@@ -73,6 +75,7 @@ const MEMBER_PAGES: Record<string, string[]> = {
     "/account/listings/new",
     `/blog/${POSTS.bandUp.slug}`, // locked: for other levels
     `/${PAGES.venues.slug}`,
+    "/classifieds?category=member-connect",
   ],
   [BAND]: ["/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT], // with the venue's card

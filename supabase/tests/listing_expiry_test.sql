@@ -38,11 +38,11 @@ from (
     -- Ends at the very moment the job runs.
     ('02', '01', 'gear', 'L02 ends as the job runs', 'live', null, '2001-06-15 13:00+00'),
     -- Today, 10 AM: two hours after the job runs. Its reminder wasn't sent on its day.
-    ('03', '01', 'merch', 'L03 ends later today', 'live', null, '2001-06-15 15:00+00'),
+    ('03', '01', 'gear', 'L03 ends later today', 'live', null, '2001-06-15 15:00+00'),
     -- June 20, noon: 5 days.
     ('04', '01', 'musicians_wanted', 'L04 ends in 5 days', 'live', null, '2001-06-20 17:00+00'),
     -- June 20, 11:30 PM: still 5 days in the Ozarks, though it's June 21 in UTC.
-    ('05', '01', 'street_team', 'L05 ends in 5 days, late', 'live', null, '2001-06-21 04:30+00'),
+    ('05', '01', 'member_connect', 'L05 ends in 5 days, late', 'live', null, '2001-06-21 04:30+00'),
     -- June 21, 12:30 AM: 6 days.
     ('06', '01', 'member_connect', 'L06 ends in 6 days', 'live', null, '2001-06-21 05:30+00'),
     -- June 16, noon: tomorrow. Its poster gave no first name.

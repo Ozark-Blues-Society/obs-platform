@@ -5,6 +5,11 @@ import { ClassifiedsList } from "./classifieds-list";
 import { ContactForm } from "./contact-form";
 import { ListingView } from "./listing-view";
 import { PostListingLink } from "./post-listing-link";
+import { SignInHereLink } from "./sign-in-here-link";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/classifieds/00000000-0000-4000-8200-000000000008",
+}));
 
 // jsdom has <dialog> but not showModal() or close() (see components/ui/modal.test.tsx).
 beforeAll(() => {
@@ -29,7 +34,7 @@ const AMP: PublicListing = {
 };
 const CREW: PublicListing = {
   id: "00000000-0000-4000-8200-000000000008",
-  category: "street_team",
+  category: "member_connect",
   title: "Poster crew for the Winter Blues Revue",
   body: "Help hang posters.",
   price: null,
@@ -39,16 +44,14 @@ const CREW: PublicListing = {
 
 describe("ClassifiedsList", () => {
   it("links each category, with the one shown as the current page", () => {
-    render(<ClassifiedsList listings={[AMP]} category="gear" signedIn={false} />);
+    render(<ClassifiedsList listings={[AMP]} category="gear" locked={null} signedIn={false} />);
 
     const nav = screen.getByRole("navigation", { name: "Classifieds categories" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["All", "/classifieds"],
-      ["Musicians Wanted", "/classifieds?category=musicians-wanted"],
+      ["Musicians Wanted / Available", "/classifieds?category=musicians-wanted"],
       ["Gear", "/classifieds?category=gear"],
-      ["Merch", "/classifieds?category=merch"],
-      ["Street Team", "/classifieds?category=street-team"],
       ["Member Connect", "/classifieds?category=member-connect"],
     ]);
     expect(within(nav).getByRole("link", { current: "page" })).toHaveTextContent("Gear");
@@ -56,7 +59,7 @@ describe("ClassifiedsList", () => {
   });
 
   it("shows each listing as a card linking to its page, and Contact to the form there", () => {
-    render(<ClassifiedsList listings={[AMP, CREW]} category={null} signedIn />);
+    render(<ClassifiedsList listings={[AMP, CREW]} category={null} locked={null} signedIn />);
 
     const cards = screen.getAllByRole("article");
     expect(cards).toHaveLength(2);
@@ -84,17 +87,58 @@ describe("ClassifiedsList", () => {
   });
 
   it("says when a category has nothing, with a way back to every listing", () => {
-    render(<ClassifiedsList listings={[]} category="merch" signedIn={false} />);
+    render(<ClassifiedsList listings={[]} category="gear" locked={null} signedIn={false} />);
 
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent(
-      "No Merch listings right now. Check back soon. See all listings",
+      "No Gear listings right now. Check back soon. See all listings",
     );
     expect(within(status).getByRole("link", { name: "See all listings" })).toHaveAttribute(
       "href",
       "/classifieds",
     );
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
+  it("says what Member Connect is for, above its listings", () => {
+    render(<ClassifiedsList listings={[CREW]} category="member_connect" locked={null} signedIn />);
+    expect(screen.getByText(/^Find a buddy for a show/)).toHaveTextContent(
+      "Only members see these listings.",
+    );
+    expect(screen.getByRole("article")).toHaveTextContent(CREW.title);
+    expect(screen.queryByRole("heading", { name: /is for members$/ })).not.toBeInTheDocument();
+  });
+
+  it("locks Member Connect for a visitor, who can sign in and come back to it", () => {
+    render(
+      <ClassifiedsList listings={[]} category="member_connect" locked="sign-in" signedIn={false} />,
+    );
+    expect(screen.getByRole("heading", { name: "This category is for members" })).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(/^Member Connect is for members\.$/);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in?next=%2Fclassifieds%3Fcategory%3Dmember-connect",
+    );
+    expect(screen.getByRole("link", { name: "Join now" })).toHaveAttribute("href", "/join");
+    // The pills stay, so the other categories are a tap away.
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Member Connect");
+  });
+
+  it("asks a member whose membership has ended to renew it", () => {
+    render(<ClassifiedsList listings={[]} category="member_connect" locked="renew" signedIn />);
+    expect(screen.getByRole("heading", { name: "Your membership has ended" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Renew" })).toHaveAttribute("href", "/join");
+    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+});
+
+describe("SignInHereLink", () => {
+  it("brings the member back to the page it's on", () => {
+    render(<SignInHereLink />);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in?next=%2Fclassifieds%2F00000000-0000-4000-8200-000000000008",
+    );
   });
 });
 

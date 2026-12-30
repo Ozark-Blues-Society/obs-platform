@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ZEFFY_LEVEL_MAPPING } from "@/lib/zeffy/level-mapping";
 import {
-  LISTING_CATEGORIES as SITE_LISTING_CATEGORIES,
+  LISTING_CATEGORIES,
   LISTING_DAYS as SITE_LISTING_DAYS,
 } from "@/lib/listings/listing-state";
 import { EVENT_CATEGORIES, EVENTS, VENUES } from "./events.mts";
-import { LISTING_CATEGORIES, LISTING_DAYS, LISTING_STATUSES, LISTINGS } from "./listings.mts";
+import { LISTING_DAYS, LISTING_STATUSES, LISTINGS } from "./listings.mts";
 import {
   EXPIRING_WITHIN_DAYS,
   LEVELS,
@@ -18,7 +18,6 @@ import {
 } from "./members.mts";
 import {
   buildSeedSql,
-  listingCategoryValue,
   LISTINGS_SECTION_START,
   SEED_SQL_PATH,
   sqlString,
@@ -86,10 +85,10 @@ describe("listings", () => {
 
   it("covers every category and status", () => {
     expect(unique(LISTINGS.map((l) => l.id))).toBe(true);
-    for (const category of LISTING_CATEGORIES) {
+    for (const { value } of LISTING_CATEGORIES) {
       expect(
-        LISTINGS.some((l) => l.category === category),
-        category,
+        LISTINGS.some((l) => l.category === value),
+        value,
       ).toBe(true);
     }
     for (const status of LISTING_STATUSES) {
@@ -117,11 +116,7 @@ describe("listings", () => {
     expect(Math.min(...LISTINGS.map((l) => l.createdDaysAgo))).toBe(0);
   });
 
-  it("uses the site's categories and listing length", () => {
-    expect(LISTING_CATEGORIES).toEqual(SITE_LISTING_CATEGORIES.map((category) => category.title));
-    expect(LISTING_CATEGORIES.map(listingCategoryValue)).toEqual(
-      SITE_LISTING_CATEGORIES.map((category) => category.value),
-    );
+  it("uses the site's listing length", () => {
     expect(LISTING_DAYS).toBe(SITE_LISTING_DAYS);
   });
 

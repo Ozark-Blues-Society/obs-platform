@@ -1050,19 +1050,22 @@ their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs
 
 ## Classifieds listings
 
-Active members, at any level, post listings in the five categories at `/account/listings/new`
+Active members, at any level, post listings in the three categories at `/account/listings/new`
 (backlog K-1, board decisions §7: `app/(site)/account/listings/new/`, with its Server Functions in
-`lib/listings/listing-actions.ts`). The table, the photo bucket and their rules come from
-`supabase/migrations/20261126210923_listings.sql`. `supabase/tests/listings_test.sql` tests who can
+`lib/listings/listing-actions.ts`). Everyone sees Musicians Wanted / Available and Gear. Only active
+members see Member Connect
+([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)). The table, the photo bucket and
+their rules come from `supabase/migrations/20261126210923_listings.sql`, and the categories from
+`20261230021500_classifieds_three_categories.sql`. `supabase/tests/listings_test.sql` tests who can
 do what, and `e2e/listings.spec.ts` tests the form.
 
-| Who                                            | `listings`                                                                                 | Photos (bucket `listing-photos`)                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| A visitor                                      | reads live listings until their `expires_at`                                               | sees live listings' photos                                |
-| An active member                               | reads live listings and all their own; submits; changes what they wrote; deletes their own | uploads into their own folder; sees and removes their own |
-| A member whose membership ended, or never paid | reads live listings and all their own; deletes their own; can't submit or change them      | sees their own                                            |
-| Moderators and administrators                  | read every listing; change its status and `reject_reason`, never what the poster wrote     | see every listing's photo                                 |
-| Server code using the service role             | reads and deletes any listing; changes its status and dates                                | everything                                                |
+| Who                                            | `listings`                                                                                                   | Photos (bucket `listing-photos`)                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| A visitor                                      | reads live listings in the public categories until their `expires_at`                                        | sees those listings' photos                                                           |
+| An active member                               | reads live listings in every category and all their own; submits; changes what they wrote; deletes their own | sees live listings' photos; uploads into their own folder; sees and removes their own |
+| A member whose membership ended, or never paid | reads what a visitor reads and all their own; deletes their own; can't submit or change them                 | sees what a visitor sees and their own                                                |
+| Moderators and administrators                  | read every listing; change its status and `reject_reason`, never what the poster wrote                       | see every listing's photo                                                             |
+| Server code using the service role             | reads and deletes any listing; changes its status and dates                                                  | everything                                                                            |
 
 - **A new listing waits for a moderator.** It starts `pending` whatever the request says: members
   can't insert the status or the dates. Approving it (`status` `live`) sets `approved_at`, and
@@ -1070,6 +1073,13 @@ do what, and `e2e/listings.spec.ts` tests the form.
   reaches the public unreviewed. Nobody sees a live listing after its `expires_at`, even before the
   daily job (K-4) marks it `expired`. The job deletes it 30 days later, with its photo (decision
   0029).
+- **Who sees a category** is set in two places, so change them together: its `audience` in
+  `LISTING_CATEGORIES` (`lib/listings/listing-state.ts`), which the pages, the form and the emails
+  go by, and the table's two SELECT policies, which decide it for every API and for the photos. The
+  migration moved Merch listings to Gear and Street Team listings to Member Connect. The database's
+  category type still has the two old names, and the `listings_category` check refuses them:
+  Postgres can't take a name out of an enum, and a new type in its place breaks the queries that
+  open connections have already prepared.
 - **Who may change which columns** is checked by a trigger, `private.check_listing_change()`:
   posters and moderators are the same database role, so row level security alone can't tell their
   changes apart. Server code with the service role may change only the status and the dates.
@@ -1078,9 +1088,9 @@ do what, and `e2e/listings.spec.ts` tests the form.
   server makes, then the server checks Storage has it and adds the listing. A photo's name is
   `<profile id>/<random id>.<jpg|png|webp>`, and a listing can show only a photo in its poster's
   folder, so no listing can make another member's upload public. A photo is visible to whoever can
-  read a listing that shows it: anyone, visitors included, can sign a link to a live listing's
-  photo, but only the poster and the moderators to a pending one's. A photo stays while a listing
-  shows it.
+  read a listing that shows it: anyone, visitors included, can sign a link to the photo of a live
+  listing in a public category, but only active members to one in Member Connect, and only the
+  poster and the moderators to a pending one's. A photo stays while a listing shows it.
 - **A listing shows only the photo the moderators saw.** A listing can name only a photo already in
   Storage, and it keeps the object's version (`photo_version`, set by the trigger
   `private.pin_listing_photo()`). The Storage policy shows the photo only while the object is still
@@ -1092,9 +1102,9 @@ do what, and `e2e/listings.spec.ts` tests the form.
   keeps serving a replaced photo until it expires.
 - **Contact preference:** `email`, where people write through the website and the poster's address
   stays private (see [Public listings](#public-listings)), or `phone`, the number on the poster's
-  profile, which the live listing shows to everyone, signed in or not (decision 0025). The form
-  offers phone only when the profile has a number, and its phone choice says the number will be
-  shown publicly.
+  profile, which the live listing shows to everyone who sees it, signed in or not (decision 0025).
+  The form offers phone only when the profile has a number, and its phone choice says the number
+  will be shown publicly, or to members when the category is Member Connect.
 - **The fixture listings** (`scripts/fixtures/listings.mts`) are the seed's last section. To load
   them into a database that got the migration with `supabase migration up` (no reset), run
   `awk '/^-- Classifieds listings\./,0' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
@@ -1164,26 +1174,36 @@ only after the moderator's role has been checked.
 
 Everyone, visitors included, browses the live listings at `/classifieds` (backlog K-3, board
 decisions §7: `app/(site)/classifieds/`, with its reads in `lib/listings/public.ts`), newest first,
-filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `street-team`,
-`member-connect`). Each listing has its own page, `/classifieds/<id>`. Anything else at that address
-(a pending, rejected or expired listing, or no listing) is a page not found, for everyone.
+filtered by category with `?category=` (`musicians-wanted`, `gear`, `member-connect`). Each listing
+has its own page, `/classifieds/<id>`. Anything else at that address (a pending, rejected or expired
+listing, one in Member Connect for anyone but an active member, or no listing) is a page not found.
+It's the same page for all of them, so it doesn't say which it is, and it offers to sign in and come
+back.
 
-- **Listings are read as the viewer**, and each read asks for live ones itself: row level security
-  also shows members their own listings and moderators all of them. Visitors and members can't
+- **Member Connect is for active members** (decision 0041). For anyone else, its pill opens the
+  members-only lock, "All" leaves its listings out, and the page never reads them
+  (`readClassifieds()`). That includes staff without a membership of their own; moderators review
+  its listings in the queue. Two people can open one of its listings without an active membership:
+  the poster, for their own, and a moderator.
+- **Listings are read as the viewer**, and each read asks for live ones itself, the list for the
+  viewer's categories too: row level security also shows members their own listings and moderators
+  all of them. Visitors and members can't
   read other members' profiles, so the posters' names ("Dale R.") come through the service role,
   which reads only the name columns, and the phone number of a poster who asked for calls. A
   listing's photo link is signed for its `photo_version`, for an hour; a photo replaced since
   doesn't sign, and the page shows the listing without it.
-- **Anyone can write to a poster** (decision 0009): a name, an email address and a message, on the
-  listing's page. `sendContactMessage` (`lib/listings/contact.ts`) emails it to the poster's
-  address, read with the service role and never returned to the page, with the address the sender
-  gave as the Reply-To, so the poster answers with Reply (`emails/listing-message.tsx`;
-  `getEmailSender()` sends it: Mailpit locally and in the tests). A signed-in member's name and
-  address are filled in. A poster who chose phone shows everyone the number from their profile,
-  signed in or not (decision 0025, which amends 0009), and gets no messages through the site
-  (`sendContactMessage` turns them down). If they take the number off their profile, people write
-  instead. Row level security is unchanged: profiles stay unreadable to visitors and other members,
-  and the number comes through the service role with the poster's name.
+- **Anyone who sees a listing can write to its poster** (decision 0009): a name, an email address
+  and a message, on the listing's page. In Member Connect that's active members, checked again when
+  the message is sent, and the email tells the poster so. `sendContactMessage`
+  (`lib/listings/contact.ts`) emails it to the poster's address, read with the service role and
+  never returned to the page, with the address the sender gave as the Reply-To, so the poster
+  answers with Reply (`emails/listing-message.tsx`; `getEmailSender()` sends it: Mailpit locally and
+  in the tests). A signed-in member's name and address are filled in. A poster who chose phone shows
+  everyone who sees the listing the number from their profile, signed in or not (decision 0025,
+  which amends 0009), and gets no messages through the site (`sendContactMessage` turns them down).
+  If they take the number off their profile, people write instead. Row level security is unchanged:
+  profiles stay unreadable to visitors and other members, and the number comes through the service
+  role with the poster's name.
 - **Decision 0009's checks against spam, with no third party:**
   - a hidden field (`website`) that people never see and scripts fill in: the script is told the
     message went, and nothing goes;
@@ -1275,7 +1295,7 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
   the scope names none.
 - **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
   `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decisions 0029,
-  0033 and 0034). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs
+  0033, 0034 and 0043). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs
   a decision first, and changes the page's "Last updated" date.
   - `<ForClientReview>` (`components/legal/legal-text.tsx`) marks the two parts of the terms that
     wait for the Society's lawyer: the refunds and "No guarantees". The marks go, with whatever the

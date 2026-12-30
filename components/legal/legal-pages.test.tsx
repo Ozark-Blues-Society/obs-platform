@@ -21,8 +21,9 @@ function section(name: string): string {
 
 const marksIn = (container: HTMLElement) => [...container.querySelectorAll("mark")];
 
-// The wording is the Society's (decisions 0029, 0033 and 0034), and any change to it is Parker's
-// decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs one first.
+// The wording is the Society's (decisions 0029, 0033, 0034 and 0043), and any change to it is
+// Parker's decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs one
+// first.
 describe.each([
   { name: "Privacy policy", Page: PrivacyPage },
   { name: "Terms of use", Page: TermsPage },
@@ -71,6 +72,15 @@ describe("Privacy policy", () => {
     );
   });
 
+  it("says which classifieds are public, and that only members see Member Connect", () => {
+    render(<PrivacyPage />);
+
+    // Decision 0043's sentences, word for word, before what decision 0029 settled.
+    expect(screen.getByText("Classifieds.").closest("li")?.textContent).toBe(
+      "Classifieds. Listings in Musicians Wanted / Available and Gear are public, and only members with an active membership see those in Member Connect. A listing shows its title, description, price, photos and category, your first name and last initial, and the date. If you ask to be contacted by phone, your phone number is shown with the listing. Your email address is never shown. When someone writes to you through a listing, their name, email address and message are emailed to you so you can reply; the website keeps no copy of the message.",
+    );
+  });
+
   it("ends the gigs members send with what it keeps about venue directors", () => {
     render(<PrivacyPage />);
 
@@ -114,6 +124,10 @@ describe("Terms of use", () => {
   it("has the Society's other answers: the classifieds rules, reuse and the law", () => {
     render(<TermsPage />);
 
+    // Decision 0043's sentences, word for word, first in the section.
+    expect(section("The classifieds")).toMatch(
+      /^Anyone can read the classifieds, except Member Connect, which is for members with an active membership\. Members with an active membership can post listings in every category\.A moderator/,
+    );
     expect(section("The classifieds")).toContain(
       "Don’t list anything illegal, hateful, adult or misleading, and don’t list weapons or animals.",
     );

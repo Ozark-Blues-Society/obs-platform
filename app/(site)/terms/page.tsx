@@ -16,11 +16,11 @@ export const metadata: Metadata = {
     "The terms for using the Ozark Blues Society's website: accounts, membership, the classifieds and what members post.",
 };
 
-// The terms of use (backlog P-7), with the Society's answers (decision 0029; approving legal text,
-// refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and "No guarantees" stay
-// marked for review until the Society's lawyer has checked them. The membership and classifieds
-// rules are the board's (docs/spec/board-decisions.md): when those change, change this too, and the
-// date it was last updated.
+// The terms of use (backlog P-7), with the Society's answers (decisions 0029 and 0043; approving
+// legal text, refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and "No
+// guarantees" stay marked for review until the Society's lawyer has checked them. The membership
+// and classifieds rules are the board's (docs/spec/board-decisions.md): when those change, change
+// this too, and the date it was last updated.
 export default function TermsPage() {
   return (
     <>
@@ -29,7 +29,7 @@ export default function TermsPage() {
         intro="The rules for using this website, being a member and posting in the classifieds."
       />
       <LegalText>
-        <p className="text-small text-muted">Last updated: December 21, 2026</p>
+        <p className="text-small text-muted">Last updated: December 30, 2026</p>
         <p>
           These terms apply to everyone who uses the website of the Ozark Blues Society of Northwest
           Arkansas Inc. (&ldquo;the Society&rdquo;, &ldquo;we&rdquo;). By using it, you agree to
@@ -77,8 +77,9 @@ export default function TermsPage() {
         <h2>The classifieds</h2>
         <ul>
           <li>
-            Anyone can read the <Link href={CLASSIFIEDS_PATH}>classifieds</Link>. Members with an
-            active membership can post listings.
+            Anyone can read the <Link href={CLASSIFIEDS_PATH}>classifieds</Link>, except Member
+            Connect, which is for members with an active membership. Members with an active
+            membership can post listings in every category.
           </li>
           <li>
             A moderator reviews each listing before it appears. The Society may decline or remove

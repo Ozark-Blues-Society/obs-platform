@@ -10,6 +10,7 @@ import { clientNetwork } from "@/lib/site/client-address";
 import { siteUrl } from "@/lib/site/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import type { ListingCategory } from "./listing-state";
 import { posterName } from "./moderation-state";
 import { profilePhone } from "./public";
 import {
@@ -27,10 +28,13 @@ import {
   type ContactState,
 } from "./public-state";
 
-// The form on a listing's page that writes to its poster (backlog K-3, decision 0009). Anyone,
-// visitors included, can write. Not a Server Function file: the page gets its Server Function from
-// contactFormAction() below, which seals in the listing and the time the page was made (Next.js
-// encrypts what a Server Function closes over), so nobody can send a time of their own.
+// The form on a listing's page that writes to its poster (backlog K-3, decision 0009). Whoever sees
+// the listing can write: anyone, visitors included, or active members when it's in Member Connect
+// (decision 0041). The listing is read again as the sender when a message arrives, so a page that
+// stayed open after a membership ended sends nothing. Not a Server Function file: the page gets its
+// Server Function from contactFormAction() below, which seals in the listing and the time the page
+// was made (Next.js encrypts what a Server Function closes over), so nobody can send a time of
+// their own.
 //
 // The poster's email address is read with the service role, used as the email's To and never
 // returned or logged: the answer holds only what the sender typed and the poster's name, which the
@@ -42,7 +46,13 @@ import {
 // (supabase/migrations/20261127195203_listing_messages.sql). The email itself says the sender's
 // address is unchecked and shows links as text (emails/listing-message.tsx).
 
-type ListingRow = { id: string; profile_id: string; title: string; contact_pref: string };
+type ListingRow = {
+  id: string;
+  profile_id: string;
+  category: ListingCategory;
+  title: string;
+  contact_pref: string;
+};
 type PosterRow = { email: unknown; first_name: unknown; last_name: unknown; phone: unknown };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -86,7 +96,7 @@ export async function sendContactMessage(
     ]);
     const { data, error } = await supabase
       .from("listings")
-      .select("id, profile_id, title, contact_pref")
+      .select("id, profile_id, category, title, contact_pref")
       .eq("id", listingId)
       .eq("status", "live")
       .gt("expires_at", new Date().toISOString())
@@ -108,8 +118,9 @@ export async function sendContactMessage(
     const posterProfile = (posterData ?? null) as PosterRow | null;
     const to = typeof posterProfile?.email === "string" ? posterProfile.email : "";
     if (!to) throw new Error("the poster's profile has no email address");
-    // The same rule as the page (lib/listings/public.ts contactFor): everyone, signed in or not,
-    // gets the number of a poster who asked for calls (decision 0025), so nobody writes instead.
+    // The same rule as the page (lib/listings/public.ts contactFor): everyone who sees the listing,
+    // signed in or not, gets the number of a poster who asked for calls (decision 0025), so nobody
+    // writes instead.
     if (listing.contact_pref === "phone" && profilePhone(posterProfile?.phone)) {
       return fail(CONTACT_MESSAGES.byPhone);
     }
@@ -138,6 +149,7 @@ export async function sendContactMessage(
         siteUrl: siteUrl(),
         firstName: typeof posterProfile?.first_name === "string" ? posterProfile.first_name : null,
         listingTitle: listing.title,
+        category: listing.category,
         listingPath: listingPath(listing.id),
         senderName: name,
         senderEmail: email,

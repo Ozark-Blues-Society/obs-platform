@@ -1,15 +1,16 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { addListings, type ListingFixture } from "./support/listings";
 import { MAILPIT_URL, clearInbox, emailsTo } from "./support/mailpit";
-import { FIXTURE_PASSWORD } from "./support/member-files";
-import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
+import { FIXTURE_PASSWORD, supabaseHeaders } from "./support/member-files";
+import { clientAs, secretKey, SUPABASE_URL } from "./support/supabase-auth";
 import { giveRole } from "./support/supabase-roles";
 
-// The public classifieds (backlog K-3) against the local Supabase stack and Mailpit: the live
-// listings by category, a listing's page, and writing to its poster, whose address stays private.
-// Viewing is public; posting needs an active membership (board-decisions §7); anyone can write to a
+// The classifieds (backlog K-3) against the local Supabase stack and Mailpit: the live listings by
+// category, a listing's page, and writing to its poster, whose address stays private. Everyone sees
+// Musicians Wanted / Available and Gear, and only active members see Member Connect (decision 0041).
+// Posting needs an active membership (board-decisions §7). Whoever sees a listing can write to its
 // poster (decision 0009), or sees the number of one who asked for calls (decision 0025).
 //
 // The list's checks use the seeded fixture listings (scripts/fixtures/listings.mts). Every other
@@ -23,6 +24,18 @@ const ADMINISTRATOR = { admin: "avery.collins@example.com", password: FIXTURE_PA
 const POSTER_PHONE = "(479) 555-0142";
 /** How long after the page appears a message may go (MIN_SECONDS_TO_SEND), plus a margin. */
 const WRITING_TIME_MS = 3_300;
+const MEMBER_CONNECT = "/classifieds?category=member-connect";
+/** Two of the seed's listings: one live in Member Connect, and one waiting for a moderator. */
+const POSTER_CREW = {
+  title: "Poster crew for the Winter Blues Revue",
+  path: "/classifieds/00000000-0000-4000-8200-000000000008",
+};
+const PENDING_PATH = "/classifieds/00000000-0000-4000-8200-000000000004";
+/** A 1x1 PNG. */
+const PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 type TestMember = { id: string; email: string; password: string };
 type TestListing = { id: string; title: string; path: string };
@@ -192,15 +205,28 @@ test("a visitor's Post a listing asks them to sign in or join", async ({ page })
   await expect(post).toBeFocused();
 });
 
-test("an address with no live listing is a page not found", async ({ page, request }) => {
-  // A fixture listing waiting for a moderator, then something that isn't a listing's id at all.
-  for (const path of ["/classifieds/00000000-0000-4000-8200-000000000004", "/classifieds/amp"]) {
+test("an address with no listing for a visitor is a page not found, the same for each", async ({
+  page,
+  request,
+}) => {
+  // A listing waiting for a moderator, a live one in Member Connect, then something that isn't a
+  // listing's id at all. Nothing on the page tells them apart, so nothing says which one is there.
+  const pages: string[] = [];
+  for (const path of [PENDING_PATH, POSTER_CREW.path, "/classifieds/amp"]) {
     await page.goto(path);
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByText("This page could not be found.")).toBeVisible();
+    await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      `/sign-in?next=${encodeURIComponent(path)}`,
+    );
+    await expect(page).toHaveTitle("Page not found · Ozark Blues Society");
+    pages.push(await main.innerText());
     expect(await (await request.get(path)).text()).toContain(
       '<meta name="robots" content="noindex"/>',
     );
   }
+  expect(new Set(pages).size).toBe(1);
 });
 
 /** Waits until a message may go: a few seconds after the page appeared at `shownAt`. */
@@ -314,7 +340,7 @@ test.describe("a listing's page", () => {
   test("fills in a signed-in member's name and address", async ({ page }, testInfo) => {
     await withMembers(testInfo, "member", async ({ admin, poster, sender }) => {
       const listing = await addLiveListing(admin, poster, {
-        category: "merch",
+        category: "gear",
         title: "E2E tour posters",
         body: "Signed.",
       });
@@ -364,9 +390,9 @@ test.describe("a listing's page", () => {
   }, testInfo) => {
     await withMembers(testInfo, "phone", async ({ admin, poster, sender }) => {
       const listing = await addLiveListing(admin, poster, {
-        category: "street_team",
-        title: "E2E poster crew",
-        body: "Two weekends before the show.",
+        category: "musicians_wanted",
+        title: "E2E drummer available",
+        body: "Weekends, within two hours' drive.",
         contact_pref: "phone",
       });
       // The number is public (decision 0025); the poster's email address still never shows.
@@ -395,9 +421,9 @@ test.describe("a listing's page", () => {
   test("the poster sees their own listing without a form", async ({ page }, testInfo) => {
     await withMembers(testInfo, "own", async ({ admin, poster }) => {
       const listing = await addLiveListing(admin, poster, {
-        category: "merch",
-        title: "E2E band T-shirts",
-        body: "All sizes.",
+        category: "member_connect",
+        title: "E2E going to the open jam",
+        body: "Who else?",
       });
       await signIn(page, poster.email, listing.path);
       const contact = page.getByRole("region", { name: "Contact the poster" });
@@ -411,12 +437,14 @@ test.describe("a listing's page", () => {
       // A share link from a marketplace: about 150 characters with no space to break at.
       const link = `https://www.example.com/marketplace/item/${"8".repeat(40)}?ref=share&tracking=${"a1b2c3d4".repeat(6)}`;
       const listing = await addLiveListing(admin, poster, {
-        category: "member_connect",
-        title: `E2E ${link.slice(0, 90)}`,
+        category: "musicians_wanted",
+        title: `E2E ${testInfo.project.name} ${link.slice(0, 80)}`,
         body: `Details at ${link}`,
       });
-      await page.goto("/classifieds?category=member-connect");
-      await expect(cardTitles(page).filter({ hasText: "E2E https" })).toBeVisible();
+      await page.goto("/classifieds?category=musicians-wanted");
+      await expect(
+        cardTitles(page).filter({ hasText: `E2E ${testInfo.project.name} https` }),
+      ).toBeVisible();
       await expectNoSidewaysScroll(page);
       await page.goto(listing.path);
       await expect(page.getByRole("main")).toContainText(link);
@@ -469,6 +497,232 @@ test.describe("a listing's page", () => {
       await signIn(page, sender.email, "/admin/classifieds");
       await expect(page.getByRole("main")).toContainText(`by ${name} T.`);
       await expectNoSidewaysScroll(page);
+    });
+  });
+});
+
+test.describe("Member Connect, for members only (decision 0041)", () => {
+  /** A live Member Connect listing with a photo, and words of its own in its title and details. */
+  async function addConnectListing(admin: SupabaseClient, poster: TestMember) {
+    const word = `connect${randomBytes(6).toString("hex")}`;
+    const photoPath = `${poster.id}/${randomUUID()}.png`;
+    const asPoster = await clientAs(poster.email, poster.password);
+    const { error } = await asPoster.storage
+      .from("listing-photos")
+      .upload(photoPath, PHOTO, { contentType: "image/png" });
+    expect(error, "uploading the photo").toBeNull();
+    const listing = await addLiveListing(admin, poster, {
+      category: "member_connect",
+      title: `E2E buddy for the Delta Night show ${word}`,
+      body: `Two seats in the car. ${word}`,
+      photo_path: photoPath,
+    });
+    return { ...listing, word, photoPath };
+  }
+  type ConnectListing = Awaited<ReturnType<typeof addConnectListing>>;
+
+  /** Ends or removes `member`'s membership: a lapsed member, or someone who never paid. */
+  async function setMembership(
+    admin: SupabaseClient,
+    member: TestMember,
+    membership: { level: string | null; expires_at: string | null },
+  ) {
+    const { error } = await admin.from("profiles").update(membership).eq("id", member.id);
+    expect(error).toBeNull();
+  }
+  const HOUR = 60 * 60 * 1000;
+  const ended = () => ({
+    level: "individual",
+    expires_at: new Date(Date.now() - HOUR).toISOString(),
+  });
+
+  /**
+   * What Supabase's own APIs give `token`'s member (or a visitor, without one): the Member Connect
+   * listings, and whether each way to the photo answers with it.
+   */
+  async function fromTheApis(request: APIRequestContext, listing: ConnectListing, token?: string) {
+    const headers = supabaseHeaders(token);
+    const rows = async (params: Record<string, string>) => {
+      const response = await request.get(`${SUPABASE_URL}/rest/v1/listings`, { headers, params });
+      expect(response.status()).toBe(200);
+      return (await response.json()) as { id: string; category: string; title: string }[];
+    };
+    const byId = await rows({ select: "*", id: `eq.${listing.id}` });
+    const byCategory = await rows({ select: "*", category: "eq.member_connect" });
+    const everything = await rows({ select: "*" });
+
+    const storage = `${SUPABASE_URL}/storage/v1/object`;
+    const photo = `listing-photos/${listing.photoPath}`;
+    const [folder, name] = listing.photoPath.split("/");
+    const downloads = [];
+    for (const path of [photo, `authenticated/${photo}`, `public/${photo}`]) {
+      downloads.push((await request.get(`${storage}/${path}`, { headers })).ok());
+    }
+    const signed = await request.post(`${storage}/sign/${photo}`, {
+      headers,
+      data: { expiresIn: 60 },
+    });
+    const listed = await request.post(`${storage}/list/listing-photos`, {
+      headers,
+      data: { prefix: folder, limit: 100 },
+    });
+    expect(listed.ok()).toBe(true);
+    return {
+      byId: byId.length,
+      byCategory: byCategory.length,
+      amongAll: everything.filter((row) => row.category === "member_connect").length,
+      publicOnes: everything.length > 0,
+      downloads,
+      signed: signed.ok(),
+      listed: ((await listed.json()) as { name: string }[]).some((file) => file.name === name),
+    };
+  }
+  const NOTHING = {
+    byId: 0,
+    byCategory: 0,
+    amongAll: 0,
+    publicOnes: true,
+    downloads: [false, false, false],
+    signed: false,
+    listed: false,
+  };
+
+  /** Every page that could show the listing, as `request`'s viewer gets it from the server. */
+  async function expectNoPageShows(request: APIRequestContext, listing: ConnectListing) {
+    for (const path of ["/classifieds", MEMBER_CONNECT, listing.path]) {
+      const sent = await everythingSent(request, path);
+      for (const secret of [listing.word, listing.photoPath, POSTER_CREW.title]) {
+        expect(sent, `${path} without ${secret}`).not.toContain(secret);
+      }
+    }
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    expect(sitemap).toContain("<urlset");
+    expect(sitemap).not.toContain("/classifieds/");
+  }
+
+  test("no page or API shows it to a visitor, a lapsed member or someone who never paid", async ({
+    page,
+    request,
+  }, testInfo) => {
+    await withMembers(testInfo, "connect-hidden", async ({ admin, poster, sender }) => {
+      const listing = await addConnectListing(admin, poster);
+      const tokenOf = async (member: TestMember) =>
+        (await (await clientAs(member.email, member.password)).auth.getSession()).data.session!
+          .access_token;
+
+      // The same checks find it all for a member, so what they don't find below was there to find.
+      const token = await tokenOf(sender);
+      expect(await fromTheApis(request, listing, token)).toMatchObject({
+        byId: 1,
+        publicOnes: true,
+        downloads: [true, true, false], // The bucket is private: no photo is public by address.
+        signed: true,
+        listed: true,
+      });
+
+      await test.step("a visitor", async () => {
+        expect(await fromTheApis(request, listing)).toEqual(NOTHING);
+        await expectNoPageShows(request, listing);
+        await page.goto("/classifieds");
+        await page
+          .getByRole("navigation", { name: "Classifieds categories" })
+          .getByRole("link", { name: "Member Connect" })
+          .click();
+        const main = page.getByRole("main");
+        await expect(
+          main.getByRole("heading", { name: "This category is for members" }),
+        ).toBeVisible();
+        await expect(cardTitles(page)).toHaveCount(0);
+        await expect(main.getByRole("link", { name: "Join now" })).toHaveAttribute("href", "/join");
+        await expect(main.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+          "href",
+          `/sign-in?next=${encodeURIComponent(MEMBER_CONNECT)}`,
+        );
+        await expectNoSidewaysScroll(page);
+      });
+
+      await test.step("a member whose membership has ended", async () => {
+        await signIn(page, sender.email, "/account");
+        await setMembership(admin, sender, ended());
+        // The token from when they were a member, still good for an hour, and a new one.
+        for (const each of [token, await tokenOf(sender)]) {
+          expect(await fromTheApis(request, listing, each)).toEqual(NOTHING);
+        }
+        await expectNoPageShows(page.request, listing);
+        await page.goto(MEMBER_CONNECT);
+        await expect(
+          page.getByRole("main").getByRole("heading", { name: "Your membership has ended" }),
+        ).toBeVisible();
+        await expect(cardTitles(page)).toHaveCount(0);
+      });
+
+      await test.step("someone who signed up but never paid", async () => {
+        await setMembership(admin, sender, { level: null, expires_at: null });
+        expect(await fromTheApis(request, listing, token)).toEqual(NOTHING);
+        await expectNoPageShows(page.request, listing);
+        await page.goto(MEMBER_CONNECT);
+        await expect(page.getByRole("main")).toContainText("Join the Society to see it.");
+      });
+    });
+  });
+
+  test("a member signs in from the listing's address, sees its photo, and finds it on the list", async ({
+    page,
+  }, testInfo) => {
+    await withMembers(testInfo, "connect-member", async ({ admin, poster, sender }) => {
+      const listing = await addConnectListing(admin, poster);
+      const main = page.getByRole("main");
+      await page.goto(listing.path);
+      await main.getByRole("link", { name: "Sign in" }).click();
+      const form = page.getByRole("region", { name: "Sign in with a password" });
+      await form.getByLabel("Email address").fill(sender.email);
+      await form.getByLabel("Password").fill(sender.password);
+      await form.getByRole("button", { name: "Sign in" }).click();
+      await expect(page).toHaveURL(new RegExp(`${listing.path}$`));
+      await expect(main.getByRole("heading", { level: 1 })).toHaveText(listing.title);
+      // The photo itself has come, through its short-lived link: a missing one is 0 pixels wide.
+      const photo = main.getByRole("img", { name: `The poster's photo for “${listing.title}”` });
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+
+      // On the list under Member Connect, and under All with the other categories.
+      await page.goto(MEMBER_CONNECT);
+      await expect(cardTitles(page).filter({ hasText: listing.word })).toBeVisible();
+      await expect(main).toContainText("Only members see these listings.");
+      await expect(cardTitles(page).filter({ hasText: "Tweed-style" })).toHaveCount(0);
+      await expectNoSidewaysScroll(page);
+      await page
+        .getByRole("navigation", { name: "Classifieds categories" })
+        .getByRole("link", { name: "All" })
+        .click();
+      await expect(cardTitles(page).filter({ hasText: "Tweed-style" })).toBeVisible();
+      await expect(cardTitles(page).filter({ hasText: listing.word })).toBeVisible();
+    });
+  });
+
+  test("a member whose membership ends with the page open can't write to the poster", async ({
+    page,
+  }, testInfo) => {
+    await withMembers(testInfo, "connect-ends", async ({ admin, poster, sender }) => {
+      const listing = await addConnectListing(admin, poster);
+      await clearInbox(page.request, poster.email);
+      await signIn(page, sender.email, listing.path);
+      const shownAt = Date.now();
+      const contact = page.getByRole("region", { name: "Contact the poster" });
+      await contact
+        .getByRole("textbox", { name: "Your message to Lou T." })
+        .fill("Is it still on?");
+      await setMembership(admin, sender, ended());
+      await waitToSend(page, shownAt);
+      await contact.getByRole("button", { name: "Send message" }).click();
+      await expect(contact.getByRole("alert")).toContainText("your message wasn't sent");
+
+      const { data, error } = await admin
+        .from("listing_messages")
+        .select("id")
+        .eq("listing_id", listing.id);
+      expect(error).toBeNull();
+      expect(data).toEqual([]);
+      expect(await emailsTo(page.request, poster.email)).toEqual([]);
     });
   });
 });

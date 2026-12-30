@@ -9,6 +9,13 @@ const POSTER_ID = "00000000-0000-4000-8100-000000000014";
 const POSTER_EMAIL = "lou.tate@example.com";
 const LISTING_ID = "00000000-0000-4000-8200-000000000003";
 const TITLE = "Tweed-style 1x12 tube amp, 15 W";
+const LISTING = {
+  id: LISTING_ID,
+  profile_id: POSTER_ID,
+  category: "gear",
+  title: TITLE,
+  contact_pref: "email",
+};
 const SENDER: ContactValues = {
   name: "Jo Ames",
   email: "Jo.Ames@example.com",
@@ -109,7 +116,7 @@ const recorded = () => db.calls.filter((call) => call[1] === "rpc");
 beforeEach(() => {
   process.env.SITE_URL = "https://obs.example.org";
   db.signedIn = false;
-  db.listing = { id: LISTING_ID, profile_id: POSTER_ID, title: TITLE, contact_pref: "email" };
+  db.listing = { ...LISTING };
   db.listingError = null;
   db.poster = { email: POSTER_EMAIL, first_name: "Lou", last_name: "Tate", phone: null };
   db.posterError = null;
@@ -241,7 +248,20 @@ describe("sendContactMessage", () => {
     expect(db.calls).toEqual([]);
   });
 
-  it("sends nothing about a listing that isn't live", async () => {
+  it("tells the poster of a Member Connect listing that only members can write (decision 0041)", async () => {
+    db.signedIn = true;
+    db.listing = { ...LISTING, category: "member_connect" };
+    expect(await send()).toMatchObject({ status: "sent" });
+    expect(db.calls).toContainEqual([
+      "viewer",
+      "listings",
+      "select",
+      "id, profile_id, category, title, contact_pref",
+    ]);
+    expect(sent()[0].text).toContain("Only members can write about this listing");
+  });
+
+  it("sends nothing about a listing that isn't live, or that the sender can't see", async () => {
     db.listing = null;
     expect(await send()).toMatchObject({ message: CONTACT_MESSAGES.gone });
     expect(recorded()).toEqual([]);
@@ -250,13 +270,13 @@ describe("sendContactMessage", () => {
 
   it("sends nothing to a signed-in poster about their own listing", async () => {
     db.signedIn = true;
-    db.listing = { id: LISTING_ID, profile_id: VIEWER_ID, title: TITLE, contact_pref: "email" };
+    db.listing = { ...LISTING, profile_id: VIEWER_ID };
     expect(await send()).toMatchObject({ message: CONTACT_MESSAGES.own });
     expect(sent()).toEqual([]);
   });
 
   it("follows a poster who asked for calls: everyone sees the number (decision 0025), so nobody writes", async () => {
-    db.listing = { id: LISTING_ID, profile_id: POSTER_ID, title: TITLE, contact_pref: "phone" };
+    db.listing = { ...LISTING, contact_pref: "phone" };
     const poster = { email: POSTER_EMAIL, first_name: "Lou", last_name: "Tate" };
     db.poster = { ...poster, phone: "479-555-0142" };
     for (const signedIn of [false, true]) {

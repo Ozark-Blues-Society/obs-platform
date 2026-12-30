@@ -96,7 +96,7 @@ select results_eq(
     from public.listings
     where id::text like '00000000-0000-4000-8200-%'
   $$,
-  $$ values (13, 5, 4) $$,
+  $$ values (13, 3, 4) $$,
   'the seed adds the 13 fixture listings, covering every category and status'
 );
 

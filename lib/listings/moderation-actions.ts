@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { requireUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
+import type { ListingCategory } from "./listing-state";
 import { emailPoster, moderatesListings } from "./moderation";
 import {
   MODERATION_MESSAGES,
@@ -29,6 +30,7 @@ import {
 type Decided = {
   id: string;
   profile_id: string;
+  category: ListingCategory;
   title: string;
   revision: number;
   expires_at: string | null;
@@ -66,7 +68,7 @@ async function decide(
     .eq("id", target.id)
     .eq("status", "pending")
     .eq("revision", target.revision)
-    .select("id, profile_id, title, revision, expires_at")
+    .select("id, profile_id, category, title, revision, expires_at")
     .maybeSingle();
   // The queue is out of date whatever happened, so show it afresh.
   refresh();
@@ -110,6 +112,7 @@ export async function approveListing(input: ModerationTarget): Promise<Moderatio
       listingId: outcome.id,
       profileId: outcome.profile_id,
       title: outcome.title,
+      category: outcome.category,
       expiresAt,
     });
     return { status: "approved", message: approvedMessage(outcome.title, expiresAt, emailed) };
