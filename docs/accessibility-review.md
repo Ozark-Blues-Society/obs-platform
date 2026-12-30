@@ -173,8 +173,9 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
   every run, at both widths, and fails under 4.5:1. The text on the tickets is on their own paper,
   which axe measures.
 - **Forced colours (Windows contrast themes):** the site's rules for them are checked by the e2e
-  tests (Sign in, Roles). A headless browser can't show a theme's colours, so the pages weren't seen
-  in one (see [Limitations](#limitations)).
+  tests (Sign in, Roles and the header's logo). The tests' browser has a plain light theme and a
+  plain dark one, not Windows' own, so the pages weren't seen in a real one (see
+  [Limitations](#limitations)).
 
 ## Motion and the rest
 
@@ -198,6 +199,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A11 | The blog's cards, on `/blog` and the home page, cut off their own focus outline: tabbing to one showed nothing | Medium (2.4.7), once the blog shows again | Fixed in op-3ad.30; tested with photos of each card, with and without the focus |
 | A12 | The tables on pages, the venue directory included, had their focus outline cut off by the card around them: tabbing to one showed nothing | Medium (2.4.7) | Fixed in op-3ad.31; tested with photos of a page's table and of the directory, with and without the focus |
 | A13 | The header's logo showed only the left and right sides of its focus outline, on every page: its link is as high as the header, so the top of the page cut the outline off and the content below covered it | Low (2.4.7 was met by the two sides) | Fixed in op-3ad.40; tested with photos on the home page and on Events, with and without the focus |
+| A14 | In a light Windows contrast theme, the header's logo didn't show, on every page: the theme's background replaced the header's navy, and the logo is a white picture | Beyond WCAG | Fixed in op-3ad.42; tested with photos in a light and in a dark theme |
 
 ## Repeating the checks
 
@@ -214,7 +216,10 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
   - Chrome's font size at "Very large", or Firefox's Zoom Text Only.
 - **Contrast:**
   - a new colour pair goes in `docs/design/tokens.md` and its test;
-  - for a new hero photo, check the hero's text over the photo's brightest part.
+  - for a new hero photo, check the hero's text over the photo's brightest part;
+  - for a contrast theme, use Chrome's developer tools: Rendering, "Emulate CSS media feature
+    forced-colors", with a light and then a dark colour scheme. A picture keeps its own colours
+    there, but the colour behind it goes.
 
 ## Limitations
 

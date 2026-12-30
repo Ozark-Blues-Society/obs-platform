@@ -95,6 +95,24 @@ for (const [where, path] of [
   });
 }
 
+test("the logo keeps its navy background in a contrast theme, light or dark", async ({ page }) => {
+  // Browsers replace the site's background colors with a contrast theme's (Windows) and leave
+  // pictures alone. The logo is a white picture: without its navy, a light theme hides it.
+  await page.goto("/events");
+  const logo = page.getByRole("banner").getByRole("img", { name: /^Ozark Blues Society/ });
+  // Before its file has loaded, every photo would show plain navy.
+  await logo.evaluate((image: HTMLImageElement) => image.decode());
+  const withoutTheme = await logo.screenshot();
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ forcedColors: "active", colorScheme });
+    const looksTheSame = (await logo.screenshot()).equals(withoutTheme);
+    expect(looksTheSame, `the logo looks the same in a ${colorScheme} theme`).toBe(true);
+    // The alt text, which shows if the file doesn't load.
+    await expect(logo).toHaveCSS("color", "rgb(255, 255, 255)");
+  }
+});
+
 test("the skip link is the first stop and moves focus past the header", async ({ page }) => {
   await page.goto("/");
 
