@@ -70,6 +70,22 @@ describe("MembersOnlyLock", () => {
       description: "Join the Society to see it.",
     });
   });
+
+  it("locks the venue directory as a part of its page, under its heading", () => {
+    render(
+      <MembersOnlyLock
+        reason="sign-in"
+        visibility={MEMBERS}
+        thing="directory"
+        returnTo="/venues"
+        headingLevel={3}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 3, name: "This directory is for members" }),
+    ).toBeVisible();
+    expect(screen.getByText("Sign in or join to see it.")).toBeVisible();
+  });
 });
 
 describe("levelTitles", () => {

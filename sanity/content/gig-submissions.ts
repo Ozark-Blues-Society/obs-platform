@@ -4,8 +4,9 @@
 // the browser (server-only), and the token is never handed to anything that does. Members never
 // publish: everything written here is a draft.
 //
-// Venues are public (sanity/schemas/documents/venue.ts), so the list needs no gate. Reads ask for
-// published documents only, twice over (the perspective, and IDs without a dot), so a venue another
+// A venue is public (sanity/schemas/documents/venue.ts), but the list of them is the members' venue
+// directory (decision 0041): offer it only to active members. Reads ask for published documents
+// only, twice over (the perspective, and IDs without a dot), so a venue another
 // member sent, still a draft, is never offered. They skip the CDN, so a venue an editor just
 // removed isn't offered or accepted. The one exception is the member's own gigs, drafts included,
 // for the member alone.

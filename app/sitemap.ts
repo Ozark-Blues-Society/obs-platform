@@ -13,7 +13,8 @@ const FOR_EVERYONE = 'visibility.audience == "everyone"';
 
 /**
  * sitemap.xml (backlog P-7): the built-in pages, then the Studio's pages, posts and events that
- * everyone can see, and every venue's page (V-3; venues are public). Members-only content and
+ * everyone can see, and the pages of the venues those events are at (V-3). Other venues are left
+ * out: the list of them is the members' venue directory (decision 0041). Members-only content and
  * drafts are left out, not just their text:
  * listPublicItems reads as a visitor, from published documents only, and an item a visitor can't
  * open is dropped. So is a post whose publishing time hasn't come, and the whole blog while it's

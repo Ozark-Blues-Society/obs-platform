@@ -193,7 +193,8 @@ describe("ANONYMOUS_QUERY", () => {
         venue: { _ref: "v1" },
         bookingContact: { name: "Sam Ortega" },
       },
-      { _id: "d2", _type: "directoryEntry", venue: { _ref: "v1" }, capacity: "80" },
+      // No booking contact yet: for members all the same, like the whole directory.
+      { _id: "d2", _type: "directoryEntry", venue: { _ref: "v1" }, features: ["outdoor"] },
     ];
     const result = await (await evaluate(parse(ANONYMOUS_QUERY), { dataset })).get();
     expect(result).toEqual({
@@ -203,6 +204,7 @@ describe("ANONYMOUS_QUERY", () => {
         { _id: "e1", _type: "event" },
         { _id: "g1", _type: "page" },
         { _id: "d1", _type: "directoryEntry" },
+        { _id: "d2", _type: "directoryEntry" },
       ],
       bookingContacts: 1,
     });

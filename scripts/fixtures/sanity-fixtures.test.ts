@@ -46,17 +46,15 @@ describe("fixture documents", () => {
       _id: "fixture-venue-riverside-tap-directory",
       _type: "directoryEntry",
       venue: { _type: "reference", _ref: "fixture-venue-riverside-tap" },
-      capacity: "120",
-      pay: "Guarantee plus tips",
-      notes: "Backline drum kit.",
       bookingContact: { name: "Darnell Hughes", phone: "(479) 555-0161" },
+      features: ["smoking", "other"],
+      notes: "Backline drum kit.",
     });
-    // No pay or notes: the fields are left out, not stored empty.
+    // No notes: the fields are left out, not stored empty.
     expect(byId(directoryEntryId("fixture-venue-library"))).toEqual({
       _id: "fixture-venue-library-directory",
       _type: "directoryEntry",
       venue: { _type: "reference", _ref: "fixture-venue-library" },
-      capacity: "60",
       bookingContact: { name: "Community room desk", phone: "(479) 555-0163" },
     });
   });

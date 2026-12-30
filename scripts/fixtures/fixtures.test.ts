@@ -155,7 +155,6 @@ describe("events", () => {
 
   it("uses only synthetic contact details for venues", () => {
     for (const { booking } of VENUES) {
-      if (booking.email !== null) expect(booking.email).toMatch(/@example\.com$/);
       if (booking.phone !== null) expect(booking.phone).toMatch(/^\(479\) 555-01\d\d$/);
     }
   });

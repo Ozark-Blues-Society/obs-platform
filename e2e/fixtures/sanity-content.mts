@@ -27,10 +27,12 @@ export const PAGE_FILE_CODE = "00000000-0000-4000-8930-000000000002";
 export const UNKNOWN_BLOCK_MARKER = "E2E-UNKNOWN-BLOCK-5e1b";
 /** The secret in the Studio's shared preview links (made-up, like everything here). */
 export const SHARED_PREVIEW_SECRET = "e2e-shared-preview-secret-4d8b";
-/** In the venue directory's details (capacity, pay, notes), which only the directory shows. */
+/** In the venue directory's notes: for active members only, there and on the venue's page. */
 export const DIRECTORY_MARKER = "E2E-DIRECTORY-ONLY-8d2f";
-/** In the venue directory's booking contacts: for active members only. */
+/** In the venue directory's booking contacts: for active members only, and only there. */
 export const BOOKING_CONTACT_MARKER = "E2E-BOOKING-CONTACT-3b6e";
+/** In what the board dropped from the directory (decision 0041), still stored: for nobody. */
+export const DROPPED_FIELD_MARKER = "E2E-DROPPED-FIELD-1f7c";
 
 function body(text: string) {
   return [
@@ -103,7 +105,7 @@ export const PAGES = {
     title: "E2E page for Artist and Sponsor",
     hero: "E2E band hero",
   },
-  // Open to everyone, with the venue directory, whose booking contacts are for active members only.
+  // Open to everyone, with the venue directory, which is for active members only.
   venues: { slug: "e2e-venue-directory", title: "E2E venue directory" },
 } as const;
 
@@ -151,7 +153,7 @@ export const DIRECTORY = {
     riverbend: "E2E Riverbend Hall",
     courthouse: "E2E Courthouse Stage",
   },
-  /** The venues' addresses, which the directory shows everyone, as event pages do. */
+  /** The venues' addresses, which events there and the venues' own pages show everyone. */
   addresses: {
     jukeJoint: "1 E2E Street, Springdale",
     riverbend: "2 E2E Avenue, Rogers",
@@ -164,18 +166,19 @@ export const DIRECTORY = {
     courthouse: "e2e-courthouse-stage",
   },
   /** The Juke Joint's booking contact. */
-  contact: {
-    name: `E2E booker ${BOOKING_CONTACT_MARKER}`,
-    email: "e2e.booker@example.com",
-    phone: "(479) 555-0142",
+  contact: { phone: "(479) 555-0142", name: `E2E booker ${BOOKING_CONTACT_MARKER}` },
+  /** Riverbend Hall's booking contact: a desk, with no phone number yet. */
+  desk: { name: "E2E events desk" },
+  /** The venues' notes as members see them: what's ticked, in the board's order, then Other's text. */
+  notes: {
+    jukeJoint: `House PA · Smoking venue · E2E backline drum kit ${DIRECTORY_MARKER}`,
+    riverbend: "Seasonal · Outdoor · All ages",
+    // Other alone: a web address with nowhere to break, and a second line.
+    courthouse:
+      "https://example.com/E2ECourthouseStageBookingRequestFormNorthwestArkansas\nE2E load in at 5",
   },
-  /** Riverbend Hall's booking contact: a desk with an email address only. */
-  desk: { name: "E2E events desk", email: "e2e.events@example.com" },
   /** In the entry that has no venue yet, which must never show. */
   unfinished: "E2E-UNFINISHED-ENTRY-6a1c",
-  /** The Courthouse Stage's notes: a web address with nowhere to break, and a second line. */
-  longNotes:
-    "https://example.com/E2ECourthouseStageBookingRequestFormNorthwestArkansas\nE2E load in at 5",
 } as const;
 
 /** The Juke Joint's venue (its name is DIRECTORY.venues.jukeJoint), which an event is at too. */
@@ -507,7 +510,7 @@ function venue(id: string, name: string, address: string, slug?: string) {
   };
 }
 
-/** A row of the venue directory: public details, and the booking contact for active members. */
+/** A row of the venue directory, for active members only. */
 function directoryEntry(id: string, venueId: string | null, fields: object) {
   return {
     _id: id,
@@ -535,26 +538,33 @@ const DIRECTORY_DOCUMENTS = [
     DIRECTORY.slugs.courthouse,
   ),
   directoryEntry("directory-entry-e2e-juke-joint", JUKE_JOINT.id, {
-    capacity: "150",
-    pay: `E2E door split ${DIRECTORY_MARKER}`,
-    notes: "E2E backline drum kit",
     bookingContact: { _type: "object", ...DIRECTORY.contact },
+    features: ["other", "smoking", "house-pa"],
+    notes: `E2E backline drum kit ${DIRECTORY_MARKER}`,
   }),
+  // From before decision 0041: it still holds what the board dropped, and notes text that no tick
+  // of Other shows.
   directoryEntry("directory-entry-e2e-riverbend", "venue-e2e-riverbend", {
-    capacity: "300",
-    notes: `E2E patio stage ${DIRECTORY_MARKER}`,
-    bookingContact: { _type: "object", ...DIRECTORY.desk },
+    bookingContact: {
+      _type: "object",
+      ...DIRECTORY.desk,
+      email: `${DROPPED_FIELD_MARKER}@example.com`,
+    },
+    features: ["outdoor", "seasonal", "all-ages"],
+    notes: `E2E patio stage ${DROPPED_FIELD_MARKER}`,
+    capacity: `300 ${DROPPED_FIELD_MARKER}`,
+    pay: `E2E door split ${DROPPED_FIELD_MARKER}`,
   }),
   // No booking contact yet.
   directoryEntry("directory-entry-e2e-courthouse", "venue-e2e-courthouse", {
-    capacity: "Open air",
-    pay: "E2E grant-funded",
-    notes: DIRECTORY.longNotes,
+    features: ["other"],
+    notes: DIRECTORY.notes.courthouse,
   }),
   // An editor hasn't picked the venue yet.
   directoryEntry("directory-entry-e2e-unfinished", null, {
-    notes: DIRECTORY.unfinished,
     bookingContact: { _type: "object", name: `${DIRECTORY.unfinished} ${BOOKING_CONTACT_MARKER}` },
+    features: ["other"],
+    notes: DIRECTORY.unfinished,
   }),
   // Everyone: a Directory page with the venue directory, and a draft of it for previews.
   page(

@@ -84,10 +84,10 @@ Launch 2 = K-* (classifieds, incl. A-3), N-* (gig submission), E-1 (remaining), 
 - **M-7 Gating:** middleware/server checks for members-only pages, posts, events and files, per
   decision 0001; e2e tests for visitor vs member vs wrong level.
 - **M-8 My Account:** status, renewal date, perks, profile + email preferences, my listings.
-- **M-9 Level-gated venue directory:** names, addresses and details for everyone (decision 0024);
-  booking contacts for active members only, at any level (decision 0041). Tests prove lapsed members
-  and the public can't read contacts through any API. (No family memberships: the board created
-  none.)
+- **M-9 Members-only venue directory:** venue, address, phone, contact name and notes, with a search,
+  for active members at any level (decision 0041). Everyone else gets a short members-only message
+  with a way to join. Tests prove lapsed members and the public can't read any of it through any API.
+  (No family memberships: the board created none.)
 
 ## A — Admin
 
@@ -126,9 +126,9 @@ package A; the answer to V-1 can change V-3 and V-4.
 - **V-2 Venue director links:** a `venue_directors` table (member, Sanity venue) with row level
   security and tests (no member links themselves or reads other members' links); administrators add
   and remove links on the Roles screen. *Needs V-1.*
-- **V-3 Venue pages:** `/venues/<slug>` with the venue's public details and its upcoming public
-  events, linked from the directory and from event pages; never a booking contact or a members-only
-  event. *Needs V-1, and the public venue list (decision 0024 §1).*
+- **V-3 Venue pages:** `/venues/<slug>` with the venue's name, address and map link and its upcoming
+  public events, linked from the directory and from event pages, and the directory's notes for active
+  members (decision 0041); never a booking contact or a members-only event. *Needs V-1.*
 - **V-4 Directors add events** at their own venue from My Account: the N-1 form with the venue
   fixed, reviewed like members' gigs; 20 waiting and 25 a day at their venue. *Needs V-2, V-3.*
 

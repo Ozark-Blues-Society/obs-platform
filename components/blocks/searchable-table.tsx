@@ -13,6 +13,8 @@ type SearchableTableProps = {
   rows: readonly (readonly string[])[];
   /** The page each row's first cell links to, if it has one, in the rows' order. */
   links?: readonly (string | undefined)[];
+  /** The headings of the columns whose text stays on one line, such as phone numbers. */
+  oneLine?: readonly string[];
   /** The search box's label: "Search the directory". */
   searchLabel: string;
 };
@@ -23,6 +25,7 @@ export function SearchableTable({
   columns,
   rows,
   links,
+  oneLine,
   searchLabel,
 }: SearchableTableProps) {
   const [query, setQuery] = useState("");
@@ -49,7 +52,7 @@ export function SearchableTable({
         <Table
           caption={caption}
           hideCaption
-          columns={stringColumns(columns)}
+          columns={stringColumns(columns, oneLine)}
           rows={shown}
           rowKey={(row) => row.key}
           empty={`Nothing matches “${query.trim()}”.`}

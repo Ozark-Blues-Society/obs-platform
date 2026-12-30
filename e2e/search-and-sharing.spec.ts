@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { oldAddressRedirects } from "../lib/site/redirects";
 import {
+  DIRECTORY,
   DRAFT_MARKER,
   JUKE_JOINT,
   MEMBERS_ONLY_MARKER,
@@ -73,7 +74,7 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
     "/terms",
     `/${PAGES.standard.slug}`,
     `/events/${EVENTS.concert.slug}`,
-    // Venues are public: each has a page (backlog V-3).
+    // The venues that events for everyone are at: each has a page (backlog V-3).
     `/venues/${VENUES.open.slug}`,
     `/venues/${JUKE_JOINT.slug}`,
   ]) {
@@ -84,6 +85,10 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
     `/${PAGES.someLevels.slug}`,
     `/events/${EVENTS.social.slug}`,
     `/venues/${DRAFT_VENUE.slug}`,
+    // A venue only a members-only event names, and two only the members' directory does.
+    `/venues/${VENUES.secret.slug}`,
+    `/venues/${DIRECTORY.slugs.riverbend}`,
+    `/venues/${DIRECTORY.slugs.courthouse}`,
   ]) {
     expect(paths, path).not.toContain(path);
   }

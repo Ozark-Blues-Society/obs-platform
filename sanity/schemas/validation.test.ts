@@ -10,12 +10,14 @@ import {
   imageAltRule,
   knownLevelsRule,
   linkRule,
+  otherNoteRule,
   recurrenceUntilRule,
   retiredLevelsRule,
   slugRule,
   spotlightTextRule,
   tableColumnsRule,
   tableRowsRule,
+  untickedNoteRule,
   videoProvider,
   videoUrlRule,
   visibilityLevelsRule,
@@ -150,6 +152,33 @@ describe("retiredLevelsRule", () => {
   it("says nothing about a hidden list, for everyone or all members", () => {
     for (const audience of ["everyone", "members"]) {
       expect(retiredLevelsRule(["band"], context({ parent: { audience } }).ctx)).toBe(true);
+    }
+  });
+});
+
+describe("otherNoteRule and untickedNoteRule", () => {
+  const ticked = context({ parent: { features: ["outdoor", "other"] } }).ctx;
+  const unticked = [undefined, {}, { features: null }, { features: ["outdoor"] }].map(
+    (parent) => context({ parent }).ctx,
+  );
+
+  it("need text once Other is ticked, and only then", () => {
+    for (const blank of [undefined, "", "  "]) {
+      expect(otherNoteRule(blank, ticked)).toMatch(/^Say what Other stands for/);
+      expect(untickedNoteRule(blank, ticked)).toBe(true);
+      for (const ctx of unticked) {
+        expect(otherNoteRule(blank, ctx)).toBe(true);
+        expect(untickedNoteRule(blank, ctx)).toBe(true);
+      }
+    }
+  });
+
+  it("say that text shows only while Other is ticked", () => {
+    expect(otherNoteRule("Load in at 5", ticked)).toBe(true);
+    expect(untickedNoteRule("Load in at 5", ticked)).toBe(true);
+    for (const ctx of unticked) {
+      expect(otherNoteRule("Load in at 5", ctx)).toBe(true);
+      expect(untickedNoteRule("Load in at 5", ctx)).toMatch(/unless Other is ticked/);
     }
   });
 });

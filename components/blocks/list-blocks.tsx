@@ -16,10 +16,10 @@ type TableBlockProps = {
   rows: readonly (readonly string[])[];
   /** The page each row's first cell links to, if it has one, such as a venue's page. */
   links?: readonly (string | undefined)[];
+  /** The headings of the columns whose text stays on one line, such as phone numbers. */
+  oneLine?: readonly string[];
   /** Adds a search box with this label that filters the rows as people type. */
   searchLabel?: string;
-  /** A note between the heading and the table, such as why a column isn't shown. */
-  notice?: ReactNode;
 };
 
 /** The table block: a heading and a table, searchable on Directory pages. */
@@ -28,19 +28,19 @@ export function TableBlock({
   columns,
   rows,
   links,
+  oneLine,
   searchLabel,
-  notice,
 }: TableBlockProps) {
   return (
     <div>
       <SectionHeading title={heading} />
-      {notice}
       {searchLabel ? (
         <SearchableTable
           caption={heading}
           columns={columns}
           rows={rows}
           links={links}
+          oneLine={oneLine}
           searchLabel={searchLabel}
         />
       ) : (
@@ -48,7 +48,7 @@ export function TableBlock({
           <Table
             caption={heading}
             hideCaption
-            columns={stringColumns(columns)}
+            columns={stringColumns(columns, oneLine)}
             rows={stringRows(rows, links)}
             rowKey={(row) => row.key}
           />

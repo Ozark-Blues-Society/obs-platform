@@ -671,10 +671,10 @@ project or dataset, so every command has to say which ones it's for (`--project`
     without one.
   - Pages, posts and events carry `visibility`: `audience` is `everyone`, `members` or `levels`,
     with `levels` holding membership levels. M-7 gates on it on the server (decision 0001).
-  - Venues are public: event pages, the ICS feed, the venue directory and each venue's own page
-    show them. Directory details (public too, decision 0024) and the `bookingContact` object live
-    on `directoryEntry`. Select `bookingContact` only for active members (M-9, decision 0041), and
-    never fetch directory entries with `...`.
+  - Venues are public: event pages, the ICS feed and each venue's own page show them. The venue
+    directory is for active members only (M-9, decision 0041), so its booking contacts and notes
+    live on `directoryEntry`. Read those entries only through `sanity/content/directory.ts`, and
+    never with `...`.
   - Site settings is a singleton (document ID `siteSettings`, registered under
     `document.singletons` in `sanity.config.ts`). Its benefits table starts as board-decisions §1,
     and its **Zeffy sends renewal reminders** switch starts off (the daily job reads it).
@@ -835,20 +835,22 @@ const post = await getGatedItem("post", slug, "{ excerpt, body }");
 **The venue directory** (backlog M-9) is read with `listDirectory()` in `sanity/content/directory.ts`,
 whatever page shows it (`components/blocks/venue-directory.tsx`):
 
-- Its rows, the Directory entries, go to everyone: each venue's name and address, and the entry's
-  capacity, pay and notes (decision 0024). `$memberLevel` is the viewer's active membership level,
-  or null for anyone without one.
-- The query selects an entry's booking contact only when `$memberLevel` isn't null, so for every
-  active member (decision 0041), and the loader drops contacts again for null. Everyone without
-  contacts gets a note saying who sees them, with a Sign in link for visitors.
+- It's for active members only, at every level (decision 0041), on a page for everyone too. Anyone
+  else gets a lock that asks them to sign in, join or renew: no search box and no rows.
+- The loader asks Sanity only for someone with an active membership, and the query itself returns
+  nothing when `$memberLevel`, the viewer's active level, is null.
+- A venue's own page shows active members the entry's notes, through `getVenueNotes()` in the same
+  file, and nobody a booking contact. Everyone else sees what the venue itself holds.
 - A venue holds only public fields (name, address, map link), so an event that dereferences
-  `venue->` can't reach a contact. Read Directory entries only through `listDirectory()`: never with
-  `...`, and never from another document's query.
+  `venue->` can't reach a contact. Read Directory entries only through that file: never with `...`,
+  and never from another document's query.
+- A list of venues is the directory too. The sitemap lists only the venues that events for everyone
+  are at, and the gig form offers its list to active members only.
 
 **Checking the dataset is private.** `pnpm check:dataset` asks Sanity, without a token, for anything
 in the dataset named in `.env.local`, and fails (exit 1) if it gets any of it back, naming
-members-only pages, posts and events and Directory entries with a booking contact, and counting
-booking contacts. Sanity answers an anonymous query on a private dataset with 200 and an empty
+members-only pages, posts and events and the venue directory's entries, and counting booking
+contacts. Sanity answers an anonymous query on a private dataset with 200 and an empty
 result, so the check reads the result, not the status. With `SANITY_API_READ_TOKEN` set, it also
 confirms there is published content to find; it exits 2 when it can't tell. It counts only documents
 whose IDs have no dot: Sanity never shows the others (its own system documents, drafts) to anyone

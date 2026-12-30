@@ -373,10 +373,17 @@ documents, never by editing one of those.
       above. The policy tells people to send requests about their information to the footer's email
       address, so that can't stay empty. The legal text has the Society's answers (decision 0029),
       and two parts of the terms still wait for the Society's lawyer (section 10).
-- [ ] Events, venues with their directory entries (booking contacts are members-only; the page
-      with the venue directory is for **Everyone**, decision 0024), sponsors (one Sponsor tier
-      until the tiers arrive, board decisions §8), the board list. Blog posts can wait: the blog is
-      hidden (decision 0041).
+- [ ] Events, venues with their directory entries, sponsors (one Sponsor tier until the tiers
+      arrive, board decisions §8), the board list. Blog posts can wait: the blog is hidden (decision
+      0041).
+- [ ] **The venue directory is for members only (decision 0041),** and its entries have new fields:
+      phone, contact name, and tick boxes for the notes.
+  - Leave the page that shows it on **Everyone**, so visitors find the message with the link to
+    join. Its introduction mustn't promise visitors the list.
+  - On an entry of the Society's from before December 30, 2026: tick its **Notes**, and tick
+    **Other** to keep the text it has. The Studio also warns of unknown fields there: open
+    **Developer info** and select **Remove field** for `capacity`, `pay` and, in the booking
+    contact, `email`. The website shows none of them. Then publish the entry.
 
 ### 6.6 Live updates and draft mode
 
@@ -1092,10 +1099,11 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 **Members-only**
 
 - [ ] Signed out: a members-only event hides its location, a members-only post is locked, the
-      venue directory lists the venues but no booking contacts, and a members-only file doesn't
-      download. On the primary domain the samples and the board-demo content are gone (step 9.5),
-      so use the Society's own event and post, if it has any.
-- [ ] Signed in as the Individual test member: the venue directory shows booking contacts.
+      venue directory shows the members-only message with no search box and no venues, and a
+      members-only file doesn't download. On the primary domain the samples and the board-demo
+      content are gone (step 9.5), so use the Society's own event and post, if it has any.
+- [ ] Signed in as the Individual test member: the venue directory lists the venues, with phone
+      numbers and contact names.
 - [ ] Step 6.4's check exits 0.
 
 **Payments, email and the Studio**

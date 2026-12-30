@@ -49,18 +49,6 @@ describe("TableBlock", () => {
     fireEvent.change(search, { target: { value: "" } });
     expect(bodyRows()).toHaveLength(3);
   });
-
-  it("shows a notice between the heading and the table", () => {
-    render(
-      <TableBlock
-        heading="Venues"
-        columns={COLUMNS}
-        rows={ROWS}
-        notice={<p>Booking contacts are for Artist members and up.</p>}
-      />,
-    );
-    expect(screen.getByText("Booking contacts are for Artist members and up.")).toBeInTheDocument();
-  });
 });
 
 describe("VideoBlock", () => {

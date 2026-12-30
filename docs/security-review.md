@@ -81,7 +81,8 @@ Every Server Function is a public endpoint, so each one checks for itself:
 | `GET /api/health` | anyone | `true` or `false` per service setting, never a value or a length; never cached |
 | `GET /api/draft-mode/enable` | holders of a Studio preview secret | Sanity checks the secret; only paths on this site |
 | `GET /files/<id>` | members whose level allows it | session, level rules, RLS, then a 60-second signed link |
-| Members-only posts and events, the venue directory's booking contacts | members, by level | `lib/members/access.ts` (`activeLevel`, `checkAccess`, `seesBookingContacts`) on the viewer's own profile, applied by each loader; the content comes from the private dataset with the server-only token; `e2e/events.spec.ts` proves event pages, calendar files and the feed never carry a booking contact (PR #101) |
+| Members-only posts and events | active members, some items for some levels only | `lib/members/access.ts` (`checkAccess`) on the viewer's own profile, applied by each loader; the content comes from the private dataset with the server-only token |
+| The venue directory, booking contacts included | active members, at any level (decision 0041) | `lib/members/access.ts` (`checkMembership`, `activeLevel`) on the viewer's own profile, in `sanity/content/directory.ts`, and again in its queries; `e2e/venue-directory.spec.ts` proves a visitor and a lapsed member are sent nothing from it, and `e2e/events.spec.ts` that event pages, calendar files and the feed never carry a booking contact (PR #101) |
 
 - `proxy.ts` sends visitors away from `/account` and `/admin` early, but it is not the check.
 - Server Functions refuse a request whose `Origin` isn't this site (Next.js), and the session

@@ -229,7 +229,7 @@ export const tableBlock = defineType({
       title: "What the table shows",
       type: "string",
       description:
-        "The venue directory fills itself from Directory entries. Only members whose membership is active see its booking contacts, whoever can see the page.",
+        "The venue directory fills itself from Directory entries. Only members whose membership is active see it, whoever can see the page. Anyone else gets a message with a link to join.",
       options: {
         list: [
           { value: "custom", title: "Rows I type here" },

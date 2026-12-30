@@ -62,16 +62,33 @@ const DATASET = [
     _id: "entry-old-mill",
     _type: "directoryEntry",
     venue: { _type: "reference", _ref: "venue-old-mill" },
-    capacity: "350",
+    features: ["house-pa"],
     bookingContact: { name: `Sam Ortega ${CONTACT_MARKER}` },
   },
   // A page and an event with the same web address: a venue's page shows only a venue.
   { _id: "page-bluebird", _type: "page", title: "Not a venue", slug: slug("bluebird-lounge") },
-  { _id: "event-jam", _type: "event", title: "Friday jam", slug: slug("old-mill-music-hall") },
+  event("jam", "everyone", "venue-old-mill"),
 ];
 
-async function run(query: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  return (await evaluate(parse(query), { dataset: DATASET, params })).get();
+/** An event for `audience` at `venue`, at the Old Mill's web address. */
+function event(id: string, audience: string | undefined, venue: string) {
+  return {
+    _id: `event-${id}`,
+    _type: "event",
+    title: "Friday jam",
+    slug: slug("old-mill-music-hall"),
+    ...(audience && { visibility: { _type: "visibility", audience } }),
+    venue: { _type: "reference", _ref: venue },
+  };
+}
+
+async function run(
+  query: string,
+  params: Record<string, unknown> = {},
+  more: object[] = [],
+): Promise<unknown> {
+  const dataset = [...DATASET, ...more];
+  return (await evaluate(parse(query), { dataset, params })).get();
 }
 
 describe("VENUE_QUERY", () => {
@@ -103,11 +120,34 @@ describe("VENUE_QUERY", () => {
 });
 
 describe("VENUE_PAGES_QUERY", () => {
-  it("lists every venue with a web address and a name, by address, with when it changed", async () => {
-    expect(await run(VENUE_PAGES_QUERY)).toEqual([
-      { slug: "bluebird-lounge", _updatedAt: "2026-12-02T10:00:00Z" },
-      { slug: "old-mill-music-hall", _updatedAt: "2026-12-01T10:00:00Z" },
-    ]);
+  const oldMill = { slug: "old-mill-music-hall", _updatedAt: "2026-12-01T10:00:00Z" };
+  const bluebird = { slug: "bluebird-lounge", _updatedAt: "2026-12-02T10:00:00Z" };
+
+  it("lists the venues events for everyone are at, by address, with when each changed", async () => {
+    expect(
+      await run(VENUE_PAGES_QUERY, {}, [
+        event("duo", "everyone", "venue-bluebird"),
+        event("duo-again", "everyone", "venue-bluebird"),
+        // No web address, or no name: no page to list.
+        event("tap", "everyone", "venue-riverside"),
+        event("unnamed", "everyone", "venue-unnamed"),
+      ]),
+    ).toEqual([bluebird, oldMill]);
+  });
+
+  it("leaves out a venue only the members' directory or a members-only event names", async () => {
+    expect(
+      await run(VENUE_PAGES_QUERY, {}, [
+        {
+          _id: "e",
+          _type: "directoryEntry",
+          venue: { _type: "reference", _ref: "venue-bluebird" },
+        },
+        event("social", "members", "venue-bluebird"),
+        event("artists", "levels", "venue-bluebird"),
+        event("unknown", undefined, "venue-bluebird"),
+      ]),
+    ).toEqual([oldMill]);
   });
 });
 
