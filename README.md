@@ -2683,8 +2683,11 @@ every page is a 404, and the build's manifest files are public.
   site, at any size, and keeps it: one of an artist's photo would outlive a hidden listing. So
   `lib/site/resized-copies.ts`, called in `proxy.ts`, lets it copy only the pictures built into the
   site, such as the header's logo. `next/image` works for those. Any other picture at an address of the
-  site's own shows as a broken image through it, under `pnpm dev` too. On a deploy,
-  `curl -sI '<site>/.netlify/images?url=/apple-icon.png&w=64'` answers 404.
+  site's own shows as a broken image through it, under `pnpm dev` too. A rule in `netlify.toml`
+  switches off an address left from an older version of Netlify's adapter, which `proxy.ts` can't
+  guard. On a deploy, both of these answer 404:
+  `curl -sI '<site>/.netlify/images?url=/apple-icon.png&w=64'` and
+  `curl -sI --path-as-is '<site>/_ipx/../x.png?url=/apple-icon.png&w=64&q=75'`.
 - Cache Components and Partial Prefetching work on Netlify
   ([decision 0008](docs/decisions/0008-cache-components.md)).
 - A working deploy answers 200 for `/sign-in` and 404 for `/server/app/index.html`, a build file

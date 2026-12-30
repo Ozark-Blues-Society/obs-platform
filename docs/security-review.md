@@ -101,10 +101,11 @@ Every Server Function is a public endpoint, so each one checks for itself:
   or the membership ends). The listing and its photo leave the site at once, because each request for
   either asks the database again. Nor can a copy of the photo stay behind in an image service, which
   would make one at any size for anyone, and keep it: `proxy.ts` lets those copy only the pictures
-  built into the site, at Next.js's address and at Netlify's (`lib/site/resized-copies.ts`). What has
-  already left the site is out of reach: a page still open in someone's browser, or brought back with
-  its Back button; a photo someone saved; and a copy that a search engine or another website made
-  while the listing was public.
+  built into the site, at Next.js's address and at Netlify's (`lib/site/resized-copies.ts`), and
+  `netlify.toml` switches off a third address, which `proxy.ts` can't guard. What has already left the
+  site is out of reach: a page still open in someone's browser, or brought back with its Back button;
+  a photo someone saved; and a copy that a search engine or another website made while the listing was
+  public.
 - Server Functions refuse a request whose `Origin` isn't this site (Next.js), and the session
   cookies are `SameSite=Lax`: no cross-site request can act for a member.
 - Redirect targets go through `safeNextPath()` (sign-in) and the draft-mode route's path check.

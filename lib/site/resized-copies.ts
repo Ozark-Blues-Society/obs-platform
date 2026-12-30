@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Where an image service makes a copy of a picture at another size: Next.js's address, the one of
- * Netlify's service, which does the work for it there, and one that Netlify's older adapter used and
- * that its present one still answers.
+ * Where an image service makes a copy of a picture at another size: Next.js's address, and the one of
+ * Netlify's service, which does the work for it there. Netlify has a third, which netlify.toml
+ * switches off.
  */
-const RESIZERS = ["/_next/image", "/.netlify/images", "/_ipx"];
+const RESIZERS = ["/_next/image", "/.netlify/images"];
 
 /** The pictures built into the site, such as the header's logo. */
 const BUILT_IN = /^\/_next\/static\/media\/[\w.~-]+$/;

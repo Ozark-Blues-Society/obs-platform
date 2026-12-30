@@ -13,10 +13,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except build assets and static files (they carry no session). A static file has a
-    // plain address: Netlify reads "/%5Fipx/x.png" as one of the addresses below.
-    "/((?!_next/static|favicon.ico|(?:[\\w-]+/)*[\\w.-]+\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
-    // Resized copies, whatever the address ends in (lib/site/resized-copies.ts).
-    "/_ipx/:path*",
+    // Everything except build assets and static files (they carry no session).
+    "/((?!_next/static|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
   ],
 };

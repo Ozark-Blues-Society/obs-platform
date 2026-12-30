@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { expect, it, vi } from "vitest";
@@ -42,13 +43,6 @@ it.each([
   "/.netlify%2fimages%2F",
   "/.netlify/./images",
   "/.netlify/images/x.png/%2e%2e",
-  "/_ipx",
-  "/_ipx/a/b",
-  "/_ipx/x.png",
-  "/_ipx//x.png",
-  "//_ipx/x.png",
-  "/%5Fipx/x.png",
-  "/%5f%69%70%78/%78.png",
 ])("%s gives the logo at another size, and never an artist's photo", async (address) => {
   expect(await ask(address, LOGO)).toBe("the copy");
   expect(await ask(address, PHOTO)).toBe("404");
@@ -73,6 +67,12 @@ it("refuses two pictures, in either order, and none", async () => {
   expect(await ask("/_next/image", LOGO, PHOTO)).toBe("404");
   expect(await ask("/_next/image", PHOTO, LOGO)).toBe("404");
   expect(await ask("/_next/image")).toBe("404");
+});
+
+// Nothing here can run Netlify's rules, so this only keeps the rule from being dropped or reworded.
+it("has netlify.toml answer the third address, which the proxy can't guard, with a 404", () => {
+  const rule = '[[redirects]]\n  from = "/_ipx/*"\n  to = "/404"\n  status = 404\n  force = true\n';
+  expect(readFileSync("netlify.toml", "utf8")).toContain(rule);
 });
 
 it("leaves every other address to the session check, and static files alone", async () => {

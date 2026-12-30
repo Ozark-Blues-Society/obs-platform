@@ -11,3 +11,15 @@
 # package.json: unpinned, Netlify installs the latest version on every build, as its docs recommend.
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# Switches off /_ipx/, where the adapter still makes resized copies of pictures for sites that used its
+# version 4. proxy.ts refuses people's photos at the other addresses (lib/site/resized-copies.ts), but
+# can't here: Netlify tidies the path to decide whether the proxy runs, and matches the adapter's rule
+# against the path as it was sent. So "/_ipx/../x.png" is the static file /x.png to the first, which
+# needs no proxy, and a picture to copy to the second. The first rule that matches wins, and the
+# adapter adds its own after this one.
+[[redirects]]
+  from = "/_ipx/*"
+  to = "/404"
+  status = 404
+  force = true
