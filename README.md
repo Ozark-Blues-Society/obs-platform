@@ -2735,7 +2735,9 @@ every page is a 404, and the build's manifest files are public.
   ([decision 0038](docs/decisions/0038-netlify-badge-stays.md)).
 - `curl -H 'x-nf-debug-logging: 1'` shows the cache headers Netlify's CDN otherwise keeps to
   itself: `debug-netlify-cdn-cache-control`, `debug-netlify-cache-tag`, and
-  `debug-x-nf-edge-functions` when the proxy ran.
+  `debug-x-nf-edge-functions` when the proxy ran. Netlify prints the tags in lower case, and tag
+  names are case-sensitive, so a publish simulated with names copied from there clears nothing
+  (op-3ad.47).
 - The security headers (HSTS, `nosniff`, the referrer policy, `frame-ancestors`) come from
   `headers()` in `next.config.ts`, not from `netlify.toml`: Netlify adds none of them itself, and
   its own header rules skip server-rendered pages. `curl -sI <site>/sign-in` shows them on a deploy
