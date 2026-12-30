@@ -2,6 +2,8 @@
 
 Status: Accepted (Parker, 2026-12-08, Discord: "The design was approved overall. They had a few notes but we can keep going on this track for now").
 
+**Changed by [decision 0042](0042-new-look.md):** the look is reopened; the layouts stay approved.
+
 ## Decision
 
 - The board approved the **D-4 Design Approval package** (home page + Directory, Band Spotlight, Promo
