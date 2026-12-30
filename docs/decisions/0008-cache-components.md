@@ -110,6 +110,11 @@ and the CDN.
   Studio's Presentation tool and check the page shows it. The launch runbook (op-rla) has the
   step. (Since op-3ad.44 an open page clears what a published change touches instead of marking it
   out of date, so the first load must show the new version: `sanity/refresh-content.ts`.)
+  Update 2026-12-30 (op-3ad.47): clearing works on Netlify. On the develop branch deploy, which has
+  Sanity settings now, one publish was simulated: the site was told of a change the way an open page
+  tells it. The next request for `/terms`, two seconds later, got a newly made page, and so did the
+  first one for `/contact`, three minutes later. Nothing was published in Sanity, so a real publish
+  and draft mode are still to check there (the launch runbook, step 6.6).
 - Once Supabase is configured, the header's account links read the session on every page, so every
   page has a streamed part and every page view runs the server function (Netlify bills function
   time). The flags don't cause this: without them, those pages would be fully dynamic.
