@@ -65,6 +65,21 @@ describe("LevelCards", () => {
     expect(screen.queryByText("Placeholder")).toBeNull();
   });
 
+  it.each([
+    { state: "with the form", props: { form: FORM } },
+    { state: "until the form's address is set", props: {} },
+    { state: "while the settings couldn't be loaded", props: { unavailable: true } },
+  ])("says how old members have to be, above the cards, $state", ({ props }) => {
+    render(<LevelCards benefits={BENEFITS} {...props} />);
+    // Decision 0041's rule, as in the privacy policy and the terms (legal-pages.test.tsx).
+    const rule = screen.getByText(
+      "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.",
+    );
+    expect(rule.nextElementSibling).toBe(
+      screen.getByRole("heading", { level: 3, name: "Individual" }).closest("ul"),
+    );
+  });
+
   it("shows a marked placeholder instead of the Join buttons until the form's address is set", () => {
     render(<LevelCards benefits={BENEFITS} />);
     expect(screen.getAllByText("Placeholder")).toHaveLength(1);

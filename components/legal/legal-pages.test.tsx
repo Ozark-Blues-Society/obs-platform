@@ -21,7 +21,7 @@ function section(name: string): string {
 
 const marksIn = (container: HTMLElement) => [...container.querySelectorAll("mark")];
 
-// The wording is the Society's (decisions 0029, 0033, 0034 and 0043), and any change to it is
+// The wording is the Society's (decisions 0029, 0033, 0034, 0041 and 0043), and any change to it is
 // Parker's decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs one
 // first.
 describe.each([
@@ -66,7 +66,10 @@ describe("Privacy policy", () => {
     expect(section("How long we keep it")).toBe(
       "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years after a membership ends. A classifieds listing is deleted, with its photo, 30 days after it expires.",
     );
-    expect(section("Age")).toBe("Membership is for people 18 and over.");
+    // Decision 0041's rule, in place of decision 0029's, point 5.
+    expect(section("Age")).toBe(
+      "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.",
+    );
     expect(section("Changes to this policy")).toContain(
       "The Society may update this policy for any reason at any time, but isn’t obliged to.",
     );
@@ -119,6 +122,19 @@ describe("Terms of use", () => {
       /As far as the law allows, the Society isn’t responsible .+ \[For client review: .+\]$/,
     );
     expect(container.textContent?.match(/client review|template text|\[/gi)).toHaveLength(4);
+  });
+
+  it("opens the membership rules with the age rule, in the privacy policy's words", () => {
+    render(<TermsPage />);
+
+    const [first, second] = within(
+      screen.getByRole("heading", { level: 2, name: "Membership" })
+        .nextElementSibling as HTMLElement,
+    ).getAllByRole("listitem");
+    expect(first.textContent).toBe(
+      "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.",
+    );
+    expect(second).toHaveTextContent(/^A membership lasts a year\./);
   });
 
   it("has the Society's other answers: the classifieds rules, reuse and the law", () => {

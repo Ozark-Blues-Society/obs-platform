@@ -14,6 +14,9 @@ must be asked through `tools/ask-human.sh` before building the part that depends
 
 Business ($100) is no longer offered, and existing Business members become Individual (decision 0041).
 
+**Age:** members must be 13 or over, and members under 18 need a parent's or guardian's permission
+(decision 0041).
+
 ### Benefits by level
 
 | Benefit | Individual | Artist | Sponsor |
