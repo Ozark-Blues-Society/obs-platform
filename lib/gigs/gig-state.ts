@@ -73,9 +73,8 @@ export const VENUE_EVENTS_PER_DAY = 25;
 export const GIG_MESSAGES = {
   unavailable: "That didn't work. Please try again in a few minutes.",
   closed: "Gig submissions aren't open yet. Please check back soon.",
-  join: "Posting gigs is a benefit of Band, Business and Sponsor memberships. Join at one of those levels to post your gigs.",
+  join: "Posting gigs is a benefit of membership. Join the Society to post your gigs.",
   renew: "Your membership has ended. Renew it to post your gigs.",
-  level: "Posting gigs is a benefit of Band, Business and Sponsor memberships.",
   nameMissing:
     "Add your name under Your details on My Account first, so the editors know who sent the gig.",
   pendingFull: `You have ${PENDING_GIGS_MAX} gigs waiting for an editor, the most at one time. You can send another once an editor has looked at one of them.`,
@@ -111,8 +110,8 @@ export const GIG_MESSAGES = {
 /** What a venue's director reads in place of GIG_MESSAGES' own, for an event at their venue. */
 export const VENUE_EVENT_MESSAGES = {
   closed: "Adding events isn't open yet. Please check back soon.",
+  join: "Adding events at a venue takes an active membership.",
   renew: "Your membership has ended. Renew it to add events at your venue.",
-  level: "Adding events at a venue takes an active Business or Sponsor membership.",
   notDirector:
     "You can't add events at this venue: you're not listed as its director, or it isn't on the website anymore. If that's a mistake, contact the Society.",
   nameMissing:

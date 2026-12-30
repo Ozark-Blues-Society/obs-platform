@@ -3,7 +3,7 @@
  * venue, which makes them its director. The venue is one of ./events.mts's, which
  * `pnpm fixtures:sanity` puts in Sanity's development dataset and the end-to-end tests' stand-in
  * for Sanity serves as well (e2e/fixtures/sanity-content.mts), so the link works in both. The
- * director has an active Business membership, a level that may direct a venue (decision 0030).
+ * director's membership is active, as it must be to direct a venue (decisions 0030 and 0041).
  */
 export interface FixtureVenueDirector {
   /** The director's address, as in ./members.mts. */

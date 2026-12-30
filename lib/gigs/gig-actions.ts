@@ -57,13 +57,11 @@ const GIG_REFUSALS = {
   "sign-in": GIG_MESSAGES.join,
   join: GIG_MESSAGES.join,
   renew: GIG_MESSAGES.renew,
-  level: GIG_MESSAGES.level,
 };
 const VENUE_EVENT_REFUSALS = {
-  "sign-in": VENUE_EVENT_MESSAGES.level,
-  join: VENUE_EVENT_MESSAGES.level,
+  "sign-in": VENUE_EVENT_MESSAGES.join,
+  join: VENUE_EVENT_MESSAGES.join,
   renew: VENUE_EVENT_MESSAGES.renew,
-  level: VENUE_EVENT_MESSAGES.level,
   "not-director": VENUE_EVENT_MESSAGES.notDirector,
 };
 

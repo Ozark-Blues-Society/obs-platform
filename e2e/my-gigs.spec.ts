@@ -352,7 +352,7 @@ test("a member whose membership has ended still sees the gigs they sent, without
     const card = myGigs(page);
     await expect(entry(card, waiting.title)).toContainText("Waiting for an editor");
     await expect(card).toContainText(
-      "Posting gigs is a benefit of Band, Business and Sponsor memberships while they’re current.",
+      "Posting gigs is a benefit of membership. Join or renew to send more.",
     );
     await expect(card.getByRole("link", { name: "Submit a gig" })).toHaveCount(0);
     await expect(card).not.toContainText("Playing a show?");

@@ -19,8 +19,8 @@ describe("venue director messages", () => {
       "Grace Holloway now directs The Riverside Tap.",
     );
     expect(addedMessage("Kelly Ward", "The Riverside Tap", false)).toBe(
-      "Kelly Ward now directs The Riverside Tap. They can add events there once they have an " +
-        "active Business or Sponsor membership.",
+      "Kelly Ward now directs The Riverside Tap. They can add events there once their membership " +
+        "is active.",
     );
     expect(removedMessage("Grace Holloway", "The Riverside Tap")).toBe(
       "Grace Holloway no longer directs The Riverside Tap.",

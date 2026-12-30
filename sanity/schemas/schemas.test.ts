@@ -329,7 +329,7 @@ describe("the content model", () => {
       ...(booking?.type.fields ?? []).map((f) => f.type.description),
     ];
     for (const text of descriptions) {
-      expect(text).toContain("Only Band, Business and Sponsor members see");
+      expect(text).toContain("Only members whose membership is active see this.");
     }
   });
 
@@ -864,11 +864,12 @@ describe("Studio validation", () => {
       benefit: "10% off paid Society events and other paid items",
       levels: ["sponsor"],
     });
-    expect(BOARD_BENEFITS.find((row) => row._key === "booking-contacts")?.levels).toEqual([
-      "band",
-      "business",
-      "sponsor",
-    ]);
+    // Every level sees booking contacts and posts gigs (decision 0041).
+    for (const key of ["booking-contacts", "gigs"]) {
+      expect(BOARD_BENEFITS.find((row) => row._key === key)?.levels, key).toEqual(
+        MEMBERSHIP_LEVELS.map((level) => level.value),
+      );
+    }
     expect(
       await errors({
         _id: "drafts.siteSettings",

@@ -20,9 +20,9 @@ import { openSharedPreviewLink } from "./support/sanity";
 // page, not even for a member who may see the event. The members are the synthetic fixture
 // members (scripts/fixtures/members.mts).
 const MEMBERS = {
-  // an active Individual member: sees every members-only event, and no booking contact;
+  // active members: they see every members-only event, and get the booking contacts in the venue
+  // directory.
   individual: "shannon.oneal@example.com",
-  // an active Band member: gets the booking contacts in the venue directory.
   band: "tasha.moore@example.com",
 };
 
@@ -32,7 +32,7 @@ const SECRET_HALL = venuePath(VENUES.secret.slug);
 const JUKE_JOINT_PAGE = venuePath(JUKE_JOINT.slug);
 const DIRECTORY_PAGE = `/${PAGES.venues.slug}`;
 
-/** What only Band, Business and Sponsor members may get, in the directory only. */
+/** What only active members may get, in the directory only. */
 const CONTACTS = [
   BOOKING_CONTACT_MARKER,
   DIRECTORY.contact.name,

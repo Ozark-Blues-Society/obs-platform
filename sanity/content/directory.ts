@@ -1,13 +1,12 @@
 // The venue directory (backlog M-9): venues that book blues, with their addresses and details for
-// everyone, and each venue's booking contact for Band, Business and Sponsor members only
-// (board-decisions §1, decision 0024). Its rows are Directory entries, which sit in the private
-// dataset because of those contacts and are read here, on the server, with the read token
-// (decision 0001).
+// everyone, and each venue's booking contact for active members only, at any level (board-decisions
+// §1, decisions 0024 and 0041). Its rows are Directory entries, which sit in the private dataset
+// because of those contacts and are read here, on the server, with the read token (decision 0001).
 //
 // As for pages, posts and events (./index.ts), who sees a contact is decided twice. The query
-// selects the booking contact only when $memberLevel, an active member's level or null, is one of
-// BOOKING_CONTACT_LEVELS, so a contact never leaves Sanity for anyone else. Then this module
-// checks the answer again before handing it on.
+// selects the booking contact only when $memberLevel, an active member's level or null, isn't null,
+// so a contact never leaves Sanity for anyone else. Then this module checks the answer again before
+// handing it on.
 //
 // Read Directory entries only here: never with `...`, and never through another document's query
 // (a page's blocks, an event's venue). Either would skip these rules. Event pages and the
@@ -17,7 +16,7 @@
 import "server-only";
 import { stegaClean } from "next-sanity";
 import { connection } from "next/server";
-import { activeLevel, BOOKING_CONTACT_LEVELS, seesBookingContacts } from "@/lib/members/access";
+import { activeLevel } from "@/lib/members/access";
 import { getViewer } from "@/lib/members/viewer";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 import { isConfigured } from "../env";
@@ -26,7 +25,7 @@ import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from ".
 /**
  * Directory entries with a venue, as someone whose active membership level is $memberLevel (null
  * for anyone without one) may see them: everything but the booking contact for everyone, and the
- * contact only for the levels that see it. No server code, so tests run it with groq-js.
+ * contact only for active members. No server code, so tests run it with groq-js.
  */
 export const DIRECTORY_QUERY = `*[_type == "directoryEntry" && defined(venue)]{
   _id,
@@ -34,7 +33,7 @@ export const DIRECTORY_QUERY = `*[_type == "directoryEntry" && defined(venue)]{
   capacity,
   pay,
   notes,
-  "bookingContact": select($memberLevel in ${JSON.stringify(BOOKING_CONTACT_LEVELS)} => bookingContact{ name, email, phone })
+  "bookingContact": select($memberLevel != null => bookingContact{ name, email, phone })
 }`;
 
 export type DirectoryContact = { name?: string; email?: string; phone?: string };
@@ -51,12 +50,12 @@ export type DirectoryEntry = {
   capacity?: string;
   pay?: string;
   notes?: string;
-  /** Who books the music: only for Band, Business and Sponsor members, and only if it's filled in. */
+  /** Who books the music: only for active members, and only if it's filled in. */
   contact?: DirectoryContact;
 };
 
 export type VenueDirectory = {
-  /** Whether the rows carry booking contacts: for Band, Business and Sponsor members. */
+  /** Whether the rows carry booking contacts: for active members. */
   contacts: boolean;
   /** Whether nobody is signed in, so the note about booking contacts can offer to sign in. */
   visitor: boolean;
@@ -171,15 +170,15 @@ async function fetchVenueDetails(
 
 /**
  * The venue directory as this viewer may see it: every row for everyone, and booking contacts
- * only for Band, Business and Sponsor members with an active membership. It reads the session, so
- * call it inside a <Suspense> boundary.
+ * only for members with an active membership. It reads the session, so call it inside a <Suspense>
+ * boundary.
  */
 export async function listDirectory(): Promise<VenueDirectory> {
   // At request time only: whether the rows carry contacts depends on who is asking.
   await connection();
   const viewer = await getViewer();
   const level = activeLevel(viewer, new Date());
-  const contacts = seesBookingContacts(level);
+  const contacts = level !== null;
   const visitor = viewer.kind === "visitor";
   if (!isConfigured) return { contacts, visitor, entries: [] };
   const data = await fetchForLevel(level, await getDynamicFetchOptions());

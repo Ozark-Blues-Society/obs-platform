@@ -123,7 +123,7 @@ function NoForm({ reason }: { reason: Extract<VenueEventAccess, { allowed: false
   }
   return (
     <div className="mt-8">
-      <p>{reason === "renew" ? VENUE_EVENT_MESSAGES.renew : VENUE_EVENT_MESSAGES.level}</p>
+      <p>{reason === "renew" ? VENUE_EVENT_MESSAGES.renew : VENUE_EVENT_MESSAGES.join}</p>
       <p className="mt-6">
         <ButtonLink href={JOIN_PATH}>
           {reason === "renew" ? "Renew your membership" : "See the membership levels"}

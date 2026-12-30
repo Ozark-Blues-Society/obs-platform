@@ -20,7 +20,7 @@ export type VenueDirector = {
   id: string;
   name: string;
   email: string;
-  /** Whether their membership lets them act as a director now: active Business or Sponsor. */
+  /** Whether they can act as a director now: their membership is active. */
   canDirect: boolean;
   venues: DirectedVenue[];
 };
@@ -48,7 +48,7 @@ export type RemoveVenueDirectorState =
 export const VENUE_DIRECTOR_MESSAGES = {
   intro:
     "A venue director adds events at their venue from My Account, and an editor reviews each one " +
-    "before it goes live. Directors need an active Business or Sponsor membership.",
+    "before it goes live. Directors need an active membership, at any level.",
   emailHint: "The address the member uses to sign in to the website.",
   emailMissing: "Enter the email address of their account.",
   emailInvalid: "Enter an email address like name@example.com.",
@@ -62,8 +62,7 @@ export const VENUE_DIRECTOR_MESSAGES = {
   notAdmin: "Only administrators can add and remove venue directors.",
   alreadyRemoved: "That venue director was already removed.",
   none: "No one directs a venue yet.",
-  cantDirect:
-    "Can't add events at the moment: their membership isn't an active Business or Sponsor membership.",
+  cantDirect: "Can't add events at the moment: their membership isn't active.",
   unpublished: "Not published any more, so this link does nothing.",
   deletedVenue: "A deleted venue",
   unavailable: "Venue directors can't be changed right now. Please try again in a few minutes.",
@@ -73,9 +72,7 @@ export const VENUE_DIRECTOR_MESSAGES = {
 
 export function addedMessage(name: string, venue: string, canDirect: boolean): string {
   const added = `${name} now directs ${venue}.`;
-  return canDirect
-    ? added
-    : `${added} They can add events there once they have an active Business or Sponsor membership.`;
+  return canDirect ? added : `${added} They can add events there once their membership is active.`;
 }
 
 /** `venue` is null when the venue can't be named: deleted, or Sanity didn't answer. */
