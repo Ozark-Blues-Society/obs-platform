@@ -15,6 +15,9 @@
  * Viewer token can't write. What's written stays in memory until the stand-in stops, and queries
  * see it.
  *
+ * Tests can also count the queries it has had and stop it answering some (/stand-in/queries and
+ * /stand-in/held, countQueries() and holdAnswers() in ./sanity.ts).
+ *
  *   node e2e/support/sanity-stand-in.mts      (SANITY_STAND_IN_PORT, default 3400)
  *
  * with E2E_CLOCK_ANCHOR set, the time the fixtures take their dates from (../fixtures/clock.mts):
@@ -33,6 +36,11 @@ const WRITE_TOKEN = process.env.SANITY_API_WRITE_TOKEN ?? "e2e-stand-in-write-to
 type Doc = { _id: string; [key: string]: unknown };
 
 const DOCUMENTS: Doc[] = [...CONTENT, ...EVENT_DOCUMENTS];
+
+/** The parameters of every query so far, as JSON. */
+const queries: string[] = [];
+/** Queries with one of these texts in their parameters get no answer. */
+const held = new Set<string>();
 
 /** The image types the upload endpoint takes, with the extension Sanity gives each. */
 const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -170,6 +178,16 @@ const server = createServer(async (request, response) => {
 
   if (url.pathname === "/health") return send(response, 200, { ok: true });
 
+  const about = url.searchParams.get("about") ?? "";
+  if (url.pathname === "/stand-in/queries") {
+    return send(response, 200, { count: queries.filter((sent) => sent.includes(about)).length });
+  }
+  if (url.pathname === "/stand-in/held" && about) {
+    if (request.method === "DELETE") held.delete(about);
+    else held.add(about);
+    return send(response, 200, { held: [...held] });
+  }
+
   if (/^\/v[\w-]+\/data\/query\/[\w-]+$/.test(url.pathname)) {
     let query = url.searchParams.get("query") ?? "";
     const params: Record<string, unknown> = {};
@@ -184,6 +202,9 @@ const server = createServer(async (request, response) => {
       query = sent.query ?? query;
       Object.assign(params, sent.params);
     }
+    const asked = JSON.stringify(params);
+    queries.push(asked);
+    if ([...held].some((text) => asked.includes(text))) return;
     const perspective = url.searchParams.get("perspective") ?? "published";
     // A token that can write can read too, as an Editor token can.
     const authorized = [`Bearer ${TOKEN}`, `Bearer ${WRITE_TOKEN}`].includes(

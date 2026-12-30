@@ -90,10 +90,11 @@ Every Server Function is a public endpoint, so each one checks for itself:
 | `GET /api/zeffy/campaigns` | editors, administrators | checked on every request; takes only a page number, so it isn't a proxy |
 | `GET /api/membership/status` | the signed-in member | their own row only; never cached |
 | `GET /api/health` | anyone | `true` or `false` per service setting, never a value or a length; never cached |
+| `refreshContent`, which an open page calls when an editor publishes | anyone | it takes only Sanity's cache tags, and all it does is make the site read that content again |
 | `GET /api/draft-mode/enable` | holders of a Studio preview secret | Sanity checks the secret; only paths on this site |
 | `GET /files/<id>` | members whose level allows it | session, level rules, RLS, then a 60-second signed link |
 | `GET /artists/<id>/photo` | anyone while the listing is in the Artist Directory; otherwise its artist and administrators | RLS on `artist_listings`, read as the person asking on every request; then the service role fetches the photo that listing names, or its small copy, and nothing else; the answer doesn't say whose it is |
-| Members-only posts and events | active members, some items for some levels only | `lib/members/access.ts` (`checkAccess`) on the viewer's own profile, applied by each loader; the content comes from the private dataset with the server-only token |
+| Members-only posts and events | active members, some items for some levels only | `lib/members/access.ts` (`checkAccess`) on the viewer's own profile, applied by each loader; the content comes from the private dataset with the server-only token. Viewers at the same level share a read for a minute, and each answer is checked again for the viewer (`e2e/shared-content.spec.ts`). So a page made members-only while nobody has the site open can still be read for up to a minute (op-3ad.44) |
 | The venue directory, booking contacts included | active members, at any level (decision 0041) | `lib/members/access.ts` (`checkMembership`, `activeLevel`) on the viewer's own profile, in `sanity/content/directory.ts`, and again in its queries; `e2e/venue-directory.spec.ts` proves a visitor and a lapsed member are sent nothing from it, and `e2e/events.spec.ts` that event pages, calendar files and the feed never carry a booking contact (PR #101) |
 
 - `proxy.ts` sends visitors away from `/account` and `/admin` early, but it is not the check.

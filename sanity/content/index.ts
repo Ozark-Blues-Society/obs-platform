@@ -8,10 +8,11 @@
 // stops other code from using the Sanity client directly (eslint.config.mjs).
 //
 // Loaders run at request time and read the session, so call them inside a <Suspense> boundary.
-// Results are cached per query, viewer level and preview mode, never per person: two members at
-// the same level share an entry, and a visitor never gets a member's.
+// Results are cached for a minute per query and viewer level, never per person: two members at the
+// same level share an entry, and a visitor never gets a member's. Previews always read Sanity.
 import "server-only";
 import { stegaClean } from "next-sanity";
+import { cacheLife } from "next/cache";
 import { connection } from "next/server";
 import {
   activeLevel,
@@ -81,7 +82,8 @@ export async function getGatedItem<T extends GatedType, Content = Record<string,
   const query = itemQuery(type, content);
   if (!isConfigured) return null;
   const viewing = await whoIsViewing();
-  const raw = await fetchForLevel(query, { slug, memberLevel: viewing.memberLevel }, viewing);
+  const { perspective, stega, memberLevel } = viewing;
+  const raw = await fetchForLevel(query, { slug, memberLevel }, perspective, stega);
   return raw === null ? null : gate<T, Content>(raw, type, viewing);
 }
 
@@ -138,8 +140,9 @@ async function listFor<T extends GatedType, Content>(
   params: Record<string, unknown> | undefined,
   viewing: Viewing,
 ): Promise<GatedItem<T, Content>[]> {
+  const { perspective, stega, memberLevel } = viewing;
   // The viewer's level goes last, so no caller can choose it.
-  const raw = await fetchForLevel(query, { ...params, memberLevel: viewing.memberLevel }, viewing);
+  const raw = await fetchForLevel(query, { ...params, memberLevel }, perspective, stega);
   return Array.isArray(raw)
     ? raw.flatMap((item: unknown) => {
         const gated = gate<T, Content>(item, type, viewing);
@@ -164,14 +167,21 @@ async function whoIsViewing(): Promise<Viewing> {
 }
 
 // Not exported, so nothing can ask for another level's content: the loaders above work out
-// memberLevel from the session themselves. Its arguments are the cache key, so each viewer level
-// gets its own entry. Sanity Live refreshes the entries when editors publish.
+// memberLevel from the session themselves. Its arguments are the cache key, unused ones included,
+// so each viewer level gets its own entry. The viewer and the time must stay out of them: with
+// either, no two visits would share one.
+//
+// An open page clears the entries an editor's change touches (../refresh-content.ts), but nobody
+// may have the site open just then. So an entry lasts a minute at most: next-sanity's own year
+// would leave a page public that long after an editor made it members-only.
 async function fetchForLevel(
   query: string,
   params: Record<string, unknown> & { memberLevel: string | null },
-  { perspective, stega }: DynamicFetchOptions,
+  perspective: DynamicFetchOptions["perspective"],
+  stega: boolean,
 ): Promise<unknown> {
   "use cache";
+  cacheLife("minutes");
   const { data } = await sanityFetch({ query, params, perspective, stega });
   return data;
 }
