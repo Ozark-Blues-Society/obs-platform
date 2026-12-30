@@ -12,6 +12,8 @@ const FORM = {
   embedUrl: "https://www.zeffy.com/embed/donation-form/give-to-the-blues",
 };
 
+const PAYPAL_URL = "https://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH";
+
 /** A paragraph, then a bulleted item with a bold amount and a link. */
 const IMPACT = [
   {
@@ -68,6 +70,32 @@ describe("DonateContent", () => {
     );
     expect(screen.queryByText("Placeholder")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // No PayPal link in Site settings: not a word about PayPal.
+    expect(document.body).not.toHaveTextContent(/paypal/i);
+  });
+
+  it("offers PayPal under the Zeffy form once the Society's link is set", () => {
+    render(<DonateContent impact={IMPACT} form={FORM} paypalUrl={PAYPAL_URL} />);
+
+    const form = section("Donation form");
+    const link = form.getByRole("link", { name: "Give with PayPal" });
+    expect(link).toHaveAttribute("href", PAYPAL_URL);
+    expect(link.parentElement).toHaveTextContent(/^Prefer PayPal\? Give with PayPal$/);
+    // After the form and its own link to Zeffy, which stays the main way to give.
+    const zeffyLink = form.getByRole("link", { name: "open the donation form on Zeffy" });
+    for (const zeffy of [form.getByTitle("Donation form on Zeffy"), zeffyLink]) {
+      expect(zeffy.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+
+  it("offers PayPal under the form's placeholder too", () => {
+    render(<DonateContent impact={IMPACT} paypalUrl={PAYPAL_URL} />);
+    const form = section("Donation form");
+    expect(form.getByText("Placeholder")).toBeInTheDocument();
+    expect(form.getByRole("link", { name: "Give with PayPal" })).toHaveAttribute(
+      "href",
+      PAYPAL_URL,
+    );
   });
 
   it("marks the example impact copy and the missing form as placeholders", () => {

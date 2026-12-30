@@ -10,6 +10,7 @@
  * The volunteer coordinator's address is made up too: the volunteer form on About & Volunteer
  * (backlog P-5) emails each sign-up there, and Mailpit catches it. So is the Zeffy donation form's,
  * which the Donate page (P-6) embeds beside its own words: its test answers it with a stand-in page.
+ * And so is the PayPal donation link under the form (decision 0041), which no test opens.
  *
  * Only the home page's, the membership, the Donate page's and the volunteer fields are filled in: no
  * footer text, social links or menu links, so the header and footer stay the built-in ones that
@@ -63,6 +64,9 @@ export const DONATE_PAGE = {
 export const DONATION_FORM_URL = "https://www.zeffy.com/en-US/donation-form/e2e-donation-form";
 export const DONATION_FORM_EMBED_URL =
   "https://www.zeffy.com/embed/donation-form/e2e-donation-form";
+
+/** The Society's donation link on PayPal, made up too: the Donate page links to it. */
+export const PAYPAL_DONATION_URL = "https://www.paypal.com/donate/?hosted_button_id=E2EDONATEBTN1";
 
 const ALL_LEVELS = ["individual", "artist", "sponsor"];
 
@@ -134,6 +138,7 @@ export const SITE_SETTINGS_DOCUMENTS = [
       },
     ],
     donationFormUrl: DONATION_FORM_URL,
+    paypalDonationUrl: PAYPAL_DONATION_URL,
     volunteerCoordinatorEmail: VOLUNTEER_COORDINATOR,
     perkCodes: [
       {

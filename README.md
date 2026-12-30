@@ -2360,10 +2360,17 @@ reconciliation runs once `CRON_SECRET` and `ZEFFY_API_KEY` are both set).
   place. The Studio refuses an address that isn't a Zeffy form's, and warns about one that isn't a
   donation form's: the membership form there would make each donor a member. Decision 0027 let the
   page go ahead with placeholders. The development dataset has the Society's real donation form
-  (Q-20261211-021023-26386, answered on 2026-12-11), and production's Site settings gets it at
-  launch (Q-5).
-- **Tests.** `e2e/donate.spec.ts` keeps Zeffy offline and answers the embed's address with a
-  stand-in page. The placeholders are unit tests (`components/donate/donate-content.test.tsx`).
+  (Q-20261211-021023-26386, answered on 2026-12-11), and production's Site settings has had it since
+  2026-12-26.
+- **PayPal, for people who prefer it** (decision 0041). Under the form, "Prefer PayPal? Give with
+  PayPal" links to the Society's donation page on PayPal, from **Site settings → Donate page →
+  PayPal donation link** (`paypalDonationUrl`). While that's empty, the page doesn't mention PayPal.
+  The Studio and the page take only an https address on paypal.com or paypal.me
+  (`lib/donate/paypal-link.ts`). It's a plain link: nothing loads from PayPal, and gifts made there
+  reach neither the site nor Zeffy.
+- **Tests.** `e2e/donate.spec.ts` keeps Zeffy and PayPal offline, and answers the embed's address
+  with a stand-in page. The placeholders, and the page without a PayPal link, are unit tests
+  (`components/donate/donate-content.test.tsx`).
 
 ## ClubExpress import
 

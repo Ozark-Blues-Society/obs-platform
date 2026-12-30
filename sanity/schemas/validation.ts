@@ -7,6 +7,7 @@ import {
   type SlugValue,
   type ValidationContext,
 } from "sanity";
+import { payPalLink } from "@/lib/donate/paypal-link";
 import { zeffyForm } from "@/lib/join/zeffy-form";
 import { isFileId } from "@/lib/members/files";
 import { videoEmbed, type VideoProvider } from "@/lib/pages/video";
@@ -281,6 +282,12 @@ export function donationFormTypeRule(link: string | undefined): RuleResult {
   const form = link ? zeffyForm(link) : null;
   if (!form || form.embedUrl.startsWith("https://www.zeffy.com/embed/donation-form/")) return true;
   return "This doesn't look like a donation form: its address has no /donation-form/ in it. Check that it's the Society's donation form, not the membership form or a ticket sale.";
+}
+
+/** The Society's donation link on PayPal (Site settings), as the Donate page can link to it. */
+export function payPalLinkRule(link: string | undefined): RuleResult {
+  if (!link || payPalLink(link)) return true;
+  return "Paste the whole donation link PayPal gives you. It looks like https://www.paypal.com/donate/?hosted_button_id=your-button-id.";
 }
 
 /** A featured sponsor needs the spotlight text it shows. */
