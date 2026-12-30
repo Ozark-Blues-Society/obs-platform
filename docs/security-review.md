@@ -48,7 +48,10 @@ serve.
   listing photo is public only while its listing is, and only at the version a moderator saw. An
   artist's photo, in the same bucket, is visible to nobody but the artist: the site sends it to
   whoever can read the listing (`app/(site)/artists/[id]/photo/route.ts`). Nobody reviews it first
-  (decision 0041), so an administrator hides the listing instead.
+  (decision 0041), so an administrator hides the listing instead. Its small copy, stored beside it,
+  follows the same rules. The service role adds that one (`saveSmallPhoto()` in
+  `lib/artists/artist-listing-actions.ts`), because the bucket takes only photos' own names from
+  members.
 - Accepted: visitors can read every column of a live listing, `profile_id` included. It's the
   poster's account id, which the photo's path shows anyway (an artist listing's too, though its
   `profile_id` column stays closed to visitors and the Artist Directory never shows the path). A
