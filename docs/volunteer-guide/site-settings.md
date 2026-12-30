@@ -66,7 +66,9 @@ Donate).
 Most of the home page fills itself, so nobody has to update it when something is added: the next
 events come from the calendar (see [Events and venues](events-and-venues.md#the-home-page)), the
 three latest posts from the blog (hidden for now, see [Blog posts](blog-posts.md)), and the sponsors
-and the featured sponsor's spotlight from **Sponsors** (see [Sponsors](sponsors.md)).
+and the featured sponsor's spotlight from **Sponsors** (see [Sponsors](sponsors.md)). The **Get our
+newsletter** box, above the sponsors, has nothing to fill in: it shows once the website is connected
+to MailerLite (see [Member groups in MailerLite](mailerlite-groups.md#the-two-lists-people-choose)).
 
 The **Home page** tab holds the rest:
 
@@ -84,8 +86,9 @@ The **Home page** tab holds the rest:
   rest in a second one.
   - Only pages that **Everyone** can see are listed.
   - While no page is chosen, the home page shows the sentence about the Society from the **Footer**
-    tab. It does the same if the page is unpublished, or limited to members later.
-  - The Studio won't delete the page while it's chosen here. Choose another one first.
+    tab. It does the same if the page is limited to members later.
+  - The Studio won't unpublish or delete the page while it's chosen here. Choose another one first,
+    and publish Site settings.
 - **Membership band**: what members get, in a sentence, for the gold band near the bottom of the
   page. It goes under the band's headline, which gives the lowest yearly price ("Membership starts
   at $30 a year."): prices come from the membership levels, not from here (see

@@ -2,6 +2,8 @@
 
 Status: Accepted (Parker, 2026-11-27, Q-20261127-173323-16800). Confirmed on Discord 2026-11-28.
 
+**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** where the box is, and so its words.
+
 ## Decision
 
 - **Newsletter tool: MailerLite.** This settles the open question in decision 0007 (Zeffy's email tool

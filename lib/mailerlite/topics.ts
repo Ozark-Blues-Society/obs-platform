@@ -1,7 +1,7 @@
 // The two email lists people choose for themselves, kept as groups in the Society's MailerLite
 // account (decisions 0015 and 0016):
-//   - "Newsletter": the monthly newsletter, a digest of new blog posts and upcoming shows. Visitors
-//     join it from the box on the blog (subscribeToNewsletter);
+//   - "Newsletter": the monthly newsletter, with Society news and upcoming shows. Visitors join it
+//     from the signup box on the home page and the blog (subscribeToNewsletter);
 //   - "Event announcements": shows and events as they're announced.
 // Members are put in both when the member group sync first adds them to MailerLite, unless their
 // membership has already lapsed (lib/mailerlite/sync.ts), and switch either one off or on again on
@@ -64,8 +64,8 @@ export async function findTopicGroups(
 }
 
 /**
- * Signs someone up for the newsletter from the box on the blog (decision 0015): adds the address to
- * the Newsletter group. A new subscriber gets MailerLite's double opt-in: MailerLite emails them a
+ * Signs someone up for the newsletter from the signup box (decision 0015): adds the address to the
+ * Newsletter group. A new subscriber gets MailerLite's double opt-in: MailerLite emails them a
  * link to confirm, and the newsletter reaches them once they do. That needs the account's double
  * opt-in setting for the API to be on (README, "Newsletter signup and email switches"). An address
  * MailerLite already has joins the group as it is, as with MailerLite's own forms.

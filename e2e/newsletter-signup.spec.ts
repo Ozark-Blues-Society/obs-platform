@@ -5,10 +5,10 @@ import { SIGNUP_MESSAGES } from "../lib/newsletter/signup-state";
 import { failStandInOnce, putStandInSubscriber, standInSubscriber } from "./support/mailerlite";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
-// The newsletter signup box at the end of the blog (decision 0015), against the MailerLite stand-in
-// (e2e/support/mailerlite-stand-in.mts), whose account uses double opt-in. Each test signs up its
-// own address, with the browser project's name in it, so the desktop and phone (390px) runs never
-// share one.
+// The newsletter signup box on the home page (decisions 0015 and 0041), against the MailerLite
+// stand-in (e2e/support/mailerlite-stand-in.mts), whose account uses double opt-in. Each test signs
+// up its own address, with the browser project's name in it, so the desktop and phone (390px) runs
+// never share one. The blog ends with the same box (e2e/blog.spec.ts).
 //
 // A signup goes on only a few seconds after the page appeared (MIN_SECONDS_TO_SIGN_UP), so the
 // tests wait that long before sending one. Each signup that goes on is recorded for the daily
@@ -16,8 +16,8 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 // day, so each test takes its own back off afterwards: test runs on a long-lived local stack
 // never add up to the limit.
 
-// Nothing leaves the machine: the blog's cover photos come from Sanity's CDN, and those requests
-// fail at once, as if offline. Loopback stays open for the site and the stand-ins.
+// Nothing leaves the machine: the home page's photos come from Sanity's CDN, and those requests fail
+// at once, as if offline. Loopback stays open for the site and the stand-ins.
 test.beforeEach(async ({ context }) => {
   await context.route(
     (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
@@ -61,7 +61,7 @@ test.afterEach(async () => {
   expect(error).toBeNull();
 });
 
-const signupBox = (page: Page) => page.getByRole("region", { name: "Get the blog in your inbox" });
+const signupBox = (page: Page) => page.getByRole("region", { name: "Get our newsletter" });
 
 /** Waits until a signup may go: a few seconds after the page appeared at `shownAt`. */
 async function waitToSignUp(page: Page, shownAt: number) {
@@ -77,17 +77,17 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow, "pixels the page is wider than the screen").toBeLessThanOrEqual(0);
 }
 
-test("a visitor signs up at the end of the blog, and MailerLite asks them to confirm @blog-shown", async ({
+test("a visitor signs up on the home page, and MailerLite asks them to confirm", async ({
   page,
   request,
 }, testInfo) => {
   const email = addressFor(testInfo, "new");
-  await page.goto("/blog");
+  await page.goto("/");
   const shownAt = Date.now();
 
   const box = signupBox(page);
   await expect(box).toContainText(
-    "A monthly digest of new posts and upcoming shows. Members get it automatically.",
+    "Society news and upcoming shows, once a month. Members get it automatically.",
   );
   await expectNoSidewaysScroll(page);
   // From the keyboard: type the address and press Enter.
@@ -106,14 +106,14 @@ test("a visitor signs up at the end of the blog, and MailerLite asks them to con
   await expectNoSidewaysScroll(page);
 });
 
-test("the same address signing up again that day is told the same, and MailerLite never hears of it @blog-shown", async ({
+test("the same address signing up again that day is told the same, and MailerLite never hears of it", async ({
   page,
   request,
 }, testInfo) => {
   const email = addressFor(testInfo, "again");
   const box = signupBox(page);
   for (const time of ["first", "second"]) {
-    await page.goto("/blog");
+    await page.goto("/");
     const shownAt = Date.now();
     await box.getByLabel("Email address").fill(email);
     await waitToSignUp(page, shownAt);
@@ -132,8 +132,8 @@ test("the same address signing up again that day is told the same, and MailerLit
   expect(await recordedSignups(email)).toBe(1);
 });
 
-test("the box says what's wrong with an address, on the field @blog-shown", async ({ page }) => {
-  await page.goto("/blog");
+test("the box says what's wrong with an address, on the field", async ({ page }) => {
+  await page.goto("/");
   const box = signupBox(page);
   const field = box.getByLabel("Email address");
 
@@ -148,12 +148,12 @@ test("the box says what's wrong with an address, on the field @blog-shown", asyn
   await expect(box.getByRole("status")).toBeEmpty();
 });
 
-test("someone who unsubscribed is told the same as anyone, and stays unsubscribed @blog-shown", async ({
+test("someone who unsubscribed is told the same as anyone, and stays unsubscribed", async ({
   page,
   request,
 }, testInfo) => {
   const email = addressFor(testInfo, "unsubscribed");
-  await page.goto("/blog");
+  await page.goto("/");
   const shownAt = Date.now();
   await putStandInSubscriber(request, email, { status: "unsubscribed", groups: [] });
 
@@ -172,12 +172,12 @@ test("someone who unsubscribed is told the same as anyone, and stays unsubscribe
   expect(await recordedSignups(email)).toBe(1);
 });
 
-test("the box says when MailerLite can't take the signup, keeps the address, and takes it the next time @blog-shown", async ({
+test("the box says when MailerLite can't take the signup, keeps the address, and takes it the next time", async ({
   page,
   request,
 }, testInfo) => {
   const email = addressFor(testInfo, "failing");
-  await page.goto("/blog");
+  await page.goto("/");
   const shownAt = Date.now();
   await failStandInOnce(request, email, 500);
 

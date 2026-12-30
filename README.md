@@ -1835,9 +1835,9 @@ a member, it also puts them in the two lists people choose for themselves, `News
 - **Members are added as active subscribers, with no confirmation email**
   ([decision 0019](docs/decisions/0019-members-skip-mailerlite-confirmation.md)): they gave the
   Society their address when they joined. To add a member, the sync looks their address up first.
-  A new subscriber, or one who hasn't confirmed their address yet (a blog sign-up, say), is upserted
-  with `status: "active"`, which MailerLite applies at once: the account's double opt-in, which the
-  blog's signup box needs, only covers requests without a status. Someone who unsubscribed, bounced
+  A new subscriber, or one who hasn't confirmed their address yet (after using the signup box, say),
+  is upserted with `status: "active"`, which MailerLite applies at once: the account's double opt-in,
+  which the signup box needs, only covers requests without a status. Someone who unsubscribed, bounced
   or marked a campaign as spam stays that way: the sync sends them no status and adds them to the
   groups one at a time, never to the lists. It sends no other status.
 - **A new address** is set on the same MailerLite subscriber, who keeps their status. If MailerLite
@@ -1888,10 +1888,10 @@ database with the stand-in API, for the members it creates only.
 People choose two kinds of email from the Society, each a group in its MailerLite account
 (decisions 0015 and 0016, `lib/mailerlite/topics.ts`):
 
-| Group                 | What goes to it                                 | Who's in it                               |
-| --------------------- | ----------------------------------------------- | ----------------------------------------- |
-| `Newsletter`          | The monthly newsletter (the digest of the blog) | People who signed up on the blog; members |
-| `Event announcements` | Shows and events, as they're announced          | Members                                   |
+| Group                 | What goes to it                        | Who's in it                                    |
+| --------------------- | -------------------------------------- | ---------------------------------------------- |
+| `Newsletter`          | The monthly newsletter                 | People who signed up on the home page; members |
+| `Event announcements` | Shows and events, as they're announced | Members                                        |
 
 **MailerLite is the only record.** The site stores no choice of its own: My Account reads the
 member's state from MailerLite each time and changes it there, so the switches, MailerLite's
@@ -1901,8 +1901,9 @@ its list's group, which the newsletter writer's guide says
 [`docs/volunteer-guide/mailerlite-groups.md`](docs/volunteer-guide/mailerlite-groups.md)). The site
 finds both groups by name and makes one that's missing when it has someone to put in it.
 
-- **The signup box** ("Get the blog in your inbox", `components/blog/newsletter-signup.tsx`) ends
-  the blog list, so it's hidden with the blog for now. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
+- **The signup box** ("Get our newsletter", `components/newsletter/`) is on the home page, below About
+  ([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)), and ends the blog's list while
+  the blog is shown. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
   through the site's server: no MailerLite script on the page. A new address gets MailerLite's
   double opt-in: MailerLite emails a link to confirm, and the newsletter reaches them once they do.
   An address MailerLite has already joins the group as it is, as with MailerLite's own forms.
@@ -1953,7 +1954,19 @@ finds both groups by name and makes one that's missing when it has someone to pu
   because nobody can make an account through Supabase Auth's API: see **No sign-ups** under
   [Sign-in](#sign-in-supabase-auth), which also gives the production setting.
 - **Hidden until `MAILERLITE_API_KEY` is set.** Both read the key at request time, never when the
-  site is built.
+  site is built. Without it the home page has no box, and no gap where it goes.
+
+**To try them on your own machine**, with the local database running and `SUPABASE_SECRET_KEY` in
+`.env.local`, start the tests' stand-in for MailerLite, then the site with the stand-in's made-up key.
+Nothing leaves your machine:
+
+```bash
+node e2e/support/mailerlite-stand-in.mts   # leave it running, and start the site in a second terminal
+MAILERLITE_API_KEY=fake-mailerlite-api-key MAILERLITE_API_URL_STAND_IN=http://127.0.0.1:3500 pnpm dev
+```
+
+Then `curl 'http://127.0.0.1:3500/stand-in/subscriber?email=you@example.org'` shows what MailerLite
+would have for an address you signed up.
 
 **Before setting the key in production** (a human gate, with the group sync above):
 
@@ -1978,11 +1991,12 @@ finds both groups by name and makes one that's missing when it has someone to pu
    The answer should say `"status":"active"`, and no confirmation email should arrive. Then delete
    that subscriber in MailerLite. If it says `unconfirmed`, don't set the key.
 
-4. Once the key is set, check the rest of the live API once: sign up in the site's newsletter box
-   (hidden while the blog is) with another address of your own and confirm it, then switch Monthly newsletter off and on in My Account (as
-   a member) and watch the subscriber's groups in MailerLite. The site reads a subscriber's groups
-   from MailerLite's "fetch a subscriber" answer (asked with `include=groups`), which the
-   documentation shows only in examples.
+4. Once the key is set, check the rest of the live API once: sign up in the home page's newsletter box
+   with another address of your own and confirm it, then switch Monthly newsletter off and on in My
+   Account (as a member) and watch the subscriber's groups in MailerLite. Use an address MailerLite
+   has never had: it sends no confirmation email to an active subscriber, or to an address deleted
+   there. The site reads a subscriber's groups from MailerLite's "fetch a subscriber" answer (asked
+   with `include=groups`), which the documentation shows only in examples.
 
 **Tests.** `lib/mailerlite/topics.test.ts` runs the box and the switches against the stand-in API
 (statuses, groups made, the subscriber id first, resubscribes only for members). The Server
@@ -2630,7 +2644,7 @@ every page is a 404, and the build's manifest files are public.
 ```
 .github/        CI workflow (GitHub Actions)
 app/            Next.js App Router: pages, layouts, route handlers
-components/     Shared UI: components/ui/ (buttons, cards, form fields, modal…), the layout shell (components/layout/), home page sections (components/home/), page blocks (components/blocks/), page templates (components/templates/) and form classes
+components/     Shared UI: components/ui/ (buttons, cards, form fields, modal…), the layout shell (components/layout/), home page sections (components/home/), the newsletter signup box (components/newsletter/), page blocks (components/blocks/), page templates (components/templates/) and form classes
 lib/            Server and shared code: Supabase clients, sign-in helpers, sending email, the daily jobs, the MailerLite sync, the Zeffy client
 netlify/        Netlify Functions: the daily jobs' schedule (netlify/functions/)
 netlify.toml    How Netlify builds the site (see Hosting (Netlify))

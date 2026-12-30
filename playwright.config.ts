@@ -33,10 +33,10 @@ const SANITY_STAND_IN_ENV = {
 const CLOCK_ANCHOR = (process.env.E2E_CLOCK_ANCHOR ??= String(Date.now()));
 
 // MailerLite is a local stand-in too (e2e/support/mailerlite-stand-in.mts), never MailerLite: tests
-// must never reach a real account. With its made-up key, the app shows the blog's newsletter signup
-// box and the email switches on My Account, and the server code that syncs member groups after a
-// change talks to the stand-in. These are server-only values, read at request time, so CI's build
-// doesn't need them.
+// must never reach a real account. With its made-up key, the app shows the newsletter signup box and
+// the email switches on My Account, and the server code that syncs member groups after a change talks
+// to the stand-in. These are server-only values, read at request time, so CI's build doesn't need
+// them.
 const MAILERLITE_STAND_IN_PORT = Number(process.env.MAILERLITE_STAND_IN_PORT ?? PORT + 500);
 const MAILERLITE_ENV = {
   MAILERLITE_API_KEY: FAKE_API_KEY,

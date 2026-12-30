@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The blog's newsletter signup against a stand-in for MailerLite's API (lib/mailerlite/fake-api.ts),
+// The newsletter signup against a stand-in for MailerLite's API (lib/mailerlite/fake-api.ts),
 // which takes the place of fetch, and stand-ins for the request's headers and for Supabase with the
 // service role, which records each signup for the daily limits: nothing reaches MailerLite.
 import { createHash } from "node:crypto";

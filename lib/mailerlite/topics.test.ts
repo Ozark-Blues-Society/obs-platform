@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The two lists (Newsletter, Event announcements) against a stand-in for MailerLite's API
-// (./fake-api.ts): the blog's signup box and the email switches on My Account.
+// (./fake-api.ts): the newsletter signup box and the email switches on My Account.
 import { describe, expect, it } from "vitest";
 import { createMailerLiteClient } from "./client";
 import { FAKE_API_KEY, fakeMailerLite, type FakeMailerLite } from "./fake-api";

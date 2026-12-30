@@ -14,9 +14,9 @@ describe("NewsletterSignup", () => {
   it("is a labelled box with an address field that browsers can fill in", () => {
     render(<NewsletterSignup action={vi.fn()} />);
 
-    const box = screen.getByRole("region", { name: "Get the blog in your inbox" });
+    const box = screen.getByRole("region", { name: "Get our newsletter" });
     expect(box).toHaveTextContent(
-      "A monthly digest of new posts and upcoming shows. Members get it automatically.",
+      "Society news and upcoming shows, once a month. Members get it automatically.",
     );
     expect(address()).toHaveAttribute("type", "email");
     expect(address()).toHaveAttribute("autocomplete", "email");

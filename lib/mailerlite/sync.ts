@@ -250,7 +250,7 @@ export async function syncMailerLite(
    * `first` time, the two lists' groups too, unless their membership has lapsed.
    *
    * A new subscriber, or one who hasn't confirmed their address, becomes active at once, with no
-   * email asking them to confirm (decision 0019). The account's double opt-in, which the blog's
+   * email asking them to confirm (decision 0019). The account's double opt-in, which the newsletter
    * signup box needs (decision 0015), only applies to a request without a status.
    *
    * `unknownGroups`: a subscriber MailerLite already has under this address may be in member
