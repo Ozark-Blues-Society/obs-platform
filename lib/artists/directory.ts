@@ -44,7 +44,7 @@ export async function listArtists(): Promise<DirectoryArtist[]> {
     .sort((a, b) => a.actName.localeCompare(b.actName, "en", { numeric: true }));
 }
 
-/** An act's photo from the directory, as another page shows it: its address and its alt text. */
+/** An act's photo from the directory, for a thumbnail elsewhere: its address and its alt text. */
 export type DirectoryPhoto = { src: string; alt: string };
 
 /** How long the calendar waits for the photos: they're an extra, so it then shows without them. */
@@ -74,7 +74,7 @@ export const directoryPhotos = cache(async (): Promise<ReadonlyMap<string, Direc
   return new Map(
     ((data ?? []) as { id: string; act_name: string; photo_path: string }[]).map((row) => [
       row.photo_path.split("/")[0],
-      { src: artistPhotoPath(row.id, row.photo_path), alt: `Photo of ${row.act_name}` },
+      { src: artistPhotoPath(row.id, row.photo_path, "small"), alt: `Photo of ${row.act_name}` },
     ]),
   );
 });

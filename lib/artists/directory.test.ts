@@ -130,7 +130,7 @@ describe("directoryPhotos", () => {
     const photos = await directoryPhotos();
     expect([...photos.keys()]).toEqual([MEMBER]);
     const photo = photos.get(MEMBER);
-    expect(photo).toEqual({ src: artistPhotoPath(ID, PHOTO), alt: "Photo of Night Owls" });
+    expect(photo).toEqual({ src: artistPhotoPath(ID, PHOTO, "small"), alt: "Photo of Night Owls" });
     expect(JSON.stringify(photo)).not.toContain(MEMBER);
   });
 
@@ -149,5 +149,10 @@ describe("artistPhotoPath", () => {
     const path = artistPhotoPath(ID, PHOTO);
     expect(path).not.toContain(MEMBER);
     expect(artistPhotoPath(ID, PHOTO.replace("9b1e7c58", "11111111"))).not.toBe(path);
+  });
+
+  it("asks for the small copy only for a thumbnail", () => {
+    expect(artistPhotoPath(ID, PHOTO)).toBe(`/artists/${ID}/photo?v=9b1e7c58`);
+    expect(artistPhotoPath(ID, PHOTO, "small")).toBe(`/artists/${ID}/photo?v=9b1e7c58&size=small`);
   });
 });
