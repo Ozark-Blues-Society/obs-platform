@@ -61,6 +61,9 @@ venue_directors profile_id, venue_id (a published Sanity venue _id), created_by,
 listings      id, profile_id, category (musicians_wanted|gear|member_connect), title, body, price,
               photo_path, contact_pref, status (pending|live|rejected|expired), reject_reason,
               created_at, approved_at, expires_at
+artist_listings id, profile_id (one each), act_name, photo_path, contact_email, contact_phone,
+              website, social_links, opted_out, hidden_at, hidden_by, created_at,
+              ready (generated: filled in, not opted out, not hidden)     -- Artist Directory (decision 0041)
 listing_messages id, listing_id, sender_email_hash, sender_ip_hash, sent_at -- message limits (K-3)
 listing_photo_deletions photo_path, listing_deleted_at        -- photos still to delete (decision 0029)
 gig_sender_removals profile_id, account_deleted_at           -- deleted members whose names are to
@@ -77,7 +80,9 @@ zeffy_level_mappings campaign_id, rate_id, level              -- level mapping, 
 
 RLS: a member reads/updates only their own profile (never their own level/status/expires_at). Live
 listings are public, except Member Connect's, which only active members read (decision 0041); owners
-manage their own; moderators update status. Admin views check user_roles.
+manage their own; moderators update status. Artist listings are public while `ready` and their
+member's Artist membership is active, asked of the profile on every read; the artist manages their own
+and administrators hide or show any. Admin views check user_roles.
 Every policy gets a test. Functions that policies and triggers call live in the `private` schema,
 which the Data API doesn't expose.
 

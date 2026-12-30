@@ -159,10 +159,12 @@ select results_eq(
   $$,
   array[
     'Active members upload listing photos',
+    'Anyone sees the photos of artist listings they can read',
     'Anyone sees the photos of listings they can read',
     'Members remove their unused listing photos'
   ],
-  'the listing-photos bucket has only the Storage policies tested here'
+  'the listing-photos bucket has only the Storage policies tested here, and the one for artists'' '
+    || 'photos (artist_listings_test.sql)'
 );
 
 select table_privs_are(
