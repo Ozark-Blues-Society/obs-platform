@@ -6,9 +6,11 @@ import { requireUser } from "@/lib/auth/user";
 import { MAX_PHOTO_BYTES, sniffPhotoType } from "@/lib/gigs/gig-state";
 import { photoPathFor } from "@/lib/listings/listing-state";
 import { ACCOUNT_PATH, ARTIST_LISTING_PATH } from "@/lib/site/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   ARTIST_LISTING_MESSAGES,
+  MAX_SMALL_PHOTO_BYTES,
   checkArtistListing,
   isActiveArtist,
   readArtistListingForm,
@@ -17,13 +19,14 @@ import {
   type OptOutResult,
   type SaveArtistListingResult,
 } from "./artist-listing-state";
+import { smallPhotoPath } from "./directory-state";
 import { ARTIST_PHOTO_BUCKET, getMyArtistListing, getMyMembership } from "./my-artist-listing";
 
 // The Server Functions of an Artist member's directory listing (decision 0041): saving the form,
 // and opting out or back in. Anyone can call a Server Function, so each checks the session, and
-// saving checks the membership too. Everything runs as the member: the database's row level
-// security and guard trigger decide the same things, and only administrators can hide a listing
-// (supabase/migrations/20261230050000_artist_listings.sql).
+// saving checks the membership too. Everything runs as the member, but for the photo's small copy
+// (saveSmallPhoto): the database's row level security and guard trigger decide the same things, and
+// only administrators can hide a listing (supabase/migrations/20261230050000_artist_listings.sql).
 
 type Columns = {
   act_name?: string;
@@ -62,10 +65,30 @@ async function saveRow(
   return data as Saved;
 }
 
-/** The photo the form sent, or null when it sent none. */
-function photoIn(form: FormData): File | null {
-  const value = form.get("photo");
+/** The photo, or its small copy, that the form sent, or null when it sent none. */
+function photoIn(form: FormData, name: "photo" | "smallPhoto"): File | null {
+  const value = form.get(name);
   return value instanceof File && value.size > 0 ? value : null;
+}
+
+/**
+ * Keeps the small copy the browser made of a photo that was just stored. The site adds it with the
+ * service role: the bucket takes only the photos' own names from members. A photo without one still
+ * shows everywhere (app/(site)/artists/[id]/photo), so a problem here is logged, and no more.
+ */
+async function saveSmallPhoto(photoPath: string, small: File | null): Promise<void> {
+  if (!small || small.size > MAX_SMALL_PHOTO_BYTES) return;
+  try {
+    const bytes = new Uint8Array(await small.arrayBuffer());
+    const type = "image/jpeg";
+    if (sniffPhotoType(bytes) !== type) return;
+    const { error } = await createAdminClient()
+      .storage.from(ARTIST_PHOTO_BUCKET)
+      .upload(smallPhotoPath(photoPath), bytes, { contentType: type });
+    if (error) throw error;
+  } catch (cause) {
+    console.error("Keeping the small copy of an artist's photo failed:", cause);
+  }
 }
 
 /** Saves the artist's listing from its form, with the photo the browser made smaller, if any. */
@@ -84,7 +107,7 @@ export async function saveArtistListing(form: FormData): Promise<SaveArtistListi
     if ("field" in checked) return failure(checked.field, checked.message);
     const { actName, contactEmail, contactPhone, website, socialLinks } = checked.details;
 
-    const photo = photoIn(form);
+    const photo = photoIn(form, "photo");
     if (photo && photo.size > MAX_PHOTO_BYTES) {
       return failure("photo", ARTIST_LISTING_MESSAGES.photoTooBig);
     }
@@ -103,6 +126,7 @@ export async function saveArtistListing(form: FormData): Promise<SaveArtistListi
         console.error("Uploading an artist's photo failed:", error.message);
         return failure(null, ARTIST_LISTING_MESSAGES.unavailable);
       }
+      await saveSmallPhoto(path, photoIn(form, "smallPhoto"));
       photoPath = path;
     } else if (form.get("removePhoto") === "on") {
       photoPath = null;
@@ -117,13 +141,13 @@ export async function saveArtistListing(form: FormData): Promise<SaveArtistListi
       website,
       social_links: socialLinks.length > 0 ? socialLinks.join("\n") : null,
     });
-    // The photo no listing shows now goes from the bucket: the old one once it's replaced or
-    // removed, or the new one when the listing couldn't be saved. One left behind (a failure here,
-    // or two tabs saving at once) is deleted with the member's records.
+    // The photo no listing shows now goes from the bucket, with its small copy: the old one once
+    // it's replaced or removed, or the new one when the listing couldn't be saved. One left behind (a
+    // failure here, or two tabs saving at once) is deleted with the member's records.
     if (photoPath !== before) {
       const unused = saved ? before : photoPath;
       if (unused) {
-        const { error } = await storage.remove([unused]);
+        const { error } = await storage.remove([unused, smallPhotoPath(unused)]);
         if (error) console.error("Removing an artist's photo failed:", error.message);
       }
     }

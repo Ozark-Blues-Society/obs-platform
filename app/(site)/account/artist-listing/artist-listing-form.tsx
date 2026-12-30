@@ -15,6 +15,7 @@ import {
   ACT_NAME_MAX_LENGTH,
   ARTIST_LISTING_MESSAGES,
   PHOTO_LONGEST_SIDE,
+  SMALL_PHOTO_LONGEST_SIDE,
   SOCIAL_LINKS_MAX,
   TEXT_FIELDS,
   WEB_ADDRESS_MAX_LENGTH,
@@ -124,6 +125,9 @@ export function ArtistListingForm({ save, listing, photoUrl }: Props) {
           return fail("photo", ARTIST_LISTING_MESSAGES.photoTooBig);
         }
         data.set("photo", smaller, "photo.jpg");
+        // For thumbnails. Without it, they show the photo itself.
+        const small = await shrinkPhoto(smaller, SMALL_PHOTO_LONGEST_SIDE);
+        if (small) data.set("smallPhoto", small, "small.jpg");
       } else if (remove?.checked) {
         data.set("removePhoto", "on");
       }

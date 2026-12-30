@@ -1325,6 +1325,10 @@ other three are the table's generated column `ready`.
   pixels on its longest side, as a JPEG, the right way up. It draws the picture afresh, so what the
   camera saved with it, such as where it was taken, never leaves the member's device. Once the
   listing is saved, the photo it replaced is removed.
+- **A small copy goes with it**, for thumbnails: 320 pixels, about 20 kB in place of 200. The browser
+  makes it too, and the server keeps it beside the photo, as `<the photo's name>-small.jpg`, with the
+  service role, because the bucket takes only photos' own names from members. It's removed with its
+  photo. The photo's address with `&size=small` gives it, or the photo itself when it has none.
 - **The site sends the photos itself**, from `/artists/<listing id>/photo` (`artistPhotoPath()`).
   The route reads the listing as the person asking, then fetches its photo with the service role
   (`SUPABASE_SECRET_KEY`), so a photo leaves with its listing, and the artist and administrators

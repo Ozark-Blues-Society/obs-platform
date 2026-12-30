@@ -24,6 +24,13 @@ export const WEB_ADDRESS_MAX_LENGTH = 290;
  */
 export const PHOTO_LONGEST_SIDE = 1200;
 
+/**
+ * The longest side of the photo's small copy, for thumbnails such as the ones on the Events page:
+ * about 20 kB, where the photo is about 200 kB. The server keeps no copy bigger than the limit.
+ */
+export const SMALL_PHOTO_LONGEST_SIDE = 320;
+export const MAX_SMALL_PHOTO_BYTES = 100 * 1024;
+
 export const ARTIST_LISTING_MESSAGES = {
   unavailable: "That didn't work. Please try again in a few minutes.",
   notArtist: "The Artist Directory is for members whose Artist membership is active.",
