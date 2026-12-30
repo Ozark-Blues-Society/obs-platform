@@ -2694,7 +2694,7 @@ every page is a 404, and the build's manifest files are public.
   switches off an address left from an older version of Netlify's adapter, which `proxy.ts` can't
   guard. On a deploy, both of these answer 404:
   `curl -sI '<site>/.netlify/images?url=/apple-icon.png&w=64'` and
-  `curl -sI --path-as-is '<site>/_ipx/../x.png?url=/apple-icon.png&w=64&q=75'`.
+  `curl -sI '<site>/_ipx/x.png?url=/apple-icon.png&w=64&q=75'`.
 - Cache Components and Partial Prefetching work on Netlify
   ([decision 0008](docs/decisions/0008-cache-components.md)).
 - A working deploy answers 200 for `/sign-in` and 404 for `/server/app/index.html`, a build file
