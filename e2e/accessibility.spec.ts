@@ -74,7 +74,7 @@ const MEMBER_PAGES: Record<string, string[]> = {
     `/${PAGES.venues.slug}`,
     "/classifieds?category=member-connect",
   ],
-  [ARTIST]: ["/account/gigs/new"],
+  [ARTIST]: ["/account", "/account/artist-listing", "/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT], // with the venue's card
   [LAPSED]: ["/account"],
 };
@@ -112,7 +112,7 @@ const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
   "a visitor": ["/"], // the home page's latest posts, with the blog shown
   [INDIVIDUAL]: ["/account"],
-  [ARTIST]: ["/account/gigs/new"],
+  [ARTIST]: ["/account/artist-listing", "/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
   [ADMIN]: ["/admin/members"],
 };

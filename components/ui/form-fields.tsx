@@ -17,7 +17,8 @@ const labelClasses = "block text-small font-semibold text-ink";
 const controlClasses =
   "mt-1 block w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-base text-ink " +
   "placeholder:text-muted aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-60";
-const hintClasses = "mt-1 text-xs text-muted";
+// A hint can show an example web address: one long word, which wraps instead of widening the page.
+const hintClasses = "mt-1 text-xs wrap-break-word text-muted";
 // A field's error and a whole form's (FormError) look alike. Messages can quote what someone wrote
 // (a listing's title), so a long word or link wraps instead of widening the page.
 const errorTextClasses = "text-small font-medium wrap-break-word text-danger";
@@ -156,18 +157,28 @@ type FieldsetProps = Omit<FieldText, "label"> & {
   legend: ReactNode;
   children: ReactNode;
   className?: string;
+  /** The id of text about the whole group that comes before its fields. A `hint` comes after them. */
+  "aria-describedby"?: string;
 };
 
 /** Groups related checkboxes or fields under one label (a `<legend>`). */
-export function Fieldset({ legend, hint, error, children, className }: FieldsetProps) {
-  const ids = useFieldIds(undefined, { hint, error }, undefined);
+export function Fieldset({
+  legend,
+  hint,
+  error,
+  children,
+  className,
+  "aria-describedby": describedBy,
+}: FieldsetProps) {
+  const ids = useFieldIds(undefined, { hint, error }, describedBy);
   return (
     <fieldset
       aria-describedby={ids.control["aria-describedby"]}
       className={cx("min-w-0", className)}
     >
       <legend className={labelClasses}>{legend}</legend>
-      <div className="mt-2 grid gap-1.5">{children}</div>
+      {/* grid-cols-1: without it, the column grows to fit the longest word in the group. */}
+      <div className="mt-2 grid grid-cols-1 gap-1.5">{children}</div>
       <HintAndError ids={ids} hint={hint} error={error} />
     </fieldset>
   );

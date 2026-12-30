@@ -935,6 +935,10 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
   MailerLite is connected, with their own loading boundary.
+- **Your artist listing:** for an active Artist member, and for a former one who filled one in: where
+  their listing stands in the public Artist Directory and why, with the links to change it and the
+  button to opt out or back in (see [Artist listings](#artist-listings)). It has its own loading
+  boundary, and nobody else sees anything of it.
 - **Your venue:** a card for each venue the member directs, with the way in to add an event there
   (see [Venue directors](#venue-directors)). Nobody else sees it. It has its own loading boundary,
   and like My gigs it stays off until the website can write to Sanity.
@@ -1283,6 +1287,18 @@ other three are the table's generated column `ready`.
 - **To show the directory, read it as a visitor**, with a client that has no session. Row level
   security also shows a signed-in artist their own listing, and an administrator all of them,
   whether or not they're in the directory.
+- **On My Account**, an active Artist member gets a card: where the listing stands (in the
+  directory, not filled in, opted out, hidden, or why it isn't shown), what it says, and a link to
+  its form, `/account/artist-listing`. The form tells them it's public, and that members under 18
+  need a parent's or guardian's permission to publish their contact details. The rules and wording
+  are in `lib/artists/artist-listing-state.ts`, the Server Functions in
+  `lib/artists/artist-listing-actions.ts`. Saving needs an active Artist membership; opting out
+  doesn't, so an artist whose membership ended can make sure the listing doesn't come back when they
+  renew.
+- **The browser makes the photo smaller before it sends it** (`lib/photos/shrink-photo.ts`): 1,200
+  pixels on its longest side, as a JPEG, the right way up. It draws the picture afresh, so what the
+  camera saved with it, such as where it was taken, never leaves the member's device. Once the
+  listing is saved, the photo it replaced is removed.
 - **Photos share the classifieds' bucket**, so its upload rules cover them, and so does the deletion
   of a former member's folder ([Daily jobs](#daily-jobs)). Nobody reviews an artist's photo before
   it shows: an administrator can hide the listing.

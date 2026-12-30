@@ -8,6 +8,13 @@ import { Card } from "@/components/ui/card";
 import { getMyAccount } from "@/lib/account/my-account";
 import { saveProfile } from "@/lib/account/profile-actions";
 import { profileValues } from "@/lib/account/profile-state";
+import { setArtistOptOut } from "@/lib/artists/artist-listing-actions";
+import {
+  artistListingStanding,
+  isActiveArtist,
+  type MyArtistListing,
+} from "@/lib/artists/artist-listing-state";
+import { getMyArtistListing } from "@/lib/artists/my-artist-listing";
 import { signOut } from "@/lib/auth/actions";
 import { EMAIL_CHANGE_PATH } from "@/lib/auth/email-change-state";
 import { requireUser } from "@/lib/auth/user";
@@ -20,6 +27,7 @@ import { ACCOUNT_PATH, NEW_LISTING_PATH } from "@/lib/site/navigation";
 import { getDirectedVenueIds, getPublishedVenues, type MyVenue } from "@/lib/venues/directors";
 import { gigSubmissionsOpen, listMemberGigs } from "@/sanity/content/gig-submissions";
 import { getMemberPerks } from "@/sanity/content/member-perks";
+import { ArtistListingCard } from "./artist-listing-card";
 import { EmailChoicesCard } from "./email-choices-card";
 import { GigsCard } from "./gigs-card";
 import { ListingsCard } from "./listings-card";
@@ -36,8 +44,8 @@ export const metadata: Metadata = {
 // My Account (backlog M-8): the member's membership, their perks and their details (with links to
 // change their password and their sign-in address, op-0vy.31), their email switches (decision
 // 0016, while MailerLite is connected), and a summary of their classifieds listings (K-4; they
-// renew and remove them on My listings). A venue's director gets a card for each venue they direct
-// (V-4). Members who paid on Zeffy get a link to manage their card and auto-renew there (M-6).
+// renew and remove them on My listings). An Artist member gets a card for their listing in the public
+// Artist Directory (decision 0041), and a venue's director one for each venue they direct (V-4). Members who paid on Zeffy get a link to manage their card and auto-renew there (M-6).
 // Members-only, like all of /account (the proxy sends visitors to sign in). The heading and intro
 // are part of the static shell; the rest needs the member, so it streams in at request time.
 export default function AccountPage() {
@@ -107,6 +115,18 @@ async function AccountSections() {
           </Suspense>
         )}
       </div>
+      {/* An Artist member's listing in the public Artist Directory (decision 0041), or a former
+          one's: where it stands, and the way to change it and to opt out. Its own boundary, and
+          nobody else sees anything of it. */}
+      <Suspense
+        fallback={
+          isActiveArtist(membership) ? (
+            <p className="mt-8 text-muted">Loading your artist listing…</p>
+          ) : null
+        }
+      >
+        <ArtistListing membership={membership} />
+      </Suspense>
       {/* Its own boundary: it waits on Zeffy, and the rest of the page doesn't wait or fail with it. */}
       <Suspense fallback={<p className="mt-8 text-muted">Loading your tickets…</p>}>
         <MyTickets />
@@ -149,6 +169,34 @@ async function AccountSections() {
         </form>
       </div>
     </>
+  );
+}
+
+async function ArtistListing({ membership }: { membership: MembershipStanding }) {
+  const user = await requireUser(ACCOUNT_PATH);
+  let listing: MyArtistListing | null;
+  try {
+    listing = await getMyArtistListing(user.id);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Loading the member's artist listing for My Account failed:", error);
+    // Said to an Artist member only: nobody else expects one.
+    if (!isActiveArtist(membership)) return null;
+    return (
+      <p role="alert" className="mt-8 rounded-lg border border-danger bg-danger-soft p-4">
+        Your artist listing can&rsquo;t be shown right now. Please try again in a few minutes.
+      </p>
+    );
+  }
+  const standing = artistListingStanding(listing, membership);
+  if (!standing) return null;
+  return (
+    <ArtistListingCard
+      listing={listing}
+      standing={standing}
+      canEdit={isActiveArtist(membership)}
+      setOptOut={setArtistOptOut}
+    />
   );
 }
 

@@ -23,6 +23,9 @@ export const MY_LISTINGS_PATH = `${ACCOUNT_PATH}/listings`;
 /** Post a listing (K-1): the form for active members. The classifieds (K-3) link here too. */
 export const NEW_LISTING_PATH = `${MY_LISTINGS_PATH}/new`;
 
+/** An Artist member's listing for the public Artist Directory (decision 0041): its form. */
+export const ARTIST_LISTING_PATH = `${ACCOUNT_PATH}/artist-listing`;
+
 /**
  * Submit a gig (N-1, decisions 0003 and 0041): the form for active members, part of My Account.
  */
