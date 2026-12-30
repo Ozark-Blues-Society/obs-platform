@@ -161,6 +161,18 @@ describe("Terms of use", () => {
     expect(second).toHaveTextContent(/^A membership lasts a year\./);
   });
 
+  it("says that Artists can have a public listing, and that the Society may hide it", () => {
+    render(<TermsPage />);
+
+    // Decision 0044's item, word for word, in the section it names.
+    const posts = screen.getByRole("heading", { level: 2, name: "Gigs and other things you post" });
+    expect(
+      within(posts.nextElementSibling as HTMLElement).getByText(
+        "Artist members can have a listing in the public Artist Directory. The Society may hide any listing, and doesn’t have to say why.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("has the Society's other answers: the classifieds rules, reuse and the law", () => {
     render(<TermsPage />);
 
@@ -174,12 +186,6 @@ describe("Terms of use", () => {
     expect(section("Gigs and other things you post")).toContain(
       "You allow the Society to show it on this website, in its newsletter and on its social media.",
     );
-    // Decision 0044's item, word for word.
-    expect(
-      screen.getByText(
-        "Artist members can have a listing in the public Artist Directory. The Society may hide any listing, and doesn’t have to say why.",
-      ),
-    ).toBeInTheDocument();
     expect(section("The law that applies")).toBe(
       "These terms are governed by the laws of the State of Arkansas and by applicable federal law.",
     );
