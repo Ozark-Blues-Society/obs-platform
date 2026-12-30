@@ -10,8 +10,8 @@ import { useEffect, useRef } from "react";
  */
 export function ArriveAt({ id }: { id: string }) {
   // Once a visit. Next.js keeps a page people leave, and runs its effects again when they're back.
-  // This ID is new when they come by a link, and the same when they press Back or Forward. Then the
-  // browser decides: Firefox returns to the place they left, Chrome goes to the section.
+  // This ID is new when they come by a link, and the same when they press Back or Forward. Those
+  // are the browser's to handle: it usually returns to the place they left.
   const { bfcacheId: visit } = useRouter();
   const arrived = useRef<string>(null);
   useEffect(() => {
