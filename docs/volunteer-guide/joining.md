@@ -8,8 +8,8 @@ and where the settings are, so you can answer their questions.
 ## What members see
 
 1. **The Membership page** lists the two levels to choose from, Individual and Artist, with their
-   yearly price, who each is for and its benefits. **Sponsor the Society**, below them, has the
-   Sponsor level.
+   yearly price, who each is for and its benefits, and says how old members have to be. **Sponsor
+   the Society**, below them, has the Sponsor level.
 2. **Sign in first.** The page asks people to sign in first and to pay with the same email address
    they sign in with. That address is how the website matches a payment to a member. Someone who
    isn't a member yet can't sign in. They pay with the address they'd like to use, and the website
@@ -71,6 +71,9 @@ Zeffy** link.
   again.
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
   **Artist** for a band. Sponsors choose their sponsor tier on the sponsor form.
+- **"Can my child join?"** Yes, from the age of 13. Members under 18 need a parent's or guardian's
+  permission. The Membership page, the privacy policy and the terms of use all say so; the website
+  doesn't ask anyone's age.
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the
   [member list](members.md#recording-a-check-or-cash-payment), and Zeffy emails them its
   confirmation.

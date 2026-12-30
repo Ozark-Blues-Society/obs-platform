@@ -39,3 +39,12 @@ export function formatDues(pricePerYear: number): string {
 
 /** What the cheapest level costs a year, "$30": the Join page and the home page start from it. */
 export const LOWEST_DUES = formatDues(Math.min(...LEVEL_DUES.map((level) => level.pricePerYear)));
+
+/**
+ * How old members have to be (decision 0041), in the words the Join page, the privacy policy and
+ * the terms of use share. It's legal text, so a change needs Parker's decision
+ * (docs/HUMAN_GATES.md) and a new "Last updated" date on both legal pages. The website doesn't ask
+ * anyone's age.
+ */
+export const AGE_RULE =
+  "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.";

@@ -1399,8 +1399,8 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
   the scope names none.
 - **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
   `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decisions 0029,
-  0033, 0034 and 0043). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs
-  a decision first, and changes the page's "Last updated" date.
+  0033, 0034, 0041 and 0043). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording
+  change needs a decision first, and changes the page's "Last updated" date.
   - `<ForClientReview>` (`components/legal/legal-text.tsx`) marks the two parts of the terms that
     wait for the Society's lawyer: the refunds and "No guarantees". The marks go, with whatever the
     lawyer changes, once Parker reports the answer.
@@ -2314,6 +2314,10 @@ emails come here.
 - **Two levels, and Sponsor apart.** **Choose a membership** offers Individual and Artist
   (decision 0041). Sponsor has a section of its own below it, `/join#sponsor`, which the Sponsors
   page links to.
+- **Age.** `AGE_RULE` in `lib/members/levels.ts` says how old members have to be (decision 0041). It
+  stands above the cards, and the privacy policy and the terms of use say it in the same words, so
+  it's legal text: see [the legal pages](#contact-privacy-terms-and-the-404-page) before you change
+  it. The website doesn't ask anyone's age.
 - **Linked, not embedded.** Zeffy can't preselect a level from a link or an embed: its only
   documented link parameter is UTM tracking, which ticketing forms ignore. So every Join button is
   a link to the same form, and each card names the option to choose there ("On Zeffy's form, choose

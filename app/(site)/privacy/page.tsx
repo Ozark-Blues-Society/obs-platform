@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { LegalText } from "@/components/legal/legal-text";
 import { SocietyEmail } from "@/components/legal/society-email";
+import { AGE_RULE } from "@/lib/members/levels";
 import { ACCOUNT_PATH, CONTACT_PATH, TERMS_PATH } from "@/lib/site/navigation";
 
 export const metadata: Metadata = {
@@ -11,9 +12,10 @@ export const metadata: Metadata = {
     "What the Ozark Blues Society's website collects, why, who helps run it, and the choices you have.",
 };
 
-// The privacy policy (backlog P-7), with the Society's answers (decisions 0029, 0033, 0034 and 0043;
-// approving legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site does today:
-// when that changes (analytics, say, or a new form), change this too, and its "Last updated" date.
+// The privacy policy (backlog P-7), with the Society's answers (decisions 0029, 0033, 0034, 0041
+// and 0043; approving legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site does
+// today: when that changes (analytics, say, or a new form), change this too, and its "Last updated"
+// date.
 export default function PrivacyPage() {
   return (
     <>
@@ -168,7 +170,7 @@ export default function PrivacyPage() {
         </ul>
 
         <h2>Age</h2>
-        <p>Membership is for people 18 and over.</p>
+        <p>{AGE_RULE}</p>
 
         <h2>Keeping it safe</h2>
         <p>

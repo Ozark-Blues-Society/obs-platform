@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ForClientReview, LegalText } from "@/components/legal/legal-text";
+import { AGE_RULE } from "@/lib/members/levels";
 import {
   ACCOUNT_PATH,
   CLASSIFIEDS_PATH,
@@ -16,11 +17,11 @@ export const metadata: Metadata = {
     "The terms for using the Ozark Blues Society's website: accounts, membership, the classifieds and what members post.",
 };
 
-// The terms of use (backlog P-7), with the Society's answers (decisions 0029 and 0043; approving
-// legal text, refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and "No
-// guarantees" stay marked for review until the Society's lawyer has checked them. The membership
-// and classifieds rules are the board's (docs/spec/board-decisions.md): when those change, change
-// this too, and the date it was last updated.
+// The terms of use (backlog P-7), with the Society's answers (decisions 0029, 0041 and 0043;
+// approving legal text, refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and
+// "No guarantees" stay marked for review until the Society's lawyer has checked them. The
+// membership and classifieds rules are the board's (docs/spec/board-decisions.md): when those
+// change, change this too, and the date it was last updated.
 export default function TermsPage() {
   return (
     <>
@@ -49,6 +50,7 @@ export default function TermsPage() {
 
         <h2>Membership</h2>
         <ul>
+          <li>{AGE_RULE}</li>
           <li>
             A membership lasts a year. Renewing before it ends adds a year from its end date, so
             your renewal date stays the same; renewing after it has ended starts a new year from the
