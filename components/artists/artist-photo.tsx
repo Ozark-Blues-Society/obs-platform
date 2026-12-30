@@ -11,8 +11,8 @@ export function ArtistPhoto({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <PlaceholderPhoto />;
   return (
-    // Not next/image: its optimizer would keep a copy at an address that goes on working after the
-    // listing is hidden.
+    // Not next/image: the copy its image service keeps would go on showing after the listing is
+    // hidden, so the site doesn't let one be made (lib/site/resized-copies.ts).
     // eslint-disable-next-line @next/next/no-img-element
     <img
       // It can fail before the page's scripts run, when nothing listens for it yet.

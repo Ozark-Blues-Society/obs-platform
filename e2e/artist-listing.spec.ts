@@ -161,14 +161,20 @@ async function directoryHtml(baseURL: string): Promise<string> {
   return response.text();
 }
 
-/** What a visitor gets from the site: whether the directory has the act, and its photo's status. */
+/**
+ * What a visitor gets from the site: whether the directory has the act, its photo's status, and that
+ * of a copy at another size, which would outlive the listing.
+ */
 async function onTheSite(baseURL: string, listing: { id: string; act_name: string }) {
-  const photo = await fetch(`${baseURL}${DIRECTORY}/${listing.id}/photo`);
+  const address = `${DIRECTORY}/${listing.id}/photo`;
+  const photo = await fetch(`${baseURL}${address}`);
+  const resizer = `${baseURL}/_next/image?w=640&q=75&url=`;
+  const resized = await fetch(resizer + encodeURIComponent(address));
   const listed = (await directoryHtml(baseURL)).includes(listing.act_name);
-  return { listed, photo: photo.status };
+  return { listed, photo: photo.status, resized: resized.status };
 }
-const SHOWN = { listed: true, photo: 200 };
-const GONE = { listed: false, photo: 404 };
+const SHOWN = { listed: true, photo: 200, resized: 404 };
+const GONE = { listed: false, photo: 404, resized: 404 };
 
 async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.goto("/sign-in?next=%2Faccount");

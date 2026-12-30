@@ -97,6 +97,15 @@ Every Server Function is a public endpoint, so each one checks for itself:
 | The venue directory, booking contacts included | active members, at any level (decision 0041) | `lib/members/access.ts` (`checkMembership`, `activeLevel`) on the viewer's own profile, in `sanity/content/directory.ts`, and again in its queries; `e2e/venue-directory.spec.ts` proves a visitor and a lapsed member are sent nothing from it, and `e2e/events.spec.ts` that event pages, calendar files and the feed never carry a booking contact (PR #101) |
 
 - `proxy.ts` sends visitors away from `/account` and `/admin` early, but it is not the check.
+- **What hiding an artist's listing can't reach** (op-kbou4.36; the same goes when the artist opts out
+  or the membership ends). The listing and its photo leave the site at once, because each request for
+  either asks the database again. Nor can a copy of the photo stay behind in an image service, which
+  would make one at any size for anyone, and keep it: `proxy.ts` lets those copy only the pictures
+  built into the site, at Next.js's address and at Netlify's (`lib/site/resized-copies.ts`), and
+  `netlify.toml` switches off a third address, which `proxy.ts` can't guard. What has already left the
+  site is out of reach: a page still open in someone's browser, or brought back with its Back button;
+  a photo someone saved; and a copy that a search engine or another website made while the listing was
+  public.
 - Server Functions refuse a request whose `Origin` isn't this site (Next.js), and the session
   cookies are `SameSite=Lax`: no cross-site request can act for a member.
 - Redirect targets go through `safeNextPath()` (sign-in) and the draft-mode route's path check.
