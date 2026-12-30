@@ -5,6 +5,8 @@ const headers = vi.hoisted(() => ({
   cookies: vi.fn(),
 }));
 vi.mock("next/headers", () => headers);
+const cacheLife = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ cacheLife }));
 
 // next-sanity/live only works in React Server Components, so stand in for it here. The perspective
 // resolver reads the cookie the Presentation tool sets when an editor switches perspective.
@@ -15,7 +17,8 @@ const live = vi.hoisted(() => ({
 }));
 vi.mock("next-sanity/live", () => live);
 
-const { getDynamicFetchOptions, sanityFetch, SANITY_TIMEOUT_MS } = await import("./live");
+const { getDynamicFetchOptions, sanityFetch, sanityFetchForMenus, SANITY_TIMEOUT_MS } =
+  await import("./live");
 
 describe("getDynamicFetchOptions", () => {
   beforeEach(() => {
@@ -66,6 +69,25 @@ describe("sanityFetch", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  // e2e/shared-content.spec.ts tests the cache itself, where a minute is too long to wait for.
+  it("keeps an answer for a minute, and the menus' for 15, not next-sanity's year", async () => {
+    read.mockResolvedValue({ data: null });
+
+    await sanityFetch(OPTIONS);
+    expect(cacheLife.mock.calls).toEqual([["minutes"]]);
+
+    cacheLife.mockClear();
+    await sanityFetchForMenus(OPTIONS);
+    expect(cacheLife.mock.calls).toEqual([[{ revalidate: 15 * 60, expire: 60 * 60 }]]);
+  });
+
+  // The loaders show something else when a read fails, and that is cached too.
+  it("limits what the site shows in place of a failed read the same way", async () => {
+    read.mockRejectedValueOnce(new Error("Unauthorized"));
+    await expect(sanityFetch(OPTIONS)).rejects.toThrow("Unauthorized");
+    expect(cacheLife.mock.calls).toEqual([["minutes"]]);
   });
 
   it("passes on Sanity's answer, or why there's none, and leaves no timer behind", async () => {

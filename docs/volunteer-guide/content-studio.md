@@ -49,8 +49,11 @@ member sends, and when a venue's director sends events.
 Everything you type is saved straight away as a **draft**. Website visitors don't see drafts, so you
 can stop halfway and come back later.
 
-When it's ready, press **Publish**, and the change goes live on the website. If a page still shows
-the old version, reload it after a minute.
+When it's ready, press **Publish**, and the change goes live on the website within a minute. If a
+page still shows the old version, reload it after a minute.
+
+A change to a menu, the footer or the details on the Contact page usually takes 15 minutes, and can
+take half an hour. If a page still shows the old version after that, reload it once more.
 
 ## Who can see it
 

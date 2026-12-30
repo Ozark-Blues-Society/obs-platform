@@ -5,10 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   sanityFetch: vi.fn(),
   getDynamicFetchOptions: vi.fn(async () => ({ perspective: "published", stega: false })),
-  cacheLife: vi.fn(),
   isConfigured: true,
 }));
-vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 // next-sanity/live only runs in React Server Components (see ../live.test.ts).
 vi.mock("../live", () => ({
   sanityFetch: mocks.sanityFetch,
@@ -45,7 +43,6 @@ const person = (id: string, name: string, extra: object = {}) => ({
 beforeEach(() => {
   mocks.isConfigured = true;
   mocks.sanityFetch.mockReset();
-  mocks.cacheLife.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -160,11 +157,10 @@ describe("getBoardMembers", () => {
     expect(mocks.sanityFetch).not.toHaveBeenCalled();
   });
 
-  it("shows nobody for a few minutes when Sanity can't be read", async () => {
+  it("shows nobody when Sanity can't be read", async () => {
     mocks.sanityFetch.mockRejectedValueOnce(new Error("Sanity is down"));
 
     expect(await getBoardMembers({ perspective: "published", stega: false })).toEqual([]);
-    expect(mocks.cacheLife).toHaveBeenCalledWith("minutes");
   });
 });
 

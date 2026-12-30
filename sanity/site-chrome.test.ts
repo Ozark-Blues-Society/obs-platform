@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 // next-sanity/live only runs in React Server Components (see live.test.ts).
-vi.mock("./live", () => ({ sanityFetch: mocks.sanityFetch }));
+vi.mock("./live", () => ({ sanityFetchForMenus: mocks.sanityFetch }));
 vi.mock("./env", () => ({
   get isConfigured() {
     return mocks.isConfigured;

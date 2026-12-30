@@ -18,6 +18,7 @@ async function restrictedImports(code: string, filePath: string): Promise<string
 
 const CLIENT_IMPORTS = [
   'import { sanityFetch } from "@/sanity/live";',
+  'import { sanityFetchForMenus } from "@/sanity/live";',
   'import { client } from "@/sanity/live";',
   // tsconfig.json allows importing .ts files by name.
   'import { client } from "@/sanity/live.ts";',

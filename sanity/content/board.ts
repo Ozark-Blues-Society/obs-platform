@@ -3,11 +3,10 @@
 //
 // People are public, unlike pages, posts and events (blog posts name them as authors), so they're
 // read directly rather than through the gated loaders in ./index.ts. Like the sponsors
-// (./sponsors.ts), the answer is cached, one entry per perspective, and Sanity Live refreshes it
-// when editors publish. If Sanity can't be reached, the list is left out, and a retry follows
-// within minutes.
+// (./sponsors.ts), the answer is cached, one entry per perspective, for a minute at most
+// (../live.ts). If Sanity can't be reached, the list is left out, and a retry follows within
+// minutes.
 import "server-only";
-import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { defineQuery, stegaClean } from "next-sanity";
 import { blockPhoto, type BlockPhoto } from "@/lib/pages/blocks";
@@ -80,7 +79,6 @@ export async function getBoardMembers({
   } catch (error) {
     unstable_rethrow(error);
     console.error("Loading the board list from Sanity failed; showing none.", error);
-    cacheLife("minutes");
     return [];
   }
 }

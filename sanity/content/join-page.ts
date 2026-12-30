@@ -1,15 +1,14 @@
 // What the Membership Benefits & Join page (backlog M-4) reads from Site settings: the benefits
 // table, the address of the Society's Zeffy membership form, and that of its sponsor form, the
-// sponsors' own campaign (decision 0026). All are public. Like the menus (sanity/site-chrome.ts)
-// and the sponsors, the answer is cached, one entry per perspective, and Sanity Live refreshes it
-// when editors publish. If Sanity can't be reached, the page shows the levels without their
-// benefits or a form, and a retry follows within minutes. Until Site settings exists (or with no
+// sponsors' own campaign (decision 0026). All are public. Like the sponsors (./sponsors.ts), the
+// answer is cached, one entry per perspective, for a minute at most (../live.ts). If Sanity can't
+// be reached, the page shows the levels without their benefits or a form, and a retry follows within
+// minutes. Until Site settings exists (or with no
 // Sanity project), the benefits are the board's table, which Site settings starts with.
 //
 // The query lists the fields it reads, so it never sends a member perk code (they're read only in
 // ./member-perks.ts).
 import "server-only";
-import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { defineQuery, stegaClean } from "next-sanity";
@@ -92,7 +91,6 @@ export async function getJoinPageSettings({
   } catch (error) {
     unstable_rethrow(error);
     console.error("Loading the Join page's settings from Sanity failed.", error);
-    cacheLife("minutes");
     return { benefits: [], unavailable: true };
   }
 }

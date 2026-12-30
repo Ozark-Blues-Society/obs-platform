@@ -697,12 +697,15 @@ project or dataset, so every command has to say which ones it's for (`--project`
   secret. Anyone who has it sees drafts without a Studio login, under a banner with an "Exit
   preview" button. Turning sharing off and on again stops old links working. Draft mode is not a
   membership: members-only content must stay locked for a draft-mode visitor (M-7).
-- **Published changes.** `<SanityLive>` in `app/(site)/layout.tsx` listens for them in every open
-  page, previews included, and clears the cached content they touch (`sanity/refresh-content.ts`),
-  so they're on the site at once. Published while nobody has the site open, a change to a page, post
-  or event is there within a minute; other content, such as the menus and sponsors, waits for the
-  next publish with a page open, or the next deploy (op-3ad.45). `<SanityLive>` needs no token, only
-  the site's address in the CORS origins.
+- **Published changes** are on the site within a minute, whether or not anyone has it open. The
+  menus, the footer and the Contact page's details usually take 15 minutes, and half an hour at most;
+  the next visit to a page after that can still show the old ones once. `sanityFetch()` and
+  `sanityFetchForMenus()` in `sanity/live.ts` set the two limits, and
+  [`docs/performance.md`](docs/performance.md#published-changes) says why there are two. A page that
+  is open shows a change at once: `<SanityLive>` in `app/(site)/layout.tsx` listens for changes in
+  every open page, previews included, and clears the cached content they touch
+  (`sanity/refresh-content.ts`). That works only in a page opened since the last deploy.
+  `<SanityLive>` needs no token, only the site's address in the CORS origins.
 - **Pages built in the Studio** (backlog C-2) live at `/<slug>`: `app/(site)/[slug]/page.tsx`
   reads one with `getGatedItem("page", slug, PAGE_CONTENT)` and `ContentPage`
   (`components/templates/content-page.tsx`) draws it in its template. `lib/pages/blocks.ts`
@@ -719,7 +722,7 @@ project or dataset, so every command has to say which ones it's for (`--project`
   - The blocks that fill themselves load their content with their own calls, never through the
     page's query. Sponsor logos: `listCurrentSponsors` (`sanity/content/sponsors.ts`; sponsors
     are public) gives the editor's picks or every current sponsor, never one past its last day
-    (`endsAt`, a Central Time date), cached per day like the menus, and
+    (`endsAt`, a Central Time date), cached per day, and
     `components/blocks/current-sponsors.tsx` draws them with the Sponsors page's `sponsorLogo()`.
     Upcoming events: `components/blocks/upcoming-events.tsx` asks the events calendar's
     `loadUpcomingEvents` (`lib/events/load.ts`, P-2) for the next ones, each event once at its
@@ -1434,10 +1437,10 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
 - **Contact** (`app/(site)/contact/page.tsx`, `components/contact/contact-details.tsx`) shows the
   Society's email address, phone number, mailing address and social links. They're the footer's
   Site settings, read with the menus (`getSiteChrome()` through `<WithSiteChrome>`), so editors enter
-  them once, the page is prerendered, and Sanity Live refreshes it. Until one of the three ways to
-  reach the Society is filled in, a box marked Placeholder holds their place (the e2e stand-in's
-  settings have none). Every email's footer links here (decision 0005). There's no contact form:
-  the scope names none.
+  them once, and the page is prerendered. A change to them can take half an hour to show, as in the
+  footer. Until one of the three ways to reach the Society is filled in, a box marked Placeholder
+  holds their place (the e2e stand-in's settings have none). Every email's footer links here
+  (decision 0005). There's no contact form: the scope names none.
 - **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
   `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decisions 0029,
   0033, 0034, 0041, 0043 and 0044). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a

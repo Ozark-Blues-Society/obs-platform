@@ -164,6 +164,49 @@ waits for [launch](#at-launch).
   98, with no layout shift in any run. The medians, 96, 100 and 98, are at or above the pass's own
   (96, 99 and 97).
 
+## Published changes
+
+How long the site can show an old copy after an editor publishes, and why there are two limits
+(op-3ad.45, December 30, 2026). Before, only an open page told the site to drop what had changed. A
+sponsor, menu, footer, setting, board member, perk or venue changed while nobody had the site open
+stayed old until the next deploy, or until it was published again with a page open.
+
+| What | How long the old version can show |
+| --- | --- |
+| Everything read as a page is made for a visitor: pages, posts, events, sponsors, the board list, settings, member perks and the venue directory | a minute |
+| The menus, the footer and the Contact page's details | usually 15 minutes, and half an hour at most on a page people keep opening. The next visit after that still gets the old version once |
+
+The menus and footer are in the ready-made part of every page. When that part is 15 minutes old, the
+next visit still gets it, and the server makes it again. Two things can make old menus last longer:
+
+- A page can be made again from menus the server read up to 15 minutes before. That's the half hour.
+- A page is made again only when somebody opens it, so its first visitor can get the old menus up to
+  an hour and a quarter after the change. When the stored copy is over an hour old, that visit waits
+  for a new one instead.
+
+Making pages again uses the free Netlify plan's 300 credits a month, which every site on the account
+shares. When they run out, all of them stop. A production deploy uses 15. A visit also makes the
+pages again that its links fetch in advance: on the home page, 14 on a computer and 5 to 11 on a
+phone.
+
+| Visits a day | Menus every 15 minutes | Menus every minute |
+| --- | --- | --- |
+| 30 | about 9 credits a month | about 9 |
+| 100 | about 16 | about 29 |
+| 300 | about 16 | about 87 |
+| 1,000 | about 16 | about 244 |
+| Every page asked for all day long (40 pages) | about 74 | about 1,100 |
+
+This is an estimate, not a measurement on Netlify. It assumes 15 pages made again per visit, visits
+spread over 14 hours, and 0.23 seconds per page at Netlify's standard 1 GB of memory. That's the
+19 ms of processor time each took here, times 12: how much longer a page takes on Netlify than here.
+Netlify's price is 10 credits per GB-hour (its
+[pricing page](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/),
+read on December 30, 2026).
+
+Everything else is read as part of a visit that runs anyway. A minute there costs about 3 credits for
+10,000 page views, even if every one of them waited a tenth of a second for Sanity.
+
 ## What the lab numbers leave out
 
 - **The server.** Here `next start` answers from a warm cache. On Netlify the first part of these

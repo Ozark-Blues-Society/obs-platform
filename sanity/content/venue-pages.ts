@@ -9,8 +9,7 @@
 // and notes are never on a venue: they're in its Directory entry, which only ./directory.ts reads.
 // A venue page's events come from lib/events/load.ts, through ./index.ts.
 //
-// Answers are cached per web address and perspective, and Sanity Live refreshes them when editors
-// publish.
+// Answers are cached per web address and perspective, for a minute at most (../live.ts).
 import "server-only";
 import { connection } from "next/server";
 import { defineQuery, stegaClean } from "next-sanity";

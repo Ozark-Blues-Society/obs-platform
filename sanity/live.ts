@@ -1,5 +1,6 @@
 // Server-side Sanity access: the client that reads content, and Sanity Live for cached pages and
 // previews. It imports next/headers, so Next.js refuses to bundle it into browser code.
+import { cacheLife } from "next/cache";
 import { cookies, draftMode } from "next/headers";
 import { createClient } from "next-sanity";
 import { defineLive, resolvePerspectiveFromCookies, type LivePerspective } from "next-sanity/live";
@@ -55,11 +56,36 @@ export const SANITY_TIMEOUT_MS = 10_000;
 /**
  * Reads from Sanity inside a "use cache" function, or fails after SANITY_TIMEOUT_MS. A read that
  * fails isn't cached, so the next visit asks again.
+ *
+ * The site shows an answer for a minute at most, then asks again. next-sanity's own limit is a
+ * year, and only an open page tells the site to drop what an editor changed
+ * (./refresh-content.ts), so without a limit a change published while nobody has the site open
+ * would wait for the next deploy. A page made members-only would stay public until then.
  */
-export const sanityFetch = withTimeLimit(live.sanityFetch);
+export const sanityFetch = withLimits(live.sanityFetch, () => cacheLife("minutes"));
 
-function withTimeLimit<Read extends (...args: never[]) => Promise<unknown>>(read: Read): Read {
+/** How long the menus and footer can show an old version: see sanityFetchForMenus. */
+export const MENUS_REVALIDATE_S = 15 * 60;
+export const MENUS_EXPIRE_S = 60 * 60;
+
+/**
+ * The same, for the menus and footer only, which are kept for 15 minutes. They are in the
+ * ready-made part of every page, and each page is made again on the first visit after they run out,
+ * which uses Netlify's monthly credits: every minute would cost far more than every 15
+ * (docs/performance.md, "Published changes"). That visit still gets the old menus, unless the page
+ * is over an hour old: then it waits for the new ones. A page can also be made again with menus the
+ * server read up to 15 minutes before, so an old menu can last about half an hour.
+ */
+export const sanityFetchForMenus = withLimits(live.sanityFetch, () =>
+  cacheLife({ revalidate: MENUS_REVALIDATE_S, expire: MENUS_EXPIRE_S }),
+);
+
+function withLimits<Read extends (...args: never[]) => Promise<unknown>>(
+  read: Read,
+  setLife: () => void,
+): Read {
   const limited = async (...args: Parameters<Read>) => {
+    setLife();
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<never>((_, reject) => {
       timer = setTimeout(

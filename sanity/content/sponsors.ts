@@ -4,12 +4,10 @@
 // tiers' order, and it and the home page show the featured sponsor's spotlight (backlog P-4).
 //
 // Sponsors are public, unlike pages, posts and events, so they're read directly rather than
-// through the gated loaders in ./index.ts. Like the menus (sanity/site-chrome.ts), the answer is
-// cached, one entry per day, perspective and choice of sponsors, and Sanity Live refreshes it when
-// editors publish. If Sanity can't be reached, no sponsors show, and a retry follows within
-// minutes.
+// through the gated loaders in ./index.ts. The answer is cached, one entry per day,
+// perspective and choice of sponsors, for a minute at most (../live.ts). If Sanity can't be
+// reached, no sponsors show, and a retry follows within minutes.
 import "server-only";
-import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { defineQuery, stegaClean } from "next-sanity";
@@ -201,7 +199,6 @@ export async function getCurrentSponsors(
   } catch (error) {
     unstable_rethrow(error);
     console.error("Loading the sponsors from Sanity failed; showing none.", error);
-    cacheLife("minutes");
     return [];
   }
 }

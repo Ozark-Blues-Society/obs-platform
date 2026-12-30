@@ -3,7 +3,6 @@ import { evaluate, parse } from "groq-js";
 import { describe, expect, it, vi } from "vitest";
 import { zeffyForm } from "@/lib/join/zeffy-form";
 
-vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 // next-sanity/live only runs in React Server Components (see ../live.test.ts).
 vi.mock("../live", () => ({ sanityFetch: vi.fn(), getDynamicFetchOptions: vi.fn() }));

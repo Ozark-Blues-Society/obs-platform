@@ -123,7 +123,7 @@ export async function getMemberPerks(): Promise<MemberPerks> {
 
 // Not exported, so nothing can ask for another level's perks: getMemberPerks works out the level
 // from the session. Its arguments are the cache key, so each level gets its own entry, never a
-// person. Sanity Live refreshes the entries when editors publish.
+// person. An entry lasts a minute at most (../live.ts).
 async function fetchForLevel(
   memberLevel: MembershipLevel,
   { perspective, stega }: DynamicFetchOptions,
