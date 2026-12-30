@@ -61,7 +61,7 @@ const headlines = (page: Page) =>
 const card = (page: Page, title: string) =>
   page.getByRole("main").getByRole("article").filter({ hasText: title });
 
-test.describe("a visitor", () => {
+test.describe("a visitor @blog-shown", () => {
   test("gets the posts that are out, latest first, members-only ones locked", async ({
     page,
     request,
@@ -216,7 +216,7 @@ test.describe("a visitor", () => {
   });
 });
 
-test.describe("a member", () => {
+test.describe("a member @blog-shown", () => {
   test("gets the summaries of members' posts, and a lock on a post for other levels", async ({
     page,
   }) => {
@@ -245,7 +245,7 @@ test.describe("a member", () => {
   });
 });
 
-test.describe("a preview (draft mode)", () => {
+test.describe("a preview (draft mode) @blog-shown", () => {
   test("lists the scheduled post and the drafts, which the blog doesn't show yet", async ({
     page,
   }) => {

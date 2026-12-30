@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { evaluate, parse } from "groq-js";
 import { stegaClean } from "next-sanity";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { itemQuery } from "@/sanity/content/gated-query";
 import {
   PAGE_CONTENT,
@@ -38,6 +38,8 @@ const toPage = { target: { _type: "page", slug: "about-and-volunteer", title: "A
 
 /** The kind and key of each block, which is enough to see what was kept. */
 const kinds = (blocks: PageBlock[]) => blocks.map((block) => `${block.kind}:${block.key}`);
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("parsePageBlocks", () => {
   it("turns each kind of block into the values its component takes", () => {
@@ -355,6 +357,7 @@ describe("parsePageBlocks", () => {
 
 describe("linkHref", () => {
   it("links to the page, post or event a link points at", () => {
+    vi.stubEnv("BLOG_SHOWN", "true");
     expect(linkHref(toPage)).toBe("/about-and-volunteer");
     expect(linkHref({ target: { _type: "post", slug: "fall-fest-recap", title: "Recap" } })).toBe(
       "/blog/fall-fest-recap",
@@ -362,6 +365,13 @@ describe("linkHref", () => {
     expect(linkHref({ target: { _type: "event", slug: withEditMarker("friday-jam") } })).toBe(
       "/events/friday-jam",
     );
+  });
+
+  it("links to no post while the blog is hidden, whatever address the link has too", () => {
+    const target = { _type: "post", slug: "fall-fest-recap", title: "Recap" };
+    expect(linkHref({ target })).toBeNull();
+    expect(linkHref({ target, href: "/events" })).toBeNull();
+    expect(linkHref({ href: "/blog?category=recap" })).toBeNull();
   });
 
   it("falls back to the web address, if it's safe, when there's no target", () => {
@@ -494,11 +504,11 @@ describe("PAGE_CONTENT", () => {
     expect((content.blocks[2].button as { link: unknown }).link).toEqual({ href: "", target });
     // The linked post's members-only fields never come along, whatever level asks.
     expect(JSON.stringify(page)).not.toContain(`${MEMBERS_ONLY}: the post`);
-    expect(parsePageBlocks(content.blocks).map((block) => block.kind)).toEqual([
-      "text",
-      "button",
-      "hero",
-    ]);
+    const kinds = () => parsePageBlocks(content.blocks).map((block) => block.kind);
+    // The button leads to a post, so it's left out while the blog is hidden (decision 0041).
+    expect(kinds()).toEqual(["text", "hero"]);
+    vi.stubEnv("BLOG_SHOWN", "true");
+    expect(kinds()).toEqual(["text", "button", "hero"]);
   });
 
   it("gives a visitor the title, intro and template, and none of the blocks or files", async () => {

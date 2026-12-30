@@ -39,12 +39,12 @@ async function everythingSent(page: Page, path: string): Promise<string> {
   return `${await html.text()}\n${await rsc.text()}`;
 }
 
-test("a visitor is sent to sign in first", async ({ page }) => {
+test("a visitor is sent to sign in first @blog-shown", async ({ page }) => {
   await page.goto("/admin/digest");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fadmin%2Fdigest$/);
 });
 
-test("members without the Editor role can't make the digest", async ({ page }) => {
+test("members without the Editor role can't make the digest @blog-shown", async ({ page }) => {
   await signIn(page, MEMBER, "/admin/digest");
   const main = page.getByRole("main");
   await expect(main).toContainText("Only editors and administrators can make the monthly digest.");
@@ -52,7 +52,7 @@ test("members without the Editor role can't make the digest", async ({ page }) =
   expect(await everythingSent(page, DIGEST)).not.toContain(POSTS.public.title);
 });
 
-test.describe("an editor", () => {
+test.describe("an editor @blog-shown", () => {
   test("gets the month's posts and the newsletter, with nothing members-only", async ({
     page,
     context,

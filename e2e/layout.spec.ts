@@ -1,12 +1,14 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { blogTag } from "./support/blog";
 import { blockSanity } from "./support/sanity";
 
 // The layout shell (backlog D-2): landmarks, the skip link, the header's menu at both widths, and
-// the account links. The menu has only its built-in links here: CI has no Sanity project.
+// the account links. The menu has only its built-in links here: CI has no Sanity project. The blog's
+// link is there only while the blog is shown (decision 0041; the last test, and
+// e2e/blog-hidden.spec.ts).
 
 const BUILT_IN_LINKS = [
   ["Events", "/events"],
-  ["Blog", "/blog"],
   ["Classifieds", "/classifieds"],
   ["Sponsors", "/sponsors"],
   ["Donate", "/donate"],
@@ -28,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 
 test("every page has a header, a main area and a footer", async ({ page }) => {
   // The footer shows once a page's content has replaced its placeholder (see the last tests).
-  for (const path of ["/", "/events", "/blog", "/sign-in"]) {
+  for (const path of ["/", "/events", "/sign-in"]) {
     await page.goto(path);
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByRole("main")).toHaveCount(1);
@@ -186,10 +188,10 @@ test("after a move to another page, the footer comes back with the content", asy
   if (onPhone(testInfo)) {
     await header.getByRole("button", { name: "Menu" }).click();
   }
-  await header.getByRole("link", { name: "Blog", exact: true }).click();
+  await header.getByRole("link", { name: "Events", exact: true }).click();
 
-  // The list's categories come with the content, after the placeholder (see the next tests).
-  await expect(page.getByRole("navigation", { name: "Blog categories" })).toBeVisible();
+  // The month's name comes with the content, after the placeholder (see the next tests).
+  await expect(page.getByRole("heading", { level: 2, name: "Coming up" })).toBeVisible();
   await expect(page.getByRole("main").getByText(/^Loading/)).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toBeVisible();
 });
@@ -203,11 +205,29 @@ test.describe("while a page's content loads", () => {
   test.use({ javaScriptEnabled: false });
 
   for (const path of ["/", "/events", "/blog"]) {
-    test(`the footer waits for the content on ${path}`, async ({ page }) => {
+    test(`the footer waits for the content on ${path}${blogTag(path)}`, async ({ page }) => {
       await page.goto(path);
 
       await expect(page.getByRole("main").getByText(/^Loading/)).toBeVisible();
       await expect(page.getByRole("contentinfo")).toBeHidden();
     });
   }
+});
+
+test("the header and the footer link to the blog, after Events @blog-shown", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  if (onPhone(testInfo)) {
+    await header.getByRole("button", { name: "Menu" }).click();
+  }
+  const menu = header.getByRole("navigation", { name: "Main" });
+  await expect(menu.getByRole("link").nth(1)).toHaveText("Blog");
+  const footer = page.getByRole("contentinfo").getByRole("navigation", { name: "Footer" });
+  await expect(footer.getByRole("link").nth(1)).toHaveText("Blog");
+
+  await menu.getByRole("link", { name: "Blog", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The Blog" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
 });

@@ -9,6 +9,7 @@ import {
 } from "./fixtures/sanity-content.mts";
 import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { CONTACT_DETAILS } from "./fixtures/sanity-site-settings.mts";
+import { BLOG_SHOWN } from "./support/blog";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 
@@ -40,9 +41,6 @@ const VISITOR_PAGES = [
   "/events?view=list",
   `/events/${EVENTS.concert.slug}`,
   `/events/${EVENTS.social.slug}`, // members only: locked
-  "/blog",
-  `/blog/${POSTS.public.slug}`,
-  `/blog/${POSTS.bandUp.slug}`, // locked
   "/sponsors",
   "/join",
   "/join/thanks",
@@ -71,12 +69,11 @@ const MEMBER_PAGES: Record<string, string[]> = {
     "/account/password",
     "/account/listings",
     "/account/listings/new",
-    `/blog/${POSTS.bandUp.slug}`, // locked: for other levels
     `/${PAGES.venues.slug}`,
   ],
   [BAND]: ["/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT], // with the venue's card
-  [LAPSED]: ["/account", `/blog/${POSTS.members.slug}`], // locked: renew
+  [LAPSED]: ["/account"],
 };
 
 const ADMIN_PAGES = [
@@ -85,10 +82,22 @@ const ADMIN_PAGES = [
   "/admin/members/00000000-0000-4000-8000-00000000dead", // no such member: the admin's 404 page
   "/admin/payments",
   "/admin/roles",
-  "/admin/digest",
   "/admin/files",
   "/admin/classifieds",
 ];
+
+/** What each of them sees with the blog shown (decision 0041), in that run (e2e/support/blog.ts). */
+const BLOG_PAGES: Record<string, string[]> = {
+  "a visitor": [
+    "/", // with the latest posts
+    "/blog",
+    `/blog/${POSTS.public.slug}`,
+    `/blog/${POSTS.bandUp.slug}`, // locked
+  ],
+  [INDIVIDUAL]: [`/blog/${POSTS.bandUp.slug}`], // locked: for other levels
+  [LAPSED]: [`/blog/${POSTS.members.slug}`], // locked: renew
+  [ADMIN]: ["/admin/digest"],
+};
 
 /**
  * Beyond WCAG 2.1, which page zoom meets: some people set their browser's text size to twice the
@@ -98,6 +107,7 @@ const ADMIN_PAGES = [
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
+  "a visitor": ["/"], // the home page's latest posts, with the blog shown
   [INDIVIDUAL]: ["/account"],
   [BAND]: ["/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
@@ -355,6 +365,15 @@ for (const [email, paths] of Object.entries(MEMBER_PAGES)) {
   test(`what ${email} sees`, async ({ page }, testInfo) => {
     await signIn(page, email);
     const findings = await checkPages(page, paths, email, testInfo);
+    expect(findings, describe(findings)).toEqual([]);
+  });
+}
+
+for (const [who, paths] of Object.entries(BLOG_PAGES)) {
+  test(`what ${who} sees of the blog ${BLOG_SHOWN}`, async ({ page }, testInfo) => {
+    if (who !== "a visitor") await signIn(page, who);
+    const twice = who === "a visitor" ? who : ""; // the members' other pages are checked above
+    const findings = await checkPages(page, paths, twice, testInfo);
     expect(findings, describe(findings)).toEqual([]);
   });
 }

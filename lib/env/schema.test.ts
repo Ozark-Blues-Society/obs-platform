@@ -152,6 +152,7 @@ describe("parseServerEnv", () => {
       SANITY_API_HOST_STAND_IN: undefined,
       SITE_URL: undefined,
       ALLOW_SEARCH_ENGINES: "false",
+      SHOW_BLOG: "false",
       EMAIL_FROM: undefined,
       RESEND_API_KEY: undefined,
       MAILPIT_URL: undefined,
@@ -271,18 +272,20 @@ describe("parseServerEnv", () => {
     }
   });
 
-  it("takes only true or false for ALLOW_SEARCH_ENGINES", () => {
-    const parse = (value: string) =>
-      parseServerEnv({ ALLOW_SEARCH_ENGINES: value }, ["ALLOW_SEARCH_ENGINES"]);
-    expect(parse(" true ")).toEqual({ ALLOW_SEARCH_ENGINES: "true" });
+  it.each([
+    ["ALLOW_SEARCH_ENGINES", "must be true, which lets"],
+    ["SHOW_BLOG", "must be true, which shows the blog, or false, which hides it"],
+  ] as const)("takes only true or false for %s", (key, message) => {
+    const parse = (value: string) => parseServerEnv({ [key]: value }, [key]);
+    expect(parse(" true ")).toEqual({ [key]: "true" });
     for (const off of ["false", "", "  "]) {
-      expect(parse(off), JSON.stringify(off)).toEqual({ ALLOW_SEARCH_ENGINES: "false" });
+      expect(parse(off), JSON.stringify(off)).toEqual({ [key]: "false" });
     }
     // Anything else stops the build, so a typing mistake can't pass for either one.
     for (const value of ["TRUE", "yes", "1", "on", "true;", "not true"]) {
-      const error = envError(() => checkEnv({ ALLOW_SEARCH_ENGINES: value }));
-      expect(error.keys, value).toEqual(["ALLOW_SEARCH_ENGINES"]);
-      expect(error.message, value).toContain("ALLOW_SEARCH_ENGINES must be true, which lets");
+      const error = envError(() => checkEnv({ [key]: value }));
+      expect(error.keys, value).toEqual([key]);
+      expect(error.message, value).toContain(`${key} ${message}`);
     }
   });
 

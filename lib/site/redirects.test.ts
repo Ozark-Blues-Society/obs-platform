@@ -56,10 +56,23 @@ describe("the redirects map", () => {
     for (const slug of OLD_ADDRESS_SLUGS) expect(RESERVED_PAGE_SLUGS).toContain(slug);
   });
 
-  it("is what next.config.ts redirects, permanently", async () => {
-    expect(await nextConfig.redirects?.()).toEqual(oldAddressRedirects());
-    expect(oldAddressRedirects()).toEqual(
+  it("is what next.config.ts redirects, permanently, with the blog shown", () => {
+    expect(oldAddressRedirects(true)).toEqual(
       OLD_ADDRESSES.map(({ source, destination }) => ({ source, destination, permanent: true })),
     );
+  });
+
+  it("sends the blog's old addresses home while it's hidden, for now", async () => {
+    const hidden = oldAddressRedirects(false);
+    // Built without SHOW_BLOG, as here, the blog is hidden (decision 0041).
+    expect(await nextConfig.redirects?.()).toEqual(hidden);
+    expect(hidden).toEqual(
+      OLD_ADDRESSES.map(({ source, destination }) =>
+        destination.startsWith("/blog")
+          ? { source, destination: "/", permanent: false }
+          : { source, destination, permanent: true },
+      ),
+    );
+    expect(hidden).toContainEqual({ source: "/news", destination: "/", permanent: false });
   });
 });

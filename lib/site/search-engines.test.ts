@@ -79,7 +79,7 @@ describe("next.config.ts", () => {
   /** Loads next.config.ts as a build with these variables, and no others of its own, does. */
   async function load(vars: Record<string, string>) {
     vi.resetModules();
-    for (const key of ["CONTEXT", "VERCEL_ENV", "SITE_URL", "ALLOW_SEARCH_ENGINES"]) {
+    for (const key of ["CONTEXT", "VERCEL_ENV", "SITE_URL", "ALLOW_SEARCH_ENGINES", "SHOW_BLOG"]) {
       vi.stubEnv(key, vars[key] ?? "");
     }
     return (await import("@/next.config")).default;
@@ -109,6 +109,7 @@ describe("next.config.ts", () => {
         DEPLOY_CONTEXT: context,
         SITE_ORIGIN: origin,
         SEARCH_ENGINES_ALLOWED: allowed,
+        BLOG_SHOWN: "",
       });
     },
   );

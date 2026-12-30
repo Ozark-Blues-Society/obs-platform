@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { isPublished } from "@/lib/blog/posts";
+import { blogIsShown, leadsToHiddenBlog } from "@/lib/env/blog";
 import { BUILT_IN_PAGES } from "@/lib/site/navigation";
 import { sitemapListsPages } from "@/lib/site/search-engines";
 import { publicOrigin } from "@/lib/site/site-url";
@@ -15,17 +16,18 @@ const FOR_EVERYONE = 'visibility.audience == "everyone"';
  * everyone can see, and every venue's page (V-3; venues are public). Members-only content and
  * drafts are left out, not just their text:
  * listPublicItems reads as a visitor, from published documents only, and an item a visitor can't
- * open is dropped. So is a post whose publishing time hasn't come. Classified listings are left
- * out: each lasts 60 days, and /classifieds lists them. Read at request time, so a change in the
- * Studio is in the next copy a search engine fetches. On the production deploy it's empty until
- * search engines are welcome (sitemapListsPages()).
+ * open is dropped. So is a post whose publishing time hasn't come, and the whole blog while it's
+ * hidden (lib/env/blog.ts). Classified listings are left out: each lasts 60 days, and /classifieds
+ * lists them. Read at request time, so a change in the Studio is in the next copy a search engine
+ * fetches. On the production deploy it's empty until search engines are welcome
+ * (sitemapListsPages()).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!sitemapListsPages()) return [];
   const origin = publicOrigin();
   const [pages, posts, events, venues] = await Promise.all([
     listPublicItems("page", "{ _id }", { filter: FOR_EVERYONE }),
-    listPublicItems("post", "{ _id }", { filter: FOR_EVERYONE }),
+    blogIsShown() ? listPublicItems("post", "{ _id }", { filter: FOR_EVERYONE }) : [],
     listPublicItems("event", "{ _id }", { filter: FOR_EVERYONE }),
     listVenuePages(),
   ]);
@@ -35,7 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(updated && { lastModified: updated }),
   });
   return [
-    ...BUILT_IN_PAGES.map((path) => entry(path)),
+    ...BUILT_IN_PAGES.filter((path) => !leadsToHiddenBlog(path)).map((path) => entry(path)),
     ...pages
       .filter((page) => page.access.allowed)
       .map((page) => entry(pagePath(page.slug), page._updatedAt)),

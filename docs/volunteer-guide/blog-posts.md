@@ -1,5 +1,10 @@
 # Blog posts
 
+> **The blog is hidden for now.** The Society is launching without it (December 2026). You can still
+> write, publish and keep posts here in the Studio, but nobody can open them on the website, not even
+> in a preview, and nothing links to them. This page describes the blog as it will be once it's
+> turned back on, which is one setting for the website's technical volunteer.
+
 Open **Blog posts** and select **+** (Create).
 
 - **Headline**: the post's title, on blog cards and at the top of the post.

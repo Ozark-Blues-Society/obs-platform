@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { leadsToHiddenBlog } from "@/lib/env/blog";
 import { CONTACT_PATH, JOIN_PATH } from "@/lib/site/navigation";
 import { BLOG_PATH, EVENTS_PATH } from "@/sanity/paths";
 import { PageHeader } from "./page-header";
@@ -29,7 +30,7 @@ export function NotFoundContent() {
           address. Try one of these instead:
         </p>
         <ul className="mt-4 flex flex-col gap-2">
-          {PLACES.map((place) => (
+          {PLACES.filter(({ href }) => !leadsToHiddenBlog(href)).map((place) => (
             <li key={place.href}>
               <Link href={place.href}>{place.label}</Link>
             </li>

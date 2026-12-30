@@ -39,10 +39,11 @@ and select **+** (Create) to add one.
 
 ### How the menus work
 
-The top menu always has **Events**, **Blog**, **Sponsors** and **Donate**. Pages on **Main menu**
-appear after Sponsors. **About** and **Member Resources** appear only once a page is in them: on a
-computer they open a short list when clicked, and on a phone the **Menu** button shows everything.
-Putting a page under **Events** adds it to a list that also links to the events calendar.
+The top menu always has **Events**, **Classifieds**, **Sponsors** and **Donate**. (**Blog** comes
+back after Events when the blog does: it's hidden for now, see [Blog posts](blog-posts.md).) Pages
+on **Main menu** appear after Sponsors. **About** and **Member Resources** appear only once a page is
+in them: on a computer they open a short list when clicked, and on a phone the **Menu** button shows
+everything. Putting a page under **Events** adds it to a list that also links to the events calendar.
 
 Members-only pages show in the menu for everyone, as in the approved design: a visitor who opens
 one sees its title, its intro and a prompt to sign in or join, not its content.
@@ -136,4 +137,4 @@ the first three.
   to the Contact page instead.
 - **Page not found**: what visitors see at an address with no page, such as a mistyped address,
   a page that was unpublished or a link to the Society's old website. It offers links to the home
-  page, the calendar, the blog, Membership and Contact.
+  page, the calendar, Membership and Contact, and to the blog once it's back.

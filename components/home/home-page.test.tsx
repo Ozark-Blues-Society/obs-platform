@@ -105,13 +105,17 @@ const POSTS = [
 ];
 
 beforeEach(() => {
+  vi.stubEnv("BLOG_SHOWN", "true");
   mocks.loadHomePageSettings.mockResolvedValue(SETTINGS);
   mocks.loadUpcomingEvents.mockResolvedValue([JAM, CONCERT, SOCIAL, WORKSHOP, LATER]);
   mocks.listGatedItems.mockResolvedValue(POSTS);
   mocks.draftMode.mockResolvedValue({ isEnabled: false });
 });
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
 
 const titles = (region: HTMLElement) =>
   within(region)
@@ -198,6 +202,19 @@ describe("HomePage", () => {
 
     const posts = screen.getByRole("region", { name: "News, recaps & band spotlights" });
     expect(titles(posts)).toEqual(["The scheduled", "The recap", "The members-notes"]);
+  });
+
+  it("has nothing of the blog while it's hidden, and doesn't read its posts", async () => {
+    vi.stubEnv("BLOG_SHOWN", "");
+    const { container } = render(await HomePage());
+
+    expect(screen.queryByText("From the blog")).not.toBeInTheDocument();
+    expect(container.querySelector('a[href^="/blog"]')).toBeNull();
+    expect(mocks.listGatedItems).not.toHaveBeenCalled();
+    // The sections around it are still there.
+    for (const name of ["Upcoming events", "Our sponsors", "Membership starts at $30 a year."]) {
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    }
   });
 
   it("ends with the sponsors and the membership band, from the lowest price", async () => {

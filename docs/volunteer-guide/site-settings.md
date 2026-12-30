@@ -65,8 +65,8 @@ Donate).
 
 Most of the home page fills itself, so nobody has to update it when something is added: the next
 events come from the calendar (see [Events and venues](events-and-venues.md#the-home-page)), the
-three latest posts from the blog, and the sponsors and the featured sponsor's spotlight from
-**Sponsors** (see [Sponsors](sponsors.md)).
+three latest posts from the blog (hidden for now, see [Blog posts](blog-posts.md)), and the sponsors
+and the featured sponsor's spotlight from **Sponsors** (see [Sponsors](sponsors.md)).
 
 The **Home page** tab holds the rest:
 

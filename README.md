@@ -86,6 +86,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | `SANITY_API_HOST_STAND_IN`             | Server-only | End-to-end tests only: the stand-in for Sanity's API  |
 | `SITE_URL`                             | Server-only | The site's address: emails, sitemap, share previews   |
 | `ALLOW_SEARCH_ENGINES`                 | Server-only | `true` from launch day: production lets them in       |
+| `SHOW_BLOG`                            | Server-only | `true` shows the blog; it's hidden otherwise (0041)   |
 | `EMAIL_FROM`                           | Server-only | The address every email is sent from (decision 0005)  |
 | `RESEND_API_KEY`                       | Secret      | Sends email through Resend; without it, Mailpit       |
 | `MAILPIT_URL`                          | Server-only | The local stack's mail catcher (local addresses only) |
@@ -736,12 +737,21 @@ project or dataset, so every command has to say which ones it's for (`--project`
   cached GROQ answer, so a scheduled post shows the minute it's due without anyone publishing
   again. The category pills are links (`PillLinks`), so each filter has its own address and the
   tab title names it.
+  - **It's hidden for now, behind one switch** ([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)).
+    A build shows the blog only with `SHOW_BLOG=true`, which `next.config.ts` writes into it
+    (`env.BLOG_SHOWN`). Without it, every address under `/blog`, and the Monthly digest screen made
+    from its posts, answers with the 404 page (`rewrites()` in `next.config.ts`; the pages also
+    refuse on their own). Code that shows or links to the blog asks `blogIsShown()` first, and
+    `safeHref()` drops an editor's link to it (`lib/env/blog.ts`). The posts, the Studio's Blog
+    posts list and the code stay. To bring it back, set the variable on Netlify and deploy again.
   - The post page (`app/(site)/blog/[slug]/page.tsx`, drawn by `components/blog/post-view.tsx`)
     shows the cover photo, the post's text (`RichText`), its files and its author from People
     (`POST_CONTENT`). A locked post shows only its headline, category, date and cover photo, as its
     card does, then `<MembersOnlyLock>`.
   - `e2e/blog.spec.ts` covers the list, the category filter, a post, scheduled posts and the locks
     (`e2e/members-only-items.spec.ts` has the post page's locks in depth).
+    `e2e/blog-hidden.spec.ts` checks the hidden blog's addresses, and follows every link a visitor
+    can reach to see that none leads there.
 - **Pages that show Sanity content** go under `app/(site)/`, the route group that holds the
   draft-mode tools; the Studio stays outside it. They read pages, posts and events through
   `sanity/content` (see [Members-only content](#members-only-content)). Inside `sanity/`, call
@@ -1329,7 +1339,8 @@ website's addresses.
   `develop`) only while it builds, not in the functions that render pages, so `next.config.ts`
   writes it into the build (`env.DEPLOY_CONTEXT`; Vercel's `VERCEL_ENV` on the fallback host),
   with `SITE_URL`'s origin (`env.SITE_ORIGIN`) and `ALLOW_SEARCH_ENGINES`
-  (`env.SEARCH_ENGINES_ALLOWED`). `buildInfo()` in `lib/env/server.ts` reads all three,
+  (`env.SEARCH_ENGINES_ALLOWED`). (The blog's switch is written in the same way, as
+  `env.BLOG_SHOWN`.) `buildInfo()` in `lib/env/server.ts` reads these three,
   and `publicOrigin()` (`lib/site/site-url.ts`) gives the site's address from them, or
   `http://localhost:3000`. So a prerendered page and a request-time render agree: with two
   addresses, a page carried two share images. Changing `SITE_URL` on Netlify needs a new deploy
@@ -1341,8 +1352,8 @@ website's addresses.
   everyone. `listPublicItems` reads as a visitor, from published documents only, with
   `visibility.audience == "everyone"`; each item's `access` is checked again, and a scheduled
   post waits for its time (`isPublished`). Members-only items and drafts are left out entirely,
-  not just their text. Classified listings are left out too: each lasts 60 days, and
-  `/classifieds` lists them. On the production deploy it's empty until search engines are welcome
+  not just their text. So is the whole blog while it's hidden. Classified listings are left out
+  too: each lasts 60 days, and `/classifieds` lists them. On the production deploy it's empty until search engines are welcome
   (`sitemapListsPages()`); any other copy lists its pages, so the end-to-end tests can check them.
 - **Link previews.** `app/layout.tsx` sets the defaults: the description, the site's name, and the
   logo on navy as the share image (`app/opengraph-image.jpg`, 1200 x 630, made with sharp from the
@@ -1361,7 +1372,9 @@ website's addresses.
   before any page, on Netlify and on Vercel alike. Letter case doesn't matter. Until the Society
   sends the old site's list (decision 0027), it holds placeholders: addresses a site like the old
   one often has (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`), sent to the built-in
-  pages. Replace them with the real list. The file imports nothing, because `next.config.ts` loads
+  pages. Replace them with the real list. While the blog is hidden, an address that leads to it
+  (`/news`) goes to the home page instead, with a temporary redirect (307), because browsers
+  remember a permanent one. The file imports nothing, because `next.config.ts` loads
   it before the build. Each old address's first part is added to `RESERVED_PAGE_SLUGS`, so no
   Studio page can take an address that would only redirect. Addresses on another host, such as
   the old membership service's, can't be redirected from here. The map lists paths, never a domain,
@@ -1481,6 +1494,10 @@ lands in Mailpit (see "Sending" below).
   and 390px width, with the logo from the site.
 
 ### The monthly newsletter
+
+The digest is made of blog posts, so its screen is hidden with the blog
+([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)): meanwhile the Society writes its
+newsletters in MailerLite's own editor. This is how it works while the blog is shown.
 
 Once a month the newsletter writer (an editor or administrator) makes the newsletter on the
 **Monthly digest** screen, `/admin/digest` (backlog E-4; steps for volunteers in
@@ -1797,7 +1814,7 @@ its list's group, which the newsletter writer's guide says
 finds both groups by name and makes one that's missing when it has someone to put in it.
 
 - **The signup box** ("Get the blog in your inbox", `components/blog/newsletter-signup.tsx`) ends
-  the blog list. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
+  the blog list, so it's hidden with the blog for now. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
   through the site's server: no MailerLite script on the page. A new address gets MailerLite's
   double opt-in: MailerLite emails a link to confirm, and the newsletter reaches them once they do.
   An address MailerLite has already joins the group as it is, as with MailerLite's own forms.
@@ -1873,8 +1890,8 @@ finds both groups by name and makes one that's missing when it has someone to pu
    The answer should say `"status":"active"`, and no confirmation email should arrive. Then delete
    that subscriber in MailerLite. If it says `unconfirmed`, don't set the key.
 
-4. Once the key is set, check the rest of the live API once: sign up from the blog with another
-   address of your own and confirm it, then switch Monthly newsletter off and on in My Account (as
+4. Once the key is set, check the rest of the live API once: sign up in the site's newsletter box
+   (hidden while the blog is) with another address of your own and confirm it, then switch Monthly newsletter off and on in My Account (as
    a member) and watch the subscriber's groups in MailerLite. The site reads a subscriber's groups
    from MailerLite's "fetch a subscriber" answer (asked with `include=groups`), which the
    documentation shows only in examples.
@@ -2313,6 +2330,11 @@ command against the local stack and signs an imported member in.
   width (390px). Locally, Playwright starts `pnpm dev`, or reuses a dev server already running on
   port 3000. With `CI=1` it serves the production build instead, so run `pnpm build` first. Set
   `E2E_PORT` to use another port.
+- **The end-to-end tests run twice in CI**, because the blog is hidden unless the site is built with
+  `SHOW_BLOG=true` (decision 0041). `pnpm test:e2e` checks the site as it launches, without the
+  blog. A test that needs the blog has `@blog-shown` in its title (`e2e/support/blog.ts`), and
+  `SHOW_BLOG=true pnpm test:e2e` runs only those. With `CI=1`, build with the same value first. A
+  dev server that's already running keeps the value it started with.
 - **Content in end-to-end tests** comes from a stand-in for Sanity, never from Sanity itself:
   `e2e/support/sanity-stand-in.mts`, a small server that answers the app's GROQ queries with groq-js
   over the documents in `e2e/fixtures/sanity-content.mts`. It acts like a private dataset (no
@@ -2553,8 +2575,8 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 - **Pages** render their content without a `<main>` of their own: the layout's carries the id the
   "Skip to main content" link targets. Most start with `<PageHeader title="…" intro="…" />`
   (`components/layout/page-header.tsx`), the blue band that holds the page's one `<h1>`.
-- **Menus** (`lib/site/navigation.ts`): Events, Blog, Sponsors and Donate are always in the header,
-  plus the pages and links editors put in a menu (a page's Show in menu; Other menu links in Site
+- **Menus** (`lib/site/navigation.ts`): Events, Classifieds, Sponsors and Donate are always in the
+  header, with Blog after Events while the blog is shown, plus the pages and links editors put in a menu (a page's Show in menu; Other menu links in Site
   settings), which `sanity/site-chrome.ts` loads in a `"use cache"` function. With no Sanity
   project, or if Sanity fails, the built-in links still show. Below the `lg` breakpoint (1024px) a
   Menu button opens the menu; Escape closes it and puts focus back on the button.

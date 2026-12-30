@@ -1,5 +1,10 @@
 # Monthly email digest
 
+> **The digest is hidden for now, with the blog** (see [Blog posts](blog-posts.md)): it's made of blog
+> posts, so **Monthly digest** isn't in the admin menu and its page says "not found". Write the
+> newsletter in MailerLite's own editor instead, and send it to the **Newsletter** group only. This
+> page describes the digest as it will be once the blog is turned back on.
+
 For the newsletter writer, who needs the **Editor** or **Administrator** role (see
 [Roles](roles.md)). Each month the website gathers the blog posts marked **Include in the monthly
 email digest** into a newsletter in the Society's colors. You copy it from the website and paste it

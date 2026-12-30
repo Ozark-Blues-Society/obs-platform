@@ -6,6 +6,11 @@
 accounts, DNS, real people's addresses and production settings are human gates
 ([`HUMAN_GATES.md`](../HUMAN_GATES.md)).
 
+**Since December 30, 2026** (decision [0041](../decisions/0041-board-prelaunch-feedback.md)) the blog
+is hidden, and with it the two parts of this plan that sit on it: the signup box and the Monthly
+digest screen. The Society writes each issue in MailerLite's own editor, the first one included. What
+this page says about the box and the digest holds again once the blog is shown.
+
 **In short:**
 
 - **Decided:** the plan (Free, until the list reaches 250), the sender, the reply-to address and who

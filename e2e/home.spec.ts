@@ -9,8 +9,9 @@ import { blockSanity } from "./support/sanity";
 // photo (fixtures/sanity-site-settings.mts), the events (fixtures/sanity-events.mts), and the posts
 // and sponsors (fixtures/sanity-content.mts). Next up is the soonest event that doesn't repeat: the
 // concert, in 6 days. Upcoming events lists the others coming within a year, each once: the weekly
-// jam (next in 5 days) and the members' social (in 9). The latest posts that are out are the recap,
-// then the two members-only posts, which hold MEMBERS_ONLY_MARKER.
+// jam (next in 5 days) and the members' social (in 9), whose venue holds MEMBERS_ONLY_MARKER. The
+// latest posts show only while the blog does (e2e/support/blog.ts): the recap, then the two
+// members-only posts, which hold the marker too.
 
 const onPhone = (testInfo: TestInfo) => testInfo.project.name === "phone";
 
@@ -19,6 +20,16 @@ const onPhone = (testInfo: TestInfo) => testInfo.project.name === "phone";
 test.beforeEach(async ({ page }) => {
   await blockSanity(page);
 });
+
+/** The latest posts' section. */
+const LATEST_POSTS = "News, recaps & band spotlights";
+
+/**
+ * An active Business or Sponsor member (scripts/fixtures/members.mts) that no other test signs in
+ * as: they may see the social and both members-only posts.
+ */
+const memberWhoSeesAll = (testInfo: TestInfo) =>
+  onPhone(testInfo) ? "russell.boyd@example.com" : "frank.delaney@example.com";
 
 /** Everything the server sends for the page: its HTML, and the RSC payload of a client-side visit. */
 async function everythingSent(request: APIRequestContext, path: string): Promise<string> {
@@ -58,7 +69,7 @@ test("home page fits the viewport without horizontal scrolling", async ({ page }
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("a visitor sees the Studio's words, the next events, the latest posts, the sponsors and the membership band", async ({
+test("a visitor sees the Studio's words, the next events, the sponsors and the membership band", async ({
   page,
 }) => {
   await page.goto("/");
@@ -98,18 +109,10 @@ test("a visitor sees the Studio's words, the next events, the latest posts, the 
     "/events",
   );
 
-  const posts = main.getByRole("region", { name: "News, recaps & band spotlights" });
-  await expect(posts.getByRole("heading", { level: 3 })).toHaveText([
-    POSTS.recap.title,
-    POSTS.bandUp.title,
-    POSTS.members.title,
-  ]);
-  await expect(posts.getByText(`The summary of ${POSTS.recap.title}.`)).toBeVisible();
-  await expect(posts.getByText("Members only")).toHaveCount(2);
-  await expect(posts.getByRole("link", { name: /All posts/ })).toHaveAttribute("href", "/blog");
-
   const sponsors = main.getByRole("region", { name: "Our sponsors" });
   await expect(sponsors.getByText(SPONSORS.current.blurb)).toBeVisible();
+  // The blog is hidden (decision 0041), so it has no section between the events and the sponsors.
+  await expect(main.getByText("From the blog")).toHaveCount(0);
 
   const band = main.getByRole("region", { name: "Membership starts at $30 a year." });
   await expect(band.getByText(HOME_PAGE.membershipText)).toBeVisible();
@@ -130,6 +133,25 @@ test("a visitor gets nothing members-only from the home page", async ({ request 
 
   // The members-only items are there, with only what everyone may see.
   expect(sent).toContain(EVENTS.social.title);
+  expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
+});
+
+test("a visitor sees the latest posts, and nothing members-only of them @blog-shown", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const posts = page.getByRole("main").getByRole("region", { name: LATEST_POSTS });
+  await expect(posts.getByRole("heading", { level: 3 })).toHaveText([
+    POSTS.recap.title,
+    POSTS.bandUp.title,
+    POSTS.members.title,
+  ]);
+  await expect(posts.getByText(`The summary of ${POSTS.recap.title}.`)).toBeVisible();
+  await expect(posts.getByText("Members only")).toHaveCount(2);
+  await expect(posts.getByRole("link", { name: /All posts/ })).toHaveAttribute("href", "/blog");
+
+  const sent = await everythingSent(request, "/");
   expect(sent).toContain(POSTS.members.title);
   expect(sent).toContain(POSTS.bandUp.title);
   expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
@@ -137,12 +159,18 @@ test("a visitor gets nothing members-only from the home page", async ({ request 
   expect(sent).not.toContain(`The summary of ${POSTS.bandUp.title}`);
 });
 
-test("a signed-in member sees the members-only event's venue and the posts' summaries", async ({
+test("a signed-in member sees the members-only posts' summaries @blog-shown", async ({
   page,
 }, testInfo) => {
-  // Active Business and Sponsor members (scripts/fixtures/members.mts) that no other test signs in
-  // as: they may see the social and both members-only posts.
-  await signIn(page, onPhone(testInfo) ? "russell.boyd@example.com" : "frank.delaney@example.com");
+  await signIn(page, memberWhoSeesAll(testInfo));
+  await page.goto("/");
+  const posts = page.getByRole("main").getByRole("region", { name: LATEST_POSTS });
+  await expect(posts.getByText(`The summary of ${POSTS.members.title}.`)).toBeVisible();
+  await expect(posts.getByText(`The summary of ${POSTS.bandUp.title}.`)).toBeVisible();
+});
+
+test("a signed-in member sees the members-only event's venue", async ({ page }, testInfo) => {
+  await signIn(page, memberWhoSeesAll(testInfo));
   await page.goto("/");
   const main = page.getByRole("main");
 
@@ -152,10 +180,6 @@ test("a signed-in member sees the members-only event's venue and the posts' summ
     .filter({ hasText: EVENTS.social.title });
   await expect(social.getByText(VENUES.secret.name)).toBeVisible();
   await expect(social.getByText("Location visible to members")).toHaveCount(0);
-
-  const posts = main.getByRole("region", { name: "News, recaps & band spotlights" });
-  await expect(posts.getByText(`The summary of ${POSTS.members.title}.`)).toBeVisible();
-  await expect(posts.getByText(`The summary of ${POSTS.bandUp.title}.`)).toBeVisible();
   // So the visitor's check above would see the marker if it were sent.
   expect(await everythingSent(page.request, "/")).toContain(MEMBERS_ONLY_MARKER);
 });

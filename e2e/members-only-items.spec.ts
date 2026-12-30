@@ -46,7 +46,7 @@ async function everythingSent(request: APIRequestContext, path: string): Promise
   return `${await html.text()}\n${await rsc.text()}`;
 }
 
-test.describe("a visitor", () => {
+test.describe("a visitor @blog-shown", () => {
   test("reads a post for everyone", async ({ page }) => {
     await page.goto(postUrl(POSTS.public.slug));
     await expect(page.getByRole("heading", { level: 1, name: POSTS.public.title })).toBeVisible();
@@ -109,7 +109,7 @@ test.describe("a visitor", () => {
   });
 });
 
-test.describe("a member", () => {
+test.describe("a member @blog-shown", () => {
   test("reads a members-only post and its files, and a file is asked for only when clicked", async ({
     page,
   }) => {
@@ -173,7 +173,7 @@ test.describe("a member", () => {
   });
 });
 
-test.describe("a preview (draft mode)", () => {
+test.describe("a preview (draft mode) @blog-shown", () => {
   test("never unlocks a members-only post for a visitor, drafts included", async ({ page }) => {
     const path = postUrl(POSTS.members.slug);
     await openSharedPreviewLink(page, path);

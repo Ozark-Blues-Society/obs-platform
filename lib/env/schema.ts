@@ -194,6 +194,12 @@ export const SERVER_VARS = {
     "must be true, which lets search engines list the production site, or false, which keeps " +
       "them out, as when it isn't set.",
   ),
+  // The blog's one switch (decision 0041). Read it with blogIsShown() (lib/env/blog.ts).
+  SHOW_BLOG: withDefault(
+    "false",
+    (value) => value === "true" || value === "false",
+    "must be true, which shows the blog, or false, which hides it, as when it isn't set.",
+  ),
   EMAIL_FROM: optional([
     (value) => BARE_ADDRESS.test(value),
     "must be the address emails are sent from, such as noreply@mail.<Society domain> (decision " +

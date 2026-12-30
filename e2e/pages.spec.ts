@@ -102,10 +102,8 @@ test.describe("a visitor", () => {
     await expect(main.getByRole("table", { name: "E2E venues" })).toBeVisible();
     // Only a Directory page's tables have a search box.
     await expect(main.getByRole("searchbox")).toHaveCount(0);
-    await expect(main.getByRole("link", { name: "E2E read the open post" })).toHaveAttribute(
-      "href",
-      `/blog/${POSTS.public.slug}`,
-    );
+    // Its button leads to a post, so it isn't there while the blog is hidden (decision 0041).
+    await expect(main.getByText("E2E read the open post")).toHaveCount(0);
     await expect(main.getByText("E2E pull quote")).toBeVisible();
     // Every current sponsor: a logo linking to the website, or the name. Never one that ended.
     await expect(main.getByRole("heading", { name: "E2E sponsors" })).toBeVisible();
@@ -127,6 +125,14 @@ test.describe("a visitor", () => {
     );
     await expect(page.getByText(UNKNOWN_BLOCK_MARKER)).toHaveCount(0);
     await expectNoSidewaysScroll(page);
+  });
+
+  test("gets a page's button to a post @blog-shown", async ({ page }) => {
+    await page.goto(`/${PAGES.standard.slug}`);
+    await expect(page.getByRole("link", { name: "E2E read the open post" })).toHaveAttribute(
+      "href",
+      `/blog/${POSTS.public.slug}`,
+    );
   });
 
   test("gets a Band Spotlight page that opens with its hero", async ({ page }) => {

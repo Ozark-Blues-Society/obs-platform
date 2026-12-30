@@ -16,6 +16,9 @@
 # sometimes never drew its screen.) A run of a tree that an earlier run already passed skips the
 # checks (see "Look for an earlier run that passed this tree").
 #
+# The end-to-end tests run on two builds: the site as it launches, with the blog hidden, and then
+# the tests that need the blog on a build that shows it (SHOW_BLOG, decision 0041).
+#
 # No secrets: CI uses test-mode or dummy values only (CLAUDE.md hard rules). The Supabase URL and
 # key are the well-known local values from .env.example, which only work against a local stack.
 
@@ -48,7 +51,7 @@ jobs:
     # Pinned rather than ubuntu-latest so a runner image change can't break Playwright's system
     # dependencies without warning.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       # Local Supabase publishes ports 54320-54329 (supabase/config.jsonc), inside Linux's ephemeral
       # range (32768-60999). An outgoing connection that holds one of them, open or in its 60 s
@@ -276,8 +279,33 @@ jobs:
           fi
           pnpm test:e2e
 
+      # The build above has no SHOW_BLOG, so the blog is hidden, as at launch (decision 0041), and the
+      # tests that need it (tagged @blog-shown) didn't run. They run on a second build, with it shown.
+      - name: Build with the blog shown
+        id: build-blog
+        if: >-
+          ${{ !cancelled() && steps.browsers.outcome == 'success'
+          && steps.build.outcome == 'success' && steps.supabase.outcome == 'success' }}
+        env:
+          NEXT_PUBLIC_SANITY_PROJECT_ID: e2estandin
+          SANITY_API_HOST_STAND_IN: http://127.0.0.1:3400
+          SANITY_API_READ_TOKEN: e2e-stand-in-token
+          SHOW_BLOG: "true"
+        run: pnpm build
+
+      - name: End-to-end tests with the blog shown
+        id: e2e-blog
+        if: ${{ !cancelled() && steps.build-blog.outcome == 'success' }}
+        env:
+          SHOW_BLOG: "true"
+          # Beside the first run's report, not over it.
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/blog-shown
+        run: pnpm test:e2e
+
       - name: Upload Playwright report
-        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        if: >-
+          ${{ !cancelled()
+          && (steps.e2e.outcome == 'failure' || steps.e2e-blog.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
