@@ -1286,6 +1286,12 @@ other three are the table's generated column `ready`.
 | Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site sends them the photos                   |
 | Server code using the service role   | nothing                                                                                                      | everything                                                |
 
+- **Administrators hide a listing**, or show it again, at `/admin/artists` (`app/admin/artists/`,
+  with its Server Function in `lib/admin/artist-listing-actions.ts`; their how-to is
+  [`docs/volunteer-guide/artist-directory.md`](docs/volunteer-guide/artist-directory.md)). It lists
+  every listing that's filled in, with whose it is and where it stands. It reads and changes them as
+  the administrator, so row level security and the trigger below enforce the rule too.
+  `lib/admin/artist-listing*.test.ts` tests it, and `e2e/artist-listing.spec.ts` in a browser.
 - **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
   as for the classifieds: artists and administrators are the same database role. It also records
   when a listing was hidden and by whom.
