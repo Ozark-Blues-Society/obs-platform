@@ -2,8 +2,9 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Tabs to `stop` and expects a visible outline around the whole of `box`: the stop itself, or the
- * card its link covers. It compares photos of the box with the focus and without, so it sees what a
- * person would. An outline that a box around it cuts off (`overflow-hidden`) isn't there, though the
+ * card its link covers. The outline may run just outside the box or just inside it. It compares
+ * photos of the box with the focus and without, so it sees what a person would. An outline that a
+ * box around it cuts off (`overflow-hidden`), or that runs off the page, isn't there, though the
  * browser's computed styles and axe say nothing of it.
  */
 export async function expectFocusOutline(page: Page, stop: Locator, box: Locator = stop) {
@@ -15,7 +16,9 @@ export async function expectFocusOutline(page: Page, stop: Locator, box: Locator
 
   await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const { x, y, width, height } = (await box.boundingBox())!;
-  const around = 6; // px outside the box: more than the outline takes, and short of the next card
+  // px outside the box: more than the outline takes, and short of the next card. A box at the
+  // window's edge has none there: Playwright cuts the photo off at the window.
+  const around = 6;
   const clip = {
     x: Math.floor(x) - around,
     y: Math.floor(y) - around,
@@ -33,8 +36,9 @@ export async function expectFocusOutline(page: Page, stop: Locator, box: Locator
 }
 
 /**
- * For each side of two photos of the same place, how much of it (0 to 1) has a pixel within `around`
- * px of the edge whose color clearly differs from one photo to the other: by a contrast of 2.5:1.
+ * For each side of two photos of the same place, how much of it (0 to 1) has a pixel whose color
+ * clearly differs from one photo to the other: by a contrast of 2.5:1. It looks twice `around` px
+ * into the photo, so on both sides of the box's edge.
  * (The outline has 3.33:1 against the page, docs/design/tokens.md, and 3.01:1 over a card's shadow.)
  * It skips `corner` px at each end, for round corners. Runs in the page, which decodes the photos
  * (PNGs).
@@ -73,7 +77,7 @@ async function changedAlongSides({
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 2.5;
   };
   // A phone's photos have more than one pixel per CSS px.
-  const [deep, skip] = [around, corner].map((px) => Math.round(px * devicePixelRatio));
+  const [deep, skip] = [2 * around, corner].map((px) => Math.round(px * devicePixelRatio));
   const share = (length: number, pixel: (along: number, inward: number) => [number, number]) => {
     let changed = 0;
     for (let along = skip; along < length - skip; along++) {

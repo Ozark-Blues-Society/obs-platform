@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { blogTag } from "./support/blog";
+import { expectFocusOutline } from "./support/focus-outline";
 import { blockSanity } from "./support/sanity";
 
 // The layout shell (backlog D-2): landmarks, the skip link, the header's menu at both widths, and
@@ -79,6 +80,20 @@ test("the header keeps its size while the logo loads, and from page to page", as
     expect(await header.boundingBox(), path).toEqual(before.header);
   }
 });
+
+// The logo's link is as high as the header, with the top of the page above it and the page's hero or
+// blue band right below it.
+for (const [where, path] of [
+  ["the home page", "/"],
+  ["a page with a page header", "/events"],
+]) {
+  test(`the logo shows all of its focus outline on ${where}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    const header = page.getByRole("banner");
+    await expectFocusOutline(page, header.getByRole("link", { name: /^Ozark Blues Society/ }));
+  });
+}
 
 test("the skip link is the first stop and moves focus past the header", async ({ page }) => {
   await page.goto("/");

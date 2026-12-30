@@ -82,8 +82,8 @@ A script tabbed through every page above at both widths and recorded each stop (
   - Focus then moves on.
 - **Focus outline:** every stop has one (`:focus-visible`), and nothing covers it. A card that is a
   link draws the outline around the whole card. The script read each stop's styles, not its pixels,
-  so it missed two places where the card around a stop cut the outline off: the blog's cards
-  (finding A11) and the tables on pages (finding A12).
+  so it missed three places where the outline was cut off: the blog's cards (finding A11), the
+  tables on pages (finding A12) and the header's logo (finding A13).
 - **Skip link:** it is the first stop and moves focus past the menus to the page's main content.
   The admin screens had none (finding A4); they have it now.
 - **Dialogs:** the classifieds' Post a listing dialog keeps focus inside, closes with Escape, and
@@ -197,6 +197,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A10 | At twice the text size on a phone, in a wide fallback font: Submit a gig scrolled sideways (1 px), because the browser's date field widened its column | Beyond WCAG | Fixed in V-4 (op-zn0r4.4), whose Add an event form is the same form; both tested |
 | A11 | The blog's cards, on `/blog` and the home page, cut off their own focus outline: tabbing to one showed nothing | Medium (2.4.7), once the blog shows again | Fixed in op-3ad.30; tested with photos of each card, with and without the focus |
 | A12 | The tables on pages, the venue directory included, had their focus outline cut off by the card around them: tabbing to one showed nothing | Medium (2.4.7) | Fixed in op-3ad.31; tested with photos of a page's table and of the directory, with and without the focus |
+| A13 | The header's logo showed only the left and right sides of its focus outline, on every page: its link is as high as the header, so the top of the page cut the outline off and the content below covered it | Low (2.4.7 was met by the two sides) | Fixed in op-3ad.40; tested with photos on the home page and on Events, with and without the focus |
 
 ## Repeating the checks
 
