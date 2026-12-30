@@ -29,11 +29,16 @@ export function SiteHeader({ items, account }: { items: NavItem[]; account: Reac
 // The link is as high as the header, so its focus outline goes inside it: outside, the top of the
 // page would cut it off and the content below would cover it. The 4px of padding at each side keep
 // the outline off the lettering, and the margins take them back, so the logo lines up with the page.
+//
+// In a contrast theme (Windows), browsers replace the header's navy with the theme's background and
+// leave pictures alone, so in a light theme nobody could see the white logo. There the link keeps
+// the navy, and its focus outline the site's color. The alt text, for when the file doesn't load,
+// is white there: next/image would leave it transparent.
 function Logo() {
   return (
     <Link
       href="/"
-      className="-mx-1 flex h-24 shrink-0 items-center px-1 no-underline -outline-offset-2 md:h-28"
+      className="-mx-1 flex h-24 shrink-0 items-center px-1 no-underline -outline-offset-2 md:h-28 forced-colors:bg-primary-dark forced-colors:forced-color-adjust-none"
     >
       <Image
         src={logo}
@@ -41,7 +46,7 @@ function Logo() {
         width={351}
         height={288}
         loading="eager"
-        className="h-20 w-auto md:h-24"
+        className="h-20 w-auto md:h-24 forced-colors:text-white!"
       />
     </Link>
   );
