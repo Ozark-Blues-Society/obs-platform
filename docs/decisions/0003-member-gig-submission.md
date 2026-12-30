@@ -2,6 +2,8 @@
 
 Status: Accepted (Parker, 2026-11-26). In scope now; not a Change Order and not billed. Launch 2.
 
+**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** who can submit.
+
 ## Decision
 
 Band, Business and Sponsor members can submit their gigs from My Account. A submission creates a
