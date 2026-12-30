@@ -292,6 +292,8 @@ async function checkPages(
 }
 
 test("a visitor's pages", async ({ page }, testInfo) => {
+  // By far the longest list: 14 to 23 s in CI, and over the usual limit of 30 s on a busy machine.
+  test.slow();
   const findings = await checkPages(page, VISITOR_PAGES, "visitor", testInfo);
 
   await test.step("a listing", async () => {
