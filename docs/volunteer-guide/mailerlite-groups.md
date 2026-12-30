@@ -1,6 +1,6 @@
 # Member groups in MailerLite
 
-For the newsletter writer, the membership manager and administrators. The website keeps seven
+For the newsletter writer, the membership manager and administrators. The website keeps six
 groups in the Society's MailerLite account up to date with its members, so you can send a campaign
 to just the members who need it. There's nothing to press: the website updates the groups itself.
 
