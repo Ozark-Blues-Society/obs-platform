@@ -244,7 +244,7 @@ describe("GigForm", () => {
           field: "venue",
           message: GIG_MESSAGES.venueUnknown,
         })
-        .mockResolvedValueOnce({ status: "error", field: null, message: GIG_MESSAGES.level }),
+        .mockResolvedValueOnce({ status: "error", field: null, message: GIG_MESSAGES.renew }),
     );
     fillIn();
     await submit();
@@ -252,7 +252,7 @@ describe("GigForm", () => {
     expect(field("Venue")).toHaveAccessibleDescription(GIG_MESSAGES.venueUnknown);
 
     await submit();
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(GIG_MESSAGES.level));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(GIG_MESSAGES.renew));
     expect(submitFn).toHaveBeenCalledTimes(2);
   });
 

@@ -182,12 +182,13 @@ test("a visitor is sent to sign in first", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Fgigs%2Fnew$/);
 });
 
-test("a Band member submits a gig from My Account, which waits unpublished for an editor", async ({
+test("an Individual member submits a gig from My Account, which waits unpublished for an editor", async ({
   page,
   request,
 }, testInfo) => {
   const title = gigTitle(testInfo);
-  await withMember(testInfo, request, "band", { level: "band", expiresInDays: 90 }, async (me) => {
+  const membership = { level: "individual", expiresInDays: 90 } as const;
+  await withMember(testInfo, request, "individual", membership, async (me) => {
     await signIn(page, me.email);
     const card = page.getByRole("region", { name: "My gigs" });
     await card.getByRole("link", { name: "Submit a gig" }).click();
@@ -394,7 +395,7 @@ async function signedInContext(browser: Browser, email: string) {
   return { context, page };
 }
 
-test("Individual members and non-members get no form, and the server refuses their gigs", async ({
+test("without an active membership there's no form, and the server refuses the gig", async ({
   page,
   browser,
   request,
@@ -406,56 +407,53 @@ test("Individual members and non-members get no form, and the server refuses the
     "band-capture",
     { level: "band", expiresInDays: 90 },
     (band) =>
-      withMember(
-        testInfo,
-        request,
-        "individual",
-        { level: "individual", expiresInDays: 90 },
-        (individual) =>
-          withMember(testInfo, request, "never-paid", null, async (neverPaid) => {
-            await signIn(page, band.email, NEW_GIG);
-            const submission = await captureSubmission(page, title);
+      withMember(testInfo, request, "lapsed", { level: "band", expiresInDays: -5 }, (lapsed) =>
+        withMember(testInfo, request, "never-paid", null, async (neverPaid) => {
+          await signIn(page, band.email, NEW_GIG);
+          const submission = await captureSubmission(page, title);
 
-            for (const [who, message] of [
-              [individual, GIG_MESSAGES.level],
-              [neverPaid, GIG_MESSAGES.join],
-            ] as const) {
-              const { context, page: theirs } = await signedInContext(browser, who.email);
-              try {
-                // My Account offers them nothing...
-                await expect(
-                  theirs.getByRole("heading", { level: 1, name: "My Account" }),
-                ).toBeVisible();
-                await expect(theirs.getByText("You’re signed in as")).toBeVisible();
-                await expect(theirs.getByRole("region", { name: "My gigs" })).toHaveCount(0);
-                await expect(theirs.getByRole("link", { name: "Submit a gig" })).toHaveCount(0);
+          for (const [who, why, message] of [
+            [
+              lapsed,
+              /Your membership ended on .* Renew it to post your gigs\./,
+              GIG_MESSAGES.renew,
+            ],
+            [neverPaid, /Join the Society to post your gigs\./, GIG_MESSAGES.join],
+          ] as const) {
+            const { context, page: theirs } = await signedInContext(browser, who.email);
+            try {
+              // My Account offers them nothing...
+              await expect(
+                theirs.getByRole("heading", { level: 1, name: "My Account" }),
+              ).toBeVisible();
+              await expect(theirs.getByText("You’re signed in as")).toBeVisible();
+              await expect(theirs.getByRole("region", { name: "My gigs" })).toHaveCount(0);
+              await expect(theirs.getByRole("link", { name: "Submit a gig" })).toHaveCount(0);
 
-                // ...the form's page says why, with no form...
-                await theirs.goto(NEW_GIG);
-                const main = theirs.getByRole("main");
-                await expect(main).toContainText(
-                  "Posting gigs on the events calendar is a benefit of Band, Business and Sponsor memberships.",
-                );
-                await expect(main.getByLabel("Title")).toHaveCount(0);
+              // ...the form's page says why, with no form...
+              await theirs.goto(NEW_GIG);
+              const main = theirs.getByRole("main");
+              await expect(main).toContainText(why);
+              await expect(main.getByLabel("Title")).toHaveCount(0);
 
-                // ...and the server refuses the Band member's request sent with their session.
-                const answer = await context.request.fetch(submission.url, {
-                  method: "POST",
-                  headers: submission.headers,
-                  data: submission.body,
-                });
-                expect(answer.status()).toBe(200);
-                expect(await answer.text()).toContain(message);
-                expect(await gigsOf(request, who.id)).toEqual([]);
-              } finally {
-                await context.close();
-              }
+              // ...and the server refuses the active member's request sent with their session.
+              const answer = await context.request.fetch(submission.url, {
+                method: "POST",
+                headers: submission.headers,
+                data: submission.body,
+              });
+              expect(answer.status()).toBe(200);
+              expect(await answer.text()).toContain(message);
+              expect(await gigsOf(request, who.id)).toEqual([]);
+            } finally {
+              await context.close();
             }
-            // Nothing was written for anyone.
-            expect(
-              await queryStandIn(request, "*[_type == 'event' && title == $title]._id", { title }),
-            ).toEqual([]);
-          }),
+          }
+          // Nothing was written for anyone.
+          expect(
+            await queryStandIn(request, "*[_type == 'event' && title == $title]._id", { title }),
+          ).toEqual([]);
+        }),
       ),
   );
 });

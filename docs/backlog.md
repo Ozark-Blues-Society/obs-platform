@@ -85,9 +85,9 @@ Launch 2 = K-* (classifieds, incl. A-3), N-* (gig submission), E-1 (remaining), 
   decision 0001; e2e tests for visitor vs member vs wrong level.
 - **M-8 My Account:** status, renewal date, perks, profile + email preferences, my listings.
 - **M-9 Level-gated venue directory:** names, addresses and details for everyone (decision 0024);
-  booking contacts for Band, Business and Sponsor only (board decisions §1). Tests prove Individual
-  members and the public can't read contacts through any API. (No family memberships: the board
-  created none.)
+  booking contacts for active members only, at any level (decision 0041). Tests prove lapsed members
+  and the public can't read contacts through any API. (No family memberships: the board created
+  none.)
 
 ## A — Admin
 
@@ -106,9 +106,9 @@ Launch 2 = K-* (classifieds, incl. A-3), N-* (gig submission), E-1 (remaining), 
   private).
 - **K-4 Expiry** after 60 days, reminder at −5 days, renew flow; "My listings".
 
-## N — Member gig submission (decision 0003, Launch 2)
+## N — Member gig submission (decisions 0003 and 0041, Launch 2)
 
-- **N-1 Submission form** in My Account for Band/Business/Sponsor (server-side level check), creating a
+- **N-1 Submission form** in My Account for every active member (checked on the server), creating a
   Sanity draft event (+ draft venue if new) with submittedBy and submissionStatus: pending.
 - **N-2 Editor workflow:** Studio "Member submissions" list; editor email on new submission; publish or
   decline updates the member's view.

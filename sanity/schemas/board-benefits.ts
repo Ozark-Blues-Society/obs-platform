@@ -1,4 +1,5 @@
-// The membership benefits table from docs/spec/board-decisions.md §1. Site settings starts with it
+// The membership benefits table from docs/spec/board-decisions.md §1, with booking contacts and
+// posting gigs for every level (decision 0041). Site settings starts with it
 // when the document is first created, in the Studio (siteSettings' initialValue) or by
 // `pnpm fixtures:sanity`. After that, editors keep it up to date in the Studio.
 //
@@ -7,7 +8,6 @@
 import { MEMBERSHIP_LEVELS, type MembershipLevel } from "./options.ts";
 
 const ALL_LEVELS: MembershipLevel[] = MEMBERSHIP_LEVELS.map((level) => level.value);
-const BAND_AND_UP: MembershipLevel[] = ["band", "business", "sponsor"];
 
 export const BOARD_BENEFITS = (
   [
@@ -30,8 +30,8 @@ export const BOARD_BENEFITS = (
     },
     { _key: "merch", benefit: "15% off Society merchandise (not bulk)", levels: ALL_LEVELS },
     { _key: "directory", benefit: "Venue directory: venue names and details", levels: ALL_LEVELS },
-    { _key: "booking-contacts", benefit: "Venue directory: booking contacts", levels: BAND_AND_UP },
-    { _key: "gigs", benefit: "Post gigs on the Event Calendar", levels: BAND_AND_UP },
+    { _key: "booking-contacts", benefit: "Venue directory: booking contacts", levels: ALL_LEVELS },
+    { _key: "gigs", benefit: "Post gigs on the Event Calendar", levels: ALL_LEVELS },
     {
       _key: "presales",
       benefit: "Ticket pre-sales and early entry (General Admission)",

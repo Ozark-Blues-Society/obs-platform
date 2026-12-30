@@ -1069,7 +1069,7 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
       venue directory lists the venues but no booking contacts, and a members-only file doesn't
       download. On the primary domain the samples and the board-demo content are gone (step 9.5),
       so use the Society's own event and post, if it has any.
-- [ ] Signed in as the Individual test member: booking contacts are still hidden (Band and up).
+- [ ] Signed in as the Individual test member: the venue directory shows booking contacts.
 - [ ] Step 6.4's check exits 0.
 
 **Payments, email and the Studio**
@@ -1217,9 +1217,9 @@ If `CRON_SECRET` waited for Launch 2:
 ### 15.3 Member gig submissions and venue directors' events
 
 Set `SANITY_API_WRITE_TOKEN` to a token with the Editor role (the Growth and non-profit plans have
-it) and deploy. My Account's **My gigs** card then offers **Submit a gig** to active Band,
-Business and Sponsor members ([decision 0003](../decisions/0003-member-gig-submission.md)). Editors
-read "Gigs members send" in [`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
+it) and deploy. My Account's **My gigs** card then offers **Submit a gig** to every active member
+([decision 0003](../decisions/0003-member-gig-submission.md)). Editors read "Gigs members send" in
+[`events-and-venues.md`](../volunteer-guide/events-and-venues.md) first.
 
 The same token turns on **Add an event** for venue directors
 ([decision 0030](../decisions/0030-venue-director-events.md)). Before it, give the venues their web

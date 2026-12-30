@@ -29,7 +29,7 @@ export const UNKNOWN_BLOCK_MARKER = "E2E-UNKNOWN-BLOCK-5e1b";
 export const SHARED_PREVIEW_SECRET = "e2e-shared-preview-secret-4d8b";
 /** In the venue directory's details (capacity, pay, notes), which only the directory shows. */
 export const DIRECTORY_MARKER = "E2E-DIRECTORY-ONLY-8d2f";
-/** In the venue directory's booking contacts: for Band, Business and Sponsor members only. */
+/** In the venue directory's booking contacts: for active members only. */
 export const BOOKING_CONTACT_MARKER = "E2E-BOOKING-CONTACT-3b6e";
 
 function body(text: string) {
@@ -99,7 +99,7 @@ export const PAGES = {
   },
   members: { slug: "e2e-members-directory", title: "E2E members directory" },
   bandUp: { slug: "e2e-band-page", title: "E2E page for Band and up", hero: "E2E band hero" },
-  // Open to everyone, with the venue directory, whose booking contacts are for Band and up only.
+  // Open to everyone, with the venue directory, whose booking contacts are for active members only.
   venues: { slug: "e2e-venue-directory", title: "E2E venue directory" },
 } as const;
 
@@ -502,7 +502,7 @@ function venue(id: string, name: string, address: string, slug?: string) {
   };
 }
 
-/** A row of the venue directory: public details, and the booking contact for Band and up. */
+/** A row of the venue directory: public details, and the booking contact for active members. */
 function directoryEntry(id: string, venueId: string | null, fields: object) {
   return {
     _id: id,

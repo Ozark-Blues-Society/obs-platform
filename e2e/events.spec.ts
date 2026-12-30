@@ -36,11 +36,11 @@ const MEMBERS = {
   individual: "shannon.oneal@example.com",
   // an Individual member whose membership ended 14 days ago;
   lapsed: "lena.park@example.com",
-  // an active Band member: gets the venues' booking contacts in the venue directory (backlog M-9).
+  // an active Band member, who also gets the venues' booking contacts in the venue directory.
   band: "tasha.moore@example.com",
 };
 
-/** The venues' booking contacts, which only the venue directory may show (to Band and up). */
+/** The venues' booking contacts, which only the venue directory may show, to active members. */
 const BOOKING_CONTACTS = [
   BOOKING_CONTACT_MARKER, // in the Juke Joint's contact's name
   DIRECTORY.contact.email,
@@ -296,8 +296,8 @@ test.describe("a member", () => {
 });
 
 test.describe("a Band member", () => {
-  // A venue's booking contact is on its venue directory entry, for Band, Business and Sponsor
-  // members (backlog M-9). Events read only the venue: its name and address, never the entry.
+  // A venue's booking contact is on its venue directory entry, for active members (backlog M-9,
+  // decision 0041). Events read only the venue: its name and address, never the entry.
   test("gets booking contacts in the venue directory, never with an event at one of its venues", async ({
     page,
   }) => {

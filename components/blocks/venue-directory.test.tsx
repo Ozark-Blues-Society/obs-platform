@@ -32,7 +32,7 @@ async function directory(result: Directory, returnTo = "/venue-directory") {
 describe("VenueDirectory", () => {
   beforeEach(() => listDirectory.mockReset());
 
-  it("shows Band, Business and Sponsor members every venue with its booking contact", async () => {
+  it("shows active members every venue with its booking contact", async () => {
     await directory({ contacts: true, visitor: false, entries: [OLD_MILL, BLUEBIRD, COURTHOUSE] });
 
     expect(screen.getByRole("heading", { level: 2, name: "Venues" })).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe("VenueDirectory", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 2");
   });
 
-  it("shows members without contacts the venues without a contact column, and who sees contacts", async () => {
+  it("shows someone without an active membership the venues without contacts, and who sees them", async () => {
     const { container } = await directory({
       contacts: false,
       visitor: false,
@@ -108,22 +108,17 @@ describe("VenueDirectory", () => {
         .map((header) => header.textContent),
     ).toEqual(["Venue", "Address", "Capacity", "Pays", "Notes"]);
     expect(within(table).getByRole("rowheader")).toHaveTextContent("Old Mill Music Hall");
-    expect(
-      screen.getByText(/^Booking contacts are for Band, Business and Sponsor members\./),
-    ).toHaveTextContent(
-      /^Booking contacts are for Band, Business and Sponsor members\. Compare membership levels$/,
+    expect(screen.getByText(/^Booking contacts are for members\./)).toHaveTextContent(
+      /^Booking contacts are for members\. Join or renew$/,
     );
-    expect(screen.getByRole("link", { name: "Compare membership levels" })).toHaveAttribute(
-      "href",
-      "/join",
-    );
+    expect(screen.getByRole("link", { name: "Join or renew" })).toHaveAttribute("href", "/join");
     // Signed in already: no Sign in link.
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
     expect(container).not.toHaveTextContent("Sam Ortega");
   });
 
   it("never shows a contact column without contacts, even if an entry has one", async () => {
-    // The loader leaves contacts out for Individual members; this is the component's own guard.
+    // The loader leaves contacts out without an active membership; this is the component's own guard.
     const { container } = await directory({ contacts: false, visitor: false, entries: [OLD_MILL] });
     expect(screen.queryByRole("columnheader", { name: "Booking contact" })).toBeNull();
     expect(container).not.toHaveTextContent("Sam Ortega");
@@ -147,19 +142,14 @@ describe("VenueDirectory", () => {
     ).toEqual(["Old Mill Music Hall", "Courthouse Square Stage"]);
     expect(screen.queryByRole("columnheader", { name: "Booking contact" })).toBeNull();
     expect(screen.getByRole("searchbox", { name: "Search the directory" })).toBeInTheDocument();
-    expect(
-      screen.getByText(/^Booking contacts are for Band, Business and Sponsor members\./),
-    ).toHaveTextContent(
-      /^Booking contacts are for Band, Business and Sponsor members\. Sign in to see them\. Compare membership levels$/,
+    expect(screen.getByText(/^Booking contacts are for members\./)).toHaveTextContent(
+      /^Booking contacts are for members\. Sign in to see them\. Join or renew$/,
     );
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/sign-in?next=%2Fabout",
     );
-    expect(screen.getByRole("link", { name: "Compare membership levels" })).toHaveAttribute(
-      "href",
-      "/join",
-    );
+    expect(screen.getByRole("link", { name: "Join or renew" })).toHaveAttribute("href", "/join");
     // No lock: the directory is open to everyone (decision 0024).
     expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
   });

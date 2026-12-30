@@ -27,7 +27,7 @@ export const venue = defineType({
       type: "text",
       rows: 2,
       description:
-        "Street address and town, shown on the venue's page, on public event pages and in the venue directory. Booking contacts don't go here: add them to the venue's Directory entry, where only Band, Business and Sponsor members see them.",
+        "Street address and town, shown on the venue's page, on public event pages and in the venue directory. Booking contacts don't go here: add them to the venue's Directory entry, where only members whose membership is active see them.",
       validation: (rule) => rule.required(),
     }),
     defineField({

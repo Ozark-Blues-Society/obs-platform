@@ -70,8 +70,8 @@ with `--mapping`:
 cp scripts/import/clubexpress-mapping.json ~/clubexpress/mapping.json
 ```
 
-- What each level opens up is in [`board-decisions.md`](spec/board-decisions.md) §1. Individual has
-  the least: Band and up also see the venue directory's booking contacts and can submit gigs.
+- What each level opens up is in [`board-decisions.md`](spec/board-decisions.md) §1. Every level sees
+  the venue directory's booking contacts and can submit gigs (decision 0041).
 - The website has no family or student membership (§2). Whatever level you choose, members renew at
   that of the four they pick, at its price.
 - Leave `null` for a type whose members shouldn't get an account and the website's emails.

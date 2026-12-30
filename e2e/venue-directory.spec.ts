@@ -8,16 +8,15 @@ import {
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { openSharedPreviewLink } from "./support/sanity";
 
-// The venue directory (backlog M-9, decisions 0001 and 0024, board-decisions §1), from the e2e
-// stand-in for Sanity (e2e/fixtures/sanity-content.mts), in the desktop and phone (390px)
+// The venue directory (backlog M-9, decisions 0001, 0024 and 0041, board-decisions §1), from the
+// e2e stand-in for Sanity (e2e/fixtures/sanity-content.mts), in the desktop and phone (390px)
 // projects. It sits on a page open to everyone. These tests show that everyone gets the venues,
-// their addresses and details, and that booking contacts reach Band, Business and Sponsor members
-// with an active membership only: none is sent to anyone else, in the HTML or the RSC payload.
-// The members are the synthetic fixture members (scripts/fixtures/members.mts).
+// their addresses and details, and that booking contacts reach members with an active membership
+// only, at any level: none is sent to anyone else, in the HTML or the RSC payload. The members are
+// the synthetic fixture members (scripts/fixtures/members.mts).
 const MEMBERS = {
-  // an active Individual member;
+  // active members, one at each level;
   individual: "shannon.oneal@example.com",
-  // active Band, Business and Sponsor members;
   band: "tasha.moore@example.com",
   business: "grace.holloway@example.com",
   sponsor: "margaret.sloan@example.com",
@@ -27,7 +26,7 @@ const MEMBERS = {
 
 const PATH = `/${PAGES.venues.slug}`;
 
-/** What only Band, Business and Sponsor members may get. */
+/** What only active members may get. */
 const CONTACTS = [
   BOOKING_CONTACT_MARKER,
   DIRECTORY.contact.email,
@@ -89,7 +88,7 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow, "pixels the page is wider than the screen").toBeLessThanOrEqual(0);
 }
 
-/** The directory's table without booking contacts, as everyone below Band sees it. */
+/** The directory's table without booking contacts, as everyone but active members sees it. */
 async function expectPublicTable(page: Page) {
   const main = page.getByRole("main");
   const table = main.getByRole("table", { name: DIRECTORY.heading });
@@ -103,13 +102,8 @@ async function expectPublicTable(page: Page) {
   await expect(
     table.getByRole("row", { name: new RegExp(DIRECTORY.venues.jukeJoint) }).getByRole("cell"),
   ).toHaveText(JUKE_JOINT_CELLS);
-  await expect(
-    main.getByText(/^Booking contacts are for Band, Business and Sponsor members\./),
-  ).toBeVisible();
-  await expect(main.getByRole("link", { name: "Compare membership levels" })).toHaveAttribute(
-    "href",
-    "/join",
-  );
+  await expect(main.getByText(/^Booking contacts are for members\./)).toBeVisible();
+  await expect(main.getByRole("link", { name: "Join or renew" })).toHaveAttribute("href", "/join");
 }
 
 test("the API: a visitor gets every venue's address and details, and no booking contact", async ({
@@ -149,36 +143,8 @@ test("a visitor sees the venues and their details, and can sign in for the conta
   await expectNoSidewaysScroll(page);
 });
 
-test("the API: an Individual member gets the venues and their details, and no booking contact", async ({
-  page,
-}) => {
-  await signIn(page, MEMBERS.individual);
-  await page.goto(PATH);
-  const main = page.getByRole("main");
-  await expectPublicTable(page);
-  // Signed in already: the note doesn't offer to sign in.
-  await expect(main.getByRole("link", { name: "Sign in" })).toHaveCount(0);
-
-  await main.getByRole("searchbox", { name: "Search the directory" }).fill("patio");
-  await expect(main.getByRole("table").getByRole("rowheader")).toHaveText([
-    DIRECTORY.venues.riverbend,
-  ]);
-  await expect(main.getByText("Showing 1 of 3")).toBeVisible();
-  await expectNoSidewaysScroll(page);
-
-  // page.request carries the member's session cookies.
-  const sent = await everythingSent(page.request);
-  // The rows reach the member...
-  for (const row of ROWS) expect(sent, row).toContain(row);
-  // ...but not the contacts, or the entry with no venue.
-  for (const contact of CONTACTS) expect(sent, contact).not.toContain(contact);
-  expect(sent).not.toContain(DIRECTORY.unfinished);
-});
-
-test("Band, Business and Sponsor members also get each venue's booking contact", async ({
-  page,
-}) => {
-  for (const email of [MEMBERS.band, MEMBERS.business, MEMBERS.sponsor]) {
+test("active members, at every level, also get each venue's booking contact", async ({ page }) => {
+  for (const email of [MEMBERS.individual, MEMBERS.band, MEMBERS.business, MEMBERS.sponsor]) {
     await page.context().clearCookies();
     await signIn(page, email);
     await page.goto(PATH);
@@ -216,13 +182,16 @@ test("Band, Business and Sponsor members also get each venue's booking contact",
   expect(sent).not.toContain(DIRECTORY.unfinished);
 });
 
-test("a Band member whose membership has ended gets the venues, and no booking contact", async ({
+test("the API: a member whose membership has ended gets the venues, and no booking contact", async ({
   page,
 }) => {
   await signIn(page, MEMBERS.lapsed);
   await page.goto(PATH);
   await expectPublicTable(page);
+  // Signed in already: the note doesn't offer to sign in.
   await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+  // page.request carries the member's session cookies.
   const sent = await everythingSent(page.request);
   for (const row of ROWS) expect(sent, row).toContain(row);
   for (const contact of CONTACTS) expect(sent, contact).not.toContain(contact);

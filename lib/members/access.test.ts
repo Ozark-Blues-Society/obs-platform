@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   activeLevel,
-  BOOKING_CONTACT_LEVELS,
   checkAccess,
-  directsVenues,
-  GIG_SUBMISSION_LEVELS,
-  GIG_SUBMITTERS,
+  checkMembership,
   isMembershipLevel,
-  seesBookingContacts,
-  submitsGigs,
-  VENUE_DIRECTOR_LEVELS,
   VISITOR,
   type Viewer,
 } from "./access";
@@ -126,69 +120,26 @@ describe("checkAccess", () => {
   });
 });
 
-describe("seesBookingContacts", () => {
-  it("is true for Band, Business and Sponsor, as in the board's benefits table", () => {
-    expect(BOOKING_CONTACT_LEVELS).toEqual(["band", "business", "sponsor"]);
-    for (const level of ["band", "business", "sponsor"] as const) {
-      expect(seesBookingContacts(level)).toBe(true);
+describe("checkMembership", () => {
+  it("allows an active member at every level (decision 0041)", () => {
+    for (const level of ["individual", "band", "business", "sponsor"] as const) {
+      expect(checkMembership(member(level, at(DAY)), NOW)).toEqual({ allowed: true });
     }
   });
 
-  it("is false for Individual members and anyone without an active membership", () => {
-    expect(seesBookingContacts("individual")).toBe(false);
-    expect(seesBookingContacts(null)).toBe(false);
-    // A lapsed Band member has no active level, so no contacts either.
-    expect(seesBookingContacts(activeLevel(lapsed, NOW))).toBe(false);
-    expect(seesBookingContacts(activeLevel(band, NOW))).toBe(true);
-  });
-});
-
-describe("gig submitters", () => {
-  it("are active Band, Business and Sponsor members (board-decisions §1, decision 0003)", () => {
-    expect(GIG_SUBMISSION_LEVELS).toEqual(["band", "business", "sponsor"]);
-    for (const level of ["band", "business", "sponsor"] as const) {
-      expect(submitsGigs(level)).toBe(true);
-      expect(checkAccess(GIG_SUBMITTERS, member(level, at(DAY)), NOW)).toEqual({ allowed: true });
-    }
-  });
-
-  it("aren't Individual members, or anyone without an active membership", () => {
-    expect(submitsGigs("individual")).toBe(false);
-    expect(submitsGigs(null)).toBe(false);
-    expect(checkAccess(GIG_SUBMITTERS, individual, NOW)).toEqual({
-      allowed: false,
-      reason: "level",
-    });
-    expect(checkAccess(GIG_SUBMITTERS, lapsed, NOW)).toEqual({ allowed: false, reason: "renew" });
-    expect(checkAccess(GIG_SUBMITTERS, neverPaid, NOW)).toEqual({
-      allowed: false,
-      reason: "join",
-    });
-    expect(checkAccess(GIG_SUBMITTERS, VISITOR, NOW)).toEqual({
-      allowed: false,
-      reason: "sign-in",
-    });
+  it("refuses everyone else, saying why", () => {
+    expect(checkMembership(VISITOR, NOW)).toEqual({ allowed: false, reason: "sign-in" });
+    expect(checkMembership(neverPaid, NOW)).toEqual({ allowed: false, reason: "join" });
+    expect(checkMembership(lapsed, NOW)).toEqual({ allowed: false, reason: "renew" });
     // A membership ends at expires_at, to the millisecond.
-    expect(checkAccess(GIG_SUBMITTERS, member("band", at(0)), NOW)).toEqual({
+    expect(checkMembership(member("individual", at(0)), NOW)).toEqual({
       allowed: false,
       reason: "renew",
     });
-  });
-});
-
-describe("venue directors", () => {
-  it("are active Business and Sponsor members (decision 0030)", () => {
-    expect(VENUE_DIRECTOR_LEVELS).toEqual(["business", "sponsor"]);
-    expect(directsVenues(activeLevel(member("business", at(DAY)), NOW))).toBe(true);
-    expect(directsVenues(activeLevel(member("sponsor", at(DAY)), NOW))).toBe(true);
-  });
-
-  it("aren't Individual or Band members, or anyone without an active membership", () => {
-    expect(directsVenues("individual")).toBe(false);
-    expect(directsVenues("band")).toBe(false);
-    expect(directsVenues(null)).toBe(false);
-    expect(directsVenues(activeLevel(member("business", at(0)), NOW))).toBe(false);
-    expect(directsVenues(activeLevel(neverPaid, NOW))).toBe(false);
+    // A level without an expiry, or an expiry without a level, isn't a membership.
+    for (const viewer of [member("band", null), member(null, at(DAY))]) {
+      expect(checkMembership(viewer, NOW)).toEqual({ allowed: false, reason: "join" });
+    }
   });
 });
 

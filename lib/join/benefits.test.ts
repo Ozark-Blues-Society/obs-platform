@@ -23,14 +23,10 @@ describe("benefitsByLevel", () => {
       "drawings",
       "merch",
       "directory",
+      "booking-contacts",
+      "gigs",
     ]);
-    expect(cards.band).toEqual({
-      includes: "individual",
-      benefits: [
-        { key: "booking-contacts", text: "Venue directory: booking contacts" },
-        { key: "gigs", text: "Post gigs on the Event Calendar" },
-      ],
-    });
+    expect(cards.band).toEqual({ includes: "individual", benefits: [] });
     expect(cards.business.includes).toBe("band");
     expect(keys(cards.business.benefits)).toEqual(["presales"]);
     expect(cards.sponsor.includes).toBe("business");

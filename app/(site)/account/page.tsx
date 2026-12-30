@@ -21,7 +21,7 @@ import { getDirectedVenueIds, getPublishedVenues, type MyVenue } from "@/lib/ven
 import { gigSubmissionsOpen, listMemberGigs } from "@/sanity/content/gig-submissions";
 import { getMemberPerks } from "@/sanity/content/member-perks";
 import { EmailChoicesCard } from "./email-choices-card";
-import { GigsCard, postsGigs } from "./gigs-card";
+import { GigsCard } from "./gigs-card";
 import { ListingsCard } from "./listings-card";
 import { MembershipCard } from "./membership-card";
 import { PerksCard } from "./perks-card";
@@ -119,14 +119,16 @@ async function AccountSections() {
           <Venues />
         </Suspense>
       )}
-      {/* The member's gigs and Band, Business and Sponsor members' way in to submit them (N-1, N-3,
-          decision 0003), once the website can write to Sanity. Its own boundary: it waits on
-          Sanity, and the rest of the page doesn't wait or fail with it. Members who can't post
-          gigs see it only for gigs they sent before, so they aren't told it's loading. */}
+      {/* The member's gigs and active members' way in to submit them (N-1, N-3, decisions 0003 and
+          0041), once the website can write to Sanity. Its own boundary: it waits on Sanity, and the
+          rest of the page doesn't wait or fail with it. Anyone else sees it only for gigs they sent
+          before, so they aren't told it's loading. */}
       {gigSubmissionsOpen && (
         <Suspense
           fallback={
-            postsGigs(membership) ? <p className="mt-8 text-muted">Loading your gigs…</p> : null
+            membership.kind === "active" ? (
+              <p className="mt-8 text-muted">Loading your gigs…</p>
+            ) : null
           }
         >
           <Gigs membership={membership} />

@@ -16,8 +16,8 @@ function contactText(contact: DirectoryContact | undefined): string {
  * A page's venue directory: a table block that fills itself from the Studio's Directory entries
  * (backlog M-9), searchable, as in the approved concept's Directory page. Everyone sees the venues,
  * each linked to its own page once it has a web address (V-3), their addresses and details
- * (decision 0024), and Band, Business and Sponsor members with an active membership their booking
- * contacts too. Anyone else gets a note saying who sees contacts, with a way to sign in for
+ * (decision 0024), and members with an active membership, at any level, their booking contacts too
+ * (decision 0041). Anyone else gets a note saying who sees contacts, with a way to sign in for
  * visitors. sanity/content/directory.ts leaves contacts out on the server for everyone else, so
  * they never reach this component. It reads the request, so render it inside `<Suspense>`.
  */
