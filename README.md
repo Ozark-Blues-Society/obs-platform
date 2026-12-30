@@ -748,8 +748,9 @@ project or dataset, so every command has to say which ones it's for (`--project`
     shows the cover photo, the post's text (`RichText`), its files and its author from People
     (`POST_CONTENT`). A locked post shows only its headline, category, date and cover photo, as its
     card does, then `<MembersOnlyLock>`.
-  - `e2e/blog.spec.ts` covers the list, the category filter, a post, scheduled posts and the locks
-    (`e2e/members-only-items.spec.ts` has the post page's locks in depth).
+  - `e2e/blog.spec.ts` covers the list, the category filter, the cards' focus outline, a post,
+    scheduled posts and the locks (`e2e/members-only-items.spec.ts` has the post page's locks in
+    depth).
     `e2e/blog-hidden.spec.ts` checks the hidden blog's addresses, and follows every link a visitor
     can reach to see that none leads there.
 - **Pages that show Sanity content** go under `app/(site)/`, the route group that holds the

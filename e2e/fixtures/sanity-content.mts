@@ -84,6 +84,10 @@ export const POSTS = {
   education: { slug: "e2e-education-post", title: "E2E education post" },
 } as const;
 
+/** In the scheduled post's summary: a web address that can't break in its last 68 characters. */
+export const LONG_ADDRESS =
+  "https://example.com/files/E2E_Fall_Festival_2026_lineup_and_schedule_for_the_whole_weekend.pdf";
+
 /** The author of the recap post, from People. */
 export const AUTHOR = {
   id: "person-e2e-author",
@@ -775,12 +779,16 @@ export const DOCUMENTS = [
     { _type: "visibility", audience: "levels", levels: ["artist", "sponsor"] },
     { secret: MEMBERS_ONLY_MARKER, inDigest: false },
   ),
-  post(
-    POSTS.scheduled.slug,
-    POSTS.scheduled.title,
-    { _type: "visibility", audience: "everyone" },
-    { publishedInDays: 5 },
-  ),
+  // Its summary ends in a file's web address, longer than a line of its card.
+  {
+    ...post(
+      POSTS.scheduled.slug,
+      POSTS.scheduled.title,
+      { _type: "visibility", audience: "everyone" },
+      { publishedInDays: 5 },
+    ),
+    excerpt: `The summary of ${POSTS.scheduled.title}. ${LONG_ADDRESS}`,
+  },
   // An editor's unpublished changes to the members' post: a preview shows them, to members only.
   {
     ...post(
