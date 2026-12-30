@@ -2,6 +2,8 @@
 
 Status: Accepted (Parker, 2026-12-26, Discord: "yes to all relayed"; relayed from his laptop session).
 
+**Changed by [decision 0042](0042-new-look.md):** the look is reopened; the layouts stay approved.
+
 ## Decision
 
 - **D-4 Design Approval is given.** The board is happy with the latest design revisions and has no outstanding notes. The human gate (op-i9b) is closed.

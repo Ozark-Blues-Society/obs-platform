@@ -30,7 +30,7 @@ Change Order). Launch target: about 10–11 weeks from kickoff.
 | --- | --- |
 | Member gig submission | Active members at every level (decision 0041) submit gigs from My Account; creates a draft event for an editor to approve. See `docs/decisions/0003-member-gig-submission.md`. Agreed 2026-11-26. |
 | Zeffy ticket sales | Link and import Zeffy ticketing campaigns to calendar events, Buy tickets on event pages (decision 0007). See `docs/decisions/0007-zeffy-payments.md`. Agreed 2026-11-27. |
-| Board pre-launch feedback | Individual and Artist levels, a public Artist Directory, the members-only venue directory with new fields, events search and colour code, classifieds categories and 3 photos, a PayPal link on Donate, home page changes, the blog hidden behind a switch, a MailerLite sign-up and the 13+ age rule. See `docs/decisions/0041-board-prelaunch-feedback.md`. Agreed 2026-12-29. |
+| Board pre-launch feedback | Individual and Artist levels, a public Artist Directory, the members-only venue directory with new fields, events search and colour code, classifieds categories and 3 photos, a PayPal link on Donate, home page changes, the blog hidden behind a switch, a MailerLite sign-up, the 13+ age rule and a new look (colours, type and surfaces). See `docs/decisions/0041-board-prelaunch-feedback.md` and `docs/decisions/0042-new-look.md`. Agreed 2026-12-29 and 2026-12-30. |
 
 ## Delivery plan
 
