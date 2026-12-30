@@ -462,6 +462,65 @@ test("the listing leaves the directory when the membership ends, and comes back 
   });
 });
 
+test("an administrator hides a listing on the admin screen, and shows it again", async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await withMember(testInfo, "artist", async (artist, client) => {
+    const listing = await addListing(client, artist, await phonePhoto(page), {
+      contact_email: `${"b".repeat(60)}@${"c".repeat(60)}.example`,
+    });
+    await signIn(page, ADMINISTRATOR, FIXTURE_PASSWORD);
+    await page.goto("/admin");
+    const menu = page.getByRole("navigation", { name: "Admin" });
+    await menu.getByRole("link", { name: "Artist Directory" }).click();
+    await expect(page).toHaveURL(/\/admin\/artists$/);
+
+    const main = page.getByRole("main");
+    const item = main.getByRole("listitem").filter({
+      has: page.getByRole("heading", { name: artist.actName }),
+    });
+    await expect(item.getByText("In the directory", { exact: true })).toBeVisible();
+    await expect(item.getByRole("link", { name: "Sam Rivers" })).toHaveAttribute(
+      "href",
+      `/admin/members/${artist.id}`,
+    );
+    await expectNoSidewaysScrolling(page);
+
+    await item.getByRole("button", { name: `Hide ${artist.actName}` }).press("Enter");
+    const outcome = main.getByRole("status");
+    await expect(outcome).toHaveText(
+      `“${artist.actName}” is hidden. People don't see it in the Artist Directory any more.`,
+    );
+    await expect(item.getByText("Hidden", { exact: true })).toBeVisible();
+    expect(await visitorReads(artist.actName)).toBeNull();
+    expect(await onTheSite(baseURL!, listing)).toEqual(GONE);
+
+    // The administrator still sees what's in it.
+    await page.reload();
+    const photo = item.getByRole("img", { name: `Photo of ${artist.actName}` });
+    await photo.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
+
+    await item.getByRole("button", { name: `Show again: ${artist.actName}` }).press("Enter");
+    await expect(outcome).toHaveText(`“${artist.actName}” isn't hidden any more.`);
+    // The button now does the opposite, and still has the focus.
+    await expect(item.getByRole("button", { name: `Hide ${artist.actName}` })).toBeFocused();
+    expect(await onTheSite(baseURL!, listing)).toEqual(SHOWN);
+  });
+});
+
+test("only administrators can hide a listing", async ({ page }) => {
+  await signIn(page, "dale.ramsey@example.com", FIXTURE_PASSWORD); // a moderator
+  await page.goto("/admin/artists");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Only administrators can hide artist listings.")).toBeVisible();
+  await expect(main.getByRole("listitem")).toHaveCount(0);
+  await expect(main.getByRole("button")).toHaveCount(0);
+});
+
 test("a member who isn't an Artist sees no listing, and no form", async ({ page }, testInfo) => {
   await withMember(testInfo, "individual", async (member) => {
     await signIn(page, member.email);

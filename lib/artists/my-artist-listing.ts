@@ -16,10 +16,11 @@ export const ARTIST_PHOTO_BUCKET = "listing-photos";
 /** How long the form's link to the listing's photo works: longer than anyone leaves it open. */
 const PHOTO_LINK_SECONDS = 60 * 60;
 
-const COLUMNS =
+/** The columns artistListing() reads. */
+export const ARTIST_LISTING_COLUMNS =
   "act_name, photo_path, contact_email, contact_phone, website, social_links, opted_out, hidden_at";
 
-type Row = {
+export type ArtistListingRow = {
   act_name: string | null;
   photo_path: string | null;
   contact_email: string | null;
@@ -35,14 +36,16 @@ export async function getMyArtistListing(userId: string): Promise<MyArtistListin
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("artist_listings")
-    .select(COLUMNS)
+    .select(ARTIST_LISTING_COLUMNS)
     .eq("profile_id", userId)
     .maybeSingle();
   if (error) {
     throw new Error(`Reading the member's artist listing failed: ${error.code} ${error.message}`);
   }
-  if (!data) return null;
-  const row = data as Row;
+  return data && artistListing(data as ArtistListingRow);
+}
+
+export function artistListing(row: ArtistListingRow): MyArtistListing {
   return {
     actName: row.act_name,
     photoPath: row.photo_path,
@@ -66,7 +69,14 @@ export async function getMyMembership(userId: string): Promise<MembershipStandin
   if (error) {
     throw new Error(`Reading the member's membership failed: ${error.code} ${error.message}`);
   }
-  const profile = (data ?? {}) as { level?: unknown; expires_at?: unknown; auto_renew?: unknown };
+  return membershipOf((data ?? {}) as MembershipRow);
+}
+
+/** A profile's membership columns, as Supabase returns them. */
+export type MembershipRow = { level?: unknown; expires_at?: unknown; auto_renew?: unknown };
+
+/** Where the membership on `profile` stands now. */
+export function membershipOf(profile: MembershipRow): MembershipStanding {
   return membershipStanding(
     {
       level: isMembershipLevel(profile.level) ? profile.level : null,

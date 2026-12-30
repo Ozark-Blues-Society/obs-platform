@@ -20,7 +20,8 @@ opens it is told that only administrators can give and remove roles.
   [monthly email digest](monthly-digest.md).
 
 Someone can have more than one role. The admin screens are [Members](members.md), Roles,
-Members-only files, Monthly digest, the Classifieds queue and Payment review.
+Members-only files, Monthly digest, the Classifieds queue, the
+[Artist Directory](artist-directory.md) (for administrators) and Payment review.
 
 **Editors also need a Content Studio sign-in.** The Studio has its own sign-in, set up in Sanity
 (see [Content Studio](content-studio.md#signing-in)). Giving someone the Editor role on the website

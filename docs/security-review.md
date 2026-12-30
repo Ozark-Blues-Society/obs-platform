@@ -79,6 +79,7 @@ Every Server Function is a public endpoint, so each one checks for itself:
 | `/admin/files` and its three actions | editors, administrators | page and actions; RLS and Storage policies |
 | `/admin/digest` | editors, administrators | page; it reads posts as a visitor sees them |
 | `/admin/classifieds` and approve/reject | moderators, administrators | page and actions; RLS; the poster's email is read with the service role after the check |
+| `/admin/artists` and `setListingHidden` | administrators | page and action check the role; RLS on `artist_listings`, and a trigger that lets only administrators change `hidden_at` |
 | `/admin/payments`, `reviewPayment`, the mapping actions | administrators, membership managers; the mapping: administrators | page and actions; RLS on `payments` and `zeffy_level_mappings` |
 | `/admin/members`, a member's page, `GET /admin/members/export` and `recordPayment` | administrators, membership managers | page, route and action check the role (`seesMemberList`); RLS on `profiles` and `payments`; the export is never cached; the action records with the service role after the check, through functions only the service role can call |
 | My Account, My listings, the profile, email and listing actions | the signed-in member | `requireUser()`; RLS; `renew_listing()` takes the session's id |

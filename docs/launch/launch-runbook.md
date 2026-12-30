@@ -1131,7 +1131,8 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 - [ ] In the Studio, on a computer and on a phone, open an event: the "Powered by Netlify" badge in
       the corner is below **Publish**, not on it. If it's on it, tell the factory: Netlify may have
       changed the badge ([decision 0038](../decisions/0038-netlify-badge-stays.md)).
-- [ ] `/admin/members` and its CSV export, `/admin/payments` with the level mapping, `/admin/roles`.
+- [ ] `/admin/members` and its CSV export, `/admin/payments` with the level mapping, `/admin/roles`,
+      `/admin/artists`.
 
 **Speed**
 

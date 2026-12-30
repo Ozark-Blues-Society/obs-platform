@@ -171,8 +171,8 @@ Until then, the website doesn't add its own record to Zeffy.
 The website deletes a former member's account and payments 5 years after their membership ended, as
 the privacy policy says. It does this by itself, the next morning: the records of a membership that
 ended on May 31, 2022 are kept through May 31, 2027 and go on June 1. Their page, their payments and
-any classifieds listings go, and they're no longer in the list or the spreadsheet. It can't be
-undone. Someone who rejoins keeps everything, and the 5 years count from when that membership ends.
+any classifieds or artist listings go, and they're no longer in the list or the spreadsheet. It can't
+be undone. Someone who rejoins keeps everything, and the 5 years count from when that membership ends.
 
 Gigs they sent from My Account stay on the calendar, but their name comes off: the website clears
 **Submitted by** on each one ([Gigs members send](events-and-venues.md#gigs-members-send)).

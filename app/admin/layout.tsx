@@ -1,4 +1,5 @@
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
+import { ADMIN_ARTISTS_PATH } from "@/lib/admin/artist-listings-state";
 import { MEMBERS_PATH } from "@/lib/admin/members-state";
 import { blogIsShown } from "@/lib/env/blog";
 import { MODERATION_PATH } from "@/lib/listings/moderation-state";
@@ -34,6 +35,9 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           )}
           <li>
             <AdminNavLink href={MODERATION_PATH}>Classifieds queue</AdminNavLink>
+          </li>
+          <li>
+            <AdminNavLink href={ADMIN_ARTISTS_PATH}>Artist Directory</AdminNavLink>
           </li>
           <li>
             <AdminNavLink href={PAYMENT_REVIEW_PATH}>Payment review</AdminNavLink>

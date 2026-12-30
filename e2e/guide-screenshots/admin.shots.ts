@@ -238,6 +238,13 @@ test("the classifieds queue", async ({ page }) => {
   await shoot(page, listing, "classifieds-reject");
 });
 
+test("the artist listings", async ({ page }) => {
+  await signIn(page, ADMIN, "/admin/artists");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Show again: Backroad Walsh" })).toBeVisible();
+  await shoot(page, main, "artist-listings", { margin: 0 });
+});
+
 test("members-only files", async ({ page }) => {
   await signIn(page, EDITOR, "/admin/files");
   const upload = page.getByRole("region", { name: "Upload a file" });

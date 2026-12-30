@@ -38,6 +38,7 @@ the Roles screen.
 | [Member groups in MailerLite](mailerlite-groups.md)              | The groups the website keeps up to date, and which group gets each campaign                        | Newsletter writer, membership manager |
 | [Member contacts in Zeffy](zeffy-contacts.md)                    | What the website keeps up to date in Zeffy's contacts, and what it leaves alone                    | Membership manager, administrators    |
 | [Moderating classified listings](classifieds-moderation.md)      | Approving and rejecting members' listings, and the emails posters get                              | Moderators, administrators            |
+| [The Artist Directory](artist-directory.md)                      | Where each artist's listing stands, and hiding one that shouldn't be there                         | Administrators                        |
 
 ## For the treasurer
 

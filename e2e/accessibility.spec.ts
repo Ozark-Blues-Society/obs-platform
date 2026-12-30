@@ -89,6 +89,7 @@ const ADMIN_PAGES = [
   "/admin/roles",
   "/admin/files",
   "/admin/classifieds",
+  "/admin/artists",
 ];
 
 /** What each of them sees with the blog shown (decision 0041), in that run (e2e/support/blog.ts). */
@@ -125,7 +126,7 @@ const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   [INDIVIDUAL]: ["/account"],
   [ARTIST]: ["/account/artist-listing", "/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
-  [ADMIN]: ["/admin/members"],
+  [ADMIN]: ["/admin/members", "/admin/artists"],
 };
 
 /** The web fonts' files (next/font serves Inter and DM Serif Display from this site). */
