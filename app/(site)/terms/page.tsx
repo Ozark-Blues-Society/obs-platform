@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     "The terms for using the Ozark Blues Society's website: accounts, membership, the classifieds and what members post.",
 };
 
-// The terms of use (backlog P-7), with the Society's answers (decisions 0029, 0041 and 0043;
+// The terms of use (backlog P-7), with the Society's answers (decisions 0029, 0041, 0043 and 0044;
 // approving legal text, refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and
 // "No guarantees" stay marked for review until the Society's lawyer has checked them. The
 // membership and classifieds rules are the board's (docs/spec/board-decisions.md): when those
@@ -111,6 +111,10 @@ export default function TermsPage() {
           <li>
             The Society&rsquo;s editors review the gigs members send. They may edit a gig before it
             appears on the calendar, or decline it.
+          </li>
+          <li>
+            Artist members can have a listing in the public Artist Directory. The Society may hide
+            any listing, and doesn&rsquo;t have to say why.
           </li>
           <li>
             What you post stays yours. You allow the Society to show it on this website, in its
