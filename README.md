@@ -1877,10 +1877,10 @@ a member, it also puts them in the two lists people choose for themselves, `News
   (`finish_mailerlite_member`). That statement reads the profile again, so a change made meanwhile
   is synced by the same run, which goes round again, or by whoever made it, once the member is
   free.
-- **The seven groups are the site's; the rest is MailerLite's.** The sync adds and removes members
+- **The six groups are the site's; the rest is MailerLite's.** The sync adds and removes members
   of these groups and sets the subscriber's address and name (MailerLite's `name` and `last_name`
   fields). Apart from a member's first upsert, which also holds the two lists, it never touches
-  another group. Someone who stops being a member (a refund, a deleted account) leaves the seven
+  another group. Someone who stops being a member (a refund, a deleted account) leaves the six
   groups and stays in MailerLite.
 - **Members are added as active subscribers, with no confirmation email**
   ([decision 0019](docs/decisions/0019-members-skip-mailerlite-confirmation.md)): they gave the
@@ -1898,7 +1898,7 @@ a member, it also puts them in the two lists people choose for themselves, `News
   and then nothing records which member groups the subscriber is in: the member's record has no
   subscriber. The next run to reach them looks them up as usual and, if MailerLite has them, takes
   them out of every member group they don't belong in now (MailerLite answers 404 for a group
-  they aren't in), or out of all seven if they're no longer a member. It does the same for a
+  they aren't in), or out of all six if they're no longer a member. It does the same for a
   subscriber it falls back to: one that has the new address MailerLite wouldn't move, or one under
   the address of a subscriber deleted in MailerLite. A first sync that wasn't interrupted takes
   no extra request.
@@ -2372,7 +2372,8 @@ emails come here.
   shows.
 - **Two levels, and Sponsor apart.** **Choose a membership** offers Individual and Artist
   (decision 0041). Sponsor has a section of its own below it, `/join#sponsor`, which the Sponsors
-  page links to.
+  page links to. What streams in above it pushes it down, so `ArriveAt`
+  (`components/layout/arrive-at.tsx`) goes to it again after each part.
 - **Artist's listing is public.** Artist's card says so before the Join button, and that Zeffy's form
   asks whether they want one (decision 0041; [Zeffy](#zeffy-payments)).
 - **Age.** `AGE_RULE` in `lib/members/levels.ts` says how old members have to be (decision 0041). It

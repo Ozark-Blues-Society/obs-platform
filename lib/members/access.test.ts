@@ -144,7 +144,7 @@ describe("checkMembership", () => {
 });
 
 describe("isMembershipLevel", () => {
-  it("accepts the four levels and nothing else", () => {
+  it("accepts the three levels and nothing else", () => {
     for (const level of ["individual", "artist", "sponsor"]) {
       expect(isMembershipLevel(level)).toBe(true);
     }

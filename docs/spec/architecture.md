@@ -92,9 +92,10 @@ No households: the board created no family memberships (`board-decisions.md` §2
 
 ## Zeffy → Supabase (decision 0007)
 
-Zeffy takes the payments: one membership form with the four levels as rates and yearly auto-renew,
-ticketing campaigns, and the donation form (P-6). It sends the receipts, and members update their card
-or cancel auto-renew there. **Supabase stays the source of truth for who is a member and until when.**
+Zeffy takes the payments: one membership form with a rate for each level but Sponsor and yearly
+auto-renew, a sponsor form, ticketing campaigns, and the donation form (P-6). It sends the receipts,
+and members update their card or cancel auto-renew there. **Supabase stays the source of truth for
+who is a member and until when.**
 Zeffy's API can't start a checkout, create a membership, send the payer back to our site or carry
 metadata, so payments are matched to members by the buyer's email. It has no test mode: tests use
 fixtures from the spec snapshot (`docs/vendor/zeffy-openapi-2026-11-27.json`) and dummy `whsec_`
