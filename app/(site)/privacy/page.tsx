@@ -12,10 +12,10 @@ export const metadata: Metadata = {
     "What the Ozark Blues Society's website collects, why, who helps run it, and the choices you have.",
 };
 
-// The privacy policy (backlog P-7), with the Society's answers (decisions 0029, 0033, 0034, 0041
-// and 0043; approving legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site does
-// today: when that changes (analytics, say, or a new form), change this too, and its "Last updated"
-// date.
+// The privacy policy (backlog P-7), with the Society's answers (decisions 0029, 0033, 0034, 0041,
+// 0043 and 0044; approving legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site
+// does today: when that changes (analytics, say, or a new form), change this too, and its "Last
+// updated" date.
 export default function PrivacyPage() {
   return (
     <>
@@ -51,7 +51,9 @@ export default function PrivacyPage() {
             Zeffy&rsquo;s form. The website keeps what Zeffy sends for 30 days, and keeps a record
             of each membership payment (who paid, how much, when and for which level) with the
             membership. Payments by check or cash are recorded by the Society&rsquo;s volunteers, in
-            Zeffy too.
+            Zeffy too. If you give through PayPal instead, PayPal takes your gift under its own
+            privacy policy and gives the Society your name, your email address and the amount. None
+            of it reaches this website.
           </li>
           <li>
             <strong>Classifieds.</strong> Listings in Musicians Wanted / Available and Gear are
@@ -61,6 +63,15 @@ export default function PrivacyPage() {
             shown with the listing. Your email address is never shown. When someone writes to you
             through a listing, their name, email address and message are emailed to you so you can
             reply; the website keeps no copy of the message.
+          </li>
+          <li>
+            <strong>Artist Directory.</strong> If you&rsquo;re an Artist member, you can fill in a
+            public listing: your act&rsquo;s name, a photo, your website and social links, and an
+            email address or phone number if you want them shown. Anyone can see it, and search
+            engines can find it. It shows only while your membership is active, and you can opt out,
+            or back in, on My Account. While it shows, its photo is also on the Events page, beside
+            the gigs you send in. If you&rsquo;re under 18, you need a parent&rsquo;s or
+            guardian&rsquo;s permission to publish your contact details.
           </li>
           <li>
             <strong>Gigs members send.</strong> The gig&rsquo;s details and photo, and your name, go
@@ -111,7 +122,7 @@ export default function PrivacyPage() {
             reminders and other notes about your membership, and show your membership on My Account.
           </li>
           <li>To show members-only pages, events, files and perks to members.</li>
-          <li>To run the classifieds and the events calendar.</li>
+          <li>To run the classifieds, the Artist Directory and the events calendar.</li>
           <li>To send the newsletter and event announcements you choose to get.</li>
           <li>To answer your questions, and to keep the website and its members safe.</li>
         </ul>
@@ -152,7 +163,9 @@ export default function PrivacyPage() {
         <p>
           Payment records follow the retention policy of Zeffy, which processes payments through
           Stripe. The Society keeps its own records for at most 5 years after a membership ends. A
-          classifieds listing is deleted, with its photo, 30 days after it expires.
+          classifieds listing is deleted, with its photos, 30 days after it expires. An Artist
+          Directory listing leaves the directory when your membership ends or you opt out, and we
+          delete it with the rest of your records.
         </p>
 
         <h2>Your choices</h2>

@@ -768,9 +768,10 @@ earlier deploy (section 14), and the venue details you remove in step 9.
 
 Before the merge:
 
-1. **Wait until the factory says the whole set is in.** That includes the wording you decide for the
-   privacy policy and the terms: they have to mention the Artist Directory and PayPal before the
-   site offers them.
+1. **Wait until the factory says the whole set is in.** That includes the wording you approved for
+   the privacy policy and the terms (decision
+   [0044](../decisions/0044-artist-directory-and-paypal-legal-wording.md)): they have to mention
+   the Artist Directory and PayPal before the site offers them.
 2. **Netlify:** nothing to set. `SHOW_BLOG` stays unset. If MailerLite is ready, do steps 1 to 4 of
    section 15.1 and set its key now, or the newsletter box needs a deploy of its own later.
 3. **Open the pull request** from `develop` to `main`, and wait for CI. Check that Supabase →

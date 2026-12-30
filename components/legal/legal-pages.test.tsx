@@ -21,9 +21,9 @@ function section(name: string): string {
 
 const marksIn = (container: HTMLElement) => [...container.querySelectorAll("mark")];
 
-// The wording is the Society's (decisions 0029, 0033, 0034, 0041 and 0043), and any change to it is
-// Parker's decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs one
-// first.
+// The wording is the Society's (decisions 0029, 0033, 0034, 0041, 0043 and 0044), and any change to
+// it is Parker's decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs
+// one first.
 describe.each([
   { name: "Privacy policy", Page: PrivacyPage },
   { name: "Terms of use", Page: TermsPage },
@@ -63,8 +63,9 @@ describe("Privacy policy", () => {
     expect(section("Who sees it")).toContain(
       "Most of these services store data in the United States.",
     );
+    // Decisions 0029 and 0033, with decision 0044's "photos" and its last sentence.
     expect(section("How long we keep it")).toBe(
-      "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years after a membership ends. A classifieds listing is deleted, with its photo, 30 days after it expires.",
+      "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years after a membership ends. A classifieds listing is deleted, with its photos, 30 days after it expires. An Artist Directory listing leaves the directory when your membership ends or you opt out, and we delete it with the rest of your records.",
     );
     // Decision 0041's rule, in place of decision 0029's, point 5.
     expect(section("Age")).toBe(
@@ -81,6 +82,29 @@ describe("Privacy policy", () => {
     // Decision 0043's sentences, word for word, before what decision 0029 settled.
     expect(screen.getByText("Classifieds.").closest("li")?.textContent).toBe(
       "Classifieds. Listings in Musicians Wanted / Available and Gear are public, and only members with an active membership see those in Member Connect. A listing shows its title, description, price, photos and category, your first name and last initial, and the date. If you ask to be contacted by phone, your phone number is shown with the listing. Your email address is never shown. When someone writes to you through a listing, their name, email address and message are emailed to you so you can reply; the website keeps no copy of the message.",
+    );
+  });
+
+  it("says what an Artist's public listing shows, where and until when, after the classifieds", () => {
+    render(<PrivacyPage />);
+
+    // Decision 0044's item, word for word.
+    const item = screen.getByText("Artist Directory.").closest("li");
+    expect(item?.textContent).toBe(
+      "Artist Directory. If you’re an Artist member, you can fill in a public listing: your act’s name, a photo, your website and social links, and an email address or phone number if you want them shown. Anyone can see it, and search engines can find it. It shows only while your membership is active, and you can opt out, or back in, on My Account. While it shows, its photo is also on the Events page, beside the gigs you send in. If you’re under 18, you need a parent’s or guardian’s permission to publish your contact details.",
+    );
+    expect(item?.previousElementSibling).toBe(screen.getByText("Classifieds.").closest("li"));
+    expect(
+      screen.getByText("To run the classifieds, the Artist Directory and the events calendar."),
+    ).toBeInTheDocument();
+  });
+
+  it("ends the payments with what PayPal gives the Society, and that none of it comes here", () => {
+    render(<PrivacyPage />);
+
+    // Decision 0044's two sentences, word for word, after Zeffy's.
+    expect(screen.getByText("Payments.").closest("li")?.textContent).toMatch(
+      /, in Zeffy too\. If you give through PayPal instead, PayPal takes your gift under its own privacy policy and gives the Society your name, your email address and the amount\. None of it reaches this website\.$/,
     );
   });
 
@@ -150,6 +174,12 @@ describe("Terms of use", () => {
     expect(section("Gigs and other things you post")).toContain(
       "You allow the Society to show it on this website, in its newsletter and on its social media.",
     );
+    // Decision 0044's item, word for word.
+    expect(
+      screen.getByText(
+        "Artist members can have a listing in the public Artist Directory. The Society may hide any listing, and doesn’t have to say why.",
+      ),
+    ).toBeInTheDocument();
     expect(section("The law that applies")).toBe(
       "These terms are governed by the laws of the State of Arkansas and by applicable federal law.",
     );
