@@ -1,6 +1,6 @@
-# MailerLite DNS records and DMARC (Launch 2)
+# MailerLite DNS records and DMARC
 
-**For:** a GoDaddy session after launch (Parker, and whoever can sign in to the domain's GoDaddy
+**For:** a GoDaddy session at launch or after (Parker, and whoever can sign in to the domain's GoDaddy
 account). **Why:** decision [0004](../decisions/0004-email-dns-guide-launch-1.md) kept these records
 in Launch 2. Decision [0041](../decisions/0041-board-prelaunch-feedback.md) needs MailerLite's records
 sooner, for the newsletter box on the home page

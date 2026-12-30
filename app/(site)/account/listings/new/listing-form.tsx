@@ -91,11 +91,13 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
   };
 
   // When a check fails, focus goes to the field to fix, after the message has rendered: the
-  // field's description then includes it, so screen readers read it out. Keyed on the state
-  // itself, so the same failure twice moves focus again.
+  // field's description then includes it, so screen readers read it out. A photo's message shows
+  // once `pending` ends, a moment after the state changes. Keyed on the state itself, so the same
+  // failure twice moves focus again.
   useEffect(() => {
-    if (state.status === "error" && state.field) controlOf(formRef.current, state.field)?.focus();
-  }, [state]);
+    if (pending || state.status !== "error" || !state.field) return;
+    controlOf(formRef.current, state.field)?.focus();
+  }, [state, pending]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

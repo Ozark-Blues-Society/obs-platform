@@ -110,7 +110,7 @@ says until when. Then the website adds the payment to Zeffy, the Society's recor
 and Zeffy emails the member its confirmation. The website sends no email of its own. The payment
 comes first in the member's payments:
 
-![The member's payments after recording a check: the check for Band, recorded by Jordan Ellis, marked Not in Zeffy yet because the website isn't connected to Zeffy yet, above last year's payment made on Zeffy](images/member-payments.png)
+![The member's payments after recording a check: the check for Artist, recorded by Jordan Ellis, marked Not in Zeffy yet because the website isn't connected to Zeffy yet, above last year's payment made on Zeffy](images/member-payments.png)
 
 Good to know:
 

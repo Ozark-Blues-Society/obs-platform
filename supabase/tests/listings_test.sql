@@ -16,7 +16,7 @@
 -- The sections change the data as they go (a poster edits and deletes, a moderator approves), so
 -- each section's expected results follow from the ones before it.
 begin;
-select plan(88);
+select plan(89);
 
 insert into auth.users (id, email)
 values
@@ -536,6 +536,12 @@ select throws_ok(
   $$,
   '23514', null,
   'a listing''s photos are one plain list'
+);
+
+select throws_ok(
+  $$ insert into public.listings (category, title, body, photo_paths) values ('gear', 'Amp', 'Body', null) $$,
+  '23502', null,
+  'a listing without photos has an empty list, which the pages count on'
 );
 
 select lives_ok(
