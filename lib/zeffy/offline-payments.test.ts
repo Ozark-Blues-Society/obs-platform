@@ -29,6 +29,7 @@ import {
   type StoredOfflinePayment,
 } from "./offline-payments";
 import { createPaymentRequestSchema, ZEFFY_SPEC_SNAPSHOT } from "./schemas";
+import { artistAnswering } from "./webhook-fixtures";
 
 const spec = JSON.parse(
   readFileSync(new URL(`../../${ZEFFY_SPEC_SNAPSHOT}`, import.meta.url), "utf8"),
@@ -204,6 +205,22 @@ describe("writeOfflinePaymentToZeffy", () => {
     expect(calls.inZeffy).toEqual([
       { zeffyPaymentId: offlineMembershipPayment.id, details: parsed.ok ? parsed.payment : null },
     ]);
+  });
+
+  it("keeps no answers with the payment, should Zeffy's copy have some", async () => {
+    const { store, calls } = memoryStore();
+    const { items } = artistAnswering("No, leave me out");
+    const { zeffy } = zeffyAnswering(
+      campaignAnswer(),
+      answer(201, { ...offlineMembershipPayment, items }),
+    );
+
+    await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy });
+
+    expect(calls.inZeffy).toMatchObject([
+      { zeffyPaymentId: offlineMembershipPayment.id, details: { id: offlineMembershipPayment.id } },
+    ]);
+    expect(JSON.stringify(calls.inZeffy)).not.toMatch(/question|leave me out/i);
   });
 
   it("writes cash as cash, and leaves out the names a member hasn't given", async () => {

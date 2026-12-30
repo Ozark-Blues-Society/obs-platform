@@ -1218,6 +1218,21 @@ describe("an Artist's answer about the Artist Directory (decision 0041)", () => 
     expect(sent).toMatchObject([{ optedOut: true }]);
   });
 
+  it("isn't kept with the payment, whether it's applied, on the review list or read again", async () => {
+    const { store, deps } = withEvents();
+    const parsed = parseMembershipPayment(artistAnswering("No, leave me out"));
+    if (!parsed.ok) throw new Error(parsed.problem);
+    await recordMembershipPayment(parsed.payment, deps);
+    await recordMembershipPayment({ ...parsed.payment, refund_status: "full" }, deps, {
+      current: true,
+    });
+
+    expect(store.directory.get(store.members[0].id)?.optedOut).toBe(true);
+    const kept = [store.applied, store.flagged, store.followed].map(([{ details }]) => details);
+    expect(kept.map(({ id }) => id)).toEqual(Array(3).fill(parsed.payment.id));
+    expect(JSON.stringify(kept)).not.toMatch(/question|leave me out/i);
+  });
+
   it("counts for the Artist level only", async () => {
     const { store, deps } = withEvents();
     const payment = artistAnswering("No, leave me out");

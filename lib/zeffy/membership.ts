@@ -35,7 +35,7 @@ import { directoryQuestionsSchema } from "./directory-question";
  * against the spec snapshot: a value Zeffy adds to one of its lists later (a new refund status, a
  * new question type) doesn't stop a membership from being recorded. The fields themselves must be
  * there, but for the questions, which are optional. Anything else in the payment, such as the buyer's
- * address, is dropped, so it isn't kept.
+ * address, is dropped, so it isn't kept. The questions are read, but not kept (withoutAnswers()).
  */
 export const membershipPaymentSchema = z.object({
   id: z.string().min(1).max(64),

@@ -308,6 +308,14 @@ test("an Artist who says no to the Artist Directory when they pay is opted out, 
   await signInFrom(page, html);
   const listing = page.getByRole("region", { name: "Your artist listing" });
   await expect(listing.getByText("Opted out", { exact: true })).toBeVisible();
+  // The answer itself isn't kept with the payment.
+  const { data: kept } = await db
+    .from("payments")
+    .select("zeffy_details")
+    .eq("zeffy_payment_id", payment.id)
+    .single();
+  expect(kept?.zeffy_details).toMatchObject({ id: payment.id });
+  expect(JSON.stringify(kept)).not.toMatch(/question|leave me out/i);
 
   // They change their mind. Zeffy then sends the payment again, as it does in payment.created, and
   // the reconciliation reads it again for the next nights: what they chose since stands.

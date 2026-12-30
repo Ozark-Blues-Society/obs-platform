@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { directoryAnswer } from "./directory-question";
+import { directoryAnswer, withoutAnswers } from "./directory-question";
 import { membershipCampaign } from "./fixtures";
 import { parseMembershipPayment } from "./membership";
 import { artistAnswering } from "./webhook-fixtures";
@@ -15,13 +15,8 @@ function read(payment: unknown) {
   return parsed.payment;
 }
 
-/** The answer on an Artist's payment, the same from the payment as it comes and as it's stored. */
-function answerOf(payment: unknown) {
-  const kept = read(payment);
-  const answer = directoryAnswer(kept);
-  expect(directoryAnswer(read(JSON.parse(JSON.stringify(kept))))).toBe(answer);
-  return answer;
-}
+/** The answer on an Artist's payment. */
+const answerOf = (payment: unknown) => directoryAnswer(read(payment));
 
 /** What the site makes of `answer` to a question in these words. */
 const answerTo = (question: string, answer: unknown) => {
@@ -100,4 +95,12 @@ describe("the question about the Artist Directory", () => {
   it("isn't the artist's to answer on a payment recorded by hand", () => {
     expect(answerOf({ ...artistAnswering(NO), type: "manual" })).toBeNull();
   });
+});
+
+it("withoutAnswers leaves a payment as it would be if nobody had asked", () => {
+  const asked = artistAnswering(NO);
+  const payment = read({ ...asked, buyer_questions: asked.items[0].questions });
+  expect(payment.buyer_questions).toHaveLength(1);
+  // As JSON, the way it's stored.
+  expect(JSON.stringify(withoutAnswers(payment))).toBe(JSON.stringify(read(artistAnswering())));
 });

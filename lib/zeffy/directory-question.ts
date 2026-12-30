@@ -39,9 +39,8 @@ const LEAVE_OUT =
   /\bopt(ing)? out\b|\b(leave|keep) (\w+ ){0,3}out\b|\b(dont|not) (\w+ ){0,3}list(ed)?\b/;
 
 /**
- * The questions on a payment that ask about the directory: undefined without any. The answers to
- * every other question are dropped, so they aren't kept with the payment. Never fails, whatever
- * Zeffy sends.
+ * The questions on a payment that ask about the directory: undefined without any. Every other
+ * question is dropped. Never fails, whatever Zeffy sends.
  */
 export const directoryQuestionsSchema = z
   .unknown()
@@ -53,6 +52,19 @@ export const directoryQuestionsSchema = z
     return asked.length > 0 ? asked : undefined;
   })
   .optional();
+
+/**
+ * The payment as the site keeps it, without the answers. The artist's choice goes in their listing,
+ * and the privacy policy says that answers given on Zeffy's form are kept for 30 days, as the
+ * webhook's events are.
+ */
+export function withoutAnswers(payment: MembershipPayment): MembershipPayment {
+  return {
+    ...payment,
+    items: payment.items.map((item) => ({ ...item, questions: undefined })),
+    buyer_questions: undefined,
+  };
+}
 
 /** in: they want to be listed; out: they don't; unclear: they answered, in words that say neither. */
 export type DirectoryAnswer = "in" | "out" | "unclear";

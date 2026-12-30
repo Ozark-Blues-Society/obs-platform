@@ -2246,12 +2246,14 @@ payments become memberships (M-5).
   `lib/zeffy/payments.test.ts`, `lib/zeffy/payment-store.test.ts`, `lib/zeffy/welcome.test.ts` and
   `e2e/zeffy-webhook.spec.ts`, which posts signed fixtures to the running app. The end-to-end server
   gets the made-up secret they're signed with from `lib/zeffy/webhook-fixtures.ts`.
-- **An Artist's answer about the Artist Directory** (decision 0041). The membership form asks Artists
-  whether they want a listing in the public directory: the exact words are in the launch runbook's
-  step 8.2. A payment carries a question as its words, with no id, so
+- **An Artist's answer about the Artist Directory** (decision 0041). The membership form asks
+  Artists whether they want a listing in the public directory: the exact words are in the launch
+  runbook's step 8.2. A payment carries a question as its words, with no id, so
   `lib/zeffy/directory-question.ts` knows this one by "Artist Directory", and reads the answer by
-  its words, as a yes or a no, or as a ticked box. The stored payment keeps this question and no
-  other. Once the payment is applied at the Artist level, `record_artist_directory_answer`
+  its words, as a yes or a no, or as a ticked box. No answer is kept with the payment
+  (`withoutAnswers()`): the privacy policy says that answers on Zeffy's form are kept for 30 days,
+  with the webhook's events. Once the payment is applied at the Artist level,
+  `record_artist_directory_answer`
   (`supabase/migrations/20261230093000_artist_directory_answers.sql`) puts the choice in the
   member's [artist listing](#artist-listings), dated when they paid, unless they've chosen later on
   My Account. So the same payment read again, night after night, never undoes what they chose since.

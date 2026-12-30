@@ -29,7 +29,7 @@
 //
 // Errors name payments and profiles by id, never by email.
 import type { MembershipLevel } from "@/sanity/schemas/options";
-import { directoryAnswer } from "./directory-question";
+import { directoryAnswer, withoutAnswers } from "./directory-question";
 import {
   currentPeriodEnd,
   decidePayment,
@@ -279,6 +279,7 @@ export async function recordMembershipPayment(
 ): Promise<PaymentResult> {
   const { store, clock = Date.now } = deps;
   const autoRenew = !options.renewalStopped && autoRenews(payment);
+  const details = withoutAnswers(payment);
   /**
    * A Zeffy payment the site applied before still decides its member's auto-renew when it's their
    * latest, whatever its status: off once it no longer stands as paid or its subscription stopped.
@@ -290,7 +291,7 @@ export async function recordMembershipPayment(
     const followed = await store.followRenewal({
       zeffyPaymentId: payment.id,
       autoRenew,
-      details: payment,
+      details,
     });
     if (followed.outcome === "changed" && followed.profileId !== null) {
       options.onChange?.(followed.profileId);
@@ -308,7 +309,7 @@ export async function recordMembershipPayment(
     amountCents: payment.amount,
     currency: payment.currency.toLowerCase(),
     paidAt: paidAt(payment),
-    details: payment,
+    details,
   };
   const flag = async (
     reason: FlagPayment["reason"],
