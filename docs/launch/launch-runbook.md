@@ -471,6 +471,19 @@ get their own campaign, still to come.
 - [ ] Add the age rule to the form's description, under **Describe your Membership**, because people
       can open the form without seeing the website (decision 0041): "Members must be 13 or over, and
       members under 18 need a parent's or guardian's permission."
+- [ ] Ask Artists whether they want to be in the public Artist Directory (decision 0041). Edit the
+      form → **Questions** → under **Member info**, add a new question. Copy these words as they are,
+      because the site knows the question and the answers by them:
+  - The question: "Do you want a listing in our Artist Directory? It's public: anyone can see it,
+    with the contact details you put in it."
+  - Its type: multiple choice with a single answer. The choices: "Yes, list my act" and "No, leave
+    me out".
+  - **Required question** stays off. With it on, Zeffy would refuse the check and cash payments that
+    the website records there for Artists, which don't answer it.
+  - Untick **Ask for all ticket types**, and pick the **Artist** rate only.
+
+  An Artist who leaves it blank decides on My Account. Nobody is listed before they fill in their
+  listing there. Step 8.7.12 checks that the site reads the answer.
 - [ ] Its **Share** address goes in production **Site settings → Membership → Zeffy membership
       form**. Until then `/join` shows a placeholder instead of the Join buttons.
 - [ ] **Redirect to your own thank-you page** (edit the campaign → **Advanced settings** → **More
@@ -595,6 +608,15 @@ choose **Other** for Zeffy's own contribution and enter 0: a refund doesn't give
       Within a minute My Account → **My tickets** lists it, with a link to its receipt. Change the
       test member's phone again: Zeffy still has one contact for the address, with the new phone.
     - Refund the ticket, delete the event, and archive the sale in Zeffy.
+
+**Joining as an Artist** (decision 0041)
+
+12. The question about the Artist Directory (8.2). With another address of yours that has no
+    account, join as in step 1, but as **Artist**, with auto-renew unticked, and answer "No, leave me
+    out". The welcome email says "You asked us to leave you out of our public Artist Directory", and
+    on My Account the **Your artist listing** card says **Opted out**. If the email says instead that
+    the directory is public, the site didn't read the answer: tell the factory the question and the
+    answer as Zeffy's webhook log shows them. Refund the payment and close its flag, as in step 7.
 
 Keep the test account: the smoke tests use it (section 12), on launch day too. Steps 9.5 and 11.8
 delete the tests. Don't delete an account under Authentication → Users: its payments would stay on
@@ -793,8 +815,8 @@ with another welcome email.
       deleted member out of its groups, but they stay a subscriber, get the newsletter and count
       toward the plan's limit. The test member who stays goes in step 11.8.
 - [ ] **The level mapping.** On `/admin/payments` it holds the rates in step 8.3 and none added for
-      a test. Compare every campaign ID, rate ID and level with `ZEFFY_LEVEL_MAPPING` once more: the
-      live check paid for Individual only, so a slip in Artist hasn't shown yet.
+      a test. Compare every campaign ID, rate ID and level with `ZEFFY_LEVEL_MAPPING` once more: a
+      slip in a rate that the live check didn't pay for hasn't shown yet.
 - [ ] **The sample content:**
       [Delete the samples before launch](starter-content.md#delete-the-samples-before-launch).
 - [ ] **The board-demo content,** once the board has given its final look-and-feel approval. Parker

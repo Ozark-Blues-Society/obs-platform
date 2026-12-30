@@ -18,7 +18,9 @@ and where the settings are, so you can answer their questions.
    Zeffy can't be told which level was pressed, so the page says which option to choose on the form
    ("On Zeffy's form, choose Artist"). On the form, members can choose whether their membership renews
    by itself each year. Sponsors have a form of their own on Zeffy, with a rate for each sponsor
-   tier: the Sponsor card's **Join** button opens it, and they choose their tier there.
+   tier: the Sponsor card's **Join** button opens it, and they choose their tier there. The Artist
+   card says that the Artist Directory is public, and the form asks Artists whether they want a
+   listing in it.
 4. **After paying,** Zeffy sends them back to the website's thank-you page. If they're signed in,
    it shows their membership as soon as the payment has been recorded, usually within seconds.
    Otherwise it says the website will email them once it's confirmed. Their membership then shows on
@@ -56,6 +58,11 @@ Zeffy** link.
   because the Membership page tells members which one to choose. The sponsor tiers' names, prices
   and benefits are in the Studio too (see [Sponsor tiers](sponsors.md#sponsor-tiers)): keep them the
   same as on the sponsor form.
+- **The question about the Artist Directory** is on the membership form in Zeffy, under
+  **Questions**, for the Artist option only. The website knows it by the words "Artist Directory",
+  and reads the answer by its words, so keep the question and its two answers as they are. Keep it
+  optional too: if it's required, Zeffy refuses the check and cash payments that the website records
+  there for Artists.
 - **The thank-you page:** in Zeffy's campaign editor, the setting to send payers to a custom
   thank-you page should point to the website's `/join/thanks` page, on the membership form and on
   the sponsor form.
@@ -71,6 +78,10 @@ Zeffy** link.
   again.
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
   **Artist** for a band. Sponsors choose their sponsor tier on the sponsor form.
+- **"I said no to the Artist Directory. Can I still be in it?"** Yes. On **My Account**, under
+  **Your artist listing**, they press **Opt back in** and fill in their listing. An Artist who said
+  yes, or skipped the question, only has to fill it in. Anyone in the directory can opt out in the
+  same place.
 - **"Can my child join?"** Yes, from the age of 13. Members under 18 need a parent's or guardian's
   permission. The Membership page, the privacy policy and the terms of use all say so; the website
   doesn't ask anyone's age.

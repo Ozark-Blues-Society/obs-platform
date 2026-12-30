@@ -29,6 +29,11 @@ export interface WelcomeEmailProps {
   /** profiles.auto_renew. */
   autoRenew: boolean;
   /**
+   * An Artist who doesn't want to be in the public Artist Directory: they said so when they paid
+   * (artist_listings.opted_out). Counts only at the Artist level.
+   */
+  optedOut: boolean;
+  /**
    * What the member's level includes: the rows of the site settings' benefits table (backlog C-1)
    * for their level, in the site's order.
    */
@@ -40,7 +45,7 @@ export interface WelcomeEmailProps {
  * payment receipt itself (decision 0007), so the site sends none.
  */
 export default function WelcomeEmail(props: WelcomeEmailProps) {
-  const { siteUrl, level, expiresAt, autoRenew, benefits } = props;
+  const { siteUrl, level, expiresAt, autoRenew, optedOut, benefits } = props;
   const firstName = firstNameOf(props.firstName);
   const date = formatDate(expiresAt);
 
@@ -70,6 +75,16 @@ export default function WelcomeEmail(props: WelcomeEmailProps) {
         <>
           <Subheading>What your membership includes</Subheading>
           <BulletList items={benefits} />
+        </>
+      )}
+      {level === "artist" && (
+        <>
+          <Subheading>Your Artist Directory listing</Subheading>
+          <Paragraph>
+            {optedOut
+              ? "You asked us to leave you out of our public Artist Directory, so you're not in it. If you change your mind, opt back in on My Account, and fill in your listing there."
+              : "Our Artist Directory is public: anyone can see your listing, members or not, with the contact details you put in it. It shows once you've filled it in on My Account, where you can also change it or opt out at any time."}
+          </Paragraph>
         </>
       )}
       {props.signInUrl ? (
@@ -104,6 +119,7 @@ WelcomeEmail.PreviewProps = {
   level: "artist",
   expiresAt: "2027-11-26T18:00:00Z",
   autoRenew: false,
+  optedOut: false,
   // The Artist rows of the board's benefits table (docs/spec/board-decisions.md §1).
   benefits: [
     "Post in the classifieds",

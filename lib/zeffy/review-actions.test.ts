@@ -17,6 +17,7 @@ import {
   type AddMappingState,
   type ReviewState,
 } from "./review-state";
+import { artistAnswering } from "./webhook-fixtures";
 
 const STAFF_ID = "00000000-0000-4000-8100-000000000001";
 const PAYMENT_ID = "6f1f8d0e-3c1a-4c55-9d0b-2a4f6c7e8a90";
@@ -198,6 +199,7 @@ function recording(result: PaymentResult) {
           level: "artist",
           expiresAt: "2027-11-15T15:30:00+00:00",
           autoRenew: true,
+          optedOut: false,
         });
       }
     }
@@ -246,6 +248,10 @@ async function realRules() {
       return { outcome: "not_applied", profileId: null };
     },
     flagDeleted: async () => true,
+    recordDirectoryAnswer: async (zeffyPaymentId: string, optedOut: boolean) => {
+      writes.push(["recordDirectoryAnswer", zeffyPaymentId, optedOut]);
+      return optedOut;
+    },
     claimWelcome: async () => true,
     releaseWelcome: async () => {},
     welcomeSent: async () => {},
@@ -561,6 +567,7 @@ describe("reviewPayment", () => {
           level: "artist",
           expiresAt: "2027-11-15T15:30:00+00:00",
           autoRenew: false,
+          optedOut: false,
         });
         return APPLIED;
       });
@@ -662,6 +669,21 @@ describe("reviewPayment", () => {
         ["apply", expect.objectContaining({ details, autoRenew: false, reviewedBy: STAFF_ID })],
       ]);
       expect(welcomes()).toEqual([expect.objectContaining({ autoRenew: false })]);
+    });
+
+    it("goes by the answer about the Artist Directory in Zeffy's copy, a Stopped payment's too", async () => {
+      const { questions } = artistAnswering("No, leave me out").items[0];
+      const [item] = zeffyRecord().items;
+      for (const status of ["succeeded", "Stopped"]) {
+        const { writes } = await realRules();
+        answer = async () => zeffyRecord({ status, items: [{ ...item, questions }] });
+        expect((await press("process")).status).toBe("done");
+        expect(writes).toEqual([
+          ["apply", expect.objectContaining({ details })],
+          ["recordDirectoryAnswer", details.id, true],
+        ]);
+        expect(welcomes().at(-1)).toMatchObject({ optedOut: true });
+      }
     });
 
     it("still flags a Stopped payment that Zeffy shows as refunded too", async () => {

@@ -30,7 +30,9 @@ status may say "Expiring" until the next morning.
 |                                    | "Your Ozark Blues Society membership didn't renew"  | Members on yearly auto-renew     |
 
 The emails to members not on auto-renew have a button to renew on the website. When a member renews,
-their membership gets a new end date, and the reminders come again before that one.
+their membership gets a new end date, and the reminders come again before that one. An Artist's two
+reminders also say that their listing in the Artist Directory is removed when the membership ends,
+and comes back when they renew as an Artist member.
 
 Members on yearly auto-renew have nothing to do, so their two emails before the membership ends are
 notices, not reminders: they say the membership renews by itself on that date, and nothing asks them

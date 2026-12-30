@@ -27,6 +27,7 @@
 // keeps its place at the front for the next run.
 //
 // Errors name payments and events by id, never by email.
+import { withoutAnswers } from "./directory-question";
 import { autoRenews, parseMembershipPayment } from "./membership";
 import {
   processZeffyEvents,
@@ -333,7 +334,7 @@ export async function reconcileZeffyPayments(
           const followed = await deps.store.followRenewal({
             zeffyPaymentId: renewal.zeffyPaymentId,
             autoRenew,
-            details: parsed.payment,
+            details: withoutAnswers(parsed.payment),
           });
           if (followed.outcome === "changed" && followed.profileId !== null) {
             changed.add(followed.profileId);

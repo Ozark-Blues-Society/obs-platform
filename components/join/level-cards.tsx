@@ -11,6 +11,13 @@ import type { MembershipLevel } from "@/sanity/schemas/options";
 /** Where a card's Join button goes, and the option to choose there. */
 type Join = { url: string; choose: string };
 
+/**
+ * What Artists should know before they pay (decision 0041): their listing in the Artist Directory is
+ * public. Zeffy's form asks them about it in the words of the launch runbook's step 8.2.
+ */
+const ARTIST_NOTE =
+  "The Artist Directory is public: anyone can see your listing, with the contact details you put in it. Zeffy’s form asks whether you want one, and you can change your mind on My Account.";
+
 /** The levels on the membership form: every one but Sponsor, which has a form of its own. */
 const FORM_LEVELS = LEVEL_DUES.filter(({ level }) => level !== "sponsor");
 
@@ -22,7 +29,8 @@ const FORM_LEVELS = LEVEL_DUES.filter(({ level }) => level !== "sponsor");
  * The Join buttons are links. Zeffy can't preselect a level from a link or an embed, so each card
  * names the option to choose on the form, whose rates Zeffy names like the levels. Without a form
  * address in Site settings the cards have no buttons, and a marked placeholder says joining online
- * opens soon. The age rule stands above the cards either way.
+ * opens soon. The age rule stands above the cards either way, and Artist's card says that its
+ * directory listing is public.
  */
 export function LevelCards({
   benefits,
@@ -67,6 +75,7 @@ export function LevelCards({
             <LevelCard
               dues={dues}
               benefits={benefits[dues.level]}
+              note={dues.level === "artist" ? ARTIST_NOTE : undefined}
               join={form && { url: form.url, choose: `On Zeffy’s form, choose ${dues.title}.` }}
             />
           </li>
@@ -110,11 +119,14 @@ const CARD_GRID = "mt-6 grid gap-5 sm:grid-cols-2";
 function LevelCard({
   dues: { title, pricePerYear, forWhom },
   benefits,
+  note,
   join,
   soon,
 }: {
   dues: LevelDues;
   benefits: LevelBenefits;
+  /** Something to know before joining at this level. */
+  note?: string;
   join?: Join;
   /** The Sponsor card while the sponsor form has no address: a marked placeholder, no button. */
   soon?: boolean;
@@ -146,6 +158,7 @@ function LevelCard({
           ))}
         </ul>
       )}
+      {note && <p className="mt-4 text-sm">{note}</p>}
       {join ? (
         <div className="mt-auto pt-5">
           <a href={join.url} className={buttonClasses({ variant: "dark", size: "sm" })}>

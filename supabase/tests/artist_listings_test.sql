@@ -152,10 +152,14 @@ select results_eq(
       ('authenticated SELECT', 'id, profile_id, act_name, photo_path, contact_email, contact_phone, '
         || 'website, social_links, opted_out, hidden_at'),
       ('authenticated UPDATE', 'act_name, photo_path, contact_email, contact_phone, website, '
-        || 'social_links, opted_out, hidden_at')
+        || 'social_links, opted_out, hidden_at'),
+      ('service_role INSERT', 'profile_id, opted_out, opted_out_as_of'),
+      ('service_role SELECT', 'profile_id, opted_out, opted_out_as_of'),
+      ('service_role UPDATE', 'opted_out, opted_out_as_of')
   $$,
   'visitors read only what the artist wrote and the photo; whose listing it is, whoever hid it and '
-    || 'whether it''s ready can''t be written'
+    || 'whether it''s ready can''t be written; server code records only an artist''s answer '
+    || '(artist_directory_answers_test.sql)'
 );
 
 select throws_ok(

@@ -13,7 +13,7 @@ import {
   sponsorCampaign,
   ticketPayment,
 } from "./fixtures";
-import { paymentReference, zeffyEvent } from "./webhook-fixtures";
+import { artistAnswering, paymentReference, zeffyEvent } from "./webhook-fixtures";
 import { MEMBERSHIP_CAMPAIGN_ID, sponsorTierMapping, ZEFFY_LEVEL_MAPPING } from "./level-mapping";
 import { parseMembershipPayment, type MembershipPayment } from "./membership";
 import {
@@ -89,6 +89,8 @@ class FakeStore implements PaymentStore {
   raceOnCreate = false;
   /** createMember fails with this (the database, say). */
   createFails: Error | null = null;
+  /** Each member's choice about the Artist Directory, and when they made it, in milliseconds. */
+  directory = new Map<string, { optedOut: boolean; asOf: number }>();
 
   async levelFor(campaignId: string, rateId: string) {
     this.calls.push("levelFor");
@@ -236,6 +238,15 @@ class FakeStore implements PaymentStore {
     recorded.reason = "deleted";
     return true;
   }
+  /** Like record_artist_directory_answer: as of an applied payment, unless they've chosen since. */
+  async recordDirectoryAnswer(zeffyPaymentId: string, optedOut: boolean) {
+    this.calls.push("recordDirectoryAnswer");
+    const { applied, profileId, paidAt: asOf = 0 } = this.payments.get(zeffyPaymentId)!;
+    if (!applied || profileId === null) return false;
+    const chosen = this.directory.get(profileId);
+    if (!chosen || chosen.asOf <= asOf) this.directory.set(profileId, { optedOut, asOf });
+    return this.directory.get(profileId)!.optedOut;
+  }
   /** The payment row with this id. */
   row(paymentId: string) {
     return [...this.payments.values()].find((recorded) => recorded.id === paymentId);
@@ -319,6 +330,7 @@ describe("recordMembershipPayment", () => {
         level: "individual",
         expiresAt: "2027-11-20T17:30:00.000Z",
         autoRenew: true,
+        optedOut: false,
       },
     ]);
     expect(store.welcomes).toEqual(["payment-row-1"]);
@@ -1112,6 +1124,127 @@ describe("recordMembershipPayment", () => {
     expect(store.applied[0]).toMatchObject({ autoRenew: false, details: jesse });
     expect(store.members[0].autoRenew).toBe(false);
     expect(sent).toEqual([expect.objectContaining({ autoRenew: false })]);
+  });
+});
+
+describe("an Artist's answer about the Artist Directory (decision 0041)", () => {
+  /** An event with the payment of an Artist who gave `answer`, or left the question blank. */
+  const joined = (answer?: Parameters<typeof artistAnswering>[0]): StoredEvent => {
+    const event = zeffyEvent("payment.completed", artistAnswering(answer));
+    return { id: event.id, type: event.type, payload: event, attempts: 1 };
+  };
+  const withEvents = () => {
+    const { store, sent, sendWelcome, deps } = setup();
+    return {
+      store,
+      sent,
+      deps: { ...deps, sendWelcome, events: {} as ZeffyEventStore, zeffy: null },
+    };
+  };
+  const PAID_AT = artistAnswering().created * 1000;
+
+  it.each([
+    { answer: "No, leave me out", optedOut: true },
+    { answer: "Yes, list my act", optedOut: false },
+  ])("is recorded once the payment is applied, before the welcome email: $answer", async (each) => {
+    const { store, sent, deps } = withEvents();
+    const result = await processZeffyEvent(joined(each.answer), deps);
+
+    expect(result).toMatchObject({ outcome: "applied", welcomeSent: true });
+    expect(store.directory.get(store.members[0].id)).toEqual({
+      optedOut: each.optedOut,
+      asOf: PAID_AT,
+    });
+    expect(store.calls.slice(-4)).toEqual([
+      "apply",
+      "recordDirectoryAnswer",
+      "claimWelcome",
+      "welcomeSent",
+    ]);
+    expect(sent).toMatchObject([{ level: "artist", optedOut: each.optedOut }]);
+  });
+
+  it("may be missing: the membership starts all the same, and nothing is recorded", async () => {
+    const { store, sent, deps } = withEvents();
+    const result = await processZeffyEvent(joined(), deps);
+
+    expect(result).toMatchObject({ outcome: "applied", welcomeSent: true });
+    expect(store.calls).not.toContain("recordDirectoryAnswer");
+    expect(sent).toMatchObject([{ level: "artist", optedOut: false }]);
+  });
+
+  it("decides nothing when it says neither yes nor no, and the log names only the payment", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { store, deps } = withEvents();
+    const result = await processZeffyEvent(joined("Ask me later"), deps);
+
+    expect(result).toMatchObject({ outcome: "applied", welcomeSent: true });
+    expect(store.calls).not.toContain("recordDirectoryAnswer");
+    expect(logged.mock.calls).toEqual([
+      [
+        `The answer about the Artist Directory on payment ${artistAnswering().id} says neither yes nor no.`,
+      ],
+    ]);
+    logged.mockRestore();
+  });
+
+  it("gives way to what the artist chose on My Account since, however often the payment comes", async () => {
+    const { store, sent, deps } = withEvents();
+    // The welcome email fails, so it goes out with the next try, after they've opted back in.
+    vi.mocked(deps.sendWelcome).mockRejectedValueOnce(new Error("Resend is down"));
+    await expect(processZeffyEvent(joined("No, leave me out"), deps)).rejects.toThrow("Resend");
+    const [{ id }] = store.members;
+    expect(store.directory.get(id)?.optedOut).toBe(true);
+    const chosen = { optedOut: false, asOf: PAID_AT + 60_000 };
+    store.directory.set(id, chosen);
+
+    const again = await processZeffyEvent(joined("No, leave me out"), deps);
+
+    expect(again).toMatchObject({ outcome: "already_applied", welcomeSent: true });
+    expect(store.directory.get(id)).toEqual(chosen);
+    expect(sent).toMatchObject([{ optedOut: false }]);
+  });
+
+  it("is recorded on the next try when the database fails, and the welcome email waits for it", async () => {
+    const { store, sent, deps } = withEvents();
+    vi.spyOn(store, "recordDirectoryAnswer").mockRejectedValueOnce(new Error("connection lost"));
+    await expect(processZeffyEvent(joined("No, leave me out"), deps)).rejects.toThrow("lost");
+    expect(store.payments.get(artistAnswering().id)).toMatchObject({ applied: true });
+    expect(sent).toEqual([]);
+
+    await processZeffyEvent(joined("No, leave me out"), deps);
+
+    expect(store.directory.get(store.members[0].id)?.optedOut).toBe(true);
+    expect(sent).toMatchObject([{ optedOut: true }]);
+  });
+
+  it("isn't kept with the payment, whether it's applied, on the review list or read again", async () => {
+    const { store, deps } = withEvents();
+    const parsed = parseMembershipPayment(artistAnswering("No, leave me out"));
+    if (!parsed.ok) throw new Error(parsed.problem);
+    await recordMembershipPayment(parsed.payment, deps);
+    await recordMembershipPayment({ ...parsed.payment, refund_status: "full" }, deps, {
+      current: true,
+    });
+
+    expect(store.directory.get(store.members[0].id)?.optedOut).toBe(true);
+    const kept = [store.applied, store.flagged, store.followed].map(([{ details }]) => details);
+    expect(kept.map(({ id }) => id)).toEqual(Array(3).fill(parsed.payment.id));
+    expect(JSON.stringify(kept)).not.toMatch(/question|leave me out/i);
+  });
+
+  it("counts for the Artist level only", async () => {
+    const { store, deps } = withEvents();
+    const payment = artistAnswering("No, leave me out");
+    payment.items[0].rate_id = recurringMembershipPayment.items[0].rate_id;
+    const event = zeffyEvent("payment.completed", payment);
+    const result = await processZeffyEvent(
+      { id: event.id, type: event.type, payload: event, attempts: 1 },
+      deps,
+    );
+    expect(result).toMatchObject({ outcome: "applied" });
+    expect(store.applied[0].level).toBe("individual");
+    expect(store.calls).not.toContain("recordDirectoryAnswer");
   });
 });
 

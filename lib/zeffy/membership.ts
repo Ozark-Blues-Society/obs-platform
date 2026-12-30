@@ -27,13 +27,15 @@
 import { z } from "zod";
 import { societyInstant, societyWallClock } from "@/lib/society-time";
 import { isMembershipCategory } from "./campaign-category";
+import { directoryQuestionsSchema } from "./directory-question";
 
 /**
  * The fields of a Zeffy payment (lib/zeffy/schemas.ts's paymentSchema) that decide what it does to a
  * membership, and that the admin review list shows. Read leniently, unlike the client's checks
  * against the spec snapshot: a value Zeffy adds to one of its lists later (a new refund status, a
  * new question type) doesn't stop a membership from being recorded. The fields themselves must be
- * there. Anything else in the payment, such as the buyer's address, is dropped, so it isn't kept.
+ * there, but for the questions, which are optional. Anything else in the payment, such as the buyer's
+ * address, is dropped, so it isn't kept. The questions are read, but not kept (withoutAnswers()).
  */
 export const membershipPaymentSchema = z.object({
   id: z.string().min(1).max(64),
@@ -60,14 +62,20 @@ export const membershipPaymentSchema = z.object({
       type: z.string(),
       rate_id: z.string().nullable(),
       rate_title: z.string().nullable(),
+      /** Asked for each membership: only what's about the Artist Directory. */
+      questions: directoryQuestionsSchema,
     }),
   ),
+  /** Asked of the buyer: only what's about the Artist Directory. */
+  buyer_questions: directoryQuestionsSchema,
   /** Zeffy's receipt for the payment. */
   receipt_url: z.string().nullable(),
   recurring: z
     .object({
       is_recurring: z.boolean(),
       status: z.string(),
+      /** The same on every payment of one subscription (record_artist_directory_answer()). */
+      subscription_id: z.string().nullish().catch(null),
       /** Unix seconds. */
       current_period_end: z.number().nullable(),
     })
