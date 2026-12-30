@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Card } from "@/components/ui/card";
+import { Card, cardClasses } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
 import { EventCard } from "@/components/ui/event-card";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -44,15 +44,14 @@ export function TableBlock({
           searchLabel={searchLabel}
         />
       ) : (
-        <Card className="overflow-hidden">
-          <Table
-            caption={heading}
-            hideCaption
-            columns={stringColumns(columns, oneLine)}
-            rows={stringRows(rows, links)}
-            rowKey={(row) => row.key}
-          />
-        </Card>
+        <Table
+          caption={heading}
+          hideCaption
+          columns={stringColumns(columns, oneLine)}
+          rows={stringRows(rows, links)}
+          rowKey={(row) => row.key}
+          className={cardClasses}
+        />
       )}
     </div>
   );

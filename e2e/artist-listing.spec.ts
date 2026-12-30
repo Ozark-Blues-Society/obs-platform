@@ -6,6 +6,7 @@ import { ARTIST_LISTINGS } from "../scripts/fixtures/artist-listings.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { TAKEN_AT, look, phonePhoto } from "./support/photos";
 import { clientAs, PUBLISHABLE_KEY, secretKey, SUPABASE_URL } from "./support/supabase-auth";
+import { giveRole } from "./support/supabase-roles";
 
 // An Artist member's listing for the public Artist Directory (decision 0041), on My Account, on its
 // form and in the directory, against the local Supabase stack: filling it in, opting out and back in,
@@ -343,6 +344,30 @@ test("an Artist opts out and back in, and an administrator can hide the listing"
   });
 });
 
+test("an Artist who opts back in with nothing filled in is told so, and goes on from there", async ({
+  page,
+}, testInfo) => {
+  await withMember(testInfo, "artist", async (artist) => {
+    const asArtist = await clientAs(artist.email, PASSWORD);
+    const { error } = await asArtist.from("artist_listings").insert({ opted_out: true });
+    expect(error).toBeNull();
+    await signIn(page, artist.email);
+    const card = cardOn(page);
+    await expect(card.getByText("Opted out", { exact: true })).toBeVisible();
+
+    await card.getByRole("button", { name: "Opt back in" }).press("Enter");
+
+    // There's nothing to opt out of now, so the button goes. The message and the focus stay.
+    await expect(card.getByText("Not filled in", { exact: true })).toBeVisible();
+    await expect(card.getByRole("button")).toHaveCount(0);
+    await expect(card.getByRole("status")).toHaveText("You've opted back in.");
+    await expect(card.getByRole("heading", { name: "Your artist listing" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(card.getByRole("link", { name: "Fill in your listing" })).toBeFocused();
+    await expectNoSidewaysScrolling(page);
+  });
+});
+
 test("the listing leaves the directory when the membership ends, and comes back on renewal", async ({
   page,
   baseURL,
@@ -459,6 +484,21 @@ test("a member who isn't an Artist sees no listing, and no form", async ({ page 
       "The Artist Directory is for Artist members",
     );
     await expect(page.getByRole("button", { name: "Save your listing" })).toHaveCount(0);
+  });
+});
+
+test("an administrator who is an Artist gets their own listing, not one of everybody's", async ({
+  page,
+  request,
+}, testInfo) => {
+  await withMember(testInfo, "artist", async (artist) => {
+    const administrator = { admin: ADMINISTRATOR, password: FIXTURE_PASSWORD };
+    await giveRole(request, administrator, artist.email, "admin");
+    await signIn(page, artist.email);
+    await expect(cardOn(page).getByText("Not filled in", { exact: true })).toBeVisible();
+    await page.goto(FORM);
+    await expect(page.getByRole("button", { name: "Save your listing" })).toBeVisible();
+    await expect(page.getByLabel("Act name")).toHaveValue("");
   });
 });
 

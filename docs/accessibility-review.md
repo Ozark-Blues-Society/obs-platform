@@ -196,7 +196,7 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A9 | The footer's email address ran past a phone's edge on every page: from about 30 characters at twice the text size (87 px), and from about 45 at the normal size in a 320 px window (25 px) | Low (1.4.10); beyond WCAG at twice the text size | Fixed in op-3ad.21 (from the P-7 review, op-bas.19); tested in a preview with a 57-character address |
 | A10 | At twice the text size on a phone, in a wide fallback font: Submit a gig scrolled sideways (1 px), because the browser's date field widened its column | Beyond WCAG | Fixed in V-4 (op-zn0r4.4), whose Add an event form is the same form; both tested |
 | A11 | The blog's cards, on `/blog` and the home page, cut off their own focus outline: tabbing to one showed nothing | Medium (2.4.7), once the blog shows again | Fixed in op-3ad.30; tested with photos of each card, with and without the focus |
-| A12 | A table on a page, the venue directory included, shows no focus outline: its card cuts it off | Medium (2.4.7) | op-3ad.31 |
+| A12 | The tables on pages, the venue directory included, had their focus outline cut off by the card around them: tabbing to one showed nothing | Medium (2.4.7) | Fixed in op-3ad.31; tested with photos of a page's table and of the directory, with and without the focus |
 
 ## Repeating the checks
 

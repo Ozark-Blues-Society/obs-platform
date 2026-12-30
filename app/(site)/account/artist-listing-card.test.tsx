@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   ARTIST_LISTING_MESSAGES,
@@ -39,6 +40,15 @@ function setup(
   );
   return setOptOut;
 }
+
+/** A listing with nothing filled in, which can still be opted out. */
+const EMPTY: MyArtistListing = {
+  ...LISTING,
+  actName: null,
+  contactEmail: null,
+  website: null,
+  socialLinks: [],
+};
 
 const card = () => screen.getByRole("region", { name: "Your artist listing" });
 const details = () =>
@@ -81,6 +91,8 @@ describe("ArtistListingCard", () => {
     expect(details()).toEqual([]);
     expect(links()).toEqual([["Fill in your listing", "/account/artist-listing"]]);
     expect(buttons()).toEqual([]);
+    // Focus stays where it is on a page that has just opened.
+    expect(document.body).toHaveFocus();
   });
 
   it("offers the way back in once the artist has opted out", () => {
@@ -136,6 +148,78 @@ describe("the opt-out button", () => {
     expect(setOptOut).toHaveBeenCalledExactlyOnceWith({ optedOut: false });
     expect(screen.getByRole("status")).toHaveTextContent("You've opted back in.");
   });
+
+  describe("opting back in with nothing filled in, which takes the button away", () => {
+    /** Presses the button, does `meanwhile`, then shows the card as the refreshed page has it. */
+    const optBackIn = async (meanwhile = () => {}) => {
+      const cardWith = (standing: ArtistListingStanding, listing: MyArtistListing) => (
+        <ArtistListingCard
+          listing={listing}
+          standing={standing}
+          canEdit
+          setOptOut={async () => ({ status: "saved" })}
+        />
+      );
+      const { rerender } = render(cardWith("opted-out", { ...EMPTY, optedOut: true }));
+      await press("Opt back in");
+      meanwhile();
+      rerender(cardWith("empty", EMPTY));
+      expect(buttons()).toEqual([]);
+      expect(screen.getByRole("status")).toHaveTextContent("You've opted back in.");
+    };
+
+    it("still says so, and moves focus to the card's heading", async () => {
+      await optBackIn();
+      expect(screen.getByRole("heading", { name: "Your artist listing" })).toHaveFocus();
+    });
+
+    it("leaves the focus alone when the artist has moved it since", async () => {
+      const link = () => screen.getByRole("link", { name: "Fill in your listing" });
+      await optBackIn(() => link().focus());
+      expect(link()).toHaveFocus();
+    });
+  });
+
+  it.each([
+    {
+      what: "opting out",
+      button: "Opt out of the directory",
+      before: { standing: "public", listing: LISTING },
+      after: { standing: "opted-out", listing: { ...LISTING, optedOut: true } },
+    },
+    {
+      what: "opting back in with nothing filled in",
+      button: "Opt back in",
+      before: { standing: "opted-out", listing: { ...EMPTY, optedOut: true } },
+      after: { standing: "empty", listing: EMPTY },
+    },
+  ] as const)(
+    "leaves the focus alone when they come back to the page after $what",
+    async (each) => {
+      // Next.js keeps a page someone leaves in a hidden <Activity>, and shows it again on their return.
+      const page = (
+        mode: "visible" | "hidden",
+        { standing, listing }: typeof each.before | typeof each.after,
+      ) => (
+        <Activity mode={mode}>
+          <ArtistListingCard
+            listing={listing}
+            standing={standing}
+            canEdit
+            setOptOut={async () => ({ status: "saved" })}
+          />
+        </Activity>
+      );
+      const { rerender } = render(page("visible", each.before));
+      await press(each.button);
+      rerender(page("visible", each.after));
+      // As a browser does with the page they've left.
+      act(() => (document.activeElement as HTMLElement).blur());
+      rerender(page("hidden", each.after));
+      rerender(page("visible", each.after));
+      expect(document.body).toHaveFocus();
+    },
+  );
 
   it("says when it didn't work, again each time", async () => {
     const setOptOut = vi

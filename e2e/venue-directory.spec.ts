@@ -6,6 +6,7 @@ import {
   DROPPED_FIELD_MARKER,
   PAGES,
 } from "./fixtures/sanity-content.mts";
+import { expectFocusOutline } from "./support/focus-outline";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { openSharedPreviewLink } from "./support/sanity";
 
@@ -185,6 +186,24 @@ test("active members, at every level, get every venue with the board's columns",
   const sent = await everythingSent(page.request);
   for (const data of DIRECTORY_DATA) expect(sent, data).toContain(data);
   for (const data of FOR_NOBODY) expect(sent, data).not.toContain(data);
+});
+
+test("a member sees when the table has the keyboard focus, and scrolls it with the arrow keys", async ({
+  page,
+}, testInfo) => {
+  await signIn(page, MEMBERS.individual);
+  await page.goto(PATH);
+  const table = page.getByRole("region", { name: DIRECTORY.heading });
+  await expectFocusOutline(page, table);
+
+  // On a phone the table is wider than its card. It scrolls there, and the page stays put.
+  if (testInfo.project.name === "phone") {
+    await table.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => table.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollX), "how far the page moved").toBe(0);
+    await expectNoSidewaysScroll(page);
+  }
 });
 
 test("the API: a member whose membership has ended is sent nothing from the directory", async ({

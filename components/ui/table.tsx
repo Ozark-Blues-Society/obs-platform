@@ -27,7 +27,8 @@ type TableProps<Row> = {
 
 /**
  * A data table. On a narrow screen it scrolls sideways inside its own region, which keyboard users
- * can focus and scroll with the arrow keys.
+ * can focus and scroll with the arrow keys. For a table that's a card, pass `cardClasses` as
+ * `className`: a card around it with `overflow-hidden` would cut off the region's focus outline.
  */
 export function Table<Row>({
   caption,

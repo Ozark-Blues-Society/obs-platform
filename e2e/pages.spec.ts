@@ -9,6 +9,7 @@ import {
   UNKNOWN_BLOCK_MARKER,
 } from "./fixtures/sanity-content.mts";
 import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
+import { expectFocusOutline } from "./support/focus-outline";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 
 // Pages built in the Studio (backlog C-2), from the e2e stand-in for Sanity
@@ -125,6 +126,11 @@ test.describe("a visitor", () => {
     );
     await expect(page.getByText(UNKNOWN_BLOCK_MARKER)).toHaveCount(0);
     await expectNoSidewaysScroll(page);
+  });
+
+  test("sees when a page's table has the keyboard focus", async ({ page }) => {
+    await page.goto(`/${PAGES.standard.slug}`);
+    await expectFocusOutline(page, page.getByRole("region", { name: "E2E venues" }));
   });
 
   test("gets a page's button to a post @blog-shown", async ({ page }) => {
