@@ -77,7 +77,8 @@ describe("the Artist Directory in the renewal reminders", () => {
 
   it("isn't in the notices to members whose membership renews by itself", async () => {
     for (const Notice of [RenewalNoticeEmail, RenewalLastNoticeEmail]) {
-      const { text } = await renderEmail(Notice, { ...Notice.PreviewProps, level: "artist" });
+      const props = { ...Notice.PreviewProps, level: "artist" as const };
+      const { text } = await renderEmail(Notice, props);
       expect(text).not.toContain("Artist Directory");
     }
   });

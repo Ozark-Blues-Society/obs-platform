@@ -198,6 +198,7 @@ function recording(result: PaymentResult) {
           level: "artist",
           expiresAt: "2027-11-15T15:30:00+00:00",
           autoRenew: true,
+          optedOut: false,
         });
       }
     }

@@ -1285,7 +1285,7 @@ other three are the table's generated column `ready`.
 | An active Artist member              | adds their one listing; reads and changes it; opts out and back in                                           | uploads into their own folder; sees and removes their own |
 | An artist whose membership has ended | still reads, changes and opts out their own, which the public doesn't see                                    | sees and removes their own                                |
 | Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site sends them the photos                   |
-| Server code using the service role   | nothing                                                                                                      | everything                                                |
+| Server code using the service role   | records the answer an Artist gives when they pay: whether they opt out, and as of when                       | everything                                                |
 
 - **Administrators hide a listing**, or show it again, at `/admin/artists` (`app/admin/artists/`,
   with its Server Function in `lib/admin/artist-listing-actions.ts`; their how-to is
@@ -1296,6 +1296,11 @@ other three are the table's generated column `ready`.
 - **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
   as for the classifieds: artists and administrators are the same database role. It also records
   when a listing was hidden and by whom.
+- **An artist's latest choice about being listed counts.** They make it on My Account, or in their
+  answer to a question on Zeffy's membership form, which can reach the site late, or again. So
+  `opted_out_as_of` says when they made the choice that stands: the trigger dates one made on My
+  Account, and `record_artist_directory_answer()` dates an answer from its payment
+  ([Zeffy](#zeffy-payments)).
 - **The Artist Directory page** is `/artists` (`app/(site)/artists/`): each act's photo, name and
   ways to reach it, in the order of their names. `listArtists()` (`lib/artists/directory.ts`) reads
   it **as a visitor, whoever is asking**, with a client that has no session
