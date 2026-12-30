@@ -80,8 +80,10 @@ A script tabbed through every page above at both widths and recorded each stop (
   - Date and time fields take four stops each.
   - Monthly digest's preview takes nine.
   - Focus then moves on.
-- **Focus outline:** every stop shows it (`:focus-visible`), and nothing covers it. A card that is a
-  link draws the outline around the whole card.
+- **Focus outline:** every stop has one (`:focus-visible`), and nothing covers it. A card that is a
+  link draws the outline around the whole card. The script read each stop's styles, not its pixels,
+  so it missed two places where the card around a stop cut the outline off: the blog's cards
+  (finding A11) and the tables on pages (finding A12).
 - **Skip link:** it is the first stop and moves focus past the menus to the page's main content.
   The admin screens had none (finding A4); they have it now.
 - **Dialogs:** the classifieds' Post a listing dialog keeps focus inside, closes with Escape, and
@@ -193,13 +195,16 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A8 | The 404 page is Next.js's default | Low | Fixed in P-7: the site's own, in its header and footer; tested |
 | A9 | The footer's email address ran past a phone's edge on every page: from about 30 characters at twice the text size (87 px), and from about 45 at the normal size in a 320 px window (25 px) | Low (1.4.10); beyond WCAG at twice the text size | Fixed in op-3ad.21 (from the P-7 review, op-bas.19); tested in a preview with a 57-character address |
 | A10 | At twice the text size on a phone, in a wide fallback font: Submit a gig scrolled sideways (1 px), because the browser's date field widened its column | Beyond WCAG | Fixed in V-4 (op-zn0r4.4), whose Add an event form is the same form; both tested |
+| A11 | The blog's cards, on `/blog` and the home page, cut off their own focus outline: tabbing to one showed nothing | Medium (2.4.7), once the blog shows again | Fixed in op-3ad.30; tested with photos of each card, with and without the focus |
+| A12 | A table on a page, the venue directory included, shows no focus outline: its card cuts it off | Medium (2.4.7) | op-3ad.31 |
 
 ## Repeating the checks
 
 - **Automated:** `pnpm test:e2e` runs axe and the text-size checks (`e2e/accessibility.spec.ts`) at
   both widths. A new page goes in one of its lists.
 - **Keyboard:** from the address bar, press Tab through the page. The skip link comes first, every
-  stop is visible, and nothing traps focus.
+  stop is visible, and nothing traps focus. In a test, `expectFocusOutline`
+  (`e2e/support/focus-outline.ts`) checks that a stop's outline shows on all four sides.
 - **Screen reader:** use VoiceOver (Safari on a Mac or iPhone) or NVDA (Windows, free). Read the
   headings and landmarks lists, and submit a form empty.
 - **Zoom:**
