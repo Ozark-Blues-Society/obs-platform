@@ -62,6 +62,21 @@ describe("EventCard", () => {
     expect(within(card).getByText("Posted by the Blues Society")).toBeVisible();
     expect(card.querySelector("time")).toHaveClass("bg-primary");
   });
+
+  it("shows a photo with the date, and keeps no room for one without it", () => {
+    const event = { title: "Blues Jam", href: "/events/jam", startsAt: "2026-07-01T23:00:00Z" };
+    // eslint-disable-next-line @next/next/no-img-element
+    const photo = <img src="/night-owls.jpg" alt="Photo of Night Owls" />;
+    const { rerender } = render(<EventCard {...event} photo={photo} />);
+    const besideTheText = () => screen.getByRole("article").firstElementChild!;
+    expect(
+      within(besideTheText() as HTMLElement).getByRole("img", { name: "Photo of Night Owls" }),
+    ).toBeVisible();
+
+    rerender(<EventCard {...event} />);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(besideTheText().children).toHaveLength(1);
+  });
 });
 
 describe("PostCard", () => {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { cx } from "@/lib/cx";
 import { POSTED_BY, type PostedBy } from "@/lib/events/posted-by";
 import { eventDateParts } from "@/lib/society-time";
@@ -27,10 +28,15 @@ type EventCardProps = {
   memberPrice?: string;
   /** Adds a line saying who posted it, with the mark the Events page's key explains. */
   postedBy?: PostedBy;
+  /** A photo that fills a small square under the date, such as the artist's (<ArtistPhoto>). */
+  photo?: ReactNode;
   headingLevel?: 2 | 3;
 };
 
-/** An event in a list: a date badge, tags, the title, where and when, the price and who posted it. */
+/**
+ * An event in a list: a date badge, with a photo under it if there is one, tags, the title, where and
+ * when, the price and who posted it.
+ */
 export function EventCard({
   title,
   href,
@@ -42,6 +48,7 @@ export function EventCard({
   price,
   memberPrice,
   postedBy,
+  photo,
   headingLevel = 3,
 }: EventCardProps) {
   const { iso, month, day, time } = eventDateParts(startsAt);
@@ -52,21 +59,26 @@ export function EventCard({
 
   return (
     <Card as="article" className="relative flex flex-wrap gap-4 p-4.5">
-      <time
-        dateTime={iso}
-        className={cx(
-          "flex w-14.5 flex-none flex-col items-center rounded-lg py-2 text-white",
-          byMember ? "bg-success" : "bg-primary",
-        )}
-      >
-        {/* White on the green: brass there is 4.00:1, and text needs 4.5:1. */}
-        <span
-          className={cx("text-tag tracking-widest uppercase", !byMember && "text-accent-light")}
+      <div className="flex w-14.5 flex-none flex-col gap-2">
+        <time
+          dateTime={iso}
+          className={cx(
+            "flex grow flex-col items-center rounded-lg py-2 text-white",
+            byMember ? "bg-success" : "bg-primary",
+          )}
         >
-          {month}
-        </span>
-        <span className="font-serif text-[1.625rem] leading-none">{day}</span>
-      </time>
+          {/* White on the green: brass there is 4.00:1, and text needs 4.5:1. */}
+          <span
+            className={cx("text-tag tracking-widest uppercase", !byMember && "text-accent-light")}
+          >
+            {month}
+          </span>
+          <span className="font-serif text-[1.625rem] leading-none">{day}</span>
+        </time>
+        {photo && (
+          <div className="aspect-square overflow-hidden rounded-lg bg-primary-dark">{photo}</div>
+        )}
+      </div>
       {/* Beside the date, or under it when there isn't room for both, as at a large text size on a
           phone. */}
       <div className="min-w-0 flex-[1_1_8rem]">

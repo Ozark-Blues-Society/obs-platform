@@ -969,7 +969,8 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
 `submittedBy` stays on the event until the daily job deletes the member's account, 5 years after
 their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs)). The Events page
 marks each event that has a `submissionStatus` as posted by a member, and every other one as posted
-by the Society (decision 0041). It never says which member: only that yes or no leaves Sanity.
+by the Society (decision 0041). It never says which member. With an Artist member's gig it shows the
+photo from their directory listing, while that's public ([Artist listings](#artist-listings)).
 
 - **Who:** every member whose membership is active, at any level (`checkMembership()` in
   `lib/members/access.ts`). My Account shows the link only to them, the page shows everyone else
@@ -1342,6 +1343,13 @@ other three are the table's generated column `ready`.
   show it, and gets a short answer without the photo.
 - **A photo that isn't there** (nothing checks that a listing's photo is still in Storage) shows as
   the drawn stage scene, as it does for a listing without one.
+- **The Events page shows the photo too**, under the date of each gig the artist sent in, in the list
+  and in Coming up (decision 0041, item 6). `lib/events/load.ts` gets the sender's account with the
+  event, if the viewer may open the event, and looks for its photo in `directoryPhotos()`
+  (`lib/artists/directory.ts`). That reads the listings **as a visitor** too, so one that isn't in
+  the directory has no photo there, whoever is looking. The account stays on the server. An event a
+  venue's director sent has no photo: it would be of the director's own act, not of who's playing.
+  When the listings can't be read within 3 seconds, the calendar shows without the photos.
 - **Photos share the classifieds' bucket**, so its upload rules cover them, and so does the deletion
   of a former member's folder ([Daily jobs](#daily-jobs)). Nobody reviews an artist's photo before
   it shows: an administrator can hide the listing.

@@ -22,10 +22,12 @@ export type DirectoryArtist = ArtistContact & {
  * The address of a listing's photo on this site, which app/(site)/artists/[id]/photo answers. Never
  * the photo's address in Storage: that names the member's account, and the classifieds show the same
  * account's photos beside its owner's first name. A new photo gets a new address (`v`): a browser
- * doesn't ask again for one the page has already shown.
+ * doesn't ask again for one the page has already shown. For a thumbnail, `size` asks for the photo's
+ * small copy, if it has one.
  */
-export function artistPhotoPath(id: string, photoPath: string): string {
-  return `${ARTISTS_PATH}/${id}/photo?v=${photoVersion(photoPath).slice(0, 8)}`;
+export function artistPhotoPath(id: string, photoPath: string, size?: "small"): string {
+  const address = `${ARTISTS_PATH}/${id}/photo?v=${photoVersion(photoPath).slice(0, 8)}`;
+  return size ? `${address}&size=${size}` : address;
 }
 
 /** What tells one photo from the next: the random name each upload gets, without its folder. */

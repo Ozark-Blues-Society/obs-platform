@@ -188,6 +188,19 @@ describe("EventsCalendar", () => {
     for (const element of [revue, cellOf("10")]) expect(shape(element)).toBe(shape(society));
   });
 
+  it("shows the photo of the act that sent a gig on its cards, not in the grid", () => {
+    const artistPhoto = { src: "/artists/1/photo?v=1", alt: "Photo of Night Owls" };
+    const upcoming = [{ ...JAM_8, artistPhoto }, REVUE];
+    renderCalendar("/events?month=2026-12", upcoming);
+    const [jam, revue] = within(comingUp()).getAllByRole("article");
+    expect(within(jam).getByRole("img", { name: "Photo of Night Owls" })).toHaveAttribute(
+      "src",
+      "/artists/1/photo?v=1",
+    );
+    expect(within(revue).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(table()).queryByRole("img")).not.toBeInTheDocument();
+  });
+
   it("searches the grid and Coming up by name, venue and town as someone types", () => {
     const { follow } = renderCalendar();
     const names = (place: HTMLElement) =>
