@@ -2,7 +2,9 @@
 // Zeffy has no test mode, so the webhook is tested with events signed with a made-up secret, never a
 // real one (CLAUDE.md, decision 0007). Plain Node imports this file (playwright.config.ts and the
 // end-to-end tests), so it imports by relative path, with the extension.
+import { artistMembershipPayment } from "./fixtures.ts";
 import { syntheticZeffyId } from "./level-mapping.ts";
+import type { ZeffyPayment } from "./schemas.ts";
 
 /**
  * The made-up webhook signing secret the tests sign their events with. The end-to-end tests give it
@@ -36,4 +38,15 @@ export function zeffyEvent(type: string, data: unknown, n = 1): ZeffyWebhookEven
 /** What payment.updated and payment.deleted carry: the payment's id only. */
 export function paymentReference(paymentId: string): { id: string; object: "payment" } {
   return { id: paymentId, object: "payment" };
+}
+
+/**
+ * An Artist's payment that answers the question about the Artist Directory with `answer`; without
+ * one, they left it blank, and Zeffy sends the payment without the question.
+ */
+export function artistAnswering(answer?: string | string[] | boolean): ZeffyPayment {
+  const payment = structuredClone(artistMembershipPayment);
+  const asked = payment.items[0].questions.pop()!;
+  if (answer !== undefined) payment.items[0].questions.push({ ...asked, answer });
+  return payment;
 }

@@ -1295,7 +1295,7 @@ other three are the table's generated column `ready`.
 | An active Artist member              | adds their one listing; reads and changes it; opts out and back in                                           | uploads into their own folder; sees and removes their own |
 | An artist whose membership has ended | still reads, changes and opts out their own, which the public doesn't see                                    | sees and removes their own                                |
 | Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site sends them the photos                   |
-| Server code using the service role   | nothing                                                                                                      | everything                                                |
+| Server code using the service role   | records the answer an Artist gives when they pay: whether they opt out, and as of when                       | everything                                                |
 
 - **Administrators hide a listing**, or show it again, at `/admin/artists` (`app/admin/artists/`,
   with its Server Function in `lib/admin/artist-listing-actions.ts`; their how-to is
@@ -1306,6 +1306,11 @@ other three are the table's generated column `ready`.
 - **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
   as for the classifieds: artists and administrators are the same database role. It also records
   when a listing was hidden and by whom.
+- **An artist's latest choice about being listed counts.** They make it on My Account, or in their
+  answer to a question on Zeffy's membership form, which can reach the site late, or again. So
+  `opted_out_as_of` says when they made the choice that stands: the trigger dates one made on My
+  Account, and `record_artist_directory_answer()` dates an answer from its payment
+  ([Zeffy](#zeffy-payments)).
 - **The Artist Directory page** is `/artists` (`app/(site)/artists/`): each act's photo, name and
   ways to reach it, in the order of their names. `listArtists()` (`lib/artists/directory.ts`) reads
   it **as a visitor, whoever is asking**, with a client that has no session
@@ -2241,6 +2246,24 @@ payments become memberships (M-5).
   `lib/zeffy/payments.test.ts`, `lib/zeffy/payment-store.test.ts`, `lib/zeffy/welcome.test.ts` and
   `e2e/zeffy-webhook.spec.ts`, which posts signed fixtures to the running app. The end-to-end server
   gets the made-up secret they're signed with from `lib/zeffy/webhook-fixtures.ts`.
+- **An Artist's answer about the Artist Directory** (decision 0041). The membership form asks
+  Artists whether they want a listing in the public directory: the exact words are in the launch
+  runbook's step 8.2. A payment carries a question as its words, with no id, so
+  `lib/zeffy/directory-question.ts` knows this one by "Artist Directory", and reads the answer by
+  its words, as a yes or a no, or as a ticked box. No answer is kept with the payment
+  (`withoutAnswers()`): the privacy policy says that answers on Zeffy's form are kept for 30 days,
+  with the webhook's events. Once the payment is applied at the Artist level,
+  `record_artist_directory_answer`
+  (`supabase/migrations/20261230093000_artist_directory_answers.sql`) puts the choice in the
+  member's [artist listing](#artist-listings), dated when they paid, unless they've chosen later on
+  My Account. So the same payment read again, night after night, never undoes what they chose since.
+  Nor does a renewal of the same subscription: Zeffy doesn't say whether it repeats the answers
+  given at the first checkout. An answer that's missing changes nothing, and one that says neither
+  yes nor no is logged with the payment's id: neither stops the payment. The welcome email tells the
+  Artist where they stand. The question has to stay optional in Zeffy, because the check and cash
+  payments the site writes there don't answer it. Tests: `lib/zeffy/directory-question.test.ts`,
+  `lib/zeffy/payments.test.ts`, `supabase/tests/artist_directory_answers_test.sql` and
+  `e2e/zeffy-webhook.spec.ts`.
 - **The nightly reconciliation** (M-5, `lib/zeffy/reconcile.ts`): the daily job's first step, off
   until `ZEFFY_API_KEY` is set (its summary then says `"zeffy": "off"`, and `"failed"` if the step
   itself threw). It processes the webhook's events still waiting, then lists the payments created
@@ -2338,6 +2361,8 @@ emails come here.
 - **Two levels, and Sponsor apart.** **Choose a membership** offers Individual and Artist
   (decision 0041). Sponsor has a section of its own below it, `/join#sponsor`, which the Sponsors
   page links to.
+- **Artist's listing is public.** Artist's card says so before the Join button, and that Zeffy's form
+  asks whether they want one (decision 0041; [Zeffy](#zeffy-payments)).
 - **Age.** `AGE_RULE` in `lib/members/levels.ts` says how old members have to be (decision 0041). It
   stands above the cards, and the privacy policy and the terms of use say it in the same words, so
   it's legal text: see [the legal pages](#contact-privacy-terms-and-the-404-page) before you change

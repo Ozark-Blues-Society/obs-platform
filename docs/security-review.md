@@ -14,7 +14,7 @@ serve.
 
 | Table | Visitors (anon) | Signed-in members (authenticated), before row level security | Tests |
 | --- | --- | --- | --- |
-| `artist_listings` | read the directory's: what the artist wrote and the photo | read, with two more columns; add and change some | `artist_listings_test.sql` |
+| `artist_listings` | read the directory's: what the artist wrote and the photo | read, with two more columns; add and change some | `artist_listings_test.sql`, `artist_directory_answers_test.sql` |
 | `listings` | read live, unexpired | read; add and change some columns; delete | `listings_test.sql` |
 | `listing_messages`, `listing_reminders` | — | — | `listing_messages_test.sql`, `listing_expiry_test.sql` |
 | `mailerlite_subscribers`, `membership_emails` | — | — | `mailerlite_subscribers_test.sql`, `membership_emails_test.sql` |

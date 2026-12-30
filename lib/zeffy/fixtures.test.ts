@@ -14,6 +14,7 @@ import {
 } from "./level-mapping";
 
 const {
+  artistMembershipPayment,
   donationCampaign,
   disputedMembershipPayment,
   fixtureLevelMapping,
@@ -128,9 +129,15 @@ describe("the Zeffy fixtures", () => {
     ]);
     for (const campaign of [membershipCampaign, sponsorCampaign]) {
       const rateIds = campaign.rates.map((rate) => rate.id);
-      for (const question of campaign.questions) expect(question.rate_ids).toEqual(rateIds);
+      const [name, email, ...others] = campaign.questions;
+      for (const question of [name, email]) expect(question.rate_ids).toEqual(rateIds);
+      // The question about the Artist Directory, on the Artist rate only.
+      expect(others.map((question) => question.rate_ids)).toEqual(
+        campaign === membershipCampaign ? [[AS_BUILT.artist]] : [],
+      );
     }
     const memberships = [
+      artistMembershipPayment,
       recurringMembershipPayment,
       refundedMembershipPayment,
       disputedMembershipPayment,

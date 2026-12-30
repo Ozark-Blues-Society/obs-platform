@@ -187,6 +187,18 @@ export function createPaymentStore(supabase: SupabaseClient): PaymentStore {
       return true;
     },
 
+    async recordDirectoryAnswer(zeffyPaymentId, optedOut) {
+      // supabase/migrations/20261230093000_artist_directory_answers.sql.
+      const { data, error } = await supabase.rpc("record_artist_directory_answer", {
+        p_zeffy_payment_id: zeffyPaymentId,
+        p_opted_out: optedOut,
+      });
+      if (error) {
+        throw failure(`record_artist_directory_answer for payment ${zeffyPaymentId}`, error);
+      }
+      return data === true;
+    },
+
     async claimWelcome(paymentId, at, leaseSeconds) {
       // One UPDATE takes it: of two runs at once, the second waits for the first's row lock, then
       // finds welcome_sent_at set and takes nothing. While welcome_due is still true,

@@ -337,6 +337,24 @@ describe("createPaymentStore", () => {
     expect(requests()).toHaveLength(4);
   });
 
+  it("records an Artist's answer about the directory, and says where they stand now", async () => {
+    const { payments, requests } = storesAnswering([200, true], [200, false], [200, null]);
+    expect(await payments.recordDirectoryAnswer("payment-1", true)).toBe(true);
+    // They opted back in on My Account since.
+    expect(await payments.recordDirectoryAnswer("payment-1", true)).toBe(false);
+    // Not an Artist's payment that was applied.
+    expect(await payments.recordDirectoryAnswer("payment-2", false)).toBe(false);
+    const [first, , third] = requests();
+    expect(first.url.pathname).toBe("/rest/v1/rpc/record_artist_directory_answer");
+    expect(first.body).toEqual({ p_zeffy_payment_id: "payment-1", p_opted_out: true });
+    expect(third.body).toEqual({ p_zeffy_payment_id: "payment-2", p_opted_out: false });
+
+    const failing = storesAnswering([500, { code: "42501", message: "permission denied" }]);
+    await expect(failing.payments.recordDirectoryAnswer("payment-1", true)).rejects.toThrow(
+      "record_artist_directory_answer for payment payment-1: 42501 permission denied",
+    );
+  });
+
   it("takes the welcome email with one update, only while it's due and nobody else holds it", async () => {
     const { payments, requests } = storesAnswering([200, [{ id: "row-1" }]], [200, []]);
     const at = new Date("2026-11-29T23:00:00Z");

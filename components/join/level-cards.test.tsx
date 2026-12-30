@@ -80,6 +80,16 @@ describe("LevelCards", () => {
     );
   });
 
+  it("tells Artists, and nobody else, that their listing is public, before the Join button", () => {
+    render(<LevelCards benefits={BENEFITS} form={FORM} />);
+    const note = card("Artist").getByText(
+      "The Artist Directory is public: anyone can see your listing, with the contact details you put in it. Zeffy’s form asks whether you want one, and you can change your mind on My Account.",
+    );
+    const join = card("Artist").getByRole("link");
+    expect(note.compareDocumentPosition(join)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(card("Individual").queryByText(/Artist Directory/)).toBeNull();
+  });
+
   it("shows a marked placeholder instead of the Join buttons until the form's address is set", () => {
     render(<LevelCards benefits={BENEFITS} />);
     expect(screen.getAllByText("Placeholder")).toHaveLength(1);
@@ -104,7 +114,8 @@ describe("SponsorCard", () => {
     render(<SponsorCard benefits={BENEFITS} form={SPONSOR_FORM} />);
     expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Sponsor");
     expect(screen.getByText("$500")).toBeInTheDocument();
-    // Not the Artist Directory listing, which only Artist members get.
+    // Not the Artist Directory listing, which only Artist members get, nor the note about it.
+    expect(screen.queryByText(/Artist Directory/)).toBeNull();
     expect(screen.getByText("Everything in Individual, plus:")).toBeInTheDocument();
     expect(screen.getByRole("listitem")).toHaveTextContent("Sponsor Spotlight highlight");
     const join = screen.getByRole("link", { name: "Join as Sponsor (opens Zeffy)" });

@@ -36,6 +36,31 @@ describe("welcome email", () => {
     for (const benefit of props.benefits) expect(text).toContain(` * ${benefit}\n`);
   });
 
+  it("tells an Artist that their listing is public, and where to fill it in or opt out", async () => {
+    const { text } = await renderWelcome();
+
+    expect(text).toContain(
+      "Our Artist Directory is public: anyone can see your listing, members or not, with the contact details you put in it. It shows once you've filled it in on My Account, where you can also change it or opt out at any time.",
+    );
+    expect(text).not.toContain("leave you out");
+  });
+
+  it("tells an Artist who said no when they paid that they're not in the directory", async () => {
+    const { text } = await renderWelcome({ optedOut: true });
+
+    expect(text).toContain(
+      "You asked us to leave you out of our public Artist Directory, so you're not in it. If you change your mind, opt back in on My Account, and fill in your listing there.",
+    );
+    expect(text).not.toContain("anyone can see your listing");
+  });
+
+  it("says nothing about the Artist Directory at the other levels", async () => {
+    for (const level of ["individual", "sponsor"] as const) {
+      const { text } = await renderWelcome({ level, benefits: [] });
+      expect(text).not.toContain("Artist Directory");
+    }
+  });
+
   it("leaves the list out when there are no benefits to show", async () => {
     const { html } = await renderWelcome({ benefits: [] });
 

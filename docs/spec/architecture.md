@@ -64,7 +64,7 @@ listings      id, profile_id, category (musicians_wanted|gear|member_connect), t
               status (pending|live|rejected|expired), reject_reason, created_at, approved_at,
               expires_at
 artist_listings id, profile_id (one each), act_name, photo_path, contact_email, contact_phone,
-              website, social_links, opted_out, hidden_at, hidden_by, created_at,
+              website, social_links, opted_out, opted_out_as_of, hidden_at, hidden_by, created_at,
               ready (generated: filled in, not opted out, not hidden)     -- Artist Directory (decision 0041)
 listing_messages id, listing_id, sender_email_hash, sender_ip_hash, sent_at -- message limits (K-3)
 listing_photo_deletions photo_path, listing_deleted_at        -- photos still to delete (decision 0029)
@@ -110,7 +110,7 @@ the store.
 
 | Event | Action |
 | --- | --- |
-| payment.completed with `campaign_category` membership | match `buyer.email` to a profile (case-insensitive), or create the profile and send the welcome email with a sign-in link; insert the payment; set level and expires_at (rules below) and auto_renew from `recurring.status`; a rate missing from the mapping goes to the admin review list |
+| payment.completed with `campaign_category` membership | match `buyer.email` to a profile (case-insensitive), or create the profile and send the welcome email with a sign-in link; insert the payment; set level and expires_at (rules below) and auto_renew from `recurring.status`; an Artist's answer about the public Artist Directory sets `artist_listings.opted_out`, unless they've chosen later on My Account; a rate missing from the mapping goes to the admin review list |
 | payment.updated / payment.deleted | carries the id only: re-fetch the payment; a full refund or a lost dispute flags the period for admin review (access is not removed automatically) |
 
 **Membership period:** the level comes from the mapping (`campaign_id` + `rate_id`). A member who

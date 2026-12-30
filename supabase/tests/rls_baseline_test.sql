@@ -250,6 +250,9 @@ select set_eq(
     group by t.relname, p.privilege
   $$,
   array[
+    'artist_listings: SELECT (opted_out, opted_out_as_of, profile_id)',
+    'artist_listings: INSERT (opted_out, opted_out_as_of, profile_id)',
+    'artist_listings: UPDATE (opted_out, opted_out_as_of)',
     'email_address_changes: SELECT',
     'gig_sender_removals: SELECT, INSERT, DELETE',
     'gig_submissions: SELECT, INSERT, DELETE',
