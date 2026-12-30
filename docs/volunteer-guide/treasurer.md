@@ -1,15 +1,17 @@
 # The treasurer's guide
 
 For the treasurer, or whoever looks after the Society's money. Zeffy, the service that takes the
-Society's payments, keeps the record of every payment and sends every receipt. The website keeps
-the memberships: who is a member, at which level, and until when. This page shows where each kind
-of payment ends up and what the treasurer does on the website. The other pages it links to have the
-details.
+Society's payments, keeps the record of every payment and sends every receipt, except for gifts made
+through PayPal. The website keeps the memberships: who is a member, at which level, and until when.
+This page shows where each kind of payment ends up and what the treasurer does on the website. The
+other pages it links to have the details.
 
 ## What you need
 
 - **A sign-in to the Society's Zeffy account**, from whoever manages that account. Payments,
   refunds and receipts are all in Zeffy.
+- **A sign-in to the Society's PayPal account**, if the Donate page has a PayPal link. Gifts made
+  there are only in PayPal.
 - **An account on the website with the Membership Manager role**, to record check and cash
   payments and to review the payments the website can't apply by itself. The account you sign in
   with as a member works: ask an administrator to give it the role on the [Roles](roles.md) screen.
@@ -21,10 +23,16 @@ details.
 | A membership, online              | On Zeffy's membership form, from the website | In Zeffy, and the website records the membership by itself |
 | A membership, by check or in cash | To the Society                               | On the website, by you; the website adds it to Zeffy       |
 | Event tickets and donations       | On Zeffy                                     | In Zeffy only                                              |
+| A donation through PayPal         | On PayPal, from the link on the Donate page  | In the Society's PayPal account only                       |
 
-Zeffy emails the payer a receipt for every payment. For a check or cash payment, it emails its
-confirmation once the website has added the payment to Zeffy. The website sends no receipts of its
-own.
+Zeffy emails the payer a receipt for every payment it has. For a check or cash payment, it emails
+its confirmation once the website has added the payment to Zeffy. The website sends no receipts of
+its own.
+
+Neither Zeffy nor the website hears about a gift made through PayPal. So Zeffy sends no receipt for
+it, and it isn't in Zeffy's reports. The donor's name and email address are with the payment in the
+PayPal account. The link itself is set in the Content Studio (see
+[The Donate page](site-settings.md#the-donate-page)).
 
 ## Recording a check or cash payment
 
@@ -79,5 +87,6 @@ the website's technical contact.
 
 The **Totals** table on the Members screen counts the members of each level by status, and
 **Export CSV** downloads the member list as a spreadsheet file (see
-[The member list](members.md)). For the books, use Zeffy's records: every payment ends up there.
-The website doesn't connect to accounting software.
+[The member list](members.md)). For the books, use Zeffy's records: every payment ends up there,
+except gifts made through PayPal, which are in the Society's PayPal account. The website doesn't
+connect to accounting software.

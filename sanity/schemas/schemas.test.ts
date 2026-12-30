@@ -218,6 +218,7 @@ const VALID: Record<string, Record<string, unknown>> = {
       },
     ],
     donationFormUrl: "https://www.zeffy.com/en-US/donation-form/give-to-the-blues",
+    paypalDonationUrl: "https://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH",
     perkCodes: [
       {
         _type: "perkCode",
@@ -928,7 +929,29 @@ describe("Studio validation", () => {
     ]);
   });
 
-  it("keeps the Donate page's words and form on a tab of their own, the sentence in grey while empty", () => {
+  it("accepts only an https PayPal address for the PayPal donation link, and doesn't ask for one", async () => {
+    const settings = (paypalDonationUrl?: string) => ({
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      ...(paypalDonationUrl && { paypalDonationUrl }),
+    });
+    for (const link of [
+      undefined,
+      "https://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH",
+      "https://paypal.me/examplename",
+    ]) {
+      expect(await errors(settings(link)), link).toEqual([]);
+      expect(await warnings(settings(link)), link).toEqual([]);
+    }
+    expect(await errors(settings("https://example.com/donate"))).toEqual([
+      expect.stringMatching(/^paypalDonationUrl: Paste the whole donation link PayPal gives you/),
+    ]);
+    expect(
+      await errors(settings("http://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH")),
+    ).toEqual(expect.arrayContaining([expect.stringMatching(/^paypalDonationUrl: /)]));
+  });
+
+  it("keeps the Donate page's words, form and PayPal link on a tab of their own, the sentence in grey while empty", () => {
     type Block = { type: string; styles?: unknown; lists?: unknown; marks?: unknown };
     type Field = { name: string; group?: string; placeholder?: string; of?: Block[] };
     const fields = siteSettings.fields as Field[];
@@ -937,6 +960,7 @@ describe("Studio validation", () => {
       expect.objectContaining({ name: "donateIntro", placeholder: DONATE_PAGE_TEXT.intro }),
       expect.objectContaining({ name: "donateImpact" }),
       expect.objectContaining({ name: "donationFormUrl" }),
+      expect.objectContaining({ name: "paypalDonationUrl" }),
     ]);
     // Paragraphs and bulleted lists with bold, italic and links: no headings under the page's
     // "Where it goes", and no photos or videos beside the form.
