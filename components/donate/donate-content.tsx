@@ -8,21 +8,25 @@ import type { ZeffyForm } from "@/lib/join/zeffy-form";
 /**
  * The Donate page below its header (backlog P-6), as in the approved concept: what gifts pay for,
  * beside the Society's donation form on Zeffy (decision 0007). On a phone the form follows the
- * words.
+ * words. Under the form, a link to give through PayPal instead, if the Society has one (decision
+ * 0041).
  *
- * Both come from Site settings. Until an editor writes the impact copy, a box marked Placeholder
- * shows the concept's examples (the board still owes the real ones); until the form's address is
- * there, a placeholder takes the form's place, as on the Join page.
+ * All of it comes from Site settings. Until an editor writes the impact copy, a box marked
+ * Placeholder shows the concept's examples (the board still owes the real ones); until the form's
+ * address is there, a placeholder takes the form's place, as on the Join page.
  */
 export function DonateContent({
   impact,
   form,
+  paypalUrl,
   unavailable,
 }: {
   /** What gifts pay for, as the editors wrote it: empty until they do. */
   impact: PortableTextBlock[];
   /** The donation form: none until an editor adds its address in Site settings. */
   form?: ZeffyForm;
+  /** The Society's donation link on PayPal: without one, the page doesn't mention PayPal. */
+  paypalUrl?: string;
   /** Site settings couldn't be loaded, so the words and the form are missing for now. */
   unavailable?: boolean;
 }) {
@@ -53,6 +57,11 @@ export function DonateContent({
           Donation form
         </h2>
         {form ? <DonationForm form={form} /> : <FormPlaceholder />}
+        {paypalUrl && (
+          <p className="mt-4">
+            Prefer PayPal? <a href={paypalUrl}>Give with PayPal</a>
+          </p>
+        )}
       </section>
     </div>
   );

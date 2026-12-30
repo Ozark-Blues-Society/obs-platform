@@ -14,6 +14,7 @@ import {
   donationFormTypeRule,
   hrefRule,
   levelListRules,
+  payPalLinkRule,
   zeffyDonationFormRule,
   zeffyFormRule,
 } from "../validation";
@@ -279,6 +280,16 @@ export const siteSettings = defineType({
         rule.uri({ scheme: ["https"] }).custom(zeffyDonationFormRule),
         rule.custom(donationFormTypeRule).warning(),
       ],
+    }),
+    // Decision 0041, item 8: only a link. The Zeffy form stays the main way to give.
+    defineField({
+      name: "paypalDonationUrl",
+      title: "PayPal donation link",
+      type: "url",
+      group: "donate",
+      description:
+        "Optional. The Society's donation link from PayPal, like https://www.paypal.com/donate/?hosted_button_id=your-button-id. The Donate page shows it under the Zeffy form, as Prefer PayPal? Give with PayPal. The Zeffy form stays the main way to give, because Zeffy charges no fees. While this is empty, the page doesn't mention PayPal.",
+      validation: (rule) => rule.uri({ scheme: ["https"] }).custom(payPalLinkRule),
     }),
     // Members-only (board-decisions §1, §5 and §6): sanity/content/member-perks.ts reads these for
     // My Account, for members with an active membership at the levels ticked, and nothing else

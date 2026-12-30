@@ -42,6 +42,7 @@ function withEditMarker(text: string): string {
 }
 
 const DONATION_FORM = "https://www.zeffy.com/en-US/donation-form/give-to-the-blues";
+const PAYPAL_LINK = "https://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH";
 
 /** "$100 covers a month of free jams", as a bulleted list item with a bold amount. */
 const IMPACT = [
@@ -67,6 +68,7 @@ const SITE_SETTINGS = {
   donateIntro: "Your gift keeps the Thursday jams free.",
   donateImpact: IMPACT,
   donationFormUrl: DONATION_FORM,
+  paypalDonationUrl: PAYPAL_LINK,
   perkCodes: [
     {
       _type: "perkCode",
@@ -89,6 +91,7 @@ describe("DONATE_PAGE_QUERY", () => {
       donateIntro: "Your gift keeps the Thursday jams free.",
       donateImpact: IMPACT,
       donationFormUrl: DONATION_FORM,
+      paypalDonationUrl: PAYPAL_LINK,
     });
     expect(JSON.stringify(result)).not.toContain("BLUES-MBR-26");
   });
@@ -99,7 +102,7 @@ describe("DONATE_PAGE_QUERY", () => {
 });
 
 describe("parseDonatePageSettings", () => {
-  it("takes the editors' words and the donation form, embedded from its parts", async () => {
+  it("takes the editors' words, the donation form, embedded from its parts, and the PayPal link", async () => {
     expect(parseDonatePageSettings(await runQuery([SITE_SETTINGS]))).toEqual({
       intro: "Your gift keeps the Thursday jams free.",
       impact: IMPACT,
@@ -107,10 +110,11 @@ describe("parseDonatePageSettings", () => {
         url: DONATION_FORM,
         embedUrl: "https://www.zeffy.com/embed/donation-form/give-to-the-blues",
       },
+      paypalUrl: PAYPAL_LINK,
     });
   });
 
-  it("shows the built-in sentence and no impact copy or form for empty fields", () => {
+  it("shows the built-in sentence and no impact copy, form or PayPal link for empty fields", () => {
     expect(DEFAULT_DONATE_PAGE).toEqual({ intro: DONATE_PAGE_TEXT.intro, impact: [] });
     for (const data of [null, undefined, "settings", [], {}]) {
       expect(parseDonatePageSettings(data), JSON.stringify(data)).toEqual(DEFAULT_DONATE_PAGE);
@@ -121,10 +125,16 @@ describe("parseDonatePageSettings", () => {
         donateIntro: withEditMarker(""),
         donateImpact: [],
         donationFormUrl: "",
+        paypalDonationUrl: "",
       }),
     ).toEqual(DEFAULT_DONATE_PAGE);
     expect(
-      parseDonatePageSettings({ donateIntro: "   ", donateImpact: "text", donationFormUrl: 42 }),
+      parseDonatePageSettings({
+        donateIntro: "   ",
+        donateImpact: "text",
+        donationFormUrl: 42,
+        paypalDonationUrl: 42,
+      }),
     ).toEqual(DEFAULT_DONATE_PAGE);
   });
 
@@ -145,12 +155,27 @@ describe("parseDonatePageSettings", () => {
     }
   });
 
-  it("acts on the form's address without a preview's edit markers, and keeps them in the words", () => {
+  it("shows no PayPal link for an address that isn't on PayPal", () => {
+    for (const paypalDonationUrl of [
+      "https://example.com/donate",
+      "http://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH",
+      "javascript:alert(1)//https://www.paypal.com/donate/",
+      DONATION_FORM,
+    ]) {
+      expect(
+        parseDonatePageSettings({ paypalDonationUrl }).paypalUrl,
+        paypalDonationUrl,
+      ).toBeUndefined();
+    }
+  });
+
+  it("acts on both addresses without a preview's edit markers, and keeps them in the words", () => {
     const intro = withEditMarker("Your gift keeps the jams free.");
     expect(
       parseDonatePageSettings({
         donateIntro: intro,
         donationFormUrl: withEditMarker(DONATION_FORM),
+        paypalDonationUrl: withEditMarker(PAYPAL_LINK),
       }),
     ).toEqual({
       intro,
@@ -159,6 +184,7 @@ describe("parseDonatePageSettings", () => {
         url: DONATION_FORM,
         embedUrl: "https://www.zeffy.com/embed/donation-form/give-to-the-blues",
       },
+      paypalUrl: PAYPAL_LINK,
     });
   });
 });

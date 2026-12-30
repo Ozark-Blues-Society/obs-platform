@@ -11,6 +11,7 @@ import {
   knownLevelsRule,
   linkRule,
   otherNoteRule,
+  payPalLinkRule,
   recurrenceUntilRule,
   retiredLevelsRule,
   slugRule,
@@ -368,6 +369,28 @@ describe("zeffyDonationFormRule and donationFormTypeRule", () => {
     ]) {
       expect(zeffyDonationFormRule(link), link).toBe(true);
       expect(donationFormTypeRule(link), link).toMatch(/^This doesn't look like a donation form/);
+    }
+  });
+});
+
+describe("payPalLinkRule", () => {
+  it("accepts an empty field and a donation link on PayPal", () => {
+    expect(payPalLinkRule(undefined)).toBe(true);
+    expect(payPalLinkRule("https://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH")).toBe(
+      true,
+    );
+  });
+
+  it("asks for PayPal's donation link for anything else, with an example", () => {
+    for (const link of [
+      "https://example.com/donate/?hosted_button_id=ABCDE12345FGH",
+      "http://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH",
+      "https://www.paypal.com/donate/buttons",
+      "https://www.zeffy.com/en-US/donation-form/give-to-the-blues",
+    ]) {
+      expect(payPalLinkRule(link), link).toBe(
+        "Paste the whole donation link PayPal gives you. It looks like https://www.paypal.com/donate/?hosted_button_id=your-button-id.",
+      );
     }
   });
 });
