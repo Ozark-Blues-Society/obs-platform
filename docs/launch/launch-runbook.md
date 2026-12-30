@@ -478,8 +478,8 @@ get their own campaign, still to come.
     with the contact details you put in it."
   - Its type: multiple choice with a single answer. The choices: "Yes, list my act" and "No, leave
     me out".
-  - **Required** stays off. With it on, Zeffy would refuse the check and cash payments that the
-    website records there for Artists, which don't answer it.
+  - **Required question** stays off. With it on, Zeffy would refuse the check and cash payments that
+    the website records there for Artists, which don't answer it.
   - Untick **Ask for all ticket types**, and pick the **Artist** rate only.
 
   An Artist who leaves it blank decides on My Account. Nobody is listed before they fill in their

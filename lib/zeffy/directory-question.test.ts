@@ -50,6 +50,9 @@ describe("the question about the Artist Directory", () => {
     ["Artist Directory", "List us, please", "in"],
     ["Artist Directory", "I'd rather not be listed", "out"],
     ["Artist Directory", "Please don’t list my act", "out"],
+    ["Artist Directory", "No, don't put me on the list", "out"],
+    ["Artist Directory", "No, I don’t want to be on the list", "out"],
+    ["Artist Directory", "Yes, list my act, but not my phone number", "in"],
     // A box to tick, and a question that takes more than one answer.
     ["List my act in the Artist Directory", true, "in"],
     ["List my act in the Artist Directory", false, "out"],
@@ -71,6 +74,7 @@ describe("the question about the Artist Directory", () => {
 
   it.each([
     ["an answer that says neither", QUESTION, "Maybe later", "unclear"],
+    ["an answer that may mean no", QUESTION, "Keep me off the list", "unclear"],
     ["a blank answer", QUESTION, "  ", null],
     ["no box ticked of several", QUESTION, [], null],
     ["no answer at all", QUESTION, null, null],

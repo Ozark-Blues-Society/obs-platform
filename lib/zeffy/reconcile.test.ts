@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZeffyPageLimitError } from "./client";
 import { disputedMembershipPayment, recurringMembershipPayment, ticketPayment } from "./fixtures";
 import type { EventRunSummary, FollowedRenewal, FollowRenewal, PaymentResult } from "./payments";
+import { artistAnswering } from "./webhook-fixtures";
 
 const mocks = vi.hoisted(() => ({ record: vi.fn(), events: vi.fn() }));
 vi.mock("./payments", async (original) => ({
@@ -433,6 +434,19 @@ describe("reconcileZeffyPayments", () => {
         zeffy.getPaymentRecord.mock.invocationCallOrder[0],
       );
       expect(summary.complete).toBe(true);
+    });
+
+    it("keeps no answers with an Artist's payment, as the privacy policy says", async () => {
+      const { deps, zeffy, store } = setup([], { renewals: [renewal(1)] });
+      const { items } = artistAnswering("No, leave me out");
+      const answered = { ...renewing, items, buyer_questions: items[0].questions };
+      zeffy.getPaymentRecord = byId(answered);
+
+      await reconcileZeffyPayments(deps, { now: NOW, deadline: Infinity });
+
+      const kept = store.followRenewal.mock.calls.map(([payment]) => payment.details);
+      expect(kept).toMatchObject([{ id: "zeffy-payment-1" }]);
+      expect(JSON.stringify(kept)).not.toMatch(/question|leave me out/i);
     });
 
     it("starts none after the deadline: those it left aren't recorded as read, so they come first next run", async () => {

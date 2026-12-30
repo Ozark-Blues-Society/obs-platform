@@ -7,7 +7,7 @@
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-8b30-. A payment is named for its member and what it is: 'pay-01-first'.
 begin;
-select plan(30);
+select plan(34);
 
 create function pg_temp.member(n text)
 returns uuid
@@ -17,7 +17,7 @@ as $$ select ('00000000-0000-4000-8b30-0000000000' || n)::uuid; $$;
 
 insert into auth.users (id, email)
 select pg_temp.member(n), 'test.answer' || n || '@example.com'
-from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09']) as n;
+from unnest(array['01', '02', '03', '04', '05', '06', '07', '08', '09', '10']) as n;
 update public.profiles set level = 'artist', expires_at = now() + interval '30 days'
 where id::text like '00000000-0000-4000-8b30-%';
 insert into public.user_roles (profile_id, role) values (pg_temp.member('09'), 'admin');
@@ -45,15 +45,18 @@ from (
     ('03', 'joined-again', interval '2 days', 'artist', true, 'subscription-2'),
     ('04', 'individual', interval '-3 days', 'individual', true, null),
     ('04', 'on-the-review-list', interval '-3 days', 'artist', false, null),
+    ('04', 'of-nobody', interval '-3 days', 'artist', true, null),
     ('05', 'first', interval '-3 days', 'artist', true, null),
     ('06', 'first', interval '1 day', 'artist', true, null),
     ('07', 'first', interval '-3 days', 'artist', true, null),
+    ('10', 'first', interval '-3 days', 'artist', true, null),
     -- A renewal that comes after the account of the first payment was deleted: it makes a new one.
     ('08', 'first', interval '-1 year', 'artist', true, 'subscription-3'),
     ('08', 'renewal', interval '-3 days', 'artist', true, 'subscription-3')
 ) as p (n, name, paid, level, applied, subscription);
 
-update public.payments set profile_id = null where zeffy_payment_id = 'pay-08-first';
+update public.payments set profile_id = null
+where zeffy_payment_id in ('pay-08-first', 'pay-04-of-nobody');
 
 -- What's on record for a member: their choice, and when they made it.
 create function pg_temp.choice(n text)
@@ -120,6 +123,27 @@ select is(
 reset role;
 select is(pg_temp.choice('01'), 'out, with pay-01-later', 'as of that payment');
 
+-- And the other way round: yes when they pay, then an opt-out on My Account
+
+set local role service_role;
+select is(
+  public.record_artist_directory_answer('pay-10-first', false), false,
+  'an Artist says yes when they pay'
+);
+reset role;
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-4000-8b30-000000000010", "role": "authenticated"}';
+update public.artist_listings set opted_out = true where profile_id = pg_temp.member('10');
+reset role;
+set local role service_role;
+select is(
+  public.record_artist_directory_answer('pay-10-first', false), true,
+  'once they opt out on My Account, the same payment read again doesn''t put them back'
+);
+reset role;
+select is(pg_temp.choice('10'), 'out, on My Account', 'they stay out, as of that moment');
+
 -- Two payments, heard of in the wrong order
 
 set local role service_role;
@@ -179,6 +203,7 @@ from (
   values
     ('individual', 'an Individual payment'),
     ('on-the-review-list', 'a payment on the review list that hasn''t been applied'),
+    ('of-nobody', 'a payment whose member''s account was deleted'),
     ('unknown', 'a payment the site doesn''t have')
 ) as p (payment, about);
 reset role;

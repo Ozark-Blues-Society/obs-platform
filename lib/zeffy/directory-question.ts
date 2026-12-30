@@ -37,6 +37,8 @@ const sentenceOnDirectory = (question: string) =>
 /** "Opt out", "leave me out", "don't list my act", in plain words. */
 const LEAVE_OUT =
   /\bopt(ing)? out\b|\b(leave|keep) (\w+ ){0,3}out\b|\b(dont|not) (\w+ ){0,3}list(ed)?\b/;
+/** Words that turn "list" around: "No, don't put me on the list", "Keep me off the list". */
+const TURNED_AROUND = /\b(no|not|dont|never|off)\b/;
 
 /**
  * The questions on a payment that ask about the directory: undefined without any. Every other
@@ -74,7 +76,7 @@ function read(question: string, answer: string | boolean): DirectoryAnswer | nul
   // An optional question that was left blank.
   if (said === "") return null;
   if (LEAVE_OUT.test(said)) return "out";
-  if (/\blist(ed)?\b/.test(said)) return "in";
+  if (/\blist(ed)?\b/.test(said) && !TURNED_AROUND.test(said)) return "in";
   const yes = /^yes\b/.test(said);
   if (!yes && !/^no\b/.test(said)) return "unclear";
   return yes === LEAVE_OUT.test(sentenceOnDirectory(question) ?? "") ? "out" : "in";
