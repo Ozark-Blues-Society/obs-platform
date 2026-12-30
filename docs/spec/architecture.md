@@ -44,7 +44,7 @@ docs/                 specs, decisions, volunteer guide, vendor API snapshots (d
 - **directoryEntry** (the venue directory, active members only, decision 0041): venue → venue, bookingContact (phone, name), features[] (the Notes tick boxes), notes (the text of their Other box)
 - **post**: title, slug, cover, category, author, excerpt, body (Portable Text), membersOnly, includeInDigest, publishedAt
 - **sponsor**: name, url, logo, tier, featured (only one at a time — enforce with validation/action), blurb, endsAt
-- **person** (board), **siteSettings** (the home page's headline, intro, photo and About page, menus, footer, benefits text, social links, "Zeffy sends renewal reminders")
+- **person** (board), **siteSettings** (the home page's headline, intro, photo and About page, menus, footer, benefits text, social links, "Zeffy sends renewal reminders", the Donate page's words, Zeffy form and PayPal link)
 - Members-only bodies follow `docs/decisions/0001-members-only-storage.md`.
 
 ## People and money (Supabase)

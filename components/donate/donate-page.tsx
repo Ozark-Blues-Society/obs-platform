@@ -7,12 +7,12 @@ import { DonateContent } from "./donate-content";
  * so render it inside `<Suspense>`.
  */
 export async function DonatePage() {
-  const { intro, impact, form, unavailable } = await loadDonatePageSettings();
+  const { intro, ...content } = await loadDonatePageSettings();
   return (
     <>
       <PageHeader title="Donate" intro={intro} />
       <div className="mx-auto w-full max-w-site px-gutter pt-8 pb-section">
-        <DonateContent impact={impact} form={form} unavailable={unavailable} />
+        <DonateContent {...content} />
       </div>
     </>
   );

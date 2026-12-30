@@ -38,9 +38,11 @@ export function PostCard(props: PostCardProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
 
   return (
-    <Card as="article" className="relative overflow-hidden">
-      <div className="relative h-37.5 bg-linear-135 from-primary to-primary-light">{cover}</div>
-      <div className="p-4.5">
+    <Card as="article" className="relative">
+      <div className="relative h-37.5 overflow-hidden rounded-t-[calc(var(--radius-card)-1px)] bg-linear-135 from-primary to-primary-light">
+        {cover}
+      </div>
+      <div className="p-4.5 wrap-break-word">
         <p className="mb-1.5 flex flex-wrap items-center gap-1.5">
           {membersOnly && (
             <Tag tone="accent">

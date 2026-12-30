@@ -21,7 +21,7 @@ and the **Editor** role on the website (see [Content Studio](content-studio.md#s
 | [Monthly email digest](monthly-digest.md)   | The month's blog posts as a newsletter for MailerLite (hidden for now, with the blog)                                                                                                                                        |
 | [Sponsors](sponsors.md)                     | Sponsors, the featured sponsor and sponsor tiers                                                                                                                                                                             |
 | [People](people.md)                         | Authors and the board list                                                                                                                                                                                                   |
-| [Site settings](site-settings.md)           | The home page's words and photo, footer, social links, membership benefits, the Zeffy membership form, the **Zeffy sends renewal reminders** switch, the Donate page's words and form, perk codes, menus, volunteer sign-ups |
+| [Site settings](site-settings.md)           | The home page's words and photo, footer, social links, membership benefits, the Zeffy membership form, the **Zeffy sends renewal reminders** switch, the Donate page, perk codes, menus, volunteer sign-ups                  |
 | [Members-only files](members-only-files.md) | Files only members can download, and adding them to pages                                                                                                                                                                    |
 
 ## For administrators, the membership manager and moderators

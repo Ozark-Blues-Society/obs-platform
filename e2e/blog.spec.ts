@@ -1,13 +1,15 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { AUTHOR, MEMBERS_ONLY_MARKER, POSTS } from "./fixtures/sanity-content.mts";
+import { AUTHOR, LONG_ADDRESS, MEMBERS_ONLY_MARKER, POSTS } from "./fixtures/sanity-content.mts";
+import { expectFocusOutline } from "./support/focus-outline";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { openSharedPreviewLink } from "./support/sanity";
 
 // The blog (backlog P-3), with posts from the e2e stand-in for Sanity
 // (e2e/fixtures/sanity-content.mts), in the desktop and phone (390px) projects: the list and its
-// category filter, a post with its cover photo, text and author, scheduled posts, and members-only
-// posts for a visitor and a member. e2e/members-only-items.spec.ts covers the post page's locks in
-// depth, and the synthetic fixture members are in scripts/fixtures/members.mts.
+// category filter, the keyboard focus on a post's card, a post with its cover photo, text and
+// author, scheduled posts, and members-only posts for a visitor and a member.
+// e2e/members-only-items.spec.ts covers the post page's locks in depth, and the synthetic fixture
+// members are in scripts/fixtures/members.mts.
 
 /** An active Individual member: may read members' posts, not the one for Artist and Sponsor. */
 const INDIVIDUAL = "shannon.oneal@example.com";
@@ -157,6 +159,24 @@ test.describe("a visitor @blog-shown", () => {
     await expect(headlines(page)).toHaveText(LISTED);
   });
 
+  for (const [path, count] of [
+    ["/", 3],
+    ["/blog", LISTED.length],
+  ] as const) {
+    test(`sees which post's card has the keyboard focus on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      const cards = page
+        .getByRole("main")
+        .getByRole("article")
+        .filter({ has: page.locator('a[href^="/blog/"]') });
+      await expect(cards).toHaveCount(count);
+      // The headline is the link, and covers the whole card.
+      for (const card of await cards.all()) {
+        await expectFocusOutline(page, card.getByRole("link"), card);
+      }
+    });
+  }
+
   test("reads a post: the cover photo, the formatted text and the author", async ({ page }) => {
     await page.goto("/blog");
     await page.getByRole("link", { name: POSTS.recap.title }).click();
@@ -258,5 +278,8 @@ test.describe("a preview (draft mode) @blog-shown", () => {
     // A visitor's preview still locks the members' post.
     await expect(card(page, POSTS.members.title).getByText("Members only")).toBeVisible();
     expect(await everythingSent(page.request, "/blog")).not.toContain(MEMBERS_ONLY_MARKER);
+    // The long web address in the scheduled post's summary wraps in its card.
+    await expect(card(page, POSTS.scheduled.title).getByText(LONG_ADDRESS)).toBeVisible();
+    await expectNoSidewaysScroll(page);
   });
 });

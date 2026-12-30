@@ -35,8 +35,9 @@ Its tabs:
     on: the website then sends neither email. The note 14 days after a membership ends goes out
     either way. If the switch sits in the middle, it has never been set, which counts as off. See
     [When Zeffy sends the reminders instead](membership-emails.md#when-zeffy-sends-the-reminders-instead).
-- **Donate page**: the words on the Donate page, and the address of the Society's donation form on
-  Zeffy, which the page shows. See [The Donate page](#the-donate-page) below.
+- **Donate page**: the words on the Donate page, the address of the Society's donation form on
+  Zeffy, which the page shows, and a PayPal link for people who prefer it. See
+  [The Donate page](#the-donate-page) below.
 - **Member perks**: the codes members use for their perks, such as the merchandise discount. See
   [Member perk codes](#member-perk-codes) below.
 - **Menus**: menu links to things that aren't pages in the Studio, such as another website. Give
@@ -119,6 +120,17 @@ The **Donate page** tab holds the rest:
   placeholder where the form goes. The Studio won't take an address that isn't a Zeffy form's, and
   it warns you if the form isn't a donation form: the membership form there would sign donors up as
   members.
+- **PayPal donation link** (optional): the Society's donation link from PayPal. Once it's filled in,
+  the page shows "Prefer PayPal? Give with PayPal" under the form. While it's empty, the page
+  doesn't mention PayPal.
+  - Copy the link PayPal gives you to share, not the address of the page where you made the button.
+    It looks like `https://www.paypal.com/donate/?hosted_button_id=your-button-id`. The Studio takes
+    only PayPal addresses that start with `https://`.
+  - After you publish, select the link on the Donate page once, to check that it opens the Society's
+    own donation page.
+  - The Zeffy form stays the main way to give, because Zeffy charges no fees. Gifts through PayPal
+    aren't in Zeffy's records: see
+    [Where each payment ends up](treasurer.md#where-each-payment-ends-up).
 
 ## Member perk codes
 

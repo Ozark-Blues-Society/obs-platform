@@ -371,6 +371,10 @@ documents, never by editing one of those.
       **Introduction** is empty, the page shows its built-in sentence. The donation form keeps
       Zeffy's own thank-you page: set no redirect on it, because a redirect would open inside the
       frame (decision 0027).
+- [ ] **Site settings → Donate page → PayPal donation link** (decision 0041): the Society's own,
+      which Parker has. The page then offers PayPal under the Zeffy form; until it's set, it doesn't
+      mention PayPal. After publishing, select **Give with PayPal** on `/donate` and check that it
+      opens the Society's donation page on PayPal.
 - [ ] Pages: About & Volunteer, and any other page the menus link to. Contact, the privacy policy
       and the terms of use come with the site (backlog P-7): Contact shows the footer's details
       above. The policy tells people to send requests about their information to the footer's email
