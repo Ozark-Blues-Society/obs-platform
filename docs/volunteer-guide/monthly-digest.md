@@ -21,7 +21,7 @@ People choose what they get from the Society, and MailerLite keeps their choices
 | An announcement of a show     | Event announcements   |
 
 Send each campaign to its group, and only that group. Members switch each one off or on in My
-Account, and visitors sign up for the newsletter at the end of the blog page, so a campaign sent to
+Account, and visitors sign up for the newsletter on the home page, so a campaign sent to
 other groups would reach people who said no to it.
 
 ## Before the first digest

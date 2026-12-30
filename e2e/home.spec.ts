@@ -71,7 +71,7 @@ test("home page fits the viewport without horizontal scrolling", async ({ page }
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("a visitor sees the Studio's words, the next events, About, the sponsors and the membership band", async ({
+test("a visitor sees the Studio's words, the next events, About, the newsletter signup box, the sponsors and the membership band", async ({
   page,
 }) => {
   await page.goto("/");
@@ -122,6 +122,10 @@ test("a visitor sees the Studio's words, the next events, About, the sponsors an
   await expect(main.getByText(ABOUT_PAGE.boardHeading)).toHaveCount(0);
   await expect(main.getByText("From the blog")).toHaveCount(0);
 
+  // It works in e2e/newsletter-signup.spec.ts.
+  const newsletter = main.getByRole("region", { name: "Get our newsletter" });
+  await expect(newsletter.getByLabel("Email address")).toBeVisible();
+
   const sponsors = main.getByRole("region", { name: "Our sponsors" });
   await expect(sponsors.getByText(SPONSORS.current.blurb)).toBeVisible();
 
@@ -133,7 +137,9 @@ test("a visitor sees the Studio's words, the next events, About, the sponsors an
   );
 
   const tops = await Promise.all(
-    [upcoming, about, sponsors, band].map(async (section) => (await section.boundingBox())!.y),
+    [upcoming, about, newsletter, sponsors, band].map(
+      async (section) => (await section.boundingBox())!.y,
+    ),
   );
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 

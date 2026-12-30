@@ -10,7 +10,7 @@ const reads = vi.hoisted(() => ({
 vi.mock("@/sanity/content", () => reads);
 vi.mock("next-sanity/image", () => ({ Image: () => null }));
 vi.mock("next/headers", () => ({ draftMode: async () => ({ isEnabled: false }) }));
-vi.mock("./newsletter-box", () => ({ NewsletterBox: () => null }));
+vi.mock("@/components/newsletter/newsletter-box", () => ({ NewsletterBox: () => null }));
 vi.mock("@/lib/newsletter/digest", () => ({ loadDigestPosts: vi.fn(), makesDigest: vi.fn() }));
 vi.mock("@/lib/auth/user", () => ({ requireUser: vi.fn() }));
 vi.mock("@/sanity/content/mailing-address", () => ({ loadMailingAddress: vi.fn() }));

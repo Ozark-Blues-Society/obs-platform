@@ -17,11 +17,12 @@ import {
   type SignupState,
 } from "./signup-state";
 
-// The newsletter signup box on the blog (decision 0015): adds the address to MailerLite's
-// Newsletter group, with MailerLite's double opt-in (lib/mailerlite/topics.ts). It goes through the
-// site's server: no MailerLite script on the page. Not a Server Function file: the box gets its
-// Server Function from newsletterSignupAction() below, which seals in the time the page was made
-// (Next.js encrypts what a Server Function closes over), so nobody can send a time of their own.
+// The newsletter signup box on the home page and the blog (decisions 0015 and 0041): adds the
+// address to MailerLite's Newsletter group, with MailerLite's double opt-in
+// (lib/mailerlite/topics.ts). It goes through the site's server: no MailerLite script on the page.
+// Not a Server Function file: the box gets its Server Function from newsletterSignupAction() below,
+// which seals in the time the page was made (Next.js encrypts what a Server Function closes over),
+// so nobody can send a time of their own.
 //
 // Anyone can send it, and each new address makes MailerLite email a link to confirm it from the
 // Society's account. So it has the classifieds' checks against scripts (decision 0009; security

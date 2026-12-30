@@ -1,8 +1,8 @@
 /**
  * A stand-in for MailerLite's API for end-to-end tests: tests must never reach MailerLite, so
  * Playwright starts this server (playwright.config.ts) and gives the app MAILERLITE_API_KEY (the
- * stand-in's made-up key) and MAILERLITE_API_URL_STAND_IN (this server). The blog's newsletter
- * signup box and the email switches on My Account then show, and talk to this server.
+ * stand-in's made-up key) and MAILERLITE_API_URL_STAND_IN (this server). The newsletter signup box
+ * and the email switches on My Account then show, and talk to this server.
  *
  * It serves lib/mailerlite/fake-api.ts, an account kept in memory that answers the way MailerLite's
  * documentation says, with double opt-in on, as the Society's account will have it (decision 0015).

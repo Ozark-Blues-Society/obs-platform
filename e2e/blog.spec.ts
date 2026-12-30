@@ -103,6 +103,10 @@ test.describe("a visitor @blog-shown", () => {
     await expect(cover).toHaveAttribute("src", /^https:\/\/cdn\.sanity\.io\/images\/e2estandin\//);
     await expect(cover).toHaveAttribute("alt", "");
 
+    // The newsletter signup box ends the list (e2e/newsletter-signup.spec.ts signs up with it on
+    // the home page).
+    await expect(page.getByRole("region", { name: "Get our newsletter" })).toBeVisible();
+
     // Nothing members-only and nothing scheduled is sent, in the HTML or the RSC payload.
     const sent = await everythingSent(request, "/blog");
     expect(sent).toContain(POSTS.members.title);

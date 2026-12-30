@@ -25,6 +25,8 @@ vi.mock("@/sanity/content", () => ({
 vi.mock("@/sanity/content/home-page", () => ({
   loadHomePageSettings: mocks.loadHomePageSettings,
 }));
+// The signup box's Server Function (lib/newsletter/signup.test.ts tests it).
+vi.mock("@/lib/newsletter/signup", () => ({ newsletterSignupAction: () => vi.fn() }));
 // The sponsor band reads Sanity itself (./home-sponsors.test.tsx tests it).
 vi.mock("./home-sponsors", () => ({
   HomeSponsors: () => <section aria-label="Our sponsors" />,
@@ -157,6 +159,7 @@ const POSTS = [
 
 beforeEach(() => {
   vi.stubEnv("BLOG_SHOWN", "true");
+  vi.stubEnv("MAILERLITE_API_KEY", "a-mailerlite-token");
   mocks.loadHomePageSettings.mockResolvedValue(SETTINGS);
   mocks.loadUpcomingEvents.mockResolvedValue([JAM, CONCERT, SOCIAL, WORKSHOP, LATER]);
   mocks.getGatedItem.mockResolvedValue(ABOUT);
@@ -301,6 +304,7 @@ describe("HomePage", () => {
 
   it("has no About section, and no gap for one, with nothing to show in it", async () => {
     vi.stubEnv("BLOG_SHOWN", "");
+    vi.stubEnv("MAILERLITE_API_KEY", "");
     mocks.loadHomePageSettings.mockResolvedValue({
       ...SETTINGS,
       aboutSlug: undefined,
@@ -328,6 +332,16 @@ describe("HomePage", () => {
     expect(within(locked).getByText("Members only")).toBeInTheDocument();
     expect(within(locked).queryByText(/summary/)).not.toBeInTheDocument();
     expect(within(posts).getByRole("link", { name: /All posts/ })).toHaveAttribute("href", "/blog");
+    // Below About, above the signup box and the sponsors (decision 0041).
+    expect(sectionNames()).toEqual([
+      "Next up",
+      "Upcoming events",
+      "About the Society",
+      "News, recaps & band spotlights",
+      "Get our newsletter",
+      "Our sponsors",
+      "Membership starts at $30 a year.",
+    ]);
   });
 
   it("shows a scheduled post among the latest in a preview", async () => {
@@ -350,9 +364,26 @@ describe("HomePage", () => {
       "Next up",
       "Upcoming events",
       "About the Society",
+      "Get our newsletter",
       "Our sponsors",
       "Membership starts at $30 a year.",
     ]);
+    // The signup box is in the group that spaces its sections, with About.
+    expect(
+      screen.getByRole("region", { name: "About the Society" }).parentElement,
+    ).toContainElement(screen.getByRole("region", { name: "Get our newsletter" }));
+  });
+
+  it("has no newsletter signup box, and no gap for one, until MailerLite is connected", async () => {
+    vi.stubEnv("BLOG_SHOWN", "");
+    vi.stubEnv("MAILERLITE_API_KEY", "");
+    render(await HomePage());
+
+    expect(screen.queryByRole("region", { name: "Get our newsletter" })).not.toBeInTheDocument();
+    // About is all there is between the events and the sponsors.
+    const about = screen.getByRole("region", { name: "About the Society" });
+    const between = screen.getByRole("region", { name: "Our sponsors" }).previousElementSibling;
+    expect([...between!.children]).toEqual([about]);
   });
 
   it("ends with the sponsors and the membership band, from the lowest price", async () => {

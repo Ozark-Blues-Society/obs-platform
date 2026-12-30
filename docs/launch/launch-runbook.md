@@ -53,7 +53,7 @@ setting is made, except the classifieds:
 | **Classifieds** (K-1 to K-4) | 2 | **nothing: always on.** The header and footer link them as soon as `develop` reaches `main` |
 | Venue pages (V-3) | 2 | **nothing: always on.** A venue has its page once it has a web address in the Studio (section 15.5) |
 | Renewal reminders and lapsed notes (E-2), listing expiry reminders, **and** the nightly Zeffy reconciliation and check/cash retries | 2 for the emails, 1 for the reconciliation | one switch for all of them, `CRON_SECRET` |
-| Newsletter signup box (at the end of the blog, so hidden with it for now), My Account's email switches, member group sync | 2 | `MAILERLITE_API_KEY` (section 15.1) |
+| Newsletter signup box on the home page ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)), My Account's email switches, member group sync | 1, if MailerLite is ready; otherwise any day after | `MAILERLITE_API_KEY` (section 15.1). Until it's set, the home page has no box |
 | Member gig submissions (N-1 to N-3) | 2 | `SANITY_API_WRITE_TOKEN` (section 15.3) |
 | Venue directors (V-2 to V-4, decision 0030) | 2 | the Roles screen's **Venue directors** section: **nothing, always on** for administrators once `develop` reaches `main`. A director's **Add an event**: `SANITY_API_WRITE_TOKEN`, with member gig submissions (section 15.3). Until then a link does nothing |
 | ClubExpress member import | 1 if the export arrived by Dec 4, otherwise 2 | backlog G-2, a human step (section 15.4) |
@@ -116,7 +116,7 @@ Every account is the Society's. Creating or changing one, its plan or its billin
 | Resend | The Society's account; the sending domain is added (decision 0027) | sign-in and site emails | Free plan: 100 emails a day (step 7.3). |
 | Zeffy | The Society's account; the membership form is built ([decision 0026](../decisions/0026-zeffy-campaigns-as-built.md)) | memberships, tickets, donations | Zeffy's Stripe verification is finished (step 8.1). The organization owner can open **Settings → Integrations**. |
 | GoDaddy | The three domains and their DNS (decision 0032) | the website's records on all three, the email records on the primary only | Someone on the call can sign in to the account, or accounts, that hold them. |
-| MailerLite | Launch 2 | newsletters | Section 15.1. |
+| MailerLite | The Society's account, on the Free plan (decision 0031) | newsletters; the home page's signup box | Section 15.1. Its sending domain shows **Authenticated**. |
 
 No Stripe account is used at launch: decision 0007 replaced the Stripe live switch with section 8,
 and nothing in the site reads a Stripe key.
@@ -169,7 +169,7 @@ Netlify → the site's configuration → **Environment variables**. The list com
 | `CRON_SECRET` (secret) | **Decide** (section 1) | the output of `openssl rand -hex 32` on your own machine | |
 | `ZEFFY_API_KEY` (secret) | Set | the organization's API key | Zeffy → Settings → Integrations |
 | `ZEFFY_WEBHOOK_SECRET` (secret) | Set | `whsec_…` | the same dialog (step 8.4) |
-| `MAILERLITE_API_KEY` (secret) | **Not yet**: Launch 2 | | section 15.1 |
+| `MAILERLITE_API_KEY` (secret) | Once steps 1 to 4 of section 15.1 are done | a token of the Society's account | MailerLite → **Integrations** → **MailerLite API** → **Generate new token** |
 | `SANITY_API_HOST_STAND_IN`, `MAILERLITE_API_URL_STAND_IN`, `ZEFFY_API_URL_STAND_IN`, `MAILPIT_URL` | **Never** | | Tests and local only. The build refuses any address but this machine's anyway. |
 
 ## 5. Supabase production project
@@ -442,9 +442,10 @@ in all, site emails and sign-in emails together.
 
 ### 7.4 What isn't in Launch 1
 
-MailerLite's records and DMARC are Launch 2
-([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)). The site sends no
-receipts: Zeffy does (decisions 0007 and 0022).
+MailerLite's records and DMARC
+([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)): the site's own email
+doesn't need them. They come with the home page's newsletter box, at launch or after (section 15.1).
+The site sends no receipts: Zeffy does (decisions 0007 and 0022).
 
 ## 8. Payments go live: Zeffy
 
@@ -680,6 +681,8 @@ setting first, then merge once.
    - `CRON_SECRET` can be set already, if you want it at Launch 1 (section 1). Netlify runs the
      daily job on the production deploy only, so this is the one place to try it before launch (step
      11.7).
+   - `MAILERLITE_API_KEY` can be set already, once steps 1 to 4 of section 15.1 are done. The site
+     then uses the Society's real MailerLite account, so sign up with addresses of your own only.
 8. **Merge.** Open a pull request from `develop` to `main`, wait for CI, and merge it with **Create
    a merge commit** (step 11.3 says why). Netlify builds the test site. If the build stops, its log
    names the variable to correct. A failed build uses no credits: correct it, then **Deploys** →
@@ -702,7 +705,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $site/api/zeffy/webhook
 
 | Check | Expect | Otherwise |
 | --- | --- | --- |
-| `/api/health` | `true` for all but `sanityWriteToken`, `mailerlite` and `searchEngines` | that variable is missing, or isn't set for Production |
+| `/api/health` | `true` for all but `sanityWriteToken`, `searchEngines` and, until its key is set, `mailerlite` | that variable is missing, or isn't set for Production |
 | `/robots.txt` | `Disallow: /` and no `Sitemap` line | search engines are let in: remove `ALLOW_SEARCH_ENGINES` |
 | `og:image` | an address that starts with `https://test.example.com/` | `SITE_URL` is wrong |
 | the webhook | `400`: it's there, and refuses a message Zeffy didn't sign | 503: `ZEFFY_WEBHOOK_SECRET` isn't set. 301: `SITE_URL` is another address |
@@ -785,6 +788,10 @@ with another welcome email.
   If you can, wait until the last test payment is 3 days old. The daily job (11.7) asks Zeffy
   again for the payments of the last 3 days, so a refund deleted sooner comes back to
   `/admin/payments`, with no member. If one does, run the SQL again.
+- [ ] **Test subscribers,** if MailerLite's key is set (15.1). In MailerLite, delete each address you
+      signed up with on the home page, and each test member the SQL above deleted: the site takes a
+      deleted member out of its groups, but they stay a subscriber, get the newsletter and count
+      toward the plan's limit. The test member who stays goes in step 11.8.
 - [ ] **The level mapping.** On `/admin/payments` it holds the rates in step 8.3 and none added for
       a test. Compare every campaign ID, rate ID and level with `ZEFFY_LEVEL_MAPPING` once more: the
       live check paid for Individual only, so a slip in Artist hasn't shown yet.
@@ -873,6 +880,8 @@ the test site.
 - [ ] The tests are cleared out (step 9.5), and no test payment has come back to `/admin/payments`.
 - [ ] The board has given its final look-and-feel approval, and the board-demo content is gone (step
       9.5, decision 0039).
+- [ ] The home page's newsletter box works (15.1), or you've decided to launch without it: it can be
+      switched on any day after.
 - [ ] The migrations are in: step 5.1's dry run, from `develop`, lists nothing.
 - [ ] `pnpm audit` shows nothing new in a package the site serves (docs/security-review.md,
       Dependencies).
@@ -1035,7 +1044,7 @@ Once section 12 passes on the primary domain, and not before: if the launch is p
 site comes back at its own domain (11.3).
 
 - [ ] **The last test member:** the SQL in step 9.5, with every address it has had. Section 12
-      changed the one it signs in with.
+      changed the one it signs in with. If MailerLite's key is set, delete it there too.
 - [ ] **No service still names the test site.** Step 11.6 moved them, so look once more: Supabase's
       Site URL and Redirect URLs, Sanity's CORS origins, Zeffy's webhook and thank-you page.
 - [ ] **The temporary domain,** once the certificate lists all six of the Society's names (11.5).
@@ -1079,6 +1088,9 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
       an address that doesn't exist (the not-found page).
 - [ ] The blog is hidden (decision 0041): `/blog` shows the not-found page, and neither the menus nor
       the home page link to it. If it opens, `SHOW_BLOG` is set: remove it and deploy.
+- [ ] The home page's **Get our newsletter** box, above the sponsors: sign up with an address of yours
+      that MailerLite has never had, confirm it from the email, then delete it in MailerLite. If no
+      email comes, see step 6 of section 15.1. Without `MAILERLITE_API_KEY` there's no box: skip this.
 - [ ] The calendar feed, `/events/feed.ics`, opens in a calendar app.
 - [ ] `/robots.txt` names `https://primary.example.org/sitemap.xml` and keeps search engines out of
       only the private paths. If it says `Disallow: /`, search engines are still turned away: go
@@ -1208,25 +1220,40 @@ Each of these is switched on separately, whenever it's ready.
 
 ### 15.1 MailerLite: the newsletter box, email switches, member groups, the digest
 
+The home page's newsletter box is part of Launch 1 (decision
+[0041](../decisions/0041-board-prelaunch-feedback.md)). Do steps 1 to 4 when MailerLite is ready, then
+set the key before a deploy you're making anyway, such as the test site's (9.1) or launch day's (11.3).
+Nothing waits for it: without the key there's no box, and it can go in any day after launch with a
+deploy of its own. To take the box away again, remove the key and deploy.
+
+The same key turns on the two email switches on My Account and the sync that puts every member in
+MailerLite. The digest needs no key, and is hidden with the blog.
+
 The README has the steps, "Newsletter signup and email switches" (Before setting the key in
 production) and "MailerLite member groups". The overview, and the fastest way to send the first
 issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In short:
 
-1. The MailerLite account, on the Free plan (decision
-   [0031](../decisions/0031-newsletter-plan.md)), and its DNS records and DMARC on the primary
-   domain ([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)).
-2. **Double opt-in for API and integrations** on, and its confirmation email edited. The old
-   mailing list imported into the Newsletter group (scope, "Data migration").
+1. The Society's MailerLite account, on the Free plan (decision
+   [0031](../decisions/0031-newsletter-plan.md)), and its DNS records on the primary domain
+   ([`mailerlite-and-dmarc-dns-records.md`](mailerlite-and-dmarc-dns-records.md)). MailerLite shows
+   the domain as **Authenticated**: until then it can't send as the Society.
+2. **Double opt-in for API and integrations** on, and its confirmation email edited: visitors who use
+   the box get that email. The old mailing list imported into the Newsletter group, with the people
+   who unsubscribed from it (scope, "Data migration"; how:
+   [`newsletter-plan.md`](newsletter-plan.md#whats-left), step 3). The box can go live before that.
+   The ClubExpress import (15.4) can't: the sync puts members on the newsletter, and leaves alone only
+   those MailerLite has as unsubscribed.
 3. Count the members the sync will add, plus the old mailing list, against the plan's subscriber
    limit (the free plan's was 250 when checked on 2026-11-26). Past it, Free also pauses adding
    subscribers through the API, so the member sync and the signup box stop as well as sending.
+   Everyone who uses the box adds to the count, so leave room and check it now and then.
    If the two come to more than 250, Parker revisits the plan before the key is set (decision
    0031). Lapsed members count too, since the sync adds them:
    `select count(*) from public.profiles where level is not null and status is not null;`
 4. The README's check with one `curl` and an address of your own, other than your administrator
    account's (step 6 needs that one new to MailerLite): it must come back `active`, and no
    confirmation email may arrive (decision 0019). If it says `unconfirmed`, or an email arrives,
-   don't set the key.
+   don't set the key. Afterwards, delete that subscriber in MailerLite.
 
    Optional, with a test subscriber and a group they aren't in (`TOKEN` as in the README's step
    3): the member sync's tidy-up relies on MailerLite answering this with 204 or 404. Any other
@@ -1237,14 +1264,21 @@ issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In s
      https://connect.mailerlite.com/api/subscribers/<subscriber id>/groups/<group id>
    ```
 
-5. Set `MAILERLITE_API_KEY` and deploy. Then press **Run now** on the daily job a few times (each
-   member takes two requests), so every member is in MailerLite before they see the switches on My
-   Account. The sync runs inside the daily job, so it needs `CRON_SECRET`.
-6. The README's step 4, with the address of your administrator account (5.4), because step 11.8
-   deleted the test member: sign up in the site's newsletter box and confirm it (the box is hidden
-   while the blog is; without it, skip this step). Signed in to that account, My
-   Account shows **Monthly newsletter** on. If it shows off, unset the key, deploy, and tell the
-   factory.
+5. Set `MAILERLITE_API_KEY` in Netlify, for **Production** only and marked secret (4.1), and deploy.
+   Then press **Run now** on the daily job a few times (each member takes two requests), so every
+   member is in MailerLite before they see the switches on My Account. The sync runs inside the daily
+   job, so it needs `CRON_SECRET`. The box doesn't.
+6. Check it. `/api/health` says `"mailerlite":true`, and the home page has the **Get our newsletter**
+   box above the sponsors. Then the README's step 4, with the address of your administrator account
+   (5.4), which has no membership, so the sync hasn't added it: sign up in the box, and confirm from
+   the email MailerLite sends. Signed in to that account, My Account shows **Monthly newsletter** on.
+   If it shows off, unset the key, deploy, and tell the factory.
+
+   No email? The box says "Thanks for signing up!" to everyone, so look in spam, then in Netlify's
+   function log, which says why a signup went no further: the address's second that day, the sixth
+   from one internet connection, or one sent within 3 seconds of opening the page. MailerLite itself
+   sends nothing to an active subscriber or to an address deleted there, so use a new address for
+   each try.
 7. Give the newsletter's writer its sender address: a no-reply address on the primary domain, with
    replies going to the Society's email (decision 0031). It names the real domain, so don't add it
    to the volunteer guide, which is in this repository.
@@ -1291,9 +1325,11 @@ nothing written), then the import with `--write`, against the production project
 the shell: enter the key with `read -rs`, as in step 6.4. Note the time first (section 14). If the
 site's reminders are already on (`CRON_SECRET` is set), turn ClubExpress's renewal reminders off
 at the import, and expect the next daily run to send the imported members' first reminders at
-once (15.2). Otherwise turn them off when the site's go on. Before launch day, import only while
-`CRON_SECRET` is unset: the daily job would email real members links to the test site. What members
-are told about the move is Parker's call.
+once (15.2). Otherwise turn them off when the site's go on. If `MAILERLITE_API_KEY` is set, that run
+also starts adding every imported member to MailerLite, lapsed ones too: before the import, count them
+against the plan's limit, and put the old mailing list and its unsubscribes in MailerLite (15.1, steps
+2 and 3). Before launch day, import only while `CRON_SECRET` is unset: the daily job would email real
+members links to the test site. What members are told about the move is Parker's call.
 
 The import leaves out anyone whose membership ended more than 5 years ago
 ([decision 0033](../decisions/0033-five-year-record-limit.md)). The former members it does bring in

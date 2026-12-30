@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { BlogList } from "@/components/blog/blog-list";
 import { NOT_FOUND_TITLE } from "@/components/layout/not-found-content";
 import { PageHeader } from "@/components/layout/page-header";
+import { NewsletterBox } from "@/components/newsletter/newsletter-box";
 import {
   blogCategory,
   blogPageNumber,
@@ -17,7 +18,6 @@ import {
 import { PageLoading } from "@/components/layout/page-loading";
 import { blogIsShown } from "@/lib/env/blog";
 import { listGatedItems } from "@/sanity/content";
-import { NewsletterBox } from "./newsletter-box";
 
 // The blog (backlog P-3): every post that's out, latest first, filtered by category with
 // ?category=, in pages with ?page= (lib/blog/posts.ts). A scheduled post stays out of the list
@@ -62,7 +62,7 @@ async function Posts({ searchParams }: Pick<PageProps<"/blog">, "searchParams">)
   const page = await readBlogPage(await searchParams);
   return (
     <BlogList {...page}>
-      <NewsletterBox />
+      <NewsletterBox className="mt-7" />
     </BlogList>
   );
 }

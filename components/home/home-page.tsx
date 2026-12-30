@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SanityImage } from "@/components/blocks/sanity-image";
 import { BlogPostCard } from "@/components/blog/blog-post-card";
+import { NewsletterBox } from "@/components/newsletter/newsletter-box";
 import type { ContentPageItem } from "@/components/templates/content-page";
 import {
   POST_LIST_CONTENT,
@@ -35,13 +36,13 @@ const LATEST_POSTS_COUNT = 3;
 /**
  * The home page (backlog P-1), in the approved design (D-4): the hero with its Next up panel, the
  * upcoming events (tickets on a navy stage, decision 0028), the About section (decision 0041), the
- * latest posts (while the blog is shown), the sponsors and the membership band. The words and the
- * photo at the top come from Site settings, and the About section from the page editors chose
- * there; everything else fills itself from the calendar, the blog and the sponsors. Events, posts
- * and the About page are read through sanity/content, so a members-only event or post shows its
- * title and date with a Members only tag, and nothing a visitor may not see. If the events or the
- * posts can't be loaded, their section says so and the rest of the page still shows. It reads the
- * request, so render it inside `<Suspense>`.
+ * latest posts (while the blog is shown), the newsletter signup box (while MailerLite is connected),
+ * the sponsors and the membership band. The words and the photo at the top come from Site settings,
+ * and the About section from the page editors chose there; everything else fills itself from the
+ * calendar, the blog and the sponsors. Events, posts and the About page are read through
+ * sanity/content, so a members-only event or post shows its title and date with a Members only tag,
+ * and nothing a visitor may not see. If the events or the posts can't be loaded, their section says
+ * so and the rest of the page still shows. It reads the request, so render it inside `<Suspense>`.
  */
 export async function HomePage() {
   // Next.js refuses a clock read before the render is at request time.
@@ -94,7 +95,7 @@ export async function HomePage() {
         }
       />
       {/* Between the events' navy band and the sponsors' band, these need their own space above and
-          below, unless there's neither. */}
+          below, unless there's nothing here. */}
       <div className="flex flex-col gap-section py-section empty:hidden">
         <HomeAbout page={aboutPage} sentence={settings.aboutSentence} />
         {blogIsShown() && (
@@ -117,6 +118,7 @@ export async function HomePage() {
             ))}
           </CardSection>
         )}
+        <NewsletterBox className="mx-auto w-full max-w-site px-gutter" />
       </div>
       <Suspense fallback={null}>
         <HomeSponsors />
