@@ -254,7 +254,7 @@ test("members-only files", async ({ page }) => {
   await shoot(page, page.getByRole("main"), "files", { margin: 0 });
 });
 
-test("the monthly digest", async ({ page, request }) => {
+test("the monthly digest @blog-shown", async ({ page, request }) => {
   // Three posts in a month of their own, two months ago, as the Studio would publish them.
   const now = new Date();
   const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1));

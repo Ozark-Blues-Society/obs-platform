@@ -8,7 +8,7 @@ import {
   type ListBuilder,
   type ListItem,
 } from "sanity/structure";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resolve } from "./presentation";
 import { documentTypes } from "./schemas";
 import { BOARD_BENEFITS } from "./schemas/board-benefits";
@@ -123,17 +123,29 @@ describe("the Presentation tool", () => {
   type Resolver = { resolve: (doc: { title?: string; slug?: string } | null) => unknown };
   const locations = resolve.locations as Record<string, Resolver>;
 
-  it("knows where pages, posts, events and venues appear on the site", () => {
-    expect(
-      locations.page.resolve({ title: "About & Volunteer", slug: "about-and-volunteer" }),
-    ).toEqual({
-      locations: [{ title: "About & Volunteer", href: "/about-and-volunteer" }],
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("knows where a post appears while the blog is shown, and says so while it's hidden", async () => {
+    expect(locations.post).toEqual({
+      message: "The blog is hidden for now, so posts aren't on the website.",
+      tone: "caution",
     });
-    expect(locations.post.resolve({ title: "Fall Fest Recap", slug: "fall-fest-recap" })).toEqual({
+    vi.stubEnv("BLOG_SHOWN", "true");
+    vi.resetModules();
+    const shown = (await import("./presentation")).resolve.locations as Record<string, Resolver>;
+    expect(shown.post.resolve({ title: "Fall Fest Recap", slug: "fall-fest-recap" })).toEqual({
       locations: [
         { title: "Fall Fest Recap", href: "/blog/fall-fest-recap" },
         { title: "Blog", href: "/blog" },
       ],
+    });
+  });
+
+  it("knows where pages, events and venues appear on the site", () => {
+    expect(
+      locations.page.resolve({ title: "About & Volunteer", slug: "about-and-volunteer" }),
+    ).toEqual({
+      locations: [{ title: "About & Volunteer", href: "/about-and-volunteer" }],
     });
     expect(locations.event.resolve({ slug: "weekly-open-jam" })).toEqual({
       locations: [

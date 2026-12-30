@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { defineConfig, devices } from "@playwright/test";
+import { BLOG_SHOWN } from "./e2e/support/blog";
 import { FAKE_API_KEY } from "./lib/mailerlite/fake-api";
 import { ZEFFY_TEST_WEBHOOK_SECRET } from "./lib/zeffy/webhook-fixtures";
 
@@ -50,6 +51,12 @@ const ZEFFY_STAND_IN_PORT = Number(process.env.ZEFFY_STAND_IN_PORT ?? PORT + 600
 const ZEFFY_STAND_IN_ENV = {
   ZEFFY_API_URL_STAND_IN: `http://127.0.0.1:${ZEFFY_STAND_IN_PORT}`,
 };
+
+// The blog is hidden unless the site is built with SHOW_BLOG=true (decision 0041). The tests run on
+// the site as it launches, without it. With SHOW_BLOG=true only the tests that need the blog run,
+// so CI builds and tests twice; build with the same value. Set for the app server too, so .env.local
+// can't change it under `pnpm dev`.
+const SHOW_BLOG = process.env.SHOW_BLOG === "true";
 
 /**
  * The local stack's service role key, which the app server needs to email posters from the
@@ -104,6 +111,7 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: isCI,
+  [SHOW_BLOG ? "grep" : "grepInvert"]: new RegExp(BLOG_SHOWN),
   retries: isCI ? 2 : 0,
   workers: isCI ? 1 : undefined,
   reporter: isCI ? [["list"], ["html", { open: "never" }]] : "list",
@@ -160,6 +168,7 @@ export default defineConfig({
         ...EMAIL_ENV,
         ...ZEFFY_ENV,
         SITE_URL: baseURL,
+        SHOW_BLOG: SHOW_BLOG ? "true" : "",
       },
     },
   ],

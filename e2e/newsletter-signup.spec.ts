@@ -77,7 +77,7 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow, "pixels the page is wider than the screen").toBeLessThanOrEqual(0);
 }
 
-test("a visitor signs up at the end of the blog, and MailerLite asks them to confirm", async ({
+test("a visitor signs up at the end of the blog, and MailerLite asks them to confirm @blog-shown", async ({
   page,
   request,
 }, testInfo) => {
@@ -106,7 +106,7 @@ test("a visitor signs up at the end of the blog, and MailerLite asks them to con
   await expectNoSidewaysScroll(page);
 });
 
-test("the same address signing up again that day is told the same, and MailerLite never hears of it", async ({
+test("the same address signing up again that day is told the same, and MailerLite never hears of it @blog-shown", async ({
   page,
   request,
 }, testInfo) => {
@@ -132,7 +132,7 @@ test("the same address signing up again that day is told the same, and MailerLit
   expect(await recordedSignups(email)).toBe(1);
 });
 
-test("the box says what's wrong with an address, on the field", async ({ page }) => {
+test("the box says what's wrong with an address, on the field @blog-shown", async ({ page }) => {
   await page.goto("/blog");
   const box = signupBox(page);
   const field = box.getByLabel("Email address");
@@ -148,7 +148,7 @@ test("the box says what's wrong with an address, on the field", async ({ page })
   await expect(box.getByRole("status")).toBeEmpty();
 });
 
-test("someone who unsubscribed is told the same as anyone, and stays unsubscribed", async ({
+test("someone who unsubscribed is told the same as anyone, and stays unsubscribed @blog-shown", async ({
   page,
   request,
 }, testInfo) => {
@@ -172,7 +172,7 @@ test("someone who unsubscribed is told the same as anyone, and stays unsubscribe
   expect(await recordedSignups(email)).toBe(1);
 });
 
-test("the box says when MailerLite can't take the signup, keeps the address, and takes it the next time", async ({
+test("the box says when MailerLite can't take the signup, keeps the address, and takes it the next time @blog-shown", async ({
   page,
   request,
 }, testInfo) => {

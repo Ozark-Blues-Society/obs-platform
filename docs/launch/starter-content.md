@@ -30,8 +30,10 @@ address, and the other items in
 
 Two things to know:
 
-- **The sample posts don't show until January 1, 2027.** The site hides a post until its date. To see
-  one sooner, give it an earlier **When to publish** in the Studio and publish it.
+- **The sample posts don't show on the site.** The blog is hidden (decision
+  [0041](../decisions/0041-board-prelaunch-feedback.md)), so they're only in the Studio. On a site
+  built with `SHOW_BLOG=true` they'd show from January 1, 2027, because the site hides a post until
+  its date.
 - **A sample can't become a real event or post.** It keeps its `sample-` ID, so it would be deleted
   with the others. Create a new one instead. Each sample's text says so too.
 

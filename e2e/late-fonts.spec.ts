@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Response } from "@playwright/test";
+import { blogTag } from "./support/blog";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { blockSanity } from "./support/sanity";
 
@@ -44,7 +45,7 @@ for (const { label, viewport, deviceScaleFactor } of WIDTHS) {
     test.use({ viewport, deviceScaleFactor });
 
     for (const path of ["/", "/events", "/blog"]) {
-      test(`${path} doesn't change font or move when the fonts arrive late`, async ({
+      test(`${path} doesn't change font or move when the fonts arrive late${blogTag(path)}`, async ({
         page,
       }, testInfo) => {
         test.skip(testInfo.project.name !== "phone", "Phone widths only");
@@ -132,7 +133,7 @@ async function fontPreloads(response: Response | null): Promise<number> {
 
 test.describe("on a normal load", () => {
   for (const path of ["/", "/events", "/blog", "/sign-in"]) {
-    test(`${path} shows its text in Inter`, async ({ page }) => {
+    test(`${path} shows its text in Inter${blogTag(path)}`, async ({ page }) => {
       await blockSanity(page);
       const response = await page.goto(path);
       await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();

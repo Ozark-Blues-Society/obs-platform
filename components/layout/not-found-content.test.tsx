@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import RootNotFound, { metadata as rootMetadata } from "@/app/not-found";
 import SiteNotFound, { metadata as siteMetadata } from "@/app/(site)/not-found";
 import AdminNotFound from "@/app/admin/not-found";
@@ -13,20 +13,29 @@ vi.mock("@/app/(site)/layout", () => ({
   ),
 }));
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe("NotFoundContent", () => {
   it("says the page wasn't found and offers the main places to go instead", () => {
     render(<NotFoundContent />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByText("This page could not be found.")).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("list"))
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href")),
-    ).toEqual(["/", "/events", "/blog", "/join", "/contact"]);
+    expect(places()).toEqual(["/", "/events", "/join", "/contact"]);
     // The site layout supplies the <main> landmark.
     expect(screen.queryByRole("main")).not.toBeInTheDocument();
   });
+
+  it("offers the blog too while it's shown", () => {
+    vi.stubEnv("BLOG_SHOWN", "true");
+    render(<NotFoundContent />);
+    expect(places()).toEqual(["/", "/events", "/blog", "/join", "/contact"]);
+  });
+
+  const places = () =>
+    within(screen.getByRole("list"))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
 });
 
 describe("the 404 pages", () => {

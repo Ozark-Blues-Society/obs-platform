@@ -60,8 +60,9 @@ const RESULT = {
     ],
     menuLinks: [
       { label: "Festival", href: "https://festival.example.org", placement: "events" },
-      // Skipped: an unsafe link, an unknown menu, a blank label.
+      // Skipped: an unsafe link, the blog while it's hidden, an unknown menu, a blank label.
       { label: "Sneaky", href: "javascript:alert(1)", placement: "main" },
+      { label: "Recaps", href: "/blog?category=recap", placement: "footer" },
       { label: "Lost", href: "/somewhere", placement: "nowhere" },
       { label: "", href: "/empty", placement: "main" },
     ],

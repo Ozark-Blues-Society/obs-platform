@@ -100,7 +100,7 @@ const PATHS: Record<string, (slug: string) => string> = {
 /**
  * Where a link object goes: the page, post or event it points at (its LINK_TARGET), or its web
  * address if that's safe to link to. Null for neither, such as a link to a page that was deleted
- * or isn't published yet.
+ * or isn't published yet, or to a post while the blog is hidden.
  */
 export function linkHref(value: unknown): string | null {
   const link = fields(value);
@@ -108,7 +108,7 @@ export function linkHref(value: unknown): string | null {
   const target = fields(link.target);
   const type = plain(target?._type);
   const slug = plain(target?.slug);
-  if (Object.hasOwn(PATHS, type) && SLUG.test(slug)) return PATHS[type](slug);
+  if (Object.hasOwn(PATHS, type) && SLUG.test(slug)) return safeHref(PATHS[type](slug));
   return safeHref(plain(link.href));
 }
 

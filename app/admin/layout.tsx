@@ -1,5 +1,6 @@
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
 import { MEMBERS_PATH } from "@/lib/admin/members-state";
+import { blogIsShown } from "@/lib/env/blog";
 import { MODERATION_PATH } from "@/lib/listings/moderation-state";
 import { PAYMENT_REVIEW_PATH } from "@/lib/zeffy/review-state";
 import { AdminNavLink } from "./admin-nav-link";
@@ -26,9 +27,11 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <li>
             <AdminNavLink href="/admin/files">Members-only files</AdminNavLink>
           </li>
-          <li>
-            <AdminNavLink href="/admin/digest">Monthly digest</AdminNavLink>
-          </li>
+          {blogIsShown() && (
+            <li>
+              <AdminNavLink href="/admin/digest">Monthly digest</AdminNavLink>
+            </li>
+          )}
           <li>
             <AdminNavLink href={MODERATION_PATH}>Classifieds queue</AdminNavLink>
           </li>

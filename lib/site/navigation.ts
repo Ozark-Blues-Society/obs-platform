@@ -1,6 +1,7 @@
 // The site's menus (backlog D-2): the sections every visitor needs, from the approved concept
 // (docs/design/prototype.html), plus the pages and links editors put in a menu in the Studio
 // (a page's "Show in menu", and "Other menu links" in Site settings; see sanity/site-chrome.ts).
+import { blogIsShown, leadsToHiddenBlog } from "@/lib/env/blog";
 import { BLOG_PATH, EVENTS_PATH } from "@/sanity/paths";
 
 export const SPONSORS_PATH = "/sponsors";
@@ -56,9 +57,10 @@ export type MenuEntry = NavLink & { placement: MenuPlacement };
 const link = (label: string, href: string): NavItem => ({ kind: "link", label, href });
 
 /**
- * The header's menu. Events, Blog, Classifieds, Sponsors and Donate are always there. Editors'
- * "Main menu" entries follow Sponsors, and About and Member Resources appear once something is in
- * them. Events becomes a group, led by the calendar, when an editor puts a page under it.
+ * The header's menu. Events, Classifieds, Sponsors and Donate are always there, and Blog while the
+ * blog is shown (lib/env/blog.ts). Editors' "Main menu" entries follow Sponsors, and About and Member
+ * Resources appear once something is in them. Events becomes a group, led by the calendar, when an
+ * editor puts a page under it.
  */
 export function buildMainNav(menu: readonly MenuEntry[]): NavItem[] {
   const entries = (placement: MenuPlacement): NavLink[] =>
@@ -77,7 +79,7 @@ export function buildMainNav(menu: readonly MenuEntry[]): NavItem[] {
           links: [{ label: "Events calendar", href: EVENTS_PATH }, ...underEvents],
         }
       : link("Events", EVENTS_PATH),
-    link("Blog", BLOG_PATH),
+    ...(blogIsShown() ? [link("Blog", BLOG_PATH)] : []),
     link("Classifieds", CLASSIFIEDS_PATH),
     link("Sponsors", SPONSORS_PATH),
     ...entries("main").map((entry) => link(entry.label, entry.href)),
@@ -88,8 +90,8 @@ export function buildMainNav(menu: readonly MenuEntry[]): NavItem[] {
 }
 
 /**
- * The footer's link columns. Editors' "Footer" entries follow Events, Blog and Classifieds under
- * Explore.
+ * The footer's link columns. Editors' "Footer" entries follow Events, Blog (while it's shown) and
+ * Classifieds under Explore.
  */
 export function buildFooterNav(
   menu: readonly MenuEntry[],
@@ -99,7 +101,7 @@ export function buildFooterNav(
       heading: "Explore",
       links: [
         { label: "Events", href: EVENTS_PATH },
-        { label: "Blog", href: BLOG_PATH },
+        ...(blogIsShown() ? [{ label: "Blog", href: BLOG_PATH }] : []),
         { label: "Classifieds", href: CLASSIFIEDS_PATH },
         ...menu
           .filter((entry) => entry.placement === "footer")
@@ -124,7 +126,10 @@ export const FOOTER_BOTTOM_LINKS: readonly NavLink[] = [
   { label: "Terms of use", href: TERMS_PATH },
 ];
 
-/** The pages the code builds that everyone can open, as sitemap.xml lists them (app/sitemap.ts). */
+/**
+ * The pages the code builds that everyone can open, as sitemap.xml lists them (app/sitemap.ts),
+ * which leaves the blog out while it's hidden.
+ */
 export const BUILT_IN_PAGES: readonly string[] = [
   "/",
   EVENTS_PATH,
@@ -153,10 +158,12 @@ export function isInSection(href: string, pathname: string | null): boolean {
  * `value` if it's safe to put in a link: a path on this site (/events), an http(s) web address,
  * mailto: or tel:, the forms the Studio accepts (hrefRule in sanity/schemas/validation.ts).
  * Content can reach the dataset without the Studio's checks, so the site checks again. Anything
- * else, such as javascript: or //elsewhere.example, gives null.
+ * else, such as javascript: or //elsewhere.example, gives null. So does the blog while it's hidden,
+ * whatever an editor linked before.
  */
 export function safeHref(value: string): string | null {
   const href = value.trim();
+  if (leadsToHiddenBlog(href)) return null;
   if (/^\/(?![/\\])[^\s\\]*$/.test(href)) return href;
   if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(href)) return href;
   if (/^tel:\+?[\d\s().-]{7,}$/i.test(href)) return telHref(href.slice("tel:".length));

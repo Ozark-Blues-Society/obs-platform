@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/form-fields";
@@ -8,6 +8,7 @@ import { Tag } from "@/components/ui/tag";
 import MonthlyNewsletter, { type DigestPost } from "@/emails/monthly-newsletter";
 import { renderEmail } from "@/emails/render";
 import { requireUser } from "@/lib/auth/user";
+import { blogIsShown } from "@/lib/env/blog";
 import { loadDigestPosts, makesDigest } from "@/lib/newsletter/digest";
 import { siteUrl } from "@/lib/site/site-url";
 import { addMonths, formatSocietyDate, isMonth, monthName, societyMonth } from "@/lib/society-time";
@@ -26,8 +27,10 @@ const MONTHS_LISTED = 12;
 // checks the role. The posts are read as a visitor sees them (lib/newsletter/digest.ts), so a
 // members-only post's summary reaches neither this page nor the newsletter, whoever is signed in.
 // The heading and intro are the static shell; the rest needs the member, so it streams in at
-// request time.
+// request time. The digest is made of blog posts and links to them, so while the blog is hidden
+// (decision 0041) there's no such screen.
 export default function DigestPage({ searchParams }: PageProps<"/admin/digest">) {
+  if (!blogIsShown()) notFound();
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-6 py-10 sm:py-12">
       <h1>Monthly digest</h1>

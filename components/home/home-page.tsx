@@ -11,6 +11,7 @@ import {
   type PostListContent,
   type PostListItem,
 } from "@/lib/blog/posts";
+import { blogIsShown } from "@/lib/env/blog";
 import { eventCardProps } from "@/lib/events/cards";
 import { homeEvents, nextUpProps } from "@/lib/events/home-events";
 import { loadUpcomingEvents, type EventOccurrence } from "@/lib/events/load";
@@ -30,12 +31,13 @@ const LATEST_POSTS_COUNT = 3;
 
 /**
  * The home page (backlog P-1), in the approved design (D-4): the hero with its Next up panel, the
- * upcoming events (tickets on a navy stage, decision 0028), the latest posts, the sponsors and the
- * membership band. The words and the photo at the top come from Site settings; everything else
- * fills itself from the calendar, the blog and the sponsors. Events and posts are read through
- * sanity/content, so a members-only one shows its title and date with a Members only tag, and
- * nothing a visitor may not see. If the events or the posts can't be loaded, their section says so
- * and the rest of the page still shows. It reads the request, so render it inside `<Suspense>`.
+ * upcoming events (tickets on a navy stage, decision 0028), the latest posts (while the blog is
+ * shown, decision 0041), the sponsors and the membership band. The words and the photo at the top
+ * come from Site settings; everything else fills itself from the calendar, the blog and the
+ * sponsors. Events and posts are read through sanity/content, so a members-only one shows its title
+ * and date with a Members only tag, and nothing a visitor may not see. If the events or the posts
+ * can't be loaded, their section says so and the rest of the page still shows. It reads the
+ * request, so render it inside `<Suspense>`.
  */
 export async function HomePage() {
   // Next.js refuses a clock read before the render is at request time.
@@ -44,7 +46,7 @@ export async function HomePage() {
   const [settings, events, posts] = await Promise.all([
     loadHomePageSettings(),
     upcomingEvents(now),
-    latestPosts(now),
+    blogIsShown() ? latestPosts(now) : [],
   ]);
   const { nextUp, upcoming } = homeEvents(events ?? []);
 
@@ -82,26 +84,28 @@ export async function HomePage() {
               : undefined
         }
       />
-      <CardSection
-        eyebrow="From the blog"
-        title="News, recaps & band spotlights"
-        action={{ label: "All posts", href: BLOG_PATH }}
-        emptyText={
-          posts === null
-            ? "The latest posts can't be shown right now. Please try again in a few minutes."
-            : posts.length === 0
-              ? "No posts yet. Check back soon."
-              : undefined
-        }
-        // Under the events' navy band, the blog needs its own space above.
-        className="py-section"
-      >
-        {posts?.map((post) => (
-          <li key={post._id}>
-            <BlogPostCard post={post} headingLevel={3} />
-          </li>
-        ))}
-      </CardSection>
+      {blogIsShown() && (
+        <CardSection
+          eyebrow="From the blog"
+          title="News, recaps & band spotlights"
+          action={{ label: "All posts", href: BLOG_PATH }}
+          emptyText={
+            posts === null
+              ? "The latest posts can't be shown right now. Please try again in a few minutes."
+              : posts.length === 0
+                ? "No posts yet. Check back soon."
+                : undefined
+          }
+          // Under the events' navy band, the blog needs its own space above.
+          className="py-section"
+        >
+          {posts?.map((post) => (
+            <li key={post._id}>
+              <BlogPostCard post={post} headingLevel={3} />
+            </li>
+          ))}
+        </CardSection>
+      )}
       <Suspense fallback={null}>
         <HomeSponsors />
       </Suspense>

@@ -55,6 +55,7 @@ afterEach(() => {
 
 describe("sitemap.xml", () => {
   it("lists the built-in pages, then the pages, posts and events everyone can see, then the venues", async () => {
+    vi.stubEnv("BLOG_SHOWN", "true");
     expect((await sitemap()).map((entry) => entry.url)).toEqual([
       ...BUILT_IN_PAGES.map((path) => `${ORIGIN}${path}`),
       `${ORIGIN}/about-and-volunteer`,
@@ -64,6 +65,14 @@ describe("sitemap.xml", () => {
       `${ORIGIN}/venues/the-bluebird-lounge`,
     ]);
     expect(mocks.listVenuePages).toHaveBeenCalledWith();
+  });
+
+  it("leaves the blog out while it's hidden, and doesn't read its posts", async () => {
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls.filter((url) => url.includes("/blog"))).toEqual([]);
+    expect(urls).toContain(`${ORIGIN}/events/fall-fest`);
+    expect(urls).toHaveLength(BUILT_IN_PAGES.length - 1 + 4);
+    expect(mocks.listPublicItems.mock.calls.map(([type]) => type)).toEqual(["page", "event"]);
   });
 
   it("gives each Studio item the time it last changed", async () => {
@@ -81,6 +90,7 @@ describe("sitemap.xml", () => {
   });
 
   it("reads as a visitor, asking for items for everyone", async () => {
+    vi.stubEnv("BLOG_SHOWN", "true");
     await sitemap();
     const filter = 'visibility.audience == "everyone"';
     expect(mocks.listPublicItems.mock.calls).toEqual([

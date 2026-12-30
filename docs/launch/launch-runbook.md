@@ -42,7 +42,8 @@ setting is made, except the classifieds:
 
 | Feature | Launch | Switched on by |
 | --- | --- | --- |
-| Public pages: home, events, blog, sponsors, About & Volunteer, Donate, Contact, privacy and terms, 404, redirects from old addresses | 1 | the deploy and the content |
+| Public pages: home, events, sponsors, About & Volunteer, Donate, Contact, privacy and terms, 404, redirects from old addresses | 1 | the deploy and the content |
+| **The blog**: its pages, the home page's latest posts and the Monthly digest screen | **hidden** ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)) | `SHOW_BLOG`, which stays unset. `true` and a new deploy bring them back, with every post published by then |
 | Search engines: robots.txt lets them in and names the sitemap | 1 | `ALLOW_SEARCH_ENGINES`, on launch day only (step 11.3). Until then the production deploy, which is the test site, keeps them out ([decision 0036](../decisions/0036-test-site-on-production-deploy.md)) |
 | Sign-in, My Account, members-only content, venue directory, admin screens | 1 | the Supabase and Sanity variables (section 4) |
 | Join and renew on Zeffy, the payment webhook, the payment review list, check and cash payments written to Zeffy, Buy tickets, the Studio's ticket sale picker, Zeffy contact updates | 1 | the Zeffy variables, the webhook in Zeffy and the membership form's address (section 8) |
@@ -51,7 +52,7 @@ setting is made, except the classifieds:
 | **Classifieds** (K-1 to K-4) | 2 | **nothing: always on.** The header and footer link them as soon as `develop` reaches `main` |
 | Venue pages (V-3) | 2 | **nothing: always on.** A venue has its page once it has a web address in the Studio (section 15.5) |
 | Renewal reminders and lapsed notes (E-2), listing expiry reminders, **and** the nightly Zeffy reconciliation and check/cash retries | 2 for the emails, 1 for the reconciliation | one switch for all of them, `CRON_SECRET` |
-| Newsletter signup box, My Account's email switches, member group sync, sending the digest | 2 | `MAILERLITE_API_KEY` (section 15.1) |
+| Newsletter signup box (at the end of the blog, so hidden with it for now), My Account's email switches, member group sync | 2 | `MAILERLITE_API_KEY` (section 15.1) |
 | Member gig submissions (N-1 to N-3) | 2 | `SANITY_API_WRITE_TOKEN` (section 15.3) |
 | Venue directors (V-2 to V-4, decision 0030) | 2 | the Roles screen's **Venue directors** section: **nothing, always on** for administrators once `develop` reaches `main`. A director's **Add an event**: `SANITY_API_WRITE_TOKEN`, with member gig submissions (section 15.3). Until then a link does nothing |
 | ClubExpress member import | 1 if the export arrived by Dec 4, otherwise 2 | backlog G-2, a human step (section 15.4) |
@@ -161,6 +162,7 @@ Netlify → the site's configuration → **Environment variables**. The list com
 | `SANITY_API_WRITE_TOKEN` (secret) | **Not yet**: Launch 2 | an Editor token | section 15.3 |
 | `SITE_URL` | Set | `https://primary.example.org`, the primary domain exactly, without `www` (step 11.4) | links in emails and the digest. robots.txt, the sitemap, link previews and the redirect from the other domains take it from the build. Until a production build has it, the other domains don't redirect, and search engines stay out whatever `ALLOW_SEARCH_ENGINES` says |
 | `ALLOW_SEARCH_ENGINES` | **Launch day only** (step 11.3) | `true` | Lets search engines in: robots.txt then opens the public pages to them and names the sitemap. Unset or `false`, robots.txt turns them all away and the sitemap is empty (decision 0036). It counts only on the production deploy, as the build read it |
+| `SHOW_BLOG` | **Not set**: the blog is hidden ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)) | `true`, once the Society wants the blog | Shows the blog, as the build read it. Unset or `false`, every blog address and the Monthly digest screen say "not found" and nothing on the site links to them |
 | `EMAIL_FROM` | Set (Parker has) | `noreply@mail.primary.example.org` ([decision 0005](../decisions/0005-resend-sending-subdomain.md)), the address only | Without it, or without `RESEND_API_KEY`, the site's own emails fail, and the log names the missing variable. Sign-in emails don't depend on them (step 7.2). |
 | `RESEND_API_KEY` (secret) | Set (Parker has) | a key with sending access | Resend → API Keys |
 | `CRON_SECRET` (secret) | **Decide** (section 1) | the output of `openssl rand -hex 32` on your own machine | |
@@ -373,7 +375,8 @@ documents, never by editing one of those.
       and two parts of the terms still wait for the Society's lawyer (section 10).
 - [ ] Events, venues with their directory entries (booking contacts are members-only; the page
       with the venue directory is for **Everyone**, decision 0024), sponsors (one Sponsor tier
-      until the tiers arrive, board decisions §8), the board list, blog posts.
+      until the tiers arrive, board decisions §8), the board list. Blog posts can wait: the blog is
+      hidden (decision 0041).
 
 ### 6.6 Live updates and draft mode
 
@@ -1054,8 +1057,10 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
   A 200 means that domain shows its own copy of the site: check that `SITE_URL` is the primary
   domain, then deploy again. A 000 means its DNS or certificate isn't ready (step 11.5).
 - [ ] Each page opens, at phone width and on a computer: home, events (month and list), an event,
-      the blog, a post, sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and an
-      address that doesn't exist (the not-found page).
+      sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and an address that doesn't
+      exist (the not-found page).
+- [ ] The blog is hidden (decision 0041): `/blog` shows the not-found page, and neither the menus nor
+      the home page link to it. If it opens, `SHOW_BLOG` is set: remove it and deploy.
 - [ ] The calendar feed, `/events/feed.ics`, opens in a calendar app.
 - [ ] `/robots.txt` names `https://primary.example.org/sitemap.xml` and keeps search engines out of
       only the private paths. If it says `Disallow: /`, search engines are still turned away: go
@@ -1063,7 +1068,8 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 - [ ] `/sitemap.xml` lists the site's pages at `https://primary.example.org/`, and no members-only
       or draft page (backlog P-7). On the test site it's empty.
 - [ ] Each address in the redirects map (`lib/site/redirects.ts`) leads to its new page, from the
-      primary domain and from each of the other two (decision 0032).
+      primary domain and from each of the other two (decision 0032). One that leads to the blog, such
+      as `/news`, goes to the home page while the blog is hidden.
 
 **Sign-in and accounts**
 
@@ -1110,8 +1116,8 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 
 **Speed**
 
-- [ ] Once the Society's content is in, PageSpeed Insights (Mobile) on the home page, the events
-      calendar and the blog: 90 or more each (backlog Q-2). Record the three scores. Under 90:
+- [ ] Once the Society's content is in, PageSpeed Insights (Mobile) on the home page and the events
+      calendar: 90 or more each (backlog Q-2). Record both scores. Under 90:
       [`performance.md`](../performance.md), "What the lab numbers leave out".
 - [ ] After the first content change, the changed page's source (`view-source:`) still has its two
       font preloads in `<head>`.
@@ -1215,7 +1221,8 @@ issue (it needs no key), are in [`newsletter-plan.md`](newsletter-plan.md). In s
    member takes two requests), so every member is in MailerLite before they see the switches on My
    Account. The sync runs inside the daily job, so it needs `CRON_SECRET`.
 6. The README's step 4, with the address of your administrator account (5.4), because step 11.8
-   deleted the test member: sign up from the blog and confirm it. Signed in to that account, My
+   deleted the test member: sign up in the site's newsletter box and confirm it (the box is hidden
+   while the blog is; without it, skip this step). Signed in to that account, My
    Account shows **Monthly newsletter** on. If it shows off, unset the key, deploy, and tell the
    factory.
 7. Give the newsletter's writer its sender address: a no-reply address on the primary domain, with

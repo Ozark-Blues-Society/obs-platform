@@ -9,6 +9,7 @@ import {
   type DocumentLocation,
   type PresentationPluginOptions,
 } from "sanity/presentation";
+import { blogIsShown } from "@/lib/env/blog";
 import { DONATE_PATH } from "@/lib/site/navigation";
 import { BLOG_PATH, EVENTS_PATH, eventPath, pagePath, postPath, venuePath } from "./paths";
 
@@ -43,7 +44,12 @@ export const resolve: NonNullable<PresentationPluginOptions["resolve"]> = {
   ]),
   locations: {
     page: locations("Untitled page", pagePath),
-    post: locations("Untitled post", postPath, { title: "Blog", href: BLOG_PATH }),
+    post: blogIsShown()
+      ? locations("Untitled post", postPath, { title: "Blog", href: BLOG_PATH })
+      : defineLocations({
+          message: "The blog is hidden for now, so posts aren't on the website.",
+          tone: "caution",
+        }),
     event: locations("Untitled event", eventPath, { title: "Events calendar", href: EVENTS_PATH }),
     venue: locations("Untitled venue", venuePath, undefined, "name"),
     siteSettings: defineLocations({
