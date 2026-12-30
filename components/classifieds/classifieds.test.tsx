@@ -179,7 +179,7 @@ const NO_DEFAULTS = { name: "", email: "" };
 function detail(overrides: Partial<ListingDetail> = {}): ListingDetail {
   return {
     ...AMP,
-    photo: null,
+    photos: [],
     contact: { kind: "message", defaults: NO_DEFAULTS },
     ...overrides,
   };
@@ -207,20 +207,24 @@ describe("ListingView", () => {
     expect(contactRegion()).toHaveAttribute("id", "contact");
   });
 
-  it("shows the approved photo, and nothing in its place when it can't be shown", () => {
-    const { unmount } = render(
-      <ListingView
-        listing={detail({ photo: { status: "shown", url: "https://storage.example.org/p.jpg" } })}
-        contact={vi.fn()}
-      />,
-    );
-    expect(
-      screen.getByRole("img", { name: `The poster's photo for “${AMP.title}”` }),
-    ).toHaveAttribute("src", "https://storage.example.org/p.jpg");
-    unmount();
+  it("shows the approved photos in the poster's order, and says which one each is", () => {
+    const show = (photos: string[]) => {
+      const { unmount } = render(<ListingView listing={detail({ photos })} contact={vi.fn()} />);
+      const shown = screen
+        .queryAllByRole("img")
+        .map((image) => [image.getAttribute("src"), image.getAttribute("alt")]);
+      unmount();
+      return shown;
+    };
+    const url = (n: number) => `https://storage.example.org/${n}.jpg`;
 
-    render(<ListingView listing={detail({ photo: { status: "missing" } })} contact={vi.fn()} />);
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(show([url(1), url(2), url(3)])).toEqual([
+      [url(1), `The poster's photo 1 of 3 for “${AMP.title}”`],
+      [url(2), `The poster's photo 2 of 3 for “${AMP.title}”`],
+      [url(3), `The poster's photo 3 of 3 for “${AMP.title}”`],
+    ]);
+    expect(show([url(1)])).toEqual([[url(1), `The poster's photo for “${AMP.title}”`]]);
+    expect(show([])).toEqual([]);
   });
 
   it("lets anyone write to the poster", () => {

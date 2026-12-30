@@ -13,10 +13,12 @@ administrator gives the Moderator role on the [Roles](roles.md) screen.
 
 **Waiting for review** lists the listings no moderator has decided on yet, oldest first. Each one
 shows its category, who sent it (first name and last initial) and when, its title and price, its
-photo, what the poster wrote, and how people should contact the poster: by email through the
-website (their address stays private) or by phone (everyone who sees the approved listing sees the
-number on the poster's profile). Read the listing and look at the photo the way a visitor would: an
-approved listing appears on the classifieds with this title, text, price and photo.
+photos (up to three), what the poster wrote, and how people should contact the poster: by email
+through the website (their address stays private) or by phone (everyone who sees the approved
+listing sees the number on the poster's profile). Read the listing and look at every photo the way a
+visitor would: an approved listing appears on the classifieds with this title, text, price and all
+of these photos. You can't approve some photos and not others, so if one breaks the rules, reject
+the listing and say which.
 
 ![A listing waiting for review: its category (Musicians Wanted / Available), who sent it and when, its title and text, how to contact the poster, and the Approve and Reject buttons](images/classifieds-listing.png)
 
@@ -64,7 +66,7 @@ listing doesn't come back to the queue: nothing in it has changed since you appr
 poster changes anything in a listing, it comes back to the queue for you to review again. Posters
 can also remove their own listings at any time.
 
-A listing nobody renews is deleted, with its photo, 30 days after it comes down. Until then its
+A listing nobody renews is deleted, with its photos, 30 days after it comes down. Until then its
 poster can still renew it on **My listings**, which says when it will be deleted.
 
 ## If something doesn't go through
@@ -77,16 +79,16 @@ poster can still renew it on **My listings**, which says when it will be deleted
 - **"That listing was deleted by its poster"**: nothing to decide.
 - **"The email to the poster didn't go out"**: your decision stands, but the poster wasn't told. An
   administrator can let them know.
-- **"Its photo can't be shown here"**: the photo was replaced after the listing was sent, or the
-  website couldn't load it. A replaced photo never goes live, so if you approve the listing, it may
-  appear without one. If the photo matters, reject the listing with a reason asking the poster to
-  post it again with the photo.
+- **"Its photo can't be shown here"** (or "1 of its 3 photos"): the photo was replaced after the
+  listing was sent, or the website couldn't load it. A replaced photo never goes live, so if you
+  approve the listing, it may appear without it. If the photo matters, reject the listing with a
+  reason asking the poster to post it again with the photo.
 
 ## Who sees what on the classifieds
 
 Approved listings appear on the **Classifieds** page of the website, newest first, with filters
-for the three categories. Each listing shows its category, title, price, details and photo, and the
-poster's first name and last initial, never their email address.
+for the three categories. A listing's own page shows its category, title, price, photos and details,
+and the poster's first name and last initial, never their email address.
 
 Anyone can read **Musicians Wanted / Available** and **Gear**, members or not. Only members with an
 active membership can read **Member Connect**, once they have signed in (decision 0041). Everyone

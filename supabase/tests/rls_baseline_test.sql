@@ -193,8 +193,8 @@ select set_eq(
       || 'opted_out, photo_path, social_links, website)',
     'anon SELECT listings',
     'authenticated SELECT listings',
-    'authenticated INSERT listings (body, category, contact_pref, photo_path, price, title)',
-    'authenticated UPDATE listings (body, category, contact_pref, photo_path, price, '
+    'authenticated INSERT listings (body, category, contact_pref, photo_paths, price, title)',
+    'authenticated UPDATE listings (body, category, contact_pref, photo_paths, price, '
       || 'reject_reason, status, title)',
     'authenticated DELETE listings',
     'authenticated SELECT member_files',

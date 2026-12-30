@@ -1083,9 +1083,10 @@ Active members, at any level, post listings in the three categories at `/account
 `lib/listings/listing-actions.ts`). Everyone sees Musicians Wanted / Available and Gear. Only active
 members see Member Connect
 ([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)). The table, the photo bucket and
-their rules come from `supabase/migrations/20261126210923_listings.sql`, and the categories from
-`20261230021500_classifieds_three_categories.sql`. `supabase/tests/listings_test.sql` tests who can
-do what, and `e2e/listings.spec.ts` tests the form.
+their rules come from `supabase/migrations/20261126210923_listings.sql`, the categories from
+`20261230021500_classifieds_three_categories.sql` and the rules for up to three photos from
+`20261230080000_three_listing_photos.sql`. `supabase/tests/listings_test.sql` tests who can do what,
+and `e2e/listings.spec.ts` tests the form.
 
 | Who                                            | `listings`                                                                                                   | Photos (bucket `listing-photos`)                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
@@ -1099,7 +1100,7 @@ do what, and `e2e/listings.spec.ts` tests the form.
   can't insert the status or the dates. Approving it (`status` `live`) sets `approved_at`, and
   `expires_at` 60 days later. A poster's change sends a listing back to `pending`, so nothing
   reaches the public unreviewed. Nobody sees a live listing after its `expires_at`, even before the
-  daily job (K-4) marks it `expired`. The job deletes it 30 days later, with its photo (decision
+  daily job (K-4) marks it `expired`. The job deletes it 30 days later, with its photos (decision
   0029).
 - **Who sees a category** is set in two places, so change them together: its `audience` in
   `LISTING_CATEGORIES` (`lib/listings/listing-state.ts`), which the pages, the form and the emails
@@ -1111,23 +1112,31 @@ do what, and `e2e/listings.spec.ts` tests the form.
 - **Who may change which columns** is checked by a trigger, `private.check_listing_change()`:
   posters and moderators are the same database role, so row level security alone can't tell their
   changes apart. Server code with the service role may change only the status and the dates.
-- **Photos** go in the private bucket `listing-photos`: JPEG, PNG or WebP, up to 10 MB. As with
-  members-only files, the browser uploads the photo straight to Storage through a one-time link the
-  server makes, then the server checks Storage has it and adds the listing. A photo's name is
-  `<profile id>/<random id>.<jpg|png|webp>`, and a listing can show only a photo in its poster's
-  folder, so no listing can make another member's upload public. A photo is visible to whoever can
-  read a listing that shows it: anyone, visitors included, can sign a link to the photo of a live
-  listing in a public category, but only active members to one in Member Connect, and only the
-  poster and the moderators to a pending one's. A photo stays while a listing shows it.
-- **A listing shows only the photo the moderators saw.** A listing can name only a photo already in
-  Storage, and it keeps the object's version (`photo_version`, set by the trigger
-  `private.pin_listing_photo()`). The Storage policy shows the photo only while the object is still
+- **Up to 3 photos, 10 MB together** (decision 0041). They go in the private bucket
+  `listing-photos` as JPEG, PNG or WebP, and the listing keeps their names in the poster's order
+  (`photo_paths`). The browser makes each one smaller first (`lib/photos/shrink-photo.ts`, as for an
+  artist's listing): 1,600 pixels on its longest side, as a JPEG, without what the camera saved with
+  it. As with members-only files, it uploads them straight to Storage through one-time links the
+  server makes, and then the server adds the listing. The database holds the limits, whatever a
+  request says: the `listings_photo_paths` check for the number, and the trigger
+  `private.pin_listing_photos()` for the size Storage recorded for each.
+- **Whose photos, and who sees them.** A photo's name is
+  `<profile id>/<random id>.<jpg|png|webp>`, and a listing can show only photos in its poster's
+  folder, so no listing can make another member's upload public. A photo belongs to one listing, and
+  is visible to whoever can read that listing: anyone, visitors included, can sign a link to each
+  photo of a live listing in a public category, but only active members to those of one in Member
+  Connect, and only the poster and the moderators to a pending one's. A photo stays while a listing
+  shows it.
+- **A listing shows only the photos the moderators saw.** A listing can name only photos already in
+  Storage, and it keeps each object's version (`photo_versions`, in the same order, set by
+  `private.pin_listing_photos()`). The Storage policy shows a photo only while the object is still
   that version. Storage's API won't overwrite a photo, but an upload link made with `x-upsert` can
   replace its object for two hours, past the policies. A replaced photo stops showing, to visitors
-  and moderators alike, until the poster submits a new one, which goes back to the moderators. A
-  signed link checks the policies only when it's made, so sign photo links for the listing's
-  version, `createSignedUrl(path, expiresIn, { versionId: photo_version })`: a link without it
-  keeps serving a replaced photo until it expires.
+  and moderators alike, until the poster submits a new one, which goes back to the moderators. The
+  listing's other photos still show. A signed link checks the policies only when it's made, so make
+  links with `signListingPhotos()` (`lib/listings/photo-links.ts`), which signs each photo for the
+  version the listing keeps: a link without the version keeps serving a replaced photo until it
+  expires.
 - **Contact preference:** `email`, where people write through the website and the poster's address
   stays private (see [Public listings](#public-listings)), or `phone`, the number on the poster's
   profile, which the live listing shows to everyone who sees it, signed in or not (decision 0025).
@@ -1161,7 +1170,7 @@ its `expires_at` as come down even before the job runs.
   window itself, and changes nothing when a check fails; the page then says why. The page's rule
   (`lib/listings/my-listings-state.ts`) is the same one, so what it offers, the database allows.
 - **Remove** deletes the listing as the member (row level security lets posters delete their own),
-  after a confirmation, then its photo from Storage.
+  after a confirmation, then its photos from Storage.
 - **The reminder email links to `/account/listings?renew=<listing id>`**: that listing comes first,
   marked. The query string survives the sign-in redirect; a fragment wouldn't.
 - My Account shows the same listings in a short list, with a link here.
@@ -1191,8 +1200,9 @@ only after the moderator's role has been checked.
   poster makes while the moderator looks (the listing stays pending) is never approved unseen: the
   moderator is told, and the queue shows the new version. The same check keeps two moderators from
   deciding on one listing twice.
-- Photo links are signed for the listing's `photo_version`, so the moderator sees the photo that
-  would go live. A photo replaced in Storage since doesn't sign, and the queue says so.
+- The queue shows every photo, each through a link signed for the version the listing keeps, so the
+  moderator sees the photos that would go live. A photo replaced in Storage since doesn't sign, and
+  the queue says so.
 - `supabase/tests/listing_moderation_test.sql` tests the revision and the reason rule,
   `lib/listings/moderation*.test.ts` the Server Functions and the queue's reads, and
   `e2e/admin-classifieds.spec.ts` the queue against the local stack and Mailpit. The guide for
@@ -1217,8 +1227,8 @@ back.
   viewer's categories too: row level security also shows members their own listings and moderators
   all of them. Visitors and members can't
   read other members' profiles, so the posters' names ("Dale R.") come through the service role,
-  which reads only the name columns, and the phone number of a poster who asked for calls. A
-  listing's photo link is signed for its `photo_version`, for an hour; a photo replaced since
+  which reads only the name columns, and the phone number of a poster who asked for calls. The links
+  to a listing's photos are signed for the versions it keeps, for an hour; a photo replaced since
   doesn't sign, and the page shows the listing without it.
 - **Anyone who sees a listing can write to its poster** (decision 0009): a name, an email address
   and a message, on the listing's page. In Member Connect that's active members, checked again when
