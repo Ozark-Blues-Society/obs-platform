@@ -60,7 +60,29 @@ const components: PortableTextComponents = {
   unknownMark: ({ children }) => <>{children}</>,
 };
 
+// Under a section's own level-2 heading, the text's headings go one level down.
+const underSectionHeading: PortableTextComponents = {
+  ...components,
+  block: {
+    h2: ({ children }) => <h3>{children}</h3>,
+    h3: ({ children }) => <h4 className="font-semibold">{children}</h4>,
+  },
+};
+
 /** Rich text: render it inside `<Prose>`, which styles the elements it produces. */
-export function RichText({ value }: { value: PortableTextBlock[] }) {
-  return <PortableText value={value} components={components} onMissingComponent={false} />;
+export function RichText({
+  value,
+  headingLevel = 2,
+}: {
+  value: PortableTextBlock[];
+  /** The level of the text's main headings: 3 inside a section that has a level-2 heading. */
+  headingLevel?: 2 | 3;
+}) {
+  return (
+    <PortableText
+      value={value}
+      components={headingLevel === 3 ? underSectionHeading : components}
+      onMissingComponent={false}
+    />
+  );
 }

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SanityImage } from "@/components/blocks/sanity-image";
 import { BlogPostCard } from "@/components/blog/blog-post-card";
+import type { ContentPageItem } from "@/components/templates/content-page";
 import {
   POST_LIST_CONTENT,
   POST_LIST_ORDER,
@@ -16,11 +17,13 @@ import { eventCardProps } from "@/lib/events/cards";
 import { homeEvents, nextUpProps } from "@/lib/events/home-events";
 import { loadUpcomingEvents, type EventOccurrence } from "@/lib/events/load";
 import { LOWEST_DUES } from "@/lib/members/levels";
-import { JOIN_PATH } from "@/lib/site/navigation";
-import { listGatedItems } from "@/sanity/content";
-import { loadHomePageSettings } from "@/sanity/content/home-page";
+import { PAGE_CONTENT, type PageContent } from "@/lib/pages/blocks";
+import { DONATE_PATH, JOIN_PATH } from "@/lib/site/navigation";
+import { getGatedItem, listGatedItems } from "@/sanity/content";
+import { loadHomePageSettings, type HomePageSettings } from "@/sanity/content/home-page";
 import { BLOG_PATH, EVENTS_PATH } from "@/sanity/paths";
 import { CardSection } from "./card-section";
+import { HomeAbout } from "./home-about";
 import { HomeHero } from "./home-hero";
 import { HomeSponsors } from "./home-sponsors";
 import { HomeUpcomingEvents } from "./home-upcoming-events";
@@ -31,20 +34,23 @@ const LATEST_POSTS_COUNT = 3;
 
 /**
  * The home page (backlog P-1), in the approved design (D-4): the hero with its Next up panel, the
- * upcoming events (tickets on a navy stage, decision 0028), the latest posts (while the blog is
- * shown, decision 0041), the sponsors and the membership band. The words and the photo at the top
- * come from Site settings; everything else fills itself from the calendar, the blog and the
- * sponsors. Events and posts are read through sanity/content, so a members-only one shows its title
- * and date with a Members only tag, and nothing a visitor may not see. If the events or the posts
- * can't be loaded, their section says so and the rest of the page still shows. It reads the
+ * upcoming events (tickets on a navy stage, decision 0028), the About section (decision 0041), the
+ * latest posts (while the blog is shown), the sponsors and the membership band. The words and the
+ * photo at the top come from Site settings, and the About section from the page editors chose
+ * there; everything else fills itself from the calendar, the blog and the sponsors. Events, posts
+ * and the About page are read through sanity/content, so a members-only event or post shows its
+ * title and date with a Members only tag, and nothing a visitor may not see. If the events or the
+ * posts can't be loaded, their section says so and the rest of the page still shows. It reads the
  * request, so render it inside `<Suspense>`.
  */
 export async function HomePage() {
   // Next.js refuses a clock read before the render is at request time.
   await connection();
   const now = new Date();
-  const [settings, events, posts] = await Promise.all([
-    loadHomePageSettings(),
+  const settingsRead = loadHomePageSettings();
+  const [settings, aboutPage, events, posts] = await Promise.all([
+    settingsRead,
+    settingsRead.then(loadAboutPage),
     upcomingEvents(now),
     blogIsShown() ? latestPosts(now) : [],
   ]);
@@ -57,7 +63,10 @@ export async function HomePage() {
         heading={settings.headline}
         intro={settings.intro}
         primaryAction={{ label: "Become a Member", href: JOIN_PATH }}
-        secondaryAction={{ label: "See Upcoming Shows", href: EVENTS_PATH }}
+        otherActions={[
+          { label: "See Upcoming Shows", href: EVENTS_PATH },
+          { label: "Donate", href: DONATE_PATH },
+        ]}
         nextEvent={nextUp && nextUpProps(nextUp)}
         photo={
           settings.photo && (
@@ -84,28 +93,31 @@ export async function HomePage() {
               : undefined
         }
       />
-      {blogIsShown() && (
-        <CardSection
-          eyebrow="From the blog"
-          title="News, recaps & band spotlights"
-          action={{ label: "All posts", href: BLOG_PATH }}
-          emptyText={
-            posts === null
-              ? "The latest posts can't be shown right now. Please try again in a few minutes."
-              : posts.length === 0
-                ? "No posts yet. Check back soon."
-                : undefined
-          }
-          // Under the events' navy band, the blog needs its own space above.
-          className="py-section"
-        >
-          {posts?.map((post) => (
-            <li key={post._id}>
-              <BlogPostCard post={post} headingLevel={3} />
-            </li>
-          ))}
-        </CardSection>
-      )}
+      {/* Between the events' navy band and the sponsors' band, these need their own space above and
+          below, unless there's neither. */}
+      <div className="flex flex-col gap-section py-section empty:hidden">
+        <HomeAbout page={aboutPage} sentence={settings.aboutSentence} />
+        {blogIsShown() && (
+          <CardSection
+            eyebrow="From the blog"
+            title="News, recaps & band spotlights"
+            action={{ label: "All posts", href: BLOG_PATH }}
+            emptyText={
+              posts === null
+                ? "The latest posts can't be shown right now. Please try again in a few minutes."
+                : posts.length === 0
+                  ? "No posts yet. Check back soon."
+                  : undefined
+            }
+          >
+            {posts?.map((post) => (
+              <li key={post._id}>
+                <BlogPostCard post={post} headingLevel={3} />
+              </li>
+            ))}
+          </CardSection>
+        )}
+      </div>
       <Suspense fallback={null}>
         <HomeSponsors />
       </Suspense>
@@ -116,6 +128,21 @@ export async function HomePage() {
       />
     </>
   );
+}
+
+/**
+ * The page editors chose for the About section, as this viewer may see it, or null without one or
+ * if Sanity couldn't be reached. The same read as the page's own, so they share a cache entry.
+ */
+async function loadAboutPage({ aboutSlug }: HomePageSettings): Promise<ContentPageItem | null> {
+  if (!aboutSlug) return null;
+  try {
+    return await getGatedItem<"page", PageContent>("page", aboutSlug, PAGE_CONTENT);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Loading the home page's About section failed.", error);
+    return null;
+  }
 }
 
 /** Every upcoming event, each once, soonest first, or null if Sanity couldn't be reached. */

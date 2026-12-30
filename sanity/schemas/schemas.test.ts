@@ -194,6 +194,7 @@ const VALID: Record<string, Record<string, unknown>> = {
     homeIntro: "Concerts, jams, workshops, and a home for Ozarks musicians.",
     // Decoration behind the headline: no alt text.
     homePhoto: image(),
+    homeAboutPage: ref("page-about"),
     homeMembershipText: "Members-only events, the monthly newsletter and more.",
     footerText: "A community nonprofit.",
     email: "info@example.org",
@@ -895,7 +896,7 @@ describe("Studio validation", () => {
     ]);
   });
 
-  it("opens Site settings on the home page's words and photo, showing the approved words while empty", () => {
+  it("opens Site settings on the home page's words, photo and About page, showing the approved words while empty", () => {
     type Field = { name: string; group?: string; placeholder?: string };
     const fields = siteSettings.fields as Field[];
     expect(siteSettings.groups?.[0]).toEqual({ name: "home", title: "Home page", default: true });
@@ -905,6 +906,12 @@ describe("Studio validation", () => {
       expect.objectContaining({ name: "homeHeadline", placeholder: HOME_PAGE_TEXT.headline }),
       expect.objectContaining({ name: "homeIntro", placeholder: HOME_PAGE_TEXT.intro }),
       expect.objectContaining({ name: "homePhoto" }),
+      // A page visitors can see: the home page shows part of it to everyone (decision 0041).
+      expect.objectContaining({
+        name: "homeAboutPage",
+        to: [{ type: "page" }],
+        options: { filter: 'visibility.audience == "everyone"' },
+      }),
       expect.objectContaining({
         name: "homeMembershipText",
         placeholder: HOME_PAGE_TEXT.membership,

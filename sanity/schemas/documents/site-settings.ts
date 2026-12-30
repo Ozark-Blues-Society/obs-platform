@@ -35,7 +35,8 @@ export const siteSettings = defineType({
   ],
   fields: [
     // The home page (backlog P-1) reads these through sanity/content/home-page.ts. Everything else
-    // on it fills itself: the next events, the latest posts and the sponsors.
+    // on it fills itself: the next events, the latest posts (while the blog is shown) and the
+    // sponsors.
     defineField({
       name: "homeEyebrow",
       title: "Line above the headline",
@@ -72,6 +73,16 @@ export const siteSettings = defineType({
       options: { hotspot: true },
       description:
         "Optional. A wide photo shown faintly behind the headline, darkened so the words stay readable. It's only decoration, so it needs no description. Set its focal point so the main part stays in view on phones.",
+    }),
+    defineField({
+      name: "homeAboutPage",
+      title: "About page",
+      type: "reference",
+      to: [{ type: "page" }],
+      group: "home",
+      options: { filter: 'visibility.audience == "everyone"' },
+      description:
+        "The page that tells people about the Society. The home page shows its first text and its first photo under the next events, with a button to the rest. Only pages that everyone can see are listed. While none is chosen, the home page shows the sentence about the Society from the Footer tab.",
     }),
     defineField({
       name: "homeMembershipText",

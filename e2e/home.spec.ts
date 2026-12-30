@@ -1,13 +1,14 @@
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
-import { MEMBERS_ONLY_MARKER, POSTS, SPONSORS } from "./fixtures/sanity-content.mts";
+import { ABOUT_PAGE, MEMBERS_ONLY_MARKER, POSTS, SPONSORS } from "./fixtures/sanity-content.mts";
 import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { HOME_PAGE } from "./fixtures/sanity-site-settings.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { blockSanity } from "./support/sanity";
 
 // The home page (backlog P-1), filled from the e2e stand-in for Sanity: Site settings' words and
-// photo (fixtures/sanity-site-settings.mts), the events (fixtures/sanity-events.mts), and the posts
-// and sponsors (fixtures/sanity-content.mts). Next up is the soonest event that doesn't repeat: the
+// photo (fixtures/sanity-site-settings.mts), the events (fixtures/sanity-events.mts), and the About
+// page, posts and sponsors (fixtures/sanity-content.mts). The About section has that page's first
+// text and photo (decision 0041). Next up is the soonest event that doesn't repeat: the
 // concert, in 6 days. Upcoming events lists the others coming within a year, each once: the weekly
 // jam (next in 5 days) and the members' social (in 9), whose venue holds MEMBERS_ONLY_MARKER. The
 // latest posts show only while the blog does (e2e/support/blog.ts): the recap, then the two
@@ -15,14 +16,15 @@ import { blockSanity } from "./support/sanity";
 
 const onPhone = (testInfo: TestInfo) => testInfo.project.name === "phone";
 
-// The hero's photo, the posts' covers and the sponsors' logos are on Sanity's image CDN: keep those
+// The page's photos, the posts' covers and the sponsors' logos are on Sanity's image CDN: keep those
 // requests on the machine.
 test.beforeEach(async ({ page }) => {
   await blockSanity(page);
 });
 
-/** The latest posts' section. */
+/** The latest posts' section, and the one about the Society. */
 const LATEST_POSTS = "News, recaps & band spotlights";
+const ABOUT = "About the Society";
 
 /**
  * An active Artist or Sponsor member (scripts/fixtures/members.mts) that no test signs out: they
@@ -69,7 +71,7 @@ test("home page fits the viewport without horizontal scrolling", async ({ page }
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("a visitor sees the Studio's words, the next events, the sponsors and the membership band", async ({
+test("a visitor sees the Studio's words, the next events, About, the sponsors and the membership band", async ({
   page,
 }) => {
   await page.goto("/");
@@ -86,6 +88,7 @@ test("a visitor sees the Studio's words, the next events, the sponsors and the m
     "href",
     "/events",
   );
+  await expect(main.getByRole("link", { name: "Donate" })).toHaveAttribute("href", "/donate");
 
   const nextUp = main.getByRole("region", { name: "Next up" });
   await expect(nextUp.getByRole("heading", { level: 3 })).toHaveText(EVENTS.concert.title);
@@ -109,10 +112,18 @@ test("a visitor sees the Studio's words, the next events, the sponsors and the m
     "/events",
   );
 
+  // The blog is hidden, and About has its place, between the events and the sponsors (decision 0041):
+  // the About page's first text and photo, not the rest of it.
+  const about = main.getByRole("region", { name: ABOUT });
+  await expect(about.getByRole("heading", { level: 3 })).toHaveText([ABOUT_PAGE.textHeading]);
+  await expect(about.getByText(ABOUT_PAGE.text)).toBeVisible();
+  await expect(about.getByRole("img", { name: ABOUT_PAGE.photo.alt })).toBeVisible();
+  await expect(about.getByText(ABOUT_PAGE.photo.caption)).toBeVisible();
+  await expect(main.getByText(ABOUT_PAGE.boardHeading)).toHaveCount(0);
+  await expect(main.getByText("From the blog")).toHaveCount(0);
+
   const sponsors = main.getByRole("region", { name: "Our sponsors" });
   await expect(sponsors.getByText(SPONSORS.current.blurb)).toBeVisible();
-  // The blog is hidden (decision 0041), so it has no section between the events and the sponsors.
-  await expect(main.getByText("From the blog")).toHaveCount(0);
 
   const band = main.getByRole("region", { name: "Membership starts at $30 a year." });
   await expect(band.getByText(HOME_PAGE.membershipText)).toBeVisible();
@@ -120,6 +131,11 @@ test("a visitor sees the Studio's words, the next events, the sponsors and the m
     "href",
     "/join",
   );
+
+  const tops = await Promise.all(
+    [upcoming, about, sponsors, band].map(async (section) => (await section.boundingBox())!.y),
+  );
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   // The Studio's photo, faintly behind the headline: decoration, so screen readers skip it.
   const photo = main.locator("[aria-hidden='true'] img");
@@ -198,6 +214,26 @@ test("Next up sits under the headline on a phone and beside it on a computer", a
   } else {
     expect(nextUp!.x).toBeGreaterThanOrEqual(headline!.x + headline!.width);
   }
+});
+
+test("About has its photo under the text on a phone and beside it on a computer, and opens the page", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  const about = page.getByRole("main").getByRole("region", { name: ABOUT });
+  const text = await about.getByText(ABOUT_PAGE.text).boundingBox();
+  const photo = await about.getByRole("figure").boundingBox();
+  expect(text && photo).toBeTruthy();
+
+  if (onPhone(testInfo)) {
+    expect(photo!.y).toBeGreaterThanOrEqual(text!.y + text!.height);
+  } else {
+    expect(photo!.x).toBeGreaterThanOrEqual(text!.x + text!.width);
+  }
+
+  await about.getByRole("link", { name: "More about us" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${ABOUT_PAGE.slug}$`));
+  await expect(page.getByRole("heading", { level: 1, name: ABOUT_PAGE.title })).toBeVisible();
 });
 
 test("section 2's words right on the stage keep AA contrast under its lights", async ({ page }) => {
