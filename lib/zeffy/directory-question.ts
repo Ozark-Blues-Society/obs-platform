@@ -63,8 +63,8 @@ function read(question: string, answer: string | boolean): DirectoryAnswer | nul
   if (said === "") return null;
   if (LEAVE_OUT.test(said)) return "out";
   if (/\blist(ed)?\b/.test(said)) return "in";
-  const yes = /^(yes|true)\b/.test(said);
-  if (!yes && !/^(no|false)\b/.test(said)) return "unclear";
+  const yes = /^yes\b/.test(said);
+  if (!yes && !/^no\b/.test(said)) return "unclear";
   return yes === LEAVE_OUT.test(sentenceOnDirectory(question) ?? "") ? "out" : "in";
 }
 
