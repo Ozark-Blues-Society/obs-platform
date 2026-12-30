@@ -141,8 +141,8 @@ values
   -- A file for members, in the other bucket, under a name that starts the same way.
   ('member-files', pg_temp.photo('01', '05'), 'v1');
 -- Taken down by a moderator: only its poster would have deleted it.
-insert into public.listings (profile_id, category, title, body, photo_path, status, reject_reason)
-values (pg_temp.member('01'), 'gear', 'Test listing', 'Details.', pg_temp.photo('01', '01'),
+insert into public.listings (profile_id, category, title, body, photo_paths, status, reject_reason)
+values (pg_temp.member('01'), 'gear', 'Test listing', 'Details.', array[pg_temp.photo('01', '01')],
   'rejected', 'Not music gear.');
 insert into public.artist_listings (profile_id, act_name, photo_path, website)
 values (pg_temp.member('01'), 'Test act', pg_temp.photo('01', '06'), 'https://act.example.com');

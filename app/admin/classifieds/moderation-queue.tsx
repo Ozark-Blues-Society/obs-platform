@@ -10,6 +10,7 @@ import {
   categoryTitle,
   checkReason,
   formatPrice,
+  photoCount,
   type ModerationResult,
   type ModerationTarget,
   type PendingListing,
@@ -165,7 +166,8 @@ function PendingListingCard({
     onReject(checked.reason);
   }
 
-  const { title, price, photo } = listing;
+  const { title, price, photos } = listing;
+  const missing = photos.filter((url) => url === null).length;
   return (
     <Card as="li" className="p-4 sm:p-5">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted">
@@ -182,20 +184,30 @@ function PendingListingCard({
         {title}
         {price !== null && ` — ${formatPrice(price)}`}
       </h3>
-      {photo?.status === "shown" && (
-        // A private photo through a short-lived link, so not next/image: its optimizer would fetch
-        // the photo and keep it at an address anyone could open.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={photo.url}
-          alt={`The photo sent with “${title}”`}
-          className="mt-3 max-h-72 w-auto max-w-full rounded-lg border border-line object-contain"
-        />
+      {missing < photos.length && (
+        <ul className="mt-3 flex flex-wrap items-start gap-3">
+          {photos.map(
+            (url, index) =>
+              url !== null && (
+                <li key={url}>
+                  {/* A private photo through a short-lived link, so not next/image: its optimizer
+                      would fetch the photo and keep it at an address anyone could open. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={url}
+                    alt={`The photo${photoCount(index, photos)} sent with “${title}”`}
+                    className="max-h-72 w-auto max-w-full rounded-lg border border-line object-contain"
+                  />
+                </li>
+              ),
+          )}
+        </ul>
       )}
-      {photo?.status === "missing" && (
+      {missing > 0 && (
         <p className="mt-3 text-small text-muted">
-          Its photo can&rsquo;t be shown here. A photo replaced after the listing was sent never
-          goes live, so if you approve it, the listing may appear without one.
+          {photos.length === 1 ? "Its photo" : `${missing} of its ${photos.length} photos`}{" "}
+          can&rsquo;t be shown here. Photos replaced after the listing was sent never go live, so if
+          you approve it, the listing may appear without them.
         </p>
       )}
       <p className="mt-3 whitespace-pre-line wrap-break-word">{listing.body}</p>

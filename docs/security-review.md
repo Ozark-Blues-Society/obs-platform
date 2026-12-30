@@ -45,7 +45,7 @@ serve.
   listing's member. The API doesn't serve `private`, so nobody can ask it themselves.
 - Storage: buckets `member-files` and `listing-photos` are private. A member-file link is signed
   for 60 seconds after the route (`app/files/[id]/route.ts`) and the policies check the level; a
-  listing photo is public only while its listing is, and only at the version a moderator saw. An
+  listing's photos are public only while it is, and only at the versions a moderator saw. An
   artist's photo, in the same bucket, is visible to nobody but the artist: the site makes a
   short-lived link to it for whoever can read the listing. Nobody reviews it first (decision 0041),
   so an administrator hides the listing instead.

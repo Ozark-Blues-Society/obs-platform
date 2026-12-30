@@ -3,9 +3,9 @@
 -- need SELECT on storage.objects, so the object queries below stand for what Storage lets each
 -- person do with a photo.
 --
--- Member Connect is for members with an active membership (decision 0041). T13 and T14, which has a
--- photo, are live in it from start to end, so each result below that leaves them out had them to
--- find.
+-- Member Connect is for members with an active membership (decision 0041). T13 and T14, which has
+-- three photos, are live in it from start to end, so each result below that leaves them out had them
+-- to find.
 --
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-8930-, the listings' 00000000-0000-4000-8940- and the photos' names end in
@@ -16,7 +16,7 @@
 -- The sections change the data as they go (a poster edits and deletes, a moderator approves), so
 -- each section's expected results follow from the ones before it.
 begin;
-select plan(81);
+select plan(88);
 
 insert into auth.users (id, email)
 values
@@ -28,7 +28,8 @@ values
   ('00000000-0000-4000-8930-000000000006', 'test.moderator@example.com'),
   ('00000000-0000-4000-8930-000000000007', 'test.admin@example.com'),
   ('00000000-0000-4000-8930-000000000008', 'test.editor@example.com'),
-  ('00000000-0000-4000-8930-000000000009', 'test.membership-manager@example.com');
+  ('00000000-0000-4000-8930-000000000009', 'test.membership-manager@example.com'),
+  ('00000000-0000-4000-8930-000000000010', 'test.no-level@example.com');
 
 -- Memberships: only server code (the service role) or postgres can write these. now() is the
 -- transaction's start, the same instant the policies compare against. The staff have no
@@ -49,6 +50,11 @@ where id in (
   '00000000-0000-4000-8930-000000000003', '00000000-0000-4000-8930-000000000004'
 );
 
+-- An end date without a level, which isn't a membership.
+update public.profiles
+set expires_at = now() + interval '30 days'
+where id = '00000000-0000-4000-8930-000000000010';
+
 insert into public.user_roles (profile_id, role)
 values
   ('00000000-0000-4000-8930-000000000006', 'moderator'),
@@ -56,66 +62,78 @@ values
   ('00000000-0000-4000-8930-000000000008', 'editor'),
   ('00000000-0000-4000-8930-000000000009', 'membership_manager');
 
--- The photos of T01, T02, T04 and T14, and an upload of each member's that no listing shows (yet).
--- They come first: a listing's photo must be in Storage, and the listing keeps the object's
--- version.
+-- The photos of T01 (two), T02, T04 and T14 (three), and an upload of each member's that no listing
+-- shows (yet). They come first: a listing's photos must be in Storage, and the listing keeps each
+-- object's version.
 insert into storage.objects (bucket_id, name, version)
 values
   ('listing-photos', '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg', 'v1'),
   ('listing-photos', '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000002.jpg', 'v2'),
   ('listing-photos', '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png', 'v3'),
+  ('listing-photos', '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg', 'v7'),
   ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp', 'v4'),
   ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg', 'v6'),
-  ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg', 'v8');
+  ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg', 'v8'),
+  ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000010.jpg', 'v10'),
+  ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000011.jpg', 'v11');
 
 insert into public.listings (
-  id, profile_id, category, title, body, price, photo_path, status, reject_reason, created_at,
+  id, profile_id, category, title, body, price, photo_paths, status, reject_reason, created_at,
   approved_at, expires_at
 )
 values
   ('00000000-0000-4000-8940-000000000001', '00000000-0000-4000-8930-000000000001', 'gear',
     'T01 poster live', 'Tweed-style amp.', 650,
-    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg', 'live', null,
-    now() - interval '11 days', now() - interval '10 days', now() + interval '50 days'),
+    array[
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'
+    ],
+    'live', null, now() - interval '11 days', now() - interval '10 days',
+    now() + interval '50 days'),
   ('00000000-0000-4000-8940-000000000002', '00000000-0000-4000-8930-000000000001',
     'musicians_wanted', 'T02 poster pending', 'Bass player wanted.', null,
-    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000002.jpg', 'pending',
-    null, now(), null, null),
-  ('00000000-0000-4000-8940-000000000003', '00000000-0000-4000-8930-000000000002', 'gear',
-    'T03 other live', 'Band T-shirts.', 20, null, 'live', null,
+    array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000002.jpg'],
+    'pending', null, now(), null, null),
+  ('00000000-0000-4000-8940-000000000003', '00000000-0000-4000-8930-000000000002',
+    'musicians_wanted', 'T03 other live', 'Drummer wanted.', null, '{}', 'live', null,
     now() - interval '6 days', now() - interval '5 days', now() + interval '55 days'),
   ('00000000-0000-4000-8940-000000000004', '00000000-0000-4000-8930-000000000002',
     'member_connect', 'T04 other pending', 'Poster crew.', null,
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp', 'pending',
-    null, now(), null, null),
+    array['00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp'],
+    'pending', null, now(), null, null),
   ('00000000-0000-4000-8940-000000000005', '00000000-0000-4000-8930-000000000002',
-    'member_connect', 'T05 other rejected', 'Cheap sunglasses.', 5, null, 'rejected',
+    'member_connect', 'T05 other rejected', 'Cheap sunglasses.', 5, '{}', 'rejected',
     'Not about music or the Society.', now() - interval '2 days', null, null),
   ('00000000-0000-4000-8940-000000000006', '00000000-0000-4000-8930-000000000002', 'gear',
-    'T06 other expired', 'Acoustic guitar.', 400, null, 'expired', null,
+    'T06 other expired', 'Acoustic guitar.', 400, '{}', 'expired', null,
     now() - interval '71 days', now() - interval '70 days', now() - interval '10 days'),
   -- Live, but its 60 days ended a minute ago and the scheduled job hasn't marked it expired yet.
   ('00000000-0000-4000-8940-000000000007', '00000000-0000-4000-8930-000000000002', 'gear',
-    'T07 other live past expiry', 'Drum kit.', 300, null, 'live', null,
+    'T07 other live past expiry', 'Drum kit.', 300, '{}', 'live', null,
     now() - interval '61 days', now() - interval '60 days 1 minute', now() - interval '1 minute'),
   ('00000000-0000-4000-8940-000000000008', '00000000-0000-4000-8930-000000000003', 'gear',
-    'T08 lapsed live', 'Harmonica set.', 120, null, 'live', null,
+    'T08 lapsed live', 'Harmonica set.', 120, '{}', 'live', null,
     now() - interval '4 days', now() - interval '3 days', now() + interval '57 days'),
   ('00000000-0000-4000-8940-000000000009', '00000000-0000-4000-8930-000000000001',
-    'member_connect', 'T09 poster live to edit', 'Carpool to the auditions.', null, null, 'live',
+    'member_connect', 'T09 poster live to edit', 'Carpool to the auditions.', null, '{}', 'live',
     null, now() - interval '2 days', now() - interval '1 day', now() + interval '59 days'),
   ('00000000-0000-4000-8940-000000000010', '00000000-0000-4000-8930-000000000002',
-    'musicians_wanted', 'T10 other pending to approve', 'Keys player wanted.', null, null,
+    'musicians_wanted', 'T10 other pending to approve', 'Keys player wanted.', null, '{}',
     'pending', null, now(), null, null),
   ('00000000-0000-4000-8940-000000000011', '00000000-0000-4000-8930-000000000002', 'gear',
-    'T11 other pending to reject', 'Posters.', null, null, 'pending', null, now(), null, null),
+    'T11 other pending to reject', 'Posters.', null, '{}', 'pending', null, now(), null, null),
   ('00000000-0000-4000-8940-000000000013', '00000000-0000-4000-8930-000000000003',
-    'member_connect', 'T13 lapsed connect live', 'Who is going to the jam?', null, null, 'live',
+    'member_connect', 'T13 lapsed connect live', 'Who is going to the jam?', null, '{}', 'live',
     null, now() - interval '4 days', now() - interval '3 days', now() + interval '57 days'),
   ('00000000-0000-4000-8940-000000000014', '00000000-0000-4000-8930-000000000002',
     'member_connect', 'T14 other connect live', 'Volunteers for the festival.', null,
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg', 'live',
-    null, now() - interval '4 days', now() - interval '3 days', now() + interval '57 days');
+    array[
+      '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg',
+      '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000010.jpg',
+      '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000011.jpg'
+    ],
+    'live', null, now() - interval '4 days', now() - interval '3 days',
+    now() + interval '57 days');
 
 -- The bucket, policies, privileges and constraints. Each policy is covered by the behaviour tests
 -- below; a new one needs tests of its own.
@@ -192,8 +210,8 @@ select results_eq(
       and has_column_privilege('authenticated', attrelid, attnum, 'UPDATE')
   $$,
   array[
-    'category, title, body, price, photo_path, contact_pref',
-    'category, title, body, price, photo_path, contact_pref, status, reject_reason'
+    'category, title, body, price, photo_paths, contact_pref',
+    'category, title, body, price, photo_paths, contact_pref, status, reject_reason'
   ],
   'members insert only what a poster writes, and update that plus the status and reject reason'
 );
@@ -240,12 +258,15 @@ from unnest(array['merch', 'street_team']) as category;
 
 select throws_ok(
   $$
-    insert into public.listings (profile_id, category, title, body, photo_path)
+    insert into public.listings (profile_id, category, title, body, photo_paths)
     values ('00000000-0000-4000-8930-000000000001', 'gear', 'Amp', 'Body',
-      '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg')
+      array[
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png',
+        '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg'
+      ])
   $$,
   '23514', null,
-  'a listing''s photo is in its poster''s own folder, so a listing can''t publish another member''s upload'
+  'a listing''s photos are in its poster''s own folder, so it can''t publish another member''s upload'
 );
 
 select throws_ok(
@@ -278,8 +299,11 @@ select results_eq(
     where bucket_id = 'listing-photos' and name like '00000000-0000-4000-8930-%'
     order by name
   $$,
-  array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'],
-  'a visitor sees only the photos of live listings, and none in Member Connect'
+  array[
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'
+  ],
+  'a visitor sees every photo of live listings and no others, and none in Member Connect'
 );
 
 select throws_ok(
@@ -347,9 +371,12 @@ select results_eq(
   $$,
   array[
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg',
     '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp',
     '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg',
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000010.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000011.jpg'
   ],
   'a member sees the photos of live listings and their own uploads, not other members'' others'
 );
@@ -453,28 +480,76 @@ select results_eq(
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000002.jpg',
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png',
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000010.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000011.jpg'
   ],
-  'the poster sees their own photos, a pending listing''s and an unused upload included, and '
-    || 'another member''s in Member Connect'
+  'the poster sees their own photos, a pending listing''s and an unused upload included, and all '
+    || 'three of another member''s in Member Connect'
 );
 
 select lives_ok(
   $$
-    insert into storage.objects (bucket_id, name, version)
-    values ('listing-photos',
-      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg', 'v5')
+    insert into storage.objects (bucket_id, name, version, metadata)
+    values
+      ('listing-photos',
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg', 'v5',
+        '{"size": 6000000}'),
+      ('listing-photos',
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000012.jpg', 'v12',
+        '{"size": 4000000}'),
+      ('listing-photos',
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000013.jpg', 'v13',
+        '{"size": 485760}'),
+      ('listing-photos',
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000014.jpg', 'v14',
+        '{"size": 485761}')
   $$,
-  'an active member uploads a photo into their own folder'
+  'an active member uploads photos into their own folder'
+);
+
+select throws_ok(
+  format(
+    $$ insert into public.listings (category, title, body, photo_paths) values ('gear', 'Amp', 'Body', %L) $$,
+    array(
+      select '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-0000000000' || photo
+      from unnest(photos) with ordinality as chosen (photo, place)
+      order by place
+    )
+  ),
+  '23514', null,
+  why
+)
+from (
+  values
+    (array['03.png', '12.jpg', '13.jpg', '14.jpg'], 'a listing can''t have four photos'),
+    (array['13.jpg', '13.jpg'], 'a listing can''t have the same photo twice'),
+    (array['05.jpg', '12.jpg', '14.jpg'], 'a listing''s photos can''t be over 10 MB together')
+) as refused (photos, why);
+
+select throws_ok(
+  $$
+    insert into public.listings (category, title, body, photo_paths)
+    values ('gear', 'Amp', 'Body',
+      array[array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000013.jpg']])
+  $$,
+  '23514', null,
+  'a listing''s photos are one plain list'
 );
 
 select lives_ok(
   $$
-    insert into public.listings (category, title, body, price, photo_path, contact_pref)
+    insert into public.listings (category, title, body, price, photo_paths, contact_pref)
     values ('gear', 'T12 poster new', 'Harmonica set with case.', 120,
-      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg', 'phone')
+      array[
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000012.jpg',
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg',
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000013.jpg'
+      ],
+      'phone')
   $$,
-  'an active member submits a listing with that photo'
+  'an active member submits a listing with three photos, 10 MB together'
 );
 
 select results_eq(
@@ -488,16 +563,19 @@ select results_eq(
 );
 
 select is(
-  (select photo_version from public.listings where title = 'T12 poster new'),
-  'v5',
-  'a new listing keeps the version of the photo it was submitted with'
+  (select photo_versions from public.listings where title = 'T12 poster new'),
+  array['v12', 'v5', 'v13'],
+  'a new listing keeps the version of each photo it was submitted with, in the poster''s order'
 );
 
 select throws_ok(
   $$
-    insert into public.listings (category, title, body, photo_path)
+    insert into public.listings (category, title, body, photo_paths)
     values ('gear', 'Amp', 'Body',
-      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000099.jpg')
+      array[
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png',
+        '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000099.jpg'
+      ])
   $$,
   '23503', null,
   'a listing can''t show a photo that isn''t in Storage yet, so no photo arrives after review'
@@ -506,11 +584,26 @@ select throws_ok(
 select throws_ok(
   $$
     update public.listings
-    set photo_path = '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000099.jpg'
+    set photo_paths = array[
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000099.jpg'
+    ]
     where id = '00000000-0000-4000-8940-000000000009'
   $$,
   '23503', null,
-  'the poster can''t change a listing''s photo to one that isn''t in Storage yet'
+  'the poster can''t change a listing''s photos to one that isn''t in Storage yet'
+);
+
+select throws_ok(
+  $$
+    update public.listings
+    set photo_paths = array[
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png',
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg'
+    ]
+    where id = '00000000-0000-4000-8940-000000000009'
+  $$,
+  '23505', null,
+  'two listings can''t show the same photo, so deleting one leaves the other''s photos alone'
 );
 
 select throws_ok(
@@ -533,9 +626,9 @@ select throws_ok(
 
 select throws_ok(
   $$
-    insert into public.listings (category, title, body, photo_path)
+    insert into public.listings (category, title, body, photo_paths)
     values ('gear', 'Amp', 'Body',
-      '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg')
+      array['00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg'])
   $$,
   '23503', null,
   'a member can''t put another member''s upload on their listing: they can''t even find it'
@@ -606,10 +699,13 @@ set local storage.allow_delete_query = 'true';
 select is_empty(
   $$
     delete from storage.objects
-    where name = '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'
+    where name in (
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'
+    )
     returning name
   $$,
-  'the poster can''t remove a photo a listing still shows'
+  'the poster can''t remove either photo a listing still shows'
 );
 
 select results_eq(
@@ -663,7 +759,10 @@ select results_eq(
     where bucket_id = 'listing-photos' and name like '00000000-0000-4000-8930-%'
     order by name
   $$,
-  array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'],
+  array[
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'
+  ],
   'a member whose membership ended sees no photo in Member Connect'
 );
 
@@ -742,7 +841,10 @@ select results_eq(
     where bucket_id = 'listing-photos' and name like '00000000-0000-4000-8930-%'
     order by name
   $$,
-  array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'],
+  array[
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'
+  ],
   'someone who never paid sees no photo in Member Connect'
 );
 
@@ -750,6 +852,30 @@ select throws_ok(
   $$ insert into public.listings (category, title, body) values ('gear', 'Amp', 'Body') $$,
   '42501', null,
   'someone who signed up but never paid can''t submit a listing'
+);
+
+reset role;
+
+-- Nor does an end date without a level: a membership is active only with both
+
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-4000-8930-000000000010", "role": "authenticated"}';
+
+select results_eq(
+  $$
+    select title from public.listings
+    where profile_id::text like '00000000-0000-4000-8930-%'
+    order by title
+  $$,
+  array['T01 poster live', 'T03 other live'],
+  'someone with an end date but no level reads only the public categories'
+);
+
+select throws_ok(
+  $$ insert into public.listings (category, title, body) values ('gear', 'Amp', 'Body') $$,
+  '42501', null,
+  'someone with an end date but no level can''t submit a listing'
 );
 
 reset role;
@@ -784,10 +910,15 @@ select results_eq(
   array[
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000012.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000013.jpg',
     '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp',
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000010.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000011.jpg'
   ],
-  'a moderator sees every listing''s photo, but not uploads no listing shows'
+  'a moderator sees every photo of every listing, but not uploads no listing shows'
 );
 
 select lives_ok(
@@ -873,20 +1004,22 @@ select results_eq(
 reset role;
 
 -- A photo replaced in Storage after review (an upload link made with x-upsert overwrites the object
--- past the policies) stops showing: the listing kept the version the moderator saw.
+-- past the policies) stops showing: the listing kept the version the moderator saw. Each photo has
+-- its own: v7 is the version of the listing's other photo, which doesn't make this one right.
 
-update storage.objects set version = 'replaced after review'
+update storage.objects set version = 'v7'
 where name = '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg';
 
 set local role anon;
 set local request.jwt.claims to '{"role": "anon"}';
 
-select is_empty(
+select results_eq(
   $$
     select name from storage.objects
     where bucket_id = 'listing-photos' and name like '00000000-0000-4000-8930-%'
   $$,
-  'a visitor no longer sees a live listing''s photo once it''s replaced in Storage'
+  array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'],
+  'a visitor no longer sees a live listing''s photo once it''s replaced in Storage, only its other one'
 );
 
 reset role;
@@ -903,16 +1036,22 @@ select results_eq(
   $$,
   array[
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000012.jpg',
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000013.jpg',
     '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp',
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000010.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000011.jpg'
   ],
   'nor does a moderator'
 );
 
 reset role;
 
--- Saving the listing again with the same photo doesn't take the replaced version: only a new photo
--- path is looked up again, and changing the photo sends the listing back to the moderators.
+-- Saving the listing again with the same photos doesn't take the replaced version: only a changed
+-- list is looked up again, and changing it sends the listing back to the moderators
+-- (listing_moderation_test.sql).
 
 set local role authenticated;
 set local request.jwt.claims to
@@ -921,12 +1060,15 @@ set local request.jwt.claims to
 select results_eq(
   $$
     update public.listings
-    set photo_path = '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'
+    set photo_paths = array[
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
+      '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'
+    ]
     where id = '00000000-0000-4000-8940-000000000001'
-    returning status::text, photo_version
+    returning status::text, photo_versions
   $$,
-  $$ values ('live', 'v1') $$,
-  'the poster saves their live listing again with the same photo: it keeps the reviewed version'
+  $$ values ('live', array['v1', 'v7']) $$,
+  'the poster saves their live listing again with the same photos: it keeps the reviewed versions'
 );
 
 reset role;
@@ -934,11 +1076,12 @@ reset role;
 set local role anon;
 set local request.jwt.claims to '{"role": "anon"}';
 
-select is_empty(
+select results_eq(
   $$
     select name from storage.objects
     where bucket_id = 'listing-photos' and name like '00000000-0000-4000-8930-%'
   $$,
+  array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000007.jpg'],
   'so a visitor still doesn''t see the photo replaced after review'
 );
 

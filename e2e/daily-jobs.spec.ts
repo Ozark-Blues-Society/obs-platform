@@ -688,7 +688,7 @@ async function remindsAndTakesDown(request: APIRequestContext, admin: SupabaseCl
 const DELETION_NOW = new Date("2002-09-15T13:00:00Z");
 const DELETION_PREFIX = "daily-jobs-deletion.";
 
-test("deletes a listing 30 days after it came down, with its photo, or the photo a run later", async ({}, testInfo) => {
+test("deletes a listing 30 days after it came down, with its photos, or the photos a run later", async ({}, testInfo) => {
   test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
   const admin = createClient(SUPABASE_URL, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -717,23 +717,25 @@ async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
   const posterId = data.user!.id;
   const bucket = admin.storage.from("listing-photos");
 
-  // Two listings that have come down, each with a photo: one 30 days ago, one 29.
-  for (const [title, expiresAt] of [
-    ["Down for 30 days", "2002-08-16T17:00:00Z"],
-    ["Down for 29 days", "2002-08-17T17:00:00Z"],
-  ]) {
-    const photo = `${posterId}/${randomUUID()}.png`;
-    const { error: uploadError } = await bucket.upload(photo, Buffer.from("A photo"), {
-      contentType: "image/png",
-    });
-    expect(uploadError).toBeNull();
-    photos.push(photo);
+  // Two listings that have come down: one 30 days ago, with three photos, and one 29, with one.
+  for (const [title, expiresAt, count] of [
+    ["Down for 30 days", "2002-08-16T17:00:00Z", 3],
+    ["Down for 29 days", "2002-08-17T17:00:00Z", 1],
+  ] as const) {
+    const itsPhotos = Array.from({ length: count }, () => `${posterId}/${randomUUID()}.png`);
+    for (const photo of itsPhotos) {
+      const { error: uploadError } = await bucket.upload(photo, Buffer.from("A photo"), {
+        contentType: "image/png",
+      });
+      expect(uploadError).toBeNull();
+      photos.push(photo);
+    }
     await addListings(admin, { id: posterId, email, password: PASSWORD }, [
       {
         category: "gear",
         title,
         body: "Details.",
-        photo_path: photo,
+        photo_paths: itsPhotos,
         status: "expired",
         expiresAt,
       },
@@ -752,15 +754,16 @@ async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
     return {
       listings: listings.data!.map((row) => row.title),
       photos: files.data!.map((file) => `${posterId}/${file.name}`).sort(),
-      noted: noted.data!.map((row) => row.photo_path),
+      noted: noted.data!.map((row) => row.photo_path).sort(),
     };
   };
-  const [oldPhoto, newerPhoto] = photos;
+  const oldPhotos = photos.slice(0, 3).sort();
+  const newerPhoto = photos[3];
   const send: SendEmail = async () => {
     throw new Error("No email is due");
   };
 
-  // While Storage can't be reached, the listing goes and its photo is noted.
+  // While Storage can't be reached, the listing goes and its photos are noted.
   const withoutStorage = createClient(SUPABASE_URL, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -779,14 +782,14 @@ async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
   expect(await left()).toEqual({
     listings: ["Down for 29 days"],
     photos: [...photos].sort(),
-    noted: [oldPhoto],
+    noted: oldPhotos,
   });
 
-  // The next run, with Storage back, deletes that photo and no other.
+  // The next run, with Storage back, deletes those photos and no other.
   const second = await runJobsAt(admin, send, DELETION_NOW);
 
   expect(second.errors).toEqual([]);
-  expect(second.listings).toMatchObject({ expired: 0, deleted: 0, photosDeleted: 1 });
+  expect(second.listings).toMatchObject({ expired: 0, deleted: 0, photosDeleted: 3 });
   expect(await left()).toEqual({
     listings: ["Down for 29 days"],
     photos: [newerPhoto],
@@ -881,7 +884,7 @@ async function deletesFormerMembers(
         category: "gear",
         title: "Taken down",
         body: "Details.",
-        photo_path: photo,
+        photo_paths: [photo],
         status: "rejected",
         rejectReason: "Not music gear.",
       },

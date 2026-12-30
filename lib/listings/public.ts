@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ContactPreference, ListingCategory } from "./listing-state";
 import { posterName } from "./moderation-state";
+import { signListingPhotos, type PhotoColumns } from "./photo-links";
 import { posterNames } from "./poster-names";
 import {
   categoryAccess,
@@ -34,11 +35,6 @@ import {
 // No poster's email address is read here: only the contact form's server code reads one, to send
 // the message (lib/listings/contact.ts).
 
-const BUCKET = "listing-photos";
-
-/** How long a listing page's link to its photo works. The page is made for each visit. */
-const PHOTO_LINK_SECONDS = 60 * 60;
-
 const CARD_COLUMNS = "id, profile_id, category, title, body, price, approved_at";
 
 type CardRow = {
@@ -51,11 +47,7 @@ type CardRow = {
   approved_at: string;
 };
 
-type PageRow = CardRow & {
-  photo_path: string | null;
-  photo_version: string | null;
-  contact_pref: ContactPreference;
-};
+type PageRow = CardRow & PhotoColumns & { contact_pref: ContactPreference };
 
 function publicListing(row: CardRow, poster: string | null): PublicListing {
   return {
@@ -115,7 +107,7 @@ async function listLiveListings(categories: readonly ListingCategory[]): Promise
 }
 
 /**
- * The live listing `id` for its own page, with its photo and how the viewer can reach the poster;
+ * The live listing `id` for its own page, with its photos and how the viewer can reach the poster;
  * null when no live listing that the viewer may see has that id. Throws if it can't be read.
  */
 export async function getLiveListing(id: string): Promise<ListingDetail | null> {
@@ -123,7 +115,7 @@ export async function getLiveListing(id: string): Promise<ListingDetail | null> 
   const [supabase, viewer] = await Promise.all([createClient(), getCurrentUser()]);
   const { data, error } = await supabase
     .from("listings")
-    .select(`${CARD_COLUMNS}, photo_path, photo_version, contact_pref`)
+    .select(`${CARD_COLUMNS}, photo_paths, photo_versions, contact_pref`)
     .eq("id", id)
     .eq("status", "live")
     .gt("expires_at", new Date().toISOString())
@@ -136,14 +128,14 @@ export async function getLiveListing(id: string): Promise<ListingDetail | null> 
   // The poster has no need of their own number; everyone else who sees the listing gets it
   // (decision 0025).
   const wantsPhone = row.contact_pref === "phone" && !own;
-  const [poster, photo, defaults] = await Promise.all([
+  const [poster, photos, defaults] = await Promise.all([
     readPoster(row.profile_id, wantsPhone),
-    signPhoto(supabase, row),
+    signListingPhotos(supabase, row),
     contactDefaults(supabase, own ? null : viewer),
   ]);
   return {
     ...publicListing(row, poster.name),
-    photo,
+    photos: photos.filter((url) => url !== null),
     contact: contactFor(row, viewer, poster.phone, defaults),
   };
 }
@@ -214,17 +206,4 @@ async function readPoster(
     console.error("Reading a listing's poster failed:", cause);
     return { name: null, phone: null };
   }
-}
-
-/**
- * A short-lived link to the photo as the moderator approved it: signed for the version the listing
- * keeps, so a photo replaced in Storage since doesn't sign, and never shows (K-1's fix round).
- */
-async function signPhoto(supabase: SupabaseClient, row: PageRow): Promise<ListingDetail["photo"]> {
-  if (!row.photo_path) return null;
-  if (!row.photo_version) return { status: "missing" };
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .createSignedUrl(row.photo_path, PHOTO_LINK_SECONDS, { versionId: row.photo_version });
-  return error || !data ? { status: "missing" } : { status: "shown", url: data.signedUrl };
 }

@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ContactPreference, ListingCategory } from "./listing-state";
 import type { PendingListing } from "./moderation-state";
+import { signListingPhotos, type PhotoColumns } from "./photo-links";
 import { posterNames } from "./poster-names";
 
 // Reads and emails for the moderation queue (backlog K-2, A-3) and its Server Functions. Not a
@@ -20,18 +21,13 @@ import { posterNames } from "./poster-names";
 // Moderators can't read profiles, so the posters' names and email addresses come through the
 // service role, and only after the caller's role has been checked.
 
-const BUCKET = "listing-photos";
-
-/** How long the queue's links to the photos work: long enough to review a full queue. */
-const PHOTO_LINK_SECONDS = 60 * 60;
-
 /** Whether the signed-in member `userId` moderates the classifieds: moderators and admins. */
 export async function moderatesListings(userId: string): Promise<boolean> {
   const roles = await getRoles(userId);
   return roles.includes("moderator") || roles.includes("admin");
 }
 
-type PendingRow = {
+type PendingRow = PhotoColumns & {
   id: string;
   revision: number;
   profile_id: string;
@@ -39,8 +35,6 @@ type PendingRow = {
   title: string;
   body: string;
   price: number | null;
-  photo_path: string | null;
-  photo_version: string | null;
   contact_pref: ContactPreference;
   created_at: string;
 };
@@ -54,31 +48,16 @@ export async function listPendingListings(): Promise<PendingListing[]> {
   const { data, error } = await supabase
     .from("listings")
     .select(
-      "id, revision, profile_id, category, title, body, price, photo_path, photo_version, contact_pref, created_at",
+      "id, revision, profile_id, category, title, body, price, photo_paths, photo_versions, contact_pref, created_at",
     )
     .eq("status", "pending")
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
   if (error) throw new Error(`Reading the pending listings failed: ${error.code} ${error.message}`);
   const rows = (data ?? []) as PendingRow[];
-
-  const storage = supabase.storage.from(BUCKET);
-  // Signed for the version the listing keeps, so the moderator sees exactly what visitors will:
-  // a photo replaced in Storage since doesn't sign (and never shows to visitors either).
-  const photo = async (row: PendingRow): Promise<PendingListing["photo"]> => {
-    if (!row.photo_path) return null;
-    const { data: signed, error: signError } = await storage.createSignedUrl(
-      row.photo_path,
-      PHOTO_LINK_SECONDS,
-      { versionId: row.photo_version ?? undefined },
-    );
-    return signError || !signed
-      ? { status: "missing" }
-      : { status: "shown", url: signed.signedUrl };
-  };
   const [names, photos] = await Promise.all([
     posterNames(rows.map((row) => row.profile_id)),
-    Promise.all(rows.map(photo)),
+    Promise.all(rows.map((row) => signListingPhotos(supabase, row))),
   ]);
 
   return rows.map((row, index) => ({
@@ -91,7 +70,7 @@ export async function listPendingListings(): Promise<PendingListing[]> {
     contactPref: row.contact_pref,
     submittedAt: row.created_at,
     poster: names.get(row.profile_id) ?? null,
-    photo: photos[index],
+    photos: photos[index],
   }));
 }
 
