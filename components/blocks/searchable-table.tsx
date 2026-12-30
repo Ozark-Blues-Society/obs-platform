@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
+import { cardClasses } from "@/components/ui/card";
 import { TextField } from "@/components/ui/form-fields";
 import { Table } from "@/components/ui/table";
 import { stringColumns, stringRows } from "./string-table";
@@ -48,16 +48,15 @@ export function SearchableTable({
       <p role="status" className="mt-2 mb-3 min-h-5 text-small text-muted">
         {search ? `Showing ${shown.length} of ${allRows.length}` : ""}
       </p>
-      <Card className="overflow-hidden">
-        <Table
-          caption={caption}
-          hideCaption
-          columns={stringColumns(columns, oneLine)}
-          rows={shown}
-          rowKey={(row) => row.key}
-          empty={`Nothing matches “${query.trim()}”.`}
-        />
-      </Card>
+      <Table
+        caption={caption}
+        hideCaption
+        columns={stringColumns(columns, oneLine)}
+        rows={shown}
+        rowKey={(row) => row.key}
+        empty={`Nothing matches “${query.trim()}”.`}
+        className={cardClasses}
+      />
     </>
   );
 }
