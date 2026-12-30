@@ -338,7 +338,9 @@ sample events and posts for the test site. They're deleted before launch, and so
 the board demo left there, its sponsors included (step 9.5). Enter the Society's content as new
 documents, never by editing one of those.
 
-- [ ] **Site settings → Home page:** the headline, introduction and photo.
+- [ ] **Site settings → Home page:** the headline, introduction and photo, and the **About page**
+      (decision 0041): the Society's own, from the Pages item below. The home page shows its first
+      text and photo. Until one is chosen, it shows the sentence about the Society instead.
 - [ ] **Site settings → Footer:** the **Contact email** is the Society's email with the spelling
       Parker gave, in place of the older address (decision 0032). Also the sentence about the
       Society, the mailing address and the phone number. FILL IN: the board hasn't sent them.
@@ -815,8 +817,9 @@ with another welcome email.
   It says `Deleted 36 documents`, or as many as the list showed. It deletes all of them or none. If
   something real still uses one, such as a sponsor on the demo's tier, it stops with "cannot be
   deleted as there are references to it from" and that document's ID: give that one a tier or venue
-  of its own, publish it, and run the command again. Then run the first command again: `[]` means
-  they're gone.
+  of its own, publish it, and run the command again. If the ID is `siteSettings`, the home page still
+  shows the demo's About page: choose the Society's own in **Site settings → Home page → About page**
+  (6.5) first. Then run the first command again: `[]` means they're gone.
 
   Last, take out what the demo left in Site settings:
   - **Member perks:** the two made-up codes that start with `SAMPLE-`, which members would see on

@@ -1,6 +1,8 @@
 // What the home page (backlog P-1) reads from Site settings: the words and the photo at the top of
-// the page, and the sentence in its membership band. Everything else on the page fills itself from
-// the calendar, the blog and the sponsors. These fields are public. Like the Join page's settings
+// the page, the page its About section shows, and the sentence in its membership band. Everything
+// else on the page fills itself from the calendar, the blog and the sponsors. These fields are
+// public. Of the About page, the query takes only its web address: the page itself is read through
+// its members-only rules (components/home/home-page.tsx). Like the Join page's settings
 // (./join-page.ts), the answer is cached, one entry per perspective, and Sanity Live refreshes it
 // when editors publish. A field left empty shows the board's approved words (HOME_PAGE_TEXT), and so
 // does the whole page until Site settings exists, with no Sanity project, or if Sanity can't be
@@ -19,7 +21,8 @@ import { isConfigured } from "../env";
 import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from "../live";
 
 export const HOME_PAGE_QUERY = defineQuery(`*[_id == "siteSettings"][0]{
-  homeEyebrow, homeHeadline, homeIntro, homePhoto{ asset, crop, hotspot }, homeMembershipText
+  homeEyebrow, homeHeadline, homeIntro, homePhoto{ asset, crop, hotspot }, homeMembershipText,
+  "homeAboutSlug": homeAboutPage->slug.current, footerText
 }`);
 
 export type HomePageSettings = {
@@ -31,6 +34,10 @@ export type HomePageSettings = {
   intro: string;
   /** The photo shown faintly behind the headline: decoration, so its alt text is empty. */
   photo?: BlockPhoto;
+  /** The web address of the page the About section shows, if editors chose one. */
+  aboutSlug?: string;
+  /** The footer's sentence about the Society, for the About section while it has no page to show. */
+  aboutSentence?: string;
   /** The sentence in the membership band, under the lowest yearly price. */
   membershipText: string;
 };
@@ -58,12 +65,16 @@ const text = (value: unknown): string | undefined =>
 export function parseHomePageSettings(data: unknown): HomePageSettings {
   const settings = fields(data);
   const photo = blockPhoto(settings?.homePhoto);
+  const aboutSlug = text(settings?.homeAboutSlug);
+  const aboutSentence = text(settings?.footerText);
   return {
     eyebrow: text(settings?.homeEyebrow) ?? DEFAULT_HOME_PAGE.eyebrow,
     headline: text(settings?.homeHeadline) ?? DEFAULT_HOME_PAGE.headline,
     intro: text(settings?.homeIntro) ?? DEFAULT_HOME_PAGE.intro,
     membershipText: text(settings?.homeMembershipText) ?? DEFAULT_HOME_PAGE.membershipText,
     ...(photo && { photo: { ...photo, alt: "" } }),
+    ...(aboutSlug && { aboutSlug: stegaClean(aboutSlug).trim() }),
+    ...(aboutSentence && { aboutSentence }),
   };
 }
 

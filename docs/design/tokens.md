@@ -191,15 +191,16 @@ replace them:
    the header's navy: search them for the old values. A new `primary-dark` also means a new email
    logo (step 5).
 5. For a new logo, replace `components/layout/obs-logo-white.png`, the white version the dark
-   header shows (trimmed, 192px high), and its size in `components/layout/site-header.tsx`. An SVG
-   would be sharper still, if the board has one. Then remake the emails' copy,
-   `public/email/obs-logo.png`: the same logo with the header's navy filled in behind it, at the
-   same path, because emails already sent load it from there. From the repository's root:
+   header shows (trimmed, 288px high: three times its largest size there), and its size in
+   `components/layout/site-header.tsx`. An SVG would be sharper still, if the board has one. Then
+   remake the emails' copy, `public/email/obs-logo.png`: the same logo, 192px high, with the
+   header's navy filled in behind it, at the same path, because emails already sent load it from
+   there. From the repository's root:
 
    ```bash
-   node -e 'require(require.resolve("sharp", { paths: [require.resolve("next")] }))("components/layout/obs-logo-white.png").flatten({ background: "#001a33" }).png({ palette: true, quality: 100, dither: 0 }).toFile("public/email/obs-logo.png")'
+   node -e 'require(require.resolve("sharp", { paths: [require.resolve("next")] }))("components/layout/obs-logo-white.png").resize({ height: 192 }).flatten({ background: "#001a33" }).png({ palette: true, quality: 100, dither: 0 }).toFile("public/email/obs-logo.png")'
    ```
 
-   with the new `primary-dark` in place of `#001a33`. If the size changed, update `EMAIL_LOGO` in
+   with the new `primary-dark` in place of `#001a33`. If its width changed, update `EMAIL_LOGO` in
    `emails/_components/layout.tsx` and the logo's `width` in the Auth email templates. `pnpm test`
    checks that the file's size and navy match, and that the Auth templates show the same logo.

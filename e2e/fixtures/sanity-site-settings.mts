@@ -4,7 +4,8 @@
  * and one for Sponsor members only. Each code is a marker, so a test can check that no response
  * reaches someone who may not see it. The Join page (M-4) shows the same benefits, and links to a
  * made-up Zeffy membership form and a made-up sponsor form (decision 0026), which no test ever
- * reaches. The home page (P-1) shows its own words and photo.
+ * reaches. The home page (P-1) shows its own words and photo, and in its About section the first
+ * text and photo of About & Volunteer (ABOUT_PAGE in ./sanity-content.mts).
  *
  * The volunteer coordinator's address is made up too: the volunteer form on About & Volunteer
  * (backlog P-5) emails each sign-up there, and Mailpit catches it. So is the Zeffy donation form's,
@@ -91,6 +92,7 @@ export const SITE_SETTINGS_DOCUMENTS = [
     homeHeadline: HOME_PAGE.headline,
     homeIntro: HOME_PAGE.intro,
     homePhoto: { _type: "image", asset: { _type: "reference", _ref: HOME_PAGE.photo } },
+    homeAboutPage: { _type: "reference", _ref: "page-e2e-about-and-volunteer" },
     homeMembershipText: HOME_PAGE.membershipText,
     membershipBenefits: BENEFITS.map(({ text, levels }, i) => ({
       _type: "benefit",

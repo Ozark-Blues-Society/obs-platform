@@ -92,6 +92,10 @@ on the About & Volunteer page, and give it a heading, such as _Board of director
 everyone in [People](people.md) who is **On the board**, by their **Order on the board list**, then
 by name. While nobody is on the board, the block doesn't show.
 
+**The About page:** the home page shows the first **Text** block and the first **Photo** block of the
+page that's chosen as the **About page** in [Site settings](site-settings.md#the-home-page). A change
+to either one shows on the home page too.
+
 ### The volunteer form
 
 A **Form** block set to the volunteer sign-up shows the form from the approved design. Visitors give

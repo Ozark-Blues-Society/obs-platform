@@ -42,6 +42,43 @@ test("every page has a header, a main area and a footer", async ({ page }) => {
   }
 });
 
+test("the header keeps its size while the logo loads, and from page to page", async ({
+  page,
+}, testInfo) => {
+  // The logo's file waits until the header has been measured without it.
+  let sendLogo = () => {};
+  const measured = new Promise<void>((resolve) => (sendLogo = resolve));
+  await page.route(/obs-logo-white/, async (route) => {
+    await measured;
+    await route.continue();
+  });
+  // The page isn't "loaded" until the logo is.
+  await page.goto("/", { waitUntil: "commit" });
+  const header = page.getByRole("banner");
+  const logo = header.getByRole("img", { name: /^Ozark Blues Society/ });
+  const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  const boxes = async () => ({
+    header: await header.boundingBox(),
+    logo: await logo.boundingBox(),
+    heading: await heading.boundingBox(),
+  });
+  const logoWidth = () => logo.evaluate((image: HTMLImageElement) => image.naturalWidth);
+
+  const before = await boxes();
+  expect(await logoWidth()).toBe(0);
+  expect(before.logo?.height).toBe(onPhone(testInfo) ? 80 : 96);
+  sendLogo();
+  await expect.poll(logoWidth).toBeGreaterThan(0);
+  expect(await boxes()).toEqual(before);
+
+  for (const path of ["/events", "/donate", "/sign-in"]) {
+    await page.goto(path);
+    await expect(heading).toBeVisible();
+    expect(await header.boundingBox(), path).toEqual(before.header);
+  }
+});
+
 test("the skip link is the first stop and moves focus past the header", async ({ page }) => {
   await page.goto("/");
 

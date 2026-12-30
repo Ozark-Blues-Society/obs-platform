@@ -116,7 +116,10 @@ export const PAGES = {
 export const ABOUT_PAGE = {
   slug: "e2e-about-and-volunteer",
   title: "E2E About & Volunteer",
+  /** Its first text, under a heading, and its photo: the home page's About section shows them too. */
+  textHeading: "E2E our mission",
   text: "E2E the Society has kept the blues alive in the Ozarks since 1990.",
+  photo: { alt: "E2E crowd at the festival", caption: "E2E photo by a member" },
   boardHeading: "E2E board of directors",
   formHeading: "E2E volunteer with us",
   formIntro: "E2E sign-ups go to the volunteer coordinator.",
@@ -463,7 +466,26 @@ const PAGE_DOCUMENTS = [
     { _type: "visibility", audience: "everyone" },
     "standard",
     [
-      { _type: "textBlock", _key: "text", body: body(ABOUT_PAGE.text) },
+      {
+        _type: "textBlock",
+        _key: "text",
+        body: [
+          {
+            _type: "block",
+            _key: "h",
+            style: "h2",
+            markDefs: [],
+            children: [{ _type: "span", _key: "h1", text: ABOUT_PAGE.textHeading, marks: [] }],
+          },
+          ...body(ABOUT_PAGE.text),
+        ],
+      },
+      {
+        _type: "imageBlock",
+        _key: "photo",
+        image: photo("e2eAboutPhoto1", ABOUT_PAGE.photo.alt),
+        caption: ABOUT_PAGE.photo.caption,
+      },
       { _type: "boardListBlock", _key: "board", heading: ABOUT_PAGE.boardHeading },
       {
         _type: "formBlock",

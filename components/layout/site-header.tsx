@@ -22,18 +22,19 @@ export function SiteHeader({ items, account }: { items: NavItem[]; account: Reac
 }
 
 // The Society's logo from its current website (decision 0014), in its white version for dark
-// backgrounds. Its lettering is fine, so it shows 56px high on phones and 64px on larger
-// screens. The file is 234 by 192 pixels, enough for screens with three pixels per CSS pixel.
+// backgrounds. Its lettering is fine, so it shows 80px high on phones and 96px on larger screens,
+// the same on every page (decision 0041). The file is 351 by 288 pixels, enough for screens with
+// three pixels per CSS pixel. Its width and height keep its place while it loads.
 function Logo() {
   return (
-    <Link href="/" className="flex h-18 shrink-0 items-center no-underline md:h-20">
+    <Link href="/" className="flex h-24 shrink-0 items-center no-underline md:h-28">
       <Image
         src={logo}
         alt="Ozark Blues Society of Northwest Arkansas"
-        width={234}
-        height={192}
+        width={351}
+        height={288}
         loading="eager"
-        className="h-14 w-auto md:h-16"
+        className="h-20 w-auto md:h-24"
       />
     </Link>
   );

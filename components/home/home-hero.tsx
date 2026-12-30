@@ -24,22 +24,22 @@ type HomeHeroProps = {
   eyebrow?: string;
   /** A sentence or two under the heading. */
   intro?: string;
-  /** The main call to action (brass), and an optional second one (outlined). */
+  /** The main call to action (brass), and any others (outlined) after it. */
   primaryAction: HeroLink;
-  secondaryAction?: HeroLink;
+  otherActions?: HeroLink[];
   /** The soonest event, in the "Next up" panel. */
   nextEvent?: NextUpEvent;
   /** A photo behind the hero, shown faintly (for example `next/image` with `fill`). */
   photo?: ReactNode;
 };
 
-/** The top of the home page: the Society's headline, two calls to action and the next event. */
+/** The top of the home page: the Society's headline, its calls to action and the next event. */
 export function HomeHero({
   heading,
   eyebrow,
   intro,
   primaryAction,
-  secondaryAction,
+  otherActions,
   nextEvent,
   photo,
 }: HomeHeroProps) {
@@ -62,11 +62,11 @@ export function HomeHero({
           {intro && <p className="mt-4 max-w-xl text-lead text-muted-on-dark">{intro}</p>}
           <div className="mt-6 flex flex-wrap gap-2.5">
             <ButtonLink href={primaryAction.href}>{primaryAction.label}</ButtonLink>
-            {secondaryAction && (
-              <ButtonLink href={secondaryAction.href} variant="ghost">
-                {secondaryAction.label}
+            {otherActions?.map(({ label, href }) => (
+              <ButtonLink key={href} href={href} variant="ghost">
+                {label}
               </ButtonLink>
-            )}
+            ))}
           </div>
         </div>
         {nextEvent && <NextUp event={nextEvent} />}
