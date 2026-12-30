@@ -937,6 +937,10 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
   MailerLite is connected, with their own loading boundary.
+- **Your artist listing:** for an active Artist member, and for a former one who filled one in: where
+  their listing stands in the public Artist Directory and why, with the links to change it and the
+  button to opt out or back in (see [Artist listings](#artist-listings)). It has its own loading
+  boundary, and nobody else sees anything of it.
 - **Your venue:** a card for each venue the member directs, with the way in to add an event there
   (see [Venue directors](#venue-directors)). Nobody else sees it. It has its own loading boundary,
   and like My gigs it stays off until the website can write to Sanity.
@@ -1256,8 +1260,9 @@ back.
 An Artist member's listing for the public Artist Directory
 ([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md), item 5): their act's name, a
 photo, contact details, a website and up to five social links. The table and its rules come from
-`supabase/migrations/20261230050000_artist_listings.sql`, and
-`supabase/tests/artist_listings_test.sql` tests who can do what.
+`supabase/migrations/20261230050000_artist_listings.sql`, and who sees the photos from
+`20261230060000_artist_photos_by_link_only.sql`. `supabase/tests/artist_listings_test.sql` tests who
+can do what.
 
 A listing is in the directory only while:
 
@@ -1273,10 +1278,10 @@ other three are the table's generated column `ready`.
 
 | Who                                  | `artist_listings`                                                                                            | Photos (bucket `listing-photos`)                          |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | sees those listings' photos                               |
+| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | nothing: the site makes a short-lived link to each photo  |
 | An active Artist member              | adds their one listing; reads and changes it; opts out and back in                                           | uploads into their own folder; sees and removes their own |
 | An artist whose membership has ended | still reads, changes and opts out their own, which the public doesn't see                                    | sees and removes their own                                |
-| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | see every listing's photo                                 |
+| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site makes the links                         |
 | Server code using the service role   | nothing                                                                                                      | everything                                                |
 
 - **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
@@ -1285,6 +1290,23 @@ other three are the table's generated column `ready`.
 - **To show the directory, read it as a visitor**, with a client that has no session. Row level
   security also shows a signed-in artist their own listing, and an administrator all of them,
   whether or not they're in the directory.
+- **On My Account**, an active Artist member gets a card: where the listing stands (in the
+  directory, not filled in, opted out, hidden, or why it isn't shown), what it says, and a link to
+  its form, `/account/artist-listing`. The form tells them it's public, and that members under 18
+  need a parent's or guardian's permission to publish their contact details. The rules and wording
+  are in `lib/artists/artist-listing-state.ts`, the Server Functions in
+  `lib/artists/artist-listing-actions.ts`. Saving needs an active Artist membership; opting out
+  doesn't, so an artist whose membership ended can make sure the listing doesn't come back when they
+  renew.
+- **The browser makes the photo smaller before it sends it** (`lib/photos/shrink-photo.ts`): 1,200
+  pixels on its longest side, as a JPEG, the right way up. It draws the picture afresh, so what the
+  camera saved with it, such as where it was taken, never leaves the member's device. Once the
+  listing is saved, the photo it replaced is removed.
+- **Only the site makes links to the photos.** A server signs a short-lived link, with the service
+  role, to the photo of a listing it has read as the person looking (as a visitor, for the
+  directory). Nobody else sees a photo in Storage except the artist. Whoever sees an object can sign
+  a link to it for as long as they like, and that link would go on working after the artist opts
+  out, the membership ends or an administrator hides the listing.
 - **Photos share the classifieds' bucket**, so its upload rules cover them, and so does the deletion
   of a former member's folder ([Daily jobs](#daily-jobs)). Nobody reviews an artist's photo before
   it shows: an administrator can hide the listing.
