@@ -1,6 +1,6 @@
 // MailerLite's API (https://developers.mailerlite.com, read 2026-11-26 and 2026-11-28), as far as
 // the site uses it: the groups, and subscribers, their status and their groups. The member group
-// sync (lib/mailerlite/sync.ts), the blog's newsletter signup and the email switches on My Account
+// sync (lib/mailerlite/sync.ts), the newsletter signup box and the email switches on My Account
 // (lib/mailerlite/topics.ts) go through it.
 //
 // All of it is off until MAILERLITE_API_KEY is set: getMailerLiteClient() returns null without it.

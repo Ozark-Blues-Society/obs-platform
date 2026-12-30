@@ -41,7 +41,7 @@ payment**, choose **Check** or **Cash**, make sure the level and the day it was 
 then select **Record payment**. The membership is extended at once, and the website adds the payment to Zeffy,
 which emails the member its confirmation.
 
-![A member's page on the Members screen: their details, the form to record a check or cash payment with Check chosen, the Band level and today's date, and their payments below](images/member-page.png)
+![A member's page on the Members screen: their details, the form to record a check or cash payment with Check chosen, the Artist level and today's date, and their payments below](images/member-page.png)
 
 The amount recorded is always the level's yearly dues: record anything given on top, such as a
 donation, in Zeffy. For someone without an account, record the payment in Zeffy instead, and the
@@ -55,7 +55,7 @@ membership, and it's listed at the top of the member list under **Not in Zeffy y
 reason. The website tries again every night. Until Zeffy has it, it isn't in Zeffy's records or
 reports, and the member hasn't had Zeffy's confirmation.
 
-![The Not in Zeffy yet list: one check payment from Lou Hartley for Band, because the website isn't connected to Zeffy yet](images/members-not-in-zeffy.png)
+![The Not in Zeffy yet list: one check payment from Lou Hartley for Artist, because the website isn't connected to Zeffy yet](images/members-not-in-zeffy.png)
 
 What each reason means and who fixes it: [Payments not in Zeffy yet](members.md#payments-not-in-zeffy-yet).
 

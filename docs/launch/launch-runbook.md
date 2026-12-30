@@ -100,8 +100,9 @@ silently.
 | Dec 3 | Production accounts: Supabase, Sanity, Netlify, Resend (Society-owned) | 3 |
 | Dec 4 | Content (logo, photos, About, board list, volunteer roles, events, venues, sponsors) and the ClubExpress export | 6.5, 15.4 |
 | Dec 8 | Domain and DNS access, for all three domains (the GoDaddy call with Diane): the Resend records on the primary domain, and the website's records for launch day on each | 7.1, 11.1 |
-| Dec 9 | Content freeze; launch rehearsal | 9.4 |
-| Dec 10–11 | Launch (a human gate) | 10, 11, 12 |
+| Once the whole set is on `develop` | The board's changes on the test site ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)) | 9.3 |
+| After that (was Dec 9) | Content freeze; launch rehearsal | 9.4 |
+| **Jan 7, 2027 at the latest,** sooner if possible (decision 0041; was Dec 10–11) | Launch (a human gate) | 10, 11, 12 |
 
 ## 3. Accounts
 
@@ -196,11 +197,9 @@ A command that reaches the database asks for its password (Project Settings → 
 and push anything it still lists. Ask the factory first if a migration removes or renames anything:
 the older code runs until the merge's deploy is out.
 
-One does: `20261230023000_individual_and_artist_levels.sql` renames the level Band to Artist, moves
-Business members and their payments to Individual, and takes Business out of the level mapping
-(decision 0041). Push it right before the merge. Until the merge's deploy is out, the older code
-doesn't know Artist, so the site treats Artist members as if they had no membership. Nothing opens
-up to anyone.
+The board's changes have three of those, so push that update's migrations right before its merge, no
+sooner. Step 9.3.4 lists them in order, with what the older code can't do meanwhile and which can't
+be undone.
 
 **Never** against the production project:
 
@@ -465,9 +464,13 @@ get their own campaign, still to come.
 
 - [ ] Rename the **Band** rate to **Artist** (decision 0041). Edit that rate, don't make a new one:
       the site knows a rate by its ID, whatever its name. The Join page tells members to choose
-      **Artist** on the form.
-- [ ] Take the **Business** rate off the form, so nobody can buy it. The site gives no level for it:
-      a payment for it would wait on the review list, for an administrator to settle with the buyer.
+      **Artist** on the form. Nobody has checked yet that a renamed rate keeps its ID: step 8.7.12
+      shows it.
+- [ ] Take the **Business** rate off the form, so nobody can buy it: on its card, select the eye
+      icon (**Hide from sales**), then **Save & exit**. Don't delete it: Zeffy
+      [can't bring a deleted rate back](https://support.zeffy.com/hide-schedule-or-delete-a-ticket-rate-or-item-ol1b9).
+      The site gives no level for it: a payment for it would wait on the review list, for an
+      administrator to settle with the buyer.
 - [ ] Add the age rule to the form's description, under **Describe your Membership**, because people
       can open the form without seeing the website (decision 0041): "Members must be 13 or over, and
       members under 18 need a parent's or guardian's permission."
@@ -508,8 +511,8 @@ The membership form's campaign ID and its two rate IDs are in the repository (de
 mapping" section of `supabase/seed.sql` loads locally. Copy them from there; this runbook doesn't
 repeat them. The seed is never run on production (step 5.1), so **Add a rate** is how they get
 there. A payment on a rate that isn't mapped waits on the review list. If the rates were added before
-decision 0041, there's nothing to change: its migration (5.1) turns Band into Artist and removes the
-Business row.
+decision 0041, there's nothing to change: its migration (9.3.4) turns Band into Artist and removes
+the Business row.
 
 ### 8.4 The keys and the webhook
 
@@ -616,7 +619,17 @@ choose **Other** for Zeffy's own contribution and enter 0: a refund doesn't give
     out". The welcome email says "You asked us to leave you out of our public Artist Directory", and
     on My Account the **Your artist listing** card says **Opted out**. If the email says instead that
     the directory is public, the site didn't read the answer: tell the factory the question and the
-    answer as Zeffy's webhook log shows them. Refund the payment and close its flag, as in step 7.
+    answer as Zeffy's webhook log shows them.
+
+    If no email comes and the payment waits on `/admin/payments` as **Rate not in the level
+    mapping**, Zeffy gave the renamed rate a new ID. Choose **Artist** on its card and select **Add
+    the rate and apply the payment**. Then, under **Level mapping**, remove the other Artist rate:
+    with two, the site can't add Artists' check and cash payments to Zeffy. Tell the factory the new
+    rate ID.
+
+    Last, select **Opt back in** on the card and fill in the listing, with a photo. It's in the
+    Artist Directory (`/artists`), and **Hide** on `/admin/artists` takes it out again. Then refund
+    the payment and close its flag, as in step 7.
 
 Keep the test account: the smoke tests use it (section 12), on launch day too. Steps 9.5 and 11.8
 delete the tests. Don't delete an account under Authentication → Users: its payments would stay on
@@ -745,12 +758,65 @@ for `supabase`, `sanity` and `zeffy`. If it doesn't, a variable was set for ever
 When `develop` has something new to try, run the migrations (5.1), then merge as in step 9.1.8. Each
 merge is one deploy, so let changes collect. What editors publish in the Studio shows without one.
 
+**The next update is the board's changes** (decision
+[0041](../decisions/0041-board-prelaunch-feedback.md)), in one merge, the new look included
+(decision [0042](../decisions/0042-new-look.md)). Do these steps in this order. If launch day's
+merge carries them instead, step 5 is 11.3.
+
+**Two things can't be undone:** the migrations in step 4, after which the site can't go back to an
+earlier deploy (section 14), and the venue details you remove in step 9.
+
+Before the merge:
+
+1. **Wait until the factory says the whole set is in.** That includes the wording you decide for the
+   privacy policy and the terms: they have to mention the Artist Directory and PayPal before the
+   site offers them.
+2. **Netlify:** nothing to set. `SHOW_BLOG` stays unset. If MailerLite is ready, do steps 1 to 4 of
+   section 15.1 and set its key now, or the newsletter box needs a deploy of its own later.
+3. **Open the pull request** from `develop` to `main`, and wait for CI. Check that Supabase →
+   **Database** → **Backups** lists one from the last day: it's the only way back from step 4.
+4. **Run the migrations** (5.1), right before you merge. One `supabase db push` runs them all, in
+   this order. On December 30, 2026 there are seven, or six if the first is in already (step 8.8).
+   If the dry run lists another, ask the factory first.
+
+   | Migration | What it does | Until step 5's deploy is out | Can it be undone? |
+   | --- | --- | --- | --- |
+   | `20261226190000_service_role_grants` | Gives the site's server code the rights it needs | Nothing changes | No need |
+   | `20261230021500_classifieds_three_categories` | Moves Merch listings to Gear and Street Team ones to Member Connect, which only members can read from then on | Nobody can send a listing in Merch or Street Team | **No:** nothing records which listings moved |
+   | `20261230023000_individual_and_artist_levels` | Band becomes Artist. Business members and their payments become Individual. The Business rate leaves the level mapping | Artist members see "Not a member yet" | **No:** only the $100 payments show who was at Business |
+   | `20261230050000_artist_listings` | Adds the Artist Directory's table | Nothing changes | No need |
+   | `20261230060000_artist_photos_by_link_only` | Limits who can open its photos | Nothing changes | No need |
+   | `20261230080000_three_listing_photos` | Lets a listing have three photos | A listing doesn't open, nobody can send one, and the moderation queue can't be shown | **No:** the older code can't work with it |
+   | `20261230093000_artist_directory_answers` | Records when an artist opted in or out | Nothing changes | No need |
+
+   They have to come before the merge: the new site says Member Connect is for members only, and
+   it's these that keep its listings from everyone else. If one stops with an error, it has changed
+   nothing, and the ones before it stay. Don't merge: send the factory the message. Once it's fixed,
+   the same command goes on from there.
+5. **Merge** straight after (9.1.8). Then run the dry run from `main`: it lists nothing (5.1).
+
+Once the deploy is out:
+
+6. **Check it** (9.2). A listing in the classifieds opens, **Artist Directory** is in the menu, and
+   `/blog` shows the not-found page.
+7. **Zeffy,** before anyone pays: the first four boxes of 8.2. Rename the Band rate, hide the
+   Business one, add the age rule, and ask Artists about the directory.
+8. **Pay for an Artist membership** yourself (8.7.12). It tries step 7, the directory and hiding.
+9. **The Studio.** Its new fields come with the deploy. All of it is in 6.5, and nothing
+   members-only shows if it waits:
+   - **The levels changed:** the Join page shows the benefits' old ticks until you tick them again.
+   - **Home page → About page.**
+   - **Donate page → PayPal donation link.**
+   - **The venue directory:** the page's introduction, then each entry. **Remove field** deletes
+     what's in it, and Sanity's history keeps that only for a while: copy out what you want to keep.
+   - Text that mentions the blog. The site drops links to it by itself, but the words stay.
+
 ### 9.4 The rehearsal
 
 After the content freeze:
 
 - [ ] Step 9.1 is done, and with it sections 4 to 8, including the dataset check (6.4) and the first
-      administrator (5.4).
+      administrator (5.4). So is the update in 9.3.
 - [ ] The sign-in email check (7.2), and the live updates and draft mode (6.6).
 - [ ] The live check (8.7).
 - [ ] The daily job, if `CRON_SECRET` is set (11.7).
@@ -946,7 +1012,8 @@ plus its end-to-end test).
      11.4), which browsers remember.
    - `ALLOW_SEARCH_ENGINES` to `true`. From this deploy on, search engines may list every public
      page, so the sample and board-demo content has to be gone first (step 9.5).
-2. Open a pull request from `develop` to `main`. CI must pass (`main`'s ruleset requires it).
+2. Open a pull request from `develop` to `main`. CI must pass (`main`'s ruleset requires it). If the
+   board's changes aren't on the test site yet, this merge carries them: do section 9.3's steps too.
 3. Merge it with **Create a merge commit**, not squash: a squash gives `main` commits that `develop`
    doesn't have, and the next `develop` → `main` pull request would conflict. With nothing to merge,
    use **Trigger deploy** in Netlify instead.
@@ -1207,7 +1274,8 @@ republishes the earlier build without a rebuild. Then **Lock to stop auto publis
 merge to `main` replaces it. Fix on `develop` and merge again, then unlock and publish the new
 deploy. Database migrations don't
 roll back with the code: if the bad deploy came with a migration, ask the factory whether the
-earlier code works with it.
+earlier code works with it. For the board's changes (9.3) it doesn't: a classifieds listing wouldn't
+open, and Artist members would see "Not a member yet". So fix those and deploy again.
 
 **Never go back to a deploy from before step 11.3.** It was built with the test site's address, so
 it would send the primary domain's visitors there, with a 301 their browsers remember, and turn

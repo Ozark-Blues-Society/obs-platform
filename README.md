@@ -2026,7 +2026,9 @@ would have for an address you signed up.
    aren't asked either way: the member group sync adds them as active (decision 0019). Edit the
    confirmation email there, so it comes from the Society.
 2. When the old mailing list is imported into MailerLite (data migration), import it into the
-   `Newsletter` group. People on it stay on the newsletter that way.
+   `Newsletter` group, and the people who unsubscribed from it as unsubscribed. People on it stay on
+   the newsletter that way, and the member group sync leaves alone those who left. It has to be there
+   before the ClubExpress import ([launch runbook](docs/launch/launch-runbook.md), section 15.1).
 3. Before the key is set, check that MailerLite adds a subscriber sent as active without asking
    them to confirm, despite step 1, as its API documentation says. Otherwise the first runs would
    email every member a confirmation link. With the new token in `TOKEN`, and an address of your

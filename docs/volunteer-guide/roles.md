@@ -10,17 +10,18 @@ opens it is told that only administrators can give and remove roles.
 
 ## What each role is for
 
-- **Administrator**: gives and removes roles, this one included, and keeps the
+- **Administrator**: gives and removes roles, this one included, hides
+  [artist listings](artist-directory.md) or shows them again, and keeps the
   [level mapping](payment-review.md#the-level-mapping) for membership payments.
 - **Membership Manager**: looks after member records: the member list, exports, check or cash
   payments, and the [payment review list](payment-review.md).
 - **Moderator**: reviews [classified listings](classifieds-moderation.md) before they go live.
 - **Editor**: edits the website's content in the Content Studio, manages
   [members-only files](members-only-files.md) and makes the
-  [monthly email digest](monthly-digest.md).
+  [monthly email digest](monthly-digest.md) (hidden for now, with the blog).
 
 Someone can have more than one role. The admin screens are [Members](members.md), Roles,
-Members-only files, Monthly digest, the Classifieds queue, the
+Members-only files, Monthly digest (hidden for now, with the blog), the Classifieds queue, the
 [Artist Directory](artist-directory.md) (for administrators) and Payment review.
 
 **Editors also need a Content Studio sign-in.** The Studio has its own sign-in, set up in Sanity
