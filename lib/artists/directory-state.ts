@@ -34,3 +34,8 @@ export function artistPhotoPath(id: string, photoPath: string, size?: "small"): 
 export function photoVersion(photoPath: string): string {
   return photoPath.replace(/^.*\//, "").replace(/\.\w+$/, "");
 }
+
+/** Where a photo's small copy is in Storage: beside the photo, in the same member's folder. */
+export function smallPhotoPath(photoPath: string): string {
+  return photoPath.replace(/\.\w+$/, "-small.jpg");
+}

@@ -5,6 +5,8 @@ import { ARTIST_LISTING_MESSAGES, type MyArtistListing } from "./artist-listing-
 
 const MEMBER_ID = "00000000-0000-4000-8100-000000000003";
 const OLD_PHOTO = `${MEMBER_ID}/00000000-0000-4000-8900-000000000001.jpg`;
+/** The photo's small copy, beside it. */
+const smallOf = (path: unknown) => String(path).replace(/\.jpg$/, "-small.jpg");
 
 type Answer = { data: unknown; error: { code: string; message: string } | null };
 
@@ -16,6 +18,7 @@ const db = vi.hoisted(() => ({
   updates: [] as unknown[],
   inserts: [] as unknown[],
   uploadError: null as { message: string } | null,
+  smallUploadError: null as { message: string } | null,
   calls: [] as { op: string; [detail: string]: unknown }[],
 }));
 const refresh = vi.hoisted(() => vi.fn());
@@ -71,6 +74,20 @@ vi.mock("@/lib/supabase/server", () => ({
         remove: async (paths: string[]) => {
           db.calls.push({ op: "remove", bucket, paths });
           return { data: null, error: null };
+        },
+      }),
+    },
+  }),
+}));
+
+// The site itself, with the service role: it only ever adds a photo's small copy.
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    storage: {
+      from: (bucket: string) => ({
+        upload: async (path: string, bytes: Uint8Array, options: object) => {
+          db.calls.push({ op: "upload small", bucket, path, size: bytes.length, options });
+          return { data: null, error: db.smallUploadError };
         },
       }),
     },
@@ -137,6 +154,7 @@ beforeEach(() => {
     updates: [saved()],
     inserts: [],
     uploadError: null,
+    smallUploadError: null,
     calls: [],
   });
   refresh.mockClear();
@@ -192,13 +210,47 @@ describe("saveArtistListing", () => {
     });
     expect(upload.path).toMatch(new RegExp(`^${MEMBER_ID}/[0-9a-f-]{36}\\.jpg$`));
     expect(written().photo_path).toBe(upload.path);
-    expect(db.calls.at(-1)).toEqual({ op: "remove", bucket: "listing-photos", paths: [OLD_PHOTO] });
+    expect(db.calls.at(-1)).toEqual({
+      op: "remove",
+      bucket: "listing-photos",
+      paths: [OLD_PHOTO, smallOf(OLD_PHOTO)],
+    });
+  });
+
+  it("keeps the photo's small copy beside it", async () => {
+    const result = await saveArtistListing(form({ photo: jpeg(), smallPhoto: jpeg(50) }));
+    expect(result.status).toBe("saved");
+    expect(ops()).toEqual(["upload", "upload small", "update", "remove"]);
+    const [photo, small] = db.calls;
+    expect(small).toEqual({
+      op: "upload small",
+      bucket: "listing-photos",
+      path: smallOf(photo.path),
+      size: 50,
+      options: { contentType: "image/jpeg" },
+    });
+    expect(written().photo_path).toBe(photo.path);
+  });
+
+  it.each([
+    ["that isn't a JPEG", new File(["<svg onload=alert(1)>"], "small.jpg"), null, []],
+    ["that's too big for one", jpeg(100 * 1024 + 1), null, []],
+    ["that can't be stored", jpeg(50), { message: "bucket unavailable" }, ["upload small"]],
+  ])("saves the photo without a small copy %s", async (_why, smallPhoto, error, tried) => {
+    db.smallUploadError = error;
+    expect((await saveArtistListing(form({ photo: jpeg(), smallPhoto }))).status).toBe("saved");
+    expect(ops()).toEqual(["upload", ...tried, "update", "remove"]);
+    expect(written().photo_path).toBe(db.calls[0].path);
   });
 
   it("takes the photo off when the artist asks", async () => {
     expect((await saveArtistListing(form({ removePhoto: "on" }))).status).toBe("saved");
     expect(written().photo_path).toBeNull();
-    expect(db.calls.at(-1)).toEqual({ op: "remove", bucket: "listing-photos", paths: [OLD_PHOTO] });
+    expect(db.calls.at(-1)).toEqual({
+      op: "remove",
+      bucket: "listing-photos",
+      paths: [OLD_PHOTO, smallOf(OLD_PHOTO)],
+    });
   });
 
   it("removes a new photo, and keeps the old one, when the listing can't be saved", async () => {
@@ -213,7 +265,7 @@ describe("saveArtistListing", () => {
     expect(db.calls.at(-1)).toEqual({
       op: "remove",
       bucket: "listing-photos",
-      paths: [upload.path],
+      paths: [upload.path, smallOf(upload.path)],
     });
     expect(refresh).not.toHaveBeenCalled();
   });

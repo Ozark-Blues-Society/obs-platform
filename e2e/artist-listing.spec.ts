@@ -142,13 +142,14 @@ async function addListing(
 async function photoFromTheSite(
   baseURL: string,
   { id, photo_path: path }: { id: string; photo_path: string },
+  size = "",
 ): Promise<Buffer> {
   const bucket = visitor().storage.from(BUCKET);
   expect((await bucket.download(path)).error, "a visitor opens the photo").not.toBeNull();
   const signed = await bucket.createSignedUrl(path, 60);
   expect(signed.error, "a visitor makes a link to the photo").not.toBeNull();
 
-  const response = await fetch(`${baseURL}${DIRECTORY}/${id}/photo`);
+  const response = await fetch(`${baseURL}${DIRECTORY}/${id}/photo${size}`);
   expect(response.status).toBe(200);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -192,7 +193,12 @@ test("an Artist fills in their listing with a photo, and anyone can see it", asy
   page,
   baseURL,
 }, testInfo) => {
-  await withMember(testInfo, "artist", async (artist) => {
+  await withMember(testInfo, "artist", async (artist, client) => {
+    /** The photos in the artist's folder in Storage. */
+    const stored = async () => {
+      const { data } = await client.storage.from(BUCKET).list(artist.id);
+      return data!.map(({ name }) => name).sort();
+    };
     await signIn(page, artist.email);
     const card = cardOn(page);
     await expect(card.getByText("Not filled in", { exact: true })).toBeVisible();
@@ -265,6 +271,13 @@ test("an Artist fills in their listing with a photo, and anyone can see it", asy
     expect(photo.includes("Exif")).toBe(false);
     expect(photo.includes(TAKEN_AT)).toBe(false);
     expect(await look(page, photo)).toEqual({ size: [600, 1200], top: "red", bottom: "blue" });
+    // So does its small copy, for thumbnails, which is kept beside it.
+    const small = await photoFromTheSite(baseURL!, listing, "?size=small");
+    expect(small.includes("Exif")).toBe(false);
+    expect(small.includes(TAKEN_AT)).toBe(false);
+    expect(await look(page, small)).toEqual({ size: [160, 320], top: "red", bottom: "blue" });
+    const file = listing.photo_path!.split("/")[1];
+    expect(await stored()).toEqual([file.replace(".jpg", "-small.jpg"), file]);
 
     // The directory has the act, its photo and the ways to reach it. It says nothing about which
     // member it is, the photo's address included.
@@ -290,6 +303,14 @@ test("an Artist fills in their listing with a photo, and anyone can see it", asy
     await expect(card.getByText("In the directory", { exact: true })).toBeVisible();
     await expect(card).toContainText("facebook.com/maviscrane");
     await expectNoSidewaysScrolling(page);
+
+    // Without the photo, nothing of it stays behind.
+    await page.goto(FORM);
+    await main.getByLabel("Remove this photo").check();
+    await save.click();
+    await expect(main.getByRole("status")).toContainText("Saved.");
+    expect((await visitorReads(artist.actName))!.photo_path).toBeNull();
+    expect(await stored()).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { photoVersion } from "@/lib/artists/directory-state";
+import { photoVersion, smallPhotoPath } from "@/lib/artists/directory-state";
 import { ARTIST_PHOTO_BUCKET } from "@/lib/artists/my-artist-listing";
 import { isListingId } from "@/lib/listings/public-state";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,7 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 // or past its membership takes its photo with it. Nobody but the artist sees the photo in Storage
 // (supabase/migrations/20261230060000_artist_photos_by_link_only.sql), so the service role fetches
 // it, and only the one the listing names. It's sent from here and not through a signed link: a link
-// names the member's account, and goes on working after the listing is hidden.
+// names the member's account, and goes on working after the listing is hidden. With `size=small` it's
+// the photo's small copy, for a thumbnail, or the photo itself when it has none.
 export async function GET(request: Request, { params }: RouteContext<"/artists/[id]/photo">) {
   await connection();
   const { id } = await params;
@@ -21,20 +22,25 @@ export async function GET(request: Request, { params }: RouteContext<"/artists/[
   if (!path) return new Response(null, { status: 404, headers: HEADERS });
 
   // A photo never changes under its name, so a browser that has it is told to use its copy.
-  const version = `"${photoVersion(path)}"`;
+  const small = new URL(request.url).searchParams.get("size") === "small";
+  const files = small ? [smallPhotoPath(path), path] : [path];
+  const version = `"${photoVersion(files[0])}"`;
   const headers = { ...HEADERS, ETag: version };
   if (request.headers.get("If-None-Match")?.includes(version)) {
     return new Response(null, { status: 304, headers });
   }
 
-  const { data: photo, error } = await createAdminClient()
-    .storage.from(ARTIST_PHOTO_BUCKET)
-    .download(path);
-  if (error) {
-    console.error(`The photo of artist listing ${id} can't be read:`, error.message);
-    return new Response(null, { status: 404, headers: HEADERS });
+  const storage = createAdminClient().storage.from(ARTIST_PHOTO_BUCKET);
+  for (const file of files) {
+    const { data, error } = await storage.download(file);
+    if (data) {
+      return new Response(data, { headers: { ...headers, "Content-Type": contentType(file) } });
+    }
+    if (file === path) {
+      console.error(`The photo of artist listing ${id} can't be read:`, error.message);
+    }
   }
-  return new Response(photo, { headers: { ...headers, "Content-Type": contentType(path) } });
+  return new Response(null, { status: 404, headers: HEADERS });
 }
 
 const HEADERS = {

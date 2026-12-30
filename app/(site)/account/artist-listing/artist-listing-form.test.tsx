@@ -54,6 +54,7 @@ const ORIGINAL = new File(["original bytes, with where it was taken"], "IMG_0001
   type: "image/jpeg",
 });
 const SMALLER = new Blob(["smaller"], { type: "image/jpeg" });
+const SMALL_COPY = new Blob(["small copy"], { type: "image/jpeg" });
 
 /** Presses Save, which takes focus first, as a click or a key press on it does. */
 async function save() {
@@ -147,15 +148,30 @@ describe("ArtistListingForm", () => {
     expect(saveFn).not.toHaveBeenCalled();
   });
 
-  it("sends a smaller copy of the photo, never the file itself", async () => {
+  it("sends a smaller photo and a small copy of it, never the file itself", async () => {
     const saveFn = setup({ listing: LISTING });
+    shrink.mockResolvedValueOnce(SMALLER).mockResolvedValueOnce(SMALL_COPY);
     choosePhoto(ORIGINAL);
     await save();
     await waitFor(() => expect(saveFn).toHaveBeenCalledOnce());
-    expect(shrink).toHaveBeenCalledExactlyOnceWith(ORIGINAL, 1200);
-    const photo = sent(saveFn).photo as File;
+    expect(shrink.mock.calls).toEqual([
+      [ORIGINAL, 1200],
+      [SMALLER, 320],
+    ]);
+    const { photo, smallPhoto } = sent(saveFn) as Record<string, File>;
     expect(await photo.text()).toBe("smaller");
     expect(photo.name).toBe("photo.jpg");
+    expect(await smallPhoto.text()).toBe("small copy");
+  });
+
+  it("sends the photo without a small copy when the browser can't make one", async () => {
+    const saveFn = setup({ listing: LISTING });
+    shrink.mockResolvedValueOnce(SMALLER).mockResolvedValueOnce(null);
+    choosePhoto(ORIGINAL);
+    await save();
+    await waitFor(() => expect(saveFn).toHaveBeenCalledOnce());
+    expect(await (sent(saveFn).photo as File).text()).toBe("smaller");
+    expect(sent(saveFn)).not.toHaveProperty("smallPhoto");
   });
 
   it("keeps the photo and the rest when a field needs fixing, and sends them next time", async () => {

@@ -4,14 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const ID = "00000000-0000-4000-8300-000000000001";
 const NAME = "9b1e7c58-4f8e-4d7e-9a43-3f1c2b7a6d10";
 const PATH = `00000000-0000-4000-8100-000000000018/${NAME}.jpg`;
+const SMALL_PATH = PATH.replace(".jpg", "-small.jpg");
 const BYTES = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]);
+const SMALL_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 9]);
 
 // Stand-ins for Supabase: the listing as the person asking reads it (null when they can't), and the
-// photo as the service role fetches it. Every call is recorded in `calls`.
+// photo and its small copy as the service role fetches them. Every call is recorded in `calls`.
 const db = vi.hoisted(() => ({
   listing: null as { photo_path: string | null } | null,
   listingError: null as { code: string; message: string } | null,
   photo: null as Blob | null,
+  small: null as Blob | null,
   calls: [] as unknown[][],
 }));
 
@@ -36,9 +39,8 @@ vi.mock("@/lib/supabase/admin", () => ({
       from: (bucket: string) => ({
         download: async (path: string) => {
           db.calls.push(["download", bucket, path]);
-          return db.photo
-            ? { data: db.photo, error: null }
-            : { data: null, error: { message: "Object not found" } };
+          const data = path.endsWith("-small.jpg") ? db.small : db.photo;
+          return { data, error: data ? null : { message: "Object not found" } };
         },
       }),
     },
@@ -47,10 +49,11 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const { GET } = await import("./route");
 
-const get = (id = ID, headers: Record<string, string> = {}) =>
-  GET(new Request(`http://localhost/artists/${id}/photo?v=9b1e7c58`, { headers }), {
+const get = (id = ID, headers: Record<string, string> = {}, size = "") =>
+  GET(new Request(`http://localhost/artists/${id}/photo?v=9b1e7c58${size}`, { headers }), {
     params: Promise.resolve({ id }),
   });
+const getSmall = (headers = {}) => get(ID, headers, "&size=small");
 const calls = () => db.calls.map(([what]) => what);
 
 beforeEach(() => {
@@ -58,6 +61,7 @@ beforeEach(() => {
     listing: { photo_path: PATH },
     listingError: null,
     photo: new Blob([BYTES]),
+    small: new Blob([SMALL_BYTES]),
     calls: [],
   });
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -131,6 +135,40 @@ describe("GET /artists/<id>/photo", () => {
     // A new photo since: the browser gets it.
     db.listing = { photo_path: PATH.replace("9b1e7c58", "11111111") };
     expect((await get(ID, { "If-None-Match": version! })).status).toBe(200);
+  });
+
+  it("sends a thumbnail the photo's small copy, as a version of its own", async () => {
+    // The small copy is always a JPEG, whatever the photo is.
+    db.listing = { photo_path: PATH.replace("jpg", "webp") };
+    const response = await getSmall();
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(SMALL_BYTES);
+    expect(response.headers.get("Content-Type")).toBe("image/jpeg");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-cache");
+    expect(db.calls.slice(1)).toEqual([["download", "listing-photos", SMALL_PATH]]);
+
+    const version = response.headers.get("ETag")!;
+    expect(version).toBe(`"${NAME}-small"`);
+    expect((await getSmall({ "If-None-Match": version })).status).toBe(304);
+    // A browser that has only the small copy still gets the photo, and the other way around.
+    expect((await get(ID, { "If-None-Match": version })).status).toBe(200);
+    expect((await getSmall({ "If-None-Match": `"${NAME}"` })).status).toBe(200);
+  });
+
+  it("sends a thumbnail the photo itself when it has no small copy", async () => {
+    db.listing = { photo_path: PATH.replace("jpg", "png") };
+    db.small = null;
+    const response = await getSmall();
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(BYTES);
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+    expect(console.error).not.toHaveBeenCalled();
+    db.photo = null;
+    expect((await getSmall()).status).toBe(404);
+  });
+
+  it("sends nobody a small copy of a listing they can't read", async () => {
+    db.listing = null;
+    expect((await getSmall()).status).toBe(404);
+    expect(calls()).toEqual(["read"]);
   });
 
   it("fails when the listing can't be read", async () => {
