@@ -7,7 +7,7 @@
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-8b30-. A payment is named for its member and what it is: 'pay-01-first'.
 begin;
-select plan(28);
+select plan(30);
 
 create function pg_temp.member(n text)
 returns uuid
@@ -48,8 +48,12 @@ from (
     ('05', 'first', interval '-3 days', 'artist', true, null),
     ('06', 'first', interval '1 day', 'artist', true, null),
     ('07', 'first', interval '-3 days', 'artist', true, null),
-    ('08', 'first', interval '-3 days', 'artist', true, null)
+    -- A renewal that comes after the account of the first payment was deleted: it makes a new one.
+    ('08', 'first', interval '-1 year', 'artist', true, 'subscription-3'),
+    ('08', 'renewal', interval '-3 days', 'artist', true, 'subscription-3')
 ) as p (n, name, paid, level, applied, subscription);
+
+update public.payments set profile_id = null where zeffy_payment_id = 'pay-08-first';
 
 -- What's on record for a member: their choice, and when they made it.
 create function pg_temp.choice(n text)
@@ -129,6 +133,12 @@ select is(
 );
 reset role;
 select is(pg_temp.choice('02'), 'in, with pay-02-newer', 'the newer payment''s answer stands');
+set local role service_role;
+select is(
+  public.record_artist_directory_answer('pay-02-newer', true), true,
+  'and when that answer is corrected in Zeffy, the correction counts'
+);
+reset role;
 
 -- A yearly subscription renews by itself
 
@@ -154,6 +164,10 @@ set local role service_role;
 select is(
   public.record_artist_directory_answer('pay-03-joined-again', true), true,
   'a new subscription asks them again'
+);
+select is(
+  public.record_artist_directory_answer('pay-08-renewal', true), true,
+  'a renewal has all there is to go by for a member whose earlier account was deleted'
 );
 
 -- Only an Artist payment the site has applied
