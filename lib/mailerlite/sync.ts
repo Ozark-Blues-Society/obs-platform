@@ -1,4 +1,4 @@
-// The MailerLite group sync (backlog E-3). It keeps seven groups in the Society's MailerLite account
+// The MailerLite group sync (backlog E-3). It keeps six groups in the Society's MailerLite account
 // in step with the members' profiles, so volunteers can send a campaign to the members who need it:
 //   - one group per status: active, expiring (the membership ends within 30 days) and lapsed;
 //   - one group per level, for the members of that level whose membership hasn't lapsed.

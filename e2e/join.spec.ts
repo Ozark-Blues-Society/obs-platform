@@ -232,6 +232,42 @@ test.describe("the Join page", () => {
     expect(toZeffy).toEqual([MEMBERSHIP_FORM_URL]);
   });
 
+  test("a link to the Sponsor section goes there, however late the levels come in", async ({
+    page,
+  }) => {
+    await keepOffline(page);
+    const sponsor = sponsorSection(page);
+    const heading = sponsor.getByRole("heading", { level: 2 });
+    /** The section starts near the top of the window, not at the bottom edge or below it. */
+    const expectToBeThere = async () => {
+      await expect(page).toHaveURL("/join#sponsor");
+      await expect(sponsor.getByRole("heading", { level: 3 })).toBeVisible();
+      await expect
+        .poll(() => heading.evaluate((it) => it.getBoundingClientRect().top / window.innerHeight))
+        .toBeLessThan(0.25);
+      await expect(heading).toBeInViewport();
+    };
+    await page.goto("/join#sponsor");
+    await expectToBeThere();
+
+    // By the Sponsors page's button: the static part of the page shows at once, and the levels above
+    // the section come half a second later.
+    await page.route(/\/join(\?|$)/, async (route) => {
+      const headers = route.request().headers();
+      const isPrefetch = "next-router-prefetch" in headers;
+      if (headers.rsc && !isPrefetch) await new Promise((done) => setTimeout(done, 500));
+      await route.continue();
+    });
+    await page.goto("/sponsors");
+    const button = page.getByRole("link", { name: "Join as a sponsor" });
+    await button.click();
+    await expectToBeThere();
+    // The second time, Next.js shows the page it kept, first without its levels.
+    await page.goBack();
+    await button.click();
+    await expectToBeThere();
+  });
+
   test("shows a placeholder on the Sponsor card until there's a sponsor form, at any text size", async ({
     page,
   }, testInfo) => {

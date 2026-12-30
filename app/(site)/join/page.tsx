@@ -3,6 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { LevelCards, SponsorCard } from "@/components/join/level-cards";
 import { SignedInNote, SignInFirst } from "@/components/join/sign-in-first";
+import { ArriveAt } from "@/components/layout/arrive-at";
 import { PageHeader } from "@/components/layout/page-header";
 import { findMyMembership, type MyMembership } from "@/lib/account/my-account";
 import { benefitsByLevel } from "@/lib/join/benefits";
@@ -65,22 +66,35 @@ async function YourMembership() {
     console.error("Reading the member's profile for the Join page failed:", error);
     membership = null;
   }
-  return membership ? <SignedInNote membership={membership} /> : <SignInFirst />;
+  return (
+    <>
+      {membership ? <SignedInNote membership={membership} /> : <SignInFirst />}
+      <ArriveAt id="sponsor" />
+    </>
+  );
 }
 
 async function Levels() {
   const { benefits, form, unavailable } = await loadJoinPageSettings();
-  return <LevelCards benefits={benefitsByLevel(benefits)} form={form} unavailable={unavailable} />;
+  return (
+    <>
+      <LevelCards benefits={benefitsByLevel(benefits)} form={form} unavailable={unavailable} />
+      <ArriveAt id="sponsor" />
+    </>
+  );
 }
 
 // The same settings as Levels, from the same cache entry.
 async function Sponsor() {
   const { benefits, sponsorForm, unavailable } = await loadJoinPageSettings();
   return (
-    <SponsorCard
-      benefits={benefitsByLevel(benefits)}
-      form={sponsorForm}
-      unavailable={unavailable}
-    />
+    <>
+      <SponsorCard
+        benefits={benefitsByLevel(benefits)}
+        form={sponsorForm}
+        unavailable={unavailable}
+      />
+      <ArriveAt id="sponsor" />
+    </>
   );
 }
