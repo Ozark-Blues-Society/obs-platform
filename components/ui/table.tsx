@@ -27,8 +27,9 @@ type TableProps<Row> = {
 
 /**
  * A data table. On a narrow screen it scrolls sideways inside its own region, which keyboard users
- * can focus and scroll with the arrow keys. For a table that's a card, pass `cardClasses` as
- * `className`: a card around it with `overflow-hidden` would cut off the region's focus outline.
+ * can focus and scroll with the arrow keys. `className` goes on the box around the region: pass
+ * `cardClasses` for a table that's a card. The box clips the region, so that a scrollbar follows
+ * the card's round corners, and it draws the region's focus outline, which it would cut off.
  */
 export function Table<Row>({
   caption,
@@ -44,68 +45,76 @@ export function Table<Row>({
     cx("px-3 py-2.5", column.numeric ? "text-right tabular-nums" : "text-left");
 
   return (
-    // `relative` makes the region the containing block of absolutely positioned text inside it,
-    // such as sr-only labels in cells: otherwise text in a column scrolled out of view widens the
-    // whole page, and a phone browser then lets the page scroll sideways too.
     <div
-      role="region"
-      aria-labelledby={captionId}
-      tabIndex={0}
-      className={cx("relative overflow-x-auto", className)}
+      className={cx(
+        "overflow-hidden has-[>:focus-visible]:outline-2 has-[>:focus-visible]:outline-offset-2",
+        "has-[>:focus-visible]:outline-focus",
+        className,
+      )}
     >
-      <table className="w-full border-collapse text-sm">
-        <caption
-          id={captionId}
-          className={hideCaption ? "sr-only" : "px-3 pt-3 pb-2 text-left font-semibold"}
-        >
-          {caption}
-        </caption>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={cx(
-                  cellClasses(column),
-                  "border-b border-line bg-canvas text-tag text-muted uppercase",
-                )}
-              >
-                {column.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
+      {/* `relative` makes the region the containing block of absolutely positioned text inside it,
+          such as sr-only labels in cells: otherwise text in a column scrolled out of view widens the
+          whole page, and a phone browser then lets the page scroll sideways too. */}
+      <div
+        role="region"
+        aria-labelledby={captionId}
+        tabIndex={0}
+        className="relative overflow-x-auto focus-visible:outline-none"
+      >
+        <table className="w-full border-collapse text-sm">
+          <caption
+            id={captionId}
+            className={hideCaption ? "sr-only" : "px-3 pt-3 pb-2 text-left font-semibold"}
+          >
+            {caption}
+          </caption>
+          <thead>
             <tr>
-              <td colSpan={columns.length} className="px-3 py-6 text-center text-muted">
-                {empty}
-              </td>
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={cx(
+                    cellClasses(column),
+                    "border-b border-line bg-canvas text-tag text-muted uppercase",
+                  )}
+                >
+                  {column.header}
+                </th>
+              ))}
             </tr>
-          ) : (
-            rows.map((row) => (
-              <tr key={rowKey(row)} className="border-b border-line last:border-b-0">
-                {columns.map((column) =>
-                  column.rowHeader ? (
-                    <th
-                      key={column.key}
-                      scope="row"
-                      className={cx(cellClasses(column), "font-semibold")}
-                    >
-                      {column.cell(row)}
-                    </th>
-                  ) : (
-                    <td key={column.key} className={cellClasses(column)}>
-                      {column.cell(row)}
-                    </td>
-                  ),
-                )}
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-3 py-6 text-center text-muted">
+                  {empty}
+                </td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+            ) : (
+              rows.map((row) => (
+                <tr key={rowKey(row)} className="border-b border-line last:border-b-0">
+                  {columns.map((column) =>
+                    column.rowHeader ? (
+                      <th
+                        key={column.key}
+                        scope="row"
+                        className={cx(cellClasses(column), "font-semibold")}
+                      >
+                        {column.cell(row)}
+                      </th>
+                    ) : (
+                      <td key={column.key} className={cellClasses(column)}>
+                        {column.cell(row)}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
