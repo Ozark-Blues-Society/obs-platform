@@ -2678,6 +2678,12 @@ every page is a 404, and the build's manifest files are public.
   domain but `SITE_URL`'s goes there, except the site's `netlify.app` addresses. The Host header
   decides under `next start`, so a build made with `CONTEXT=production` and a made-up `SITE_URL`
   shows it locally: `curl -sI -H 'Host: alias-one.example.org' http://localhost:3000/sign-in`.
+- **Image services don't get people's photos.** Netlify's gives anyone a copy of any picture on the
+  site, at any size, and keeps it: one of an artist's photo would outlive a hidden listing. So
+  `lib/site/resized-copies.ts`, called in `proxy.ts`, lets it copy only the pictures built into the
+  site, such as the header's logo. `next/image` works for those. Any other picture at an address of the
+  site's own shows as a broken image through it, under `pnpm dev` too. On a deploy,
+  `curl -sI '<site>/.netlify/images?url=/apple-icon.png&w=64'` answers 404.
 - Cache Components and Partial Prefetching work on Netlify
   ([decision 0008](docs/decisions/0008-cache-components.md)).
 - A working deploy answers 200 for `/sign-in` and 404 for `/server/app/index.html`, a build file
@@ -2729,7 +2735,7 @@ components/     Shared UI: components/ui/ (buttons, cards, form fields, modal…
 lib/            Server and shared code: Supabase clients, sign-in helpers, sending email, the daily jobs, the MailerLite sync, the Zeffy client
 netlify/        Netlify Functions: the daily jobs' schedule (netlify/functions/)
 netlify.toml    How Netlify builds the site (see Hosting (Netlify))
-proxy.ts        Runs before every request: sends other domains to the primary one, refreshes Supabase sessions
+proxy.ts        Runs before every request: sends other domains to the primary one, keeps image services from copying people's photos, refreshes Supabase sessions
 e2e/            Playwright end-to-end tests
 emails/         Email templates (React Email)
 scripts/        Synthetic fixtures (scripts/fixtures/), the seed generator, the ClubExpress importer (scripts/import/)
