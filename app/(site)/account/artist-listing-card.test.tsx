@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
   ARTIST_LISTING_MESSAGES,
@@ -178,6 +179,47 @@ describe("the opt-out button", () => {
       expect(link()).toHaveFocus();
     });
   });
+
+  it.each([
+    {
+      what: "opting out",
+      button: "Opt out of the directory",
+      before: { standing: "public", listing: LISTING },
+      after: { standing: "opted-out", listing: { ...LISTING, optedOut: true } },
+    },
+    {
+      what: "opting back in with nothing filled in",
+      button: "Opt back in",
+      before: { standing: "opted-out", listing: { ...EMPTY, optedOut: true } },
+      after: { standing: "empty", listing: EMPTY },
+    },
+  ] as const)(
+    "leaves the focus alone when they come back to the page after $what",
+    async (each) => {
+      // Next.js keeps a page someone leaves in a hidden <Activity>, and shows it again on their return.
+      const page = (
+        mode: "visible" | "hidden",
+        { standing, listing }: typeof each.before | typeof each.after,
+      ) => (
+        <Activity mode={mode}>
+          <ArtistListingCard
+            listing={listing}
+            standing={standing}
+            canEdit
+            setOptOut={async () => ({ status: "saved" })}
+          />
+        </Activity>
+      );
+      const { rerender } = render(page("visible", each.before));
+      await press(each.button);
+      rerender(page("visible", each.after));
+      // As a browser does with the page they've left.
+      act(() => (document.activeElement as HTMLElement).blur());
+      rerender(page("hidden", each.after));
+      rerender(page("visible", each.after));
+      expect(document.body).toHaveFocus();
+    },
+  );
 
   it("says when it didn't work, again each time", async () => {
     const setOptOut = vi
