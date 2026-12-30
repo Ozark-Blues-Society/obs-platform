@@ -44,7 +44,7 @@ export interface FixtureMember {
   notes: string | null;
 }
 
-/** Deterministic UUIDs in v4 format. kind: 1 = members, 2 = listings. */
+/** Deterministic UUIDs in v4 format. kind: 1 = members, 2 = listings, 3 = artist listings. */
 export function fixtureUuid(kind: number, n: number): string {
   return `00000000-0000-4000-8${kind}00-${String(n).padStart(12, "0")}`;
 }

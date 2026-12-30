@@ -10,7 +10,7 @@ import {
   type MyArtistListing,
   type OptOutResult,
 } from "@/lib/artists/artist-listing-state";
-import { ARTIST_LISTING_PATH, CONTACT_PATH, JOIN_PATH } from "@/lib/site/navigation";
+import { ARTISTS_PATH, ARTIST_LISTING_PATH, CONTACT_PATH, JOIN_PATH } from "@/lib/site/navigation";
 import { ArtistOptOut } from "./artist-opt-out";
 
 const TAGS: Record<ArtistListingStanding, { tone: TagTone; text: string }> = {
@@ -23,8 +23,12 @@ const TAGS: Record<ArtistListingStanding, { tone: TagTone; text: string }> = {
 };
 
 const EXPLANATIONS: Record<ArtistListingStanding, ReactNode> = {
-  public:
-    "Your listing is in the public Artist Directory. Anyone can see it, members or not, and search engines can find it.",
+  public: (
+    <>
+      Your listing is in the public <Link href={ARTISTS_PATH}>Artist Directory</Link>. Anyone can
+      see it, members or not, and search engines can find it.
+    </>
+  ),
   empty:
     "Artist members can have a listing in the public Artist Directory, where people find artists to book. Yours isn't filled in yet, so it isn't there.",
   "opted-out": "You've opted out of the Artist Directory, so you're not in it.",

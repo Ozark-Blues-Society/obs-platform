@@ -153,6 +153,22 @@ values
   ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '174f24de-2cf7-4760-8292-e40f83555c45', 'artist')
 on conflict (campaign_id, rate_id) do nothing;
 
+-- Artist listings. The Artist Directory's, without photos; one hidden by the fixture administrator.
+-- Loading it again changes nothing.
+insert into public.artist_listings (
+  id, profile_id, act_name, contact_email, contact_phone, website, social_links, opted_out,
+  hidden_at, hidden_by
+)
+values
+  ('00000000-0000-4000-8300-000000000001'::uuid, '00000000-0000-4000-8100-000000000018'::uuid, 'Night Owls', 'night.owls@example.com', '(479) 555-0171', 'https://www.example.com/night-owls', 'https://social.example.org/night.owls
+https://video.example.org/night-owls', false, null, null),
+  ('00000000-0000-4000-8300-000000000002'::uuid, '00000000-0000-4000-8100-000000000020'::uuid, 'The Ruth Abbott Trio', 'ruth.abbott.trio@example.com', null, 'https://www.example.com/ruth-abbott-trio', null, false, null, null),
+  ('00000000-0000-4000-8300-000000000003'::uuid, '00000000-0000-4000-8100-000000000021'::uuid, 'Chris Price, solo guitar', null, '(479) 555-0172', null, null, false, null, null),
+  ('00000000-0000-4000-8300-000000000004'::uuid, '00000000-0000-4000-8100-000000000023'::uuid, 'Ray Booker''s Jump Band', null, '(479) 555-0173', null, null, true, null, null),
+  ('00000000-0000-4000-8300-000000000005'::uuid, '00000000-0000-4000-8100-000000000022'::uuid, 'Backroad Walsh', 'backroad.walsh@example.com', null, null, null, false, now(), '00000000-0000-4000-8100-000000000001'::uuid),
+  ('00000000-0000-4000-8300-000000000006'::uuid, '00000000-0000-4000-8100-000000000025'::uuid, 'Mae Whitfield Blues Revue', 'mae.whitfield.revue@example.com', null, null, null, false, null, null)
+on conflict do nothing;
+
 -- Classifieds listings. Dates are days before now; an approved listing runs 60 days.
 -- Loading it again changes nothing.
 insert into public.listings (

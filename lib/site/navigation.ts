@@ -18,6 +18,8 @@ export const SIGN_IN_PATH = "/sign-in";
 export const ACCOUNT_PATH = "/account";
 /** The public classified listings (K-3, Launch 2), which the listing emails link to as well. */
 export const CLASSIFIEDS_PATH = "/classifieds";
+/** The public Artist Directory: the Society's Artist members and how to book them (decision 0041). */
+export const ARTISTS_PATH = "/artists";
 /** A member's own listings and their statuses (K-4), part of My Account (architecture.md). */
 export const MY_LISTINGS_PATH = `${ACCOUNT_PATH}/listings`;
 /** Post a listing (K-1): the form for active members. The classifieds (K-3) link here too. */
@@ -60,10 +62,10 @@ export type MenuEntry = NavLink & { placement: MenuPlacement };
 const link = (label: string, href: string): NavItem => ({ kind: "link", label, href });
 
 /**
- * The header's menu. Events, Classifieds, Sponsors and Donate are always there, and Blog while the
- * blog is shown (lib/env/blog.ts). Editors' "Main menu" entries follow Sponsors, and About and Member
- * Resources appear once something is in them. Events becomes a group, led by the calendar, when an
- * editor puts a page under it.
+ * The header's menu. Events, Artist Directory, Classifieds, Sponsors and Donate are always there, and
+ * Blog while the blog is shown (lib/env/blog.ts). Editors' "Main menu" entries follow Sponsors, and
+ * About and Member Resources appear once something is in them. Events becomes a group, led by the
+ * calendar, when an editor puts a page under it.
  */
 export function buildMainNav(menu: readonly MenuEntry[]): NavItem[] {
   const entries = (placement: MenuPlacement): NavLink[] =>
@@ -83,6 +85,7 @@ export function buildMainNav(menu: readonly MenuEntry[]): NavItem[] {
         }
       : link("Events", EVENTS_PATH),
     ...(blogIsShown() ? [link("Blog", BLOG_PATH)] : []),
+    link("Artist Directory", ARTISTS_PATH),
     link("Classifieds", CLASSIFIEDS_PATH),
     link("Sponsors", SPONSORS_PATH),
     ...entries("main").map((entry) => link(entry.label, entry.href)),
@@ -140,6 +143,7 @@ export const BUILT_IN_PAGES: readonly string[] = [
   SPONSORS_PATH,
   JOIN_PATH,
   DONATE_PATH,
+  ARTISTS_PATH,
   CLASSIFIEDS_PATH,
   CONTACT_PATH,
   PRIVACY_PATH,

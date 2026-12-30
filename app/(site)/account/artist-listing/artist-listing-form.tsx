@@ -27,7 +27,7 @@ import {
 import { MAX_PHOTO_BYTES } from "@/lib/gigs/gig-state";
 import { PHOTO_TYPES } from "@/lib/listings/listing-state";
 import { shrinkPhoto } from "@/lib/photos/shrink-photo";
-import { ACCOUNT_PATH } from "@/lib/site/navigation";
+import { ACCOUNT_PATH, ARTISTS_PATH } from "@/lib/site/navigation";
 
 // The Server Function arrives as a prop (from page.tsx), so the form can be tested on its own.
 type Props = {
@@ -248,7 +248,13 @@ export function ArtistListingForm({ save, listing, photoUrl }: Props) {
         {outcome.status === "saved" && (
           <SuccessBox>
             <p>
-              {outcome.message} <Link href={ACCOUNT_PATH}>Back to My Account</Link>
+              {outcome.message}{" "}
+              {!listing?.optedOut && !listing?.hidden && (
+                <>
+                  <Link href={ARTISTS_PATH}>See the Artist Directory</Link> ·{" "}
+                </>
+              )}
+              <Link href={ACCOUNT_PATH}>Back to My Account</Link>
             </p>
           </SuccessBox>
         )}

@@ -24,9 +24,10 @@ const showBlog = () => vi.stubEnv("BLOG_SHOWN", "true");
 afterEach(() => vi.unstubAllEnvs());
 
 describe("buildMainNav", () => {
-  it("always has the concept's sections, in its order", () => {
+  it("always has the site's main sections, in this order", () => {
     expect(buildMainNav([])).toEqual([
       { kind: "link", label: "Events", href: "/events" },
+      { kind: "link", label: "Artist Directory", href: "/artists" },
       { kind: "link", label: "Classifieds", href: "/classifieds" },
       { kind: "link", label: "Sponsors", href: "/sponsors" },
       { kind: "link", label: "Donate", href: "/donate" },
@@ -43,6 +44,7 @@ describe("buildMainNav", () => {
           { label: "Blues Challenge 2027", href: "/blues-challenge" },
         ],
       },
+      { kind: "link", label: "Artist Directory", href: "/artists" },
       { kind: "link", label: "Classifieds", href: "/classifieds" },
       { kind: "link", label: "Sponsors", href: "/sponsors" },
       { kind: "link", label: "About & Volunteer", href: "/about-and-volunteer" },
@@ -62,7 +64,7 @@ describe("buildMainNav", () => {
     expect(buildMainNav([]).slice(0, 3)).toEqual([
       { kind: "link", label: "Events", href: "/events" },
       { kind: "link", label: "Blog", href: "/blog" },
-      { kind: "link", label: "Classifieds", href: "/classifieds" },
+      { kind: "link", label: "Artist Directory", href: "/artists" },
     ]);
   });
 });

@@ -39,9 +39,9 @@ and select **+** (Create) to add one.
 
 ### How the menus work
 
-The top menu always has **Events**, **Classifieds**, **Sponsors** and **Donate**. (**Blog** comes
-back after Events when the blog does: it's hidden for now, see [Blog posts](blog-posts.md).) Pages
-on **Main menu** appear after Sponsors. **About** and **Member Resources** appear only once a page is
+The top menu always has **Events**, **Artist Directory**, **Classifieds**, **Sponsors** and
+**Donate**. (**Blog** comes back after Events when the blog does: it's hidden for now, see
+[Blog posts](blog-posts.md).) Pages on **Main menu** appear after Sponsors. **About** and **Member Resources** appear only once a page is
 in them: on a computer they open a short list when clicked, and on a phone the **Menu** button shows
 everything. Putting a page under **Events** adds it to a list that also links to the events calendar.
 

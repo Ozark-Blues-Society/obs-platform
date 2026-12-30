@@ -6,6 +6,9 @@ import {
   LISTING_CATEGORIES,
   LISTING_DAYS as SITE_LISTING_DAYS,
 } from "@/lib/listings/listing-state";
+import { isActiveArtist, isFilledIn } from "@/lib/artists/artist-listing-state";
+import { membershipStanding } from "@/lib/members/membership";
+import { ARTIST_LISTINGS } from "./artist-listings.mts";
 import { EVENT_CATEGORIES, EVENTS, VENUES } from "./events.mts";
 import { LISTING_DAYS, LISTING_STATUSES, LISTINGS } from "./listings.mts";
 import {
@@ -17,6 +20,7 @@ import {
   STATUSES,
 } from "./members.mts";
 import {
+  ARTIST_LISTINGS_SECTION_START,
   buildSeedSql,
   LISTINGS_SECTION_START,
   SEED_SQL_PATH,
@@ -131,6 +135,46 @@ describe("listings", () => {
   });
 });
 
+describe("artist listings", () => {
+  const artist = (profileId: string) => {
+    const member = MEMBERS.find((m) => m.id === profileId);
+    expect(member, profileId).toBeDefined();
+    return member!;
+  };
+
+  it("belong to different Artist members, and are filled in with made-up details", () => {
+    expect(unique(ARTIST_LISTINGS.map((l) => l.id))).toBe(true);
+    expect(unique(ARTIST_LISTINGS.map((l) => l.profileId))).toBe(true);
+    for (const l of ARTIST_LISTINGS) {
+      expect(artist(l.profileId).level, l.actName).toBe("artist");
+      expect(isFilledIn({ ...l, photoPath: null }), l.actName).toBe(true);
+      if (l.contactEmail !== null) expect(l.contactEmail).toMatch(/^[a-z.]+@example\.com$/);
+      if (l.contactPhone !== null) expect(l.contactPhone).toMatch(/^\(479\) 555-01\d\d$/);
+      for (const address of [l.website, ...l.socialLinks]) {
+        if (address !== null) expect(address).toMatch(/^https:\/\/[a-z]+\.example\.(com|org)\//);
+      }
+    }
+  });
+
+  it("have some in the directory, and one kept out by each thing that keeps one out", () => {
+    const now = new Date();
+    const outcomes = ARTIST_LISTINGS.map((l) => {
+      const { level, expiresInDays, autoRenew } = artist(l.profileId);
+      const expiresAt = new Date(now.getTime() + expiresInDays * 24 * 60 * 60 * 1000);
+      const membership = { level, expiresAt: expiresAt.toISOString(), autoRenew };
+      return [
+        l.optedOut && "opted out",
+        l.hidden && "hidden",
+        !isActiveArtist(membershipStanding(membership, now)) && "lapsed",
+      ].filter(Boolean);
+    });
+    expect(outcomes.filter((reasons) => reasons.length === 0).length).toBeGreaterThan(1);
+    for (const reason of ["opted out", "hidden", "lapsed"]) {
+      expect(outcomes, reason).toContainEqual([reason]);
+    }
+  });
+});
+
 describe("events", () => {
   const venueIds = new Set(VENUES.map((v) => v.id));
 
@@ -199,6 +243,23 @@ describe("seed.sql", () => {
         `(${sqlString(l.id)}::uuid, ${sqlString(l.profileId)}::uuid`,
       );
     }
+  });
+
+  it("loads the artist listings, in a section that can be loaded again on its own", () => {
+    const sql = buildSeedSql();
+    const start = sql.indexOf(ARTIST_LISTINGS_SECTION_START);
+    const section = sql.slice(start, sql.indexOf("\n\n", start));
+    expect(section).toMatch(/\non conflict do nothing;$/);
+    for (const l of ARTIST_LISTINGS) {
+      expect(section, l.actName).toContain(
+        `(${sqlString(l.id)}::uuid, ${sqlString(l.profileId)}::uuid, ${sqlString(l.actName)}`,
+      );
+    }
+    // Hidden by the administrator, and nobody else's listing is.
+    const admin = MEMBERS.find((m) => m.roles.includes("admin"));
+    expect(section.split(`now(), ${sqlString(admin?.id ?? "")}::uuid)`)).toHaveLength(
+      ARTIST_LISTINGS.filter((l) => l.hidden).length + 1,
+    );
   });
 
   it("maps the Zeffy membership form's rates, in a section that can be loaded on its own", () => {
