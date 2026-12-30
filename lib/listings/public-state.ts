@@ -1,8 +1,9 @@
-// The public classifieds (backlog K-3): their web addresses, what the list and a listing's page
-// show, and the checks and wording of the form that writes to a poster. No server code, so the
-// pages, the form and the tests can use it.
+// The classifieds (backlog K-3): their web addresses, what the list and a listing's page show, who
+// sees which category, and the checks and wording of the form that writes to a poster. No server
+// code, so the pages, the form and the tests can use it.
 
 import type { TagTone } from "@/components/ui/tag";
+import { checkAccess, type Access, type Viewer } from "@/lib/members/access";
 import { CLASSIFIEDS_PATH } from "@/lib/site/navigation";
 import { LISTING_CATEGORIES, type ListingCategory } from "./listing-state";
 import { categoryTitle } from "./moderation-state";
@@ -26,8 +27,8 @@ export type ContactDefaults = { name: string; email: string };
 /**
  * How the viewer can reach a listing's poster, chosen on the server:
  * - own: the viewer posted it;
- * - phone: the poster asked for calls, at the number on their profile. The number is public:
- *   everyone sees it, signed in or not (decision 0025);
+ * - phone: the poster asked for calls, at the number on their profile. Whoever sees the listing
+ *   sees the number: everyone, signed in or not (decision 0025), or members in Member Connect;
  * - message: the poster chose email, or took the number off their profile since, so anyone writes
  *   through the site, which emails the message on (decision 0009); the poster's address stays
  *   private.
@@ -58,6 +59,22 @@ export function classifiedsCategory(value: string | string[] | undefined): Listi
   return LISTING_CATEGORIES.find((each) => categorySlug(each.value) === wanted)?.value ?? null;
 }
 
+/** Whether `viewer` sees a category's live listings (decision 0041), and if not, why. */
+export function categoryAccess(category: ListingCategory, viewer: Viewer, now: Date): Access {
+  return checkAccess(
+    LISTING_CATEGORIES.find((each) => each.value === category),
+    viewer,
+    now,
+  );
+}
+
+/** The categories "All" shows `viewer`: Member Connect only to active members (decision 0041). */
+export function visibleCategories(viewer: Viewer, now: Date): ListingCategory[] {
+  return LISTING_CATEGORIES.map((each) => each.value).filter(
+    (category) => categoryAccess(category, viewer, now).allowed,
+  );
+}
+
 /** The classifieds' web address for a category, or for all of them. */
 export function classifiedsHref(category: ListingCategory | null): string {
   return category ? `${CLASSIFIEDS_PATH}?category=${categorySlug(category)}` : CLASSIFIEDS_PATH;
@@ -80,12 +97,10 @@ export function isListingId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 }
 
-/** Each category's tag color, as in the approved concept: blue, rust, brass, green and grey. */
+/** Each category's tag color, as in the approved concept: blue, rust and grey. */
 const CATEGORY_TONES: Record<ListingCategory, TagTone> = {
   musicians_wanted: "primary",
   gear: "danger",
-  merch: "accent",
-  street_team: "success",
   member_connect: "muted",
 };
 

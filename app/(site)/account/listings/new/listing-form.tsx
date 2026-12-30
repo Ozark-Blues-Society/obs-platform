@@ -19,6 +19,7 @@ import {
   TITLE_MAX_LENGTH,
   checkListing,
   checkPhoto,
+  isMembersOnly,
   type ListingDraft,
   type ListingField,
   type PreparePhotoResult,
@@ -61,6 +62,8 @@ function controlOf(form: HTMLFormElement | null, field: ListingField) {
  */
 export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props) {
   const [state, setState] = useState<State>({ status: "idle" });
+  // The category chosen, for what the phone choice says; the form itself sends the field's value.
+  const [category, setCategory] = useState("");
   const [contactPref, setContactPref] = useState("email");
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
@@ -142,6 +145,7 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
       const result = await submit({ ...draft, photoPath });
       if (result.status === "error") return fail(result.field, result.message);
       form.reset();
+      setCategory("");
       setContactPref("email");
       setState(result);
     });
@@ -157,8 +161,10 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
       <SelectField
         name="category"
         label="Category"
+        hint="Everyone sees Musicians Wanted / Available and Gear. Member Connect is for members only: find a buddy for a show, recommend an artist, or ask for help at an event."
         error={fieldError("category")}
         defaultValue=""
+        onChange={(event) => setCategory(event.target.value)}
         required
       >
         <option value="" disabled>
@@ -211,10 +217,15 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
               value: "email",
               label: "By email, through this website. Your address stays private.",
             },
-            // The number is public once the listing is live (decision 0025), so the choice says so.
+            // Whoever sees the live listing sees the number (decision 0025), so the choice says who
+            // that is: everyone, unless the category is for members (decision 0041).
             {
               value: "phone",
-              label: `By phone, at ${phone} (the number on your profile). Your number will be shown publicly: anyone who views the listing sees it, members or not.`,
+              label: `By phone, at ${phone} (the number on your profile). ${
+                isMembersOnly(category)
+                  ? "Your number will be shown to members: every member who views the listing sees it."
+                  : "Your number will be shown publicly: anyone who views the listing sees it, members or not."
+              }`,
             },
           ].map((choice) => (
             <label key={choice.value} className="flex items-start gap-2">

@@ -102,8 +102,8 @@ Launch 2 = K-* (classifieds, incl. A-3), N-* (gig submission), E-1 (remaining), 
 - **K-1 Submit listing** (members, photo upload to Storage), pending status.
 - **K-2 Moderation** approve/reject with reason; emails to poster.
 - **K-3 Public listings** (viewing is public; posting needs an active membership) with category filters
-  for Musicians Wanted, Gear, Merch, Street Team, Member Connect; contact poster via site (email stays
-  private).
+  for Musicians Wanted / Available, Gear, and Member Connect, which only active members see (decision
+  0041); contact poster via site (email stays private).
 - **K-4 Expiry** after 60 days, reminder at −5 days, renew flow; "My listings".
 
 ## N — Member gig submission (decision 0003, Launch 2)

@@ -17,8 +17,8 @@ type ListingViewProps = {
 /**
  * A live listing's own page (backlog K-3): its category, title, price, photo and details, who
  * posted it and when, and how to reach the poster. The poster's email address never reaches the
- * page: anyone writes through the site (decision 0009). A poster who asked for calls shows their
- * phone number instead, to every viewer, signed in or not (decision 0025).
+ * page: whoever sees the listing writes through the site (decision 0009). A poster who asked for
+ * calls shows them their phone number instead, signed in or not (decision 0025).
  *
  * Members write titles and details, and a long web address is common in classifieds, so both wrap
  * anywhere rather than widen the page.

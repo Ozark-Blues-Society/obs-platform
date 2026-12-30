@@ -3,6 +3,10 @@
 -- need SELECT on storage.objects, so the object queries below stand for what Storage lets each
 -- person do with a photo.
 --
+-- Member Connect is for members with an active membership (decision 0041). T13 and T14, which has a
+-- photo, are live in it from start to end, so each result below that leaves them out had them to
+-- find.
+--
 -- The test users are created here, inside the transaction. Their ids start
 -- 00000000-0000-4000-8930-, the listings' 00000000-0000-4000-8940- and the photos' names end in
 -- 00000000-0000-4000-8950-<n>. Each listing's title starts with its number (T01...), so results
@@ -12,7 +16,7 @@
 -- The sections change the data as they go (a poster edits and deletes, a moderator approves), so
 -- each section's expected results follow from the ones before it.
 begin;
-select plan(74);
+select plan(81);
 
 insert into auth.users (id, email)
 values
@@ -52,15 +56,17 @@ values
   ('00000000-0000-4000-8930-000000000008', 'editor'),
   ('00000000-0000-4000-8930-000000000009', 'membership_manager');
 
--- The photos of T01, T02 and T04, and an upload of each member's that no listing shows (yet). They
--- come first: a listing's photo must be in Storage, and the listing keeps the object's version.
+-- The photos of T01, T02, T04 and T14, and an upload of each member's that no listing shows (yet).
+-- They come first: a listing's photo must be in Storage, and the listing keeps the object's
+-- version.
 insert into storage.objects (bucket_id, name, version)
 values
   ('listing-photos', '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg', 'v1'),
   ('listing-photos', '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000002.jpg', 'v2'),
   ('listing-photos', '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png', 'v3'),
   ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp', 'v4'),
-  ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg', 'v6');
+  ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg', 'v6'),
+  ('listing-photos', '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg', 'v8');
 
 insert into public.listings (
   id, profile_id, category, title, body, price, photo_path, status, reject_reason, created_at,
@@ -75,11 +81,11 @@ values
     'musicians_wanted', 'T02 poster pending', 'Bass player wanted.', null,
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000002.jpg', 'pending',
     null, now(), null, null),
-  ('00000000-0000-4000-8940-000000000003', '00000000-0000-4000-8930-000000000002', 'merch',
+  ('00000000-0000-4000-8940-000000000003', '00000000-0000-4000-8930-000000000002', 'gear',
     'T03 other live', 'Band T-shirts.', 20, null, 'live', null,
     now() - interval '6 days', now() - interval '5 days', now() + interval '55 days'),
   ('00000000-0000-4000-8940-000000000004', '00000000-0000-4000-8930-000000000002',
-    'street_team', 'T04 other pending', 'Poster crew.', null,
+    'member_connect', 'T04 other pending', 'Poster crew.', null,
     '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp', 'pending',
     null, now(), null, null),
   ('00000000-0000-4000-8940-000000000005', '00000000-0000-4000-8930-000000000002',
@@ -101,8 +107,15 @@ values
   ('00000000-0000-4000-8940-000000000010', '00000000-0000-4000-8930-000000000002',
     'musicians_wanted', 'T10 other pending to approve', 'Keys player wanted.', null, null,
     'pending', null, now(), null, null),
-  ('00000000-0000-4000-8940-000000000011', '00000000-0000-4000-8930-000000000002', 'merch',
-    'T11 other pending to reject', 'Posters.', null, null, 'pending', null, now(), null, null);
+  ('00000000-0000-4000-8940-000000000011', '00000000-0000-4000-8930-000000000002', 'gear',
+    'T11 other pending to reject', 'Posters.', null, null, 'pending', null, now(), null, null),
+  ('00000000-0000-4000-8940-000000000013', '00000000-0000-4000-8930-000000000003',
+    'member_connect', 'T13 lapsed connect live', 'Who is going to the jam?', null, null, 'live',
+    null, now() - interval '4 days', now() - interval '3 days', now() + interval '57 days'),
+  ('00000000-0000-4000-8940-000000000014', '00000000-0000-4000-8930-000000000002',
+    'member_connect', 'T14 other connect live', 'Volunteers for the festival.', null,
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg', 'live',
+    null, now() - interval '4 days', now() - interval '3 days', now() + interval '57 days');
 
 -- The bucket, policies, privileges and constraints. Each policy is covered by the behaviour tests
 -- below; a new one needs tests of its own.
@@ -126,7 +139,7 @@ select results_eq(
 select policies_are(
   'public', 'listings',
   array[
-    'Visitors read live listings',
+    'Visitors read live listings in the public categories',
     'Members read live listings and their own; moderators read all',
     'Active members submit listings',
     'Active posters change their listings; moderators change any',
@@ -209,8 +222,21 @@ select throws_ok(
     values ('00000000-0000-4000-8930-000000000001', 'lessons', 'Lessons', 'Body')
   $$,
   '22P02', null,
-  'a listing is in one of the five categories'
+  'a listing is in one of the board''s categories'
 );
+
+select throws_ok(
+  format(
+    $$
+      insert into public.listings (profile_id, category, title, body)
+      values ('00000000-0000-4000-8930-000000000001', %L, 'Shirts', 'Body')
+    $$,
+    category
+  ),
+  '23514', null,
+  'a listing can''t go in ' || category || ', which the board retired (decision 0041)'
+)
+from unnest(array['merch', 'street_team']) as category;
 
 select throws_ok(
   $$
@@ -242,8 +268,8 @@ select results_eq(
     where profile_id::text like '00000000-0000-4000-8930-%'
     order by title
   $$,
-  array['T01 poster live', 'T03 other live', 'T08 lapsed live', 'T09 poster live to edit'],
-  'a visitor reads only live listings, and none past its expiry'
+  array['T01 poster live', 'T03 other live', 'T08 lapsed live'],
+  'a visitor reads only live listings, none past its expiry and none in Member Connect'
 );
 
 select results_eq(
@@ -253,7 +279,7 @@ select results_eq(
     order by name
   $$,
   array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'],
-  'a visitor sees only the photos of live listings'
+  'a visitor sees only the photos of live listings, and none in Member Connect'
 );
 
 select throws_ok(
@@ -307,7 +333,8 @@ select results_eq(
   array[
     'T01 poster live', 'T03 other live', 'T04 other pending', 'T05 other rejected',
     'T06 other expired', 'T07 other live past expiry', 'T08 lapsed live',
-    'T09 poster live to edit', 'T10 other pending to approve', 'T11 other pending to reject'
+    'T09 poster live to edit', 'T10 other pending to approve', 'T11 other pending to reject',
+    'T13 lapsed connect live', 'T14 other connect live'
   ],
   'a member reads live listings and all of their own, not other members'' pending ones'
 );
@@ -321,7 +348,8 @@ select results_eq(
   array[
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
     '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp',
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg'
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000006.jpg',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
   ],
   'a member sees the photos of live listings and their own uploads, not other members'' others'
 );
@@ -352,7 +380,8 @@ select throws_ok(
 
 reset role;
 
--- Staff who don't moderate: an editor and a membership manager read what any visitor reads
+-- Staff who don't moderate: an editor and a membership manager, who have no membership, read what
+-- any visitor reads
 
 set local role authenticated;
 set local request.jwt.claims to
@@ -364,8 +393,8 @@ select results_eq(
     where profile_id::text like '00000000-0000-4000-8930-%'
     order by title
   $$,
-  array['T01 poster live', 'T03 other live', 'T08 lapsed live', 'T09 poster live to edit'],
-  'an editor reads only live listings'
+  array['T01 poster live', 'T03 other live', 'T08 lapsed live'],
+  'an editor without a membership reads only live listings, and none in Member Connect'
 );
 
 select is_empty(
@@ -389,8 +418,8 @@ select results_eq(
     where profile_id::text like '00000000-0000-4000-8930-%'
     order by title
   $$,
-  array['T01 poster live', 'T03 other live', 'T08 lapsed live', 'T09 poster live to edit'],
-  'a membership manager reads only live listings'
+  array['T01 poster live', 'T03 other live', 'T08 lapsed live'],
+  'nor does a membership manager without a membership'
 );
 
 reset role;
@@ -409,7 +438,7 @@ select results_eq(
   $$,
   array[
     'T01 poster live', 'T02 poster pending', 'T03 other live', 'T08 lapsed live',
-    'T09 poster live to edit'
+    'T09 poster live to edit', 'T13 lapsed connect live', 'T14 other connect live'
   ],
   'the poster reads live listings and all of their own'
 );
@@ -423,9 +452,11 @@ select results_eq(
   array[
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000002.jpg',
-    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png'
+    '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000003.png',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
   ],
-  'the poster sees their own photos, a pending listing''s and an unused upload included'
+  'the poster sees their own photos, a pending listing''s and an unused upload included, and '
+    || 'another member''s in Member Connect'
 );
 
 select lives_ok(
@@ -609,11 +640,32 @@ select results_eq(
 
 reset role;
 
--- Members without an active membership can't submit, upload or change listings
+-- Members without an active membership can't submit, upload or change listings, and in Member
+-- Connect they read only a listing of their own
 
 set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "00000000-0000-4000-8930-000000000003", "role": "authenticated"}';
+
+select results_eq(
+  $$
+    select title from public.listings
+    where profile_id::text like '00000000-0000-4000-8930-%'
+    order by title
+  $$,
+  array['T01 poster live', 'T03 other live', 'T08 lapsed live', 'T13 lapsed connect live'],
+  'a member whose membership ended reads the public categories and their own listings'
+);
+
+select results_eq(
+  $$
+    select name from storage.objects
+    where bucket_id = 'listing-photos' and name like '00000000-0000-4000-8930-%'
+    order by name
+  $$,
+  array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'],
+  'a member whose membership ended sees no photo in Member Connect'
+);
 
 select throws_ok(
   $$ insert into public.listings (category, title, body) values ('gear', 'Amp', 'Body') $$,
@@ -652,6 +704,16 @@ set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "00000000-0000-4000-8930-000000000004", "role": "authenticated"}';
 
+select results_eq(
+  $$
+    select title from public.listings
+    where profile_id::text like '00000000-0000-4000-8930-%'
+    order by title
+  $$,
+  array['T01 poster live', 'T03 other live'],
+  'Member Connect ends at expires_at too: a membership ending this instant doesn''t read it'
+);
+
 select throws_ok(
   $$ insert into public.listings (category, title, body) values ('gear', 'Amp', 'Body') $$,
   '42501', null,
@@ -663,6 +725,26 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "00000000-0000-4000-8930-000000000005", "role": "authenticated"}';
+
+select results_eq(
+  $$
+    select title from public.listings
+    where profile_id::text like '00000000-0000-4000-8930-%'
+    order by title
+  $$,
+  array['T01 poster live', 'T03 other live'],
+  'someone who signed up but never paid reads only the public categories'
+);
+
+select results_eq(
+  $$
+    select name from storage.objects
+    where bucket_id = 'listing-photos' and name like '00000000-0000-4000-8930-%'
+    order by name
+  $$,
+  array['00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg'],
+  'someone who never paid sees no photo in Member Connect'
+);
 
 select throws_ok(
   $$ insert into public.listings (category, title, body) values ('gear', 'Amp', 'Body') $$,
@@ -687,7 +769,8 @@ select results_eq(
   array[
     'T01 poster live', 'T03 other live', 'T04 other pending', 'T05 other rejected',
     'T06 other expired', 'T07 other live past expiry', 'T09 poster live to edit',
-    'T10 other pending to approve', 'T11 other pending to reject', 'T12 poster new'
+    'T10 other pending to approve', 'T11 other pending to reject', 'T12 poster new',
+    'T13 lapsed connect live', 'T14 other connect live'
   ],
   'a moderator reads every listing'
 );
@@ -701,7 +784,8 @@ select results_eq(
   array[
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000001.jpg',
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg',
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp'
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
   ],
   'a moderator sees every listing''s photo, but not uploads no listing shows'
 );
@@ -819,7 +903,8 @@ select results_eq(
   $$,
   array[
     '00000000-0000-4000-8930-000000000001/00000000-0000-4000-8950-000000000005.jpg',
-    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp'
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000004.webp',
+    '00000000-0000-4000-8930-000000000002/00000000-0000-4000-8950-000000000008.jpg'
   ],
   'nor does a moderator'
 );
@@ -870,7 +955,7 @@ select is(
     select count(*)::int from public.listings
     where profile_id::text like '00000000-0000-4000-8930-%'
   ),
-  10,
+  12,
   'an administrator reads every listing'
 );
 

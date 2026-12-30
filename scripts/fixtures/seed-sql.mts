@@ -6,7 +6,7 @@
  */
 import { fileURLToPath } from "node:url";
 import { ZEFFY_LEVEL_MAPPING, type ZeffyLevelMapping } from "../../lib/zeffy/level-mapping.ts";
-import { LISTING_DAYS, LISTINGS, type FixtureListing, type ListingCategory } from "./listings.mts";
+import { LISTING_DAYS, LISTINGS, type FixtureListing } from "./listings.mts";
 import { MEMBERS, type FixtureMember } from "./members.mts";
 import { VENUE_DIRECTORS, type FixtureVenueDirector } from "./venue-directors.mts";
 
@@ -158,11 +158,6 @@ ${values}
 on conflict (campaign_id, rate_id) do nothing;`;
 }
 
-/** The listings table's value for a fixture category: "Musicians Wanted" is musicians_wanted. */
-export function listingCategoryValue(category: ListingCategory): string {
-  return category.toLowerCase().replaceAll(" ", "_");
-}
-
 /** Marks the start of the listings section, which can be loaded on its own (see the README). */
 export const LISTINGS_SECTION_START = "-- Classifieds listings.";
 
@@ -172,7 +167,7 @@ function listingsSql(listings: readonly FixtureListing[]): string {
       const columns = [
         `${sqlString(l.id)}::uuid`,
         `${sqlString(l.profileId)}::uuid`,
-        sqlString(listingCategoryValue(l.category)),
+        sqlString(l.category),
         sqlString(l.title),
         sqlString(l.body),
         l.price ?? "null",

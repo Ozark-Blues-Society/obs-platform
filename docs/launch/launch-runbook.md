@@ -1078,7 +1078,9 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 - [ ] One volunteer sign-up from the live page reaches the coordinator's inbox, with the volunteer
       as Reply-To.
 - [ ] If the classifieds ship: a listing from a test member reaches the moderation queue, and a
-      message through its contact form reaches the poster.
+      message through its contact form reaches the poster. Signed out, the **Member Connect** filter
+      shows the members-only message and no listings
+      ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)).
 - [ ] Studio sign-in (6.3), live updates and draft mode (6.6). The ticket sale picker on an event
       lists the Society's ticket sales and not the membership form.
 - [ ] In the Studio, on a computer and on a phone, open an event: the "Powered by Netlify" badge in

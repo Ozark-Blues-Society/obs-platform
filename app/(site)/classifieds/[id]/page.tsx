@@ -9,13 +9,15 @@ import { contactFormAction } from "@/lib/listings/contact";
 import { getLiveListing } from "@/lib/listings/public";
 import type { ListingDetail } from "@/lib/listings/public-state";
 
-// A classifieds listing's own page (backlog K-3): public while the listing is live, with a way to
-// reach the poster. Anything else at this address (a pending, rejected or expired listing, or no
-// listing at all) is a page not found, for everyone: posters follow their own listings in My
-// Account, moderators in the moderation queue. It reads the viewer, so it renders at request time.
+// A classifieds listing's own page (backlog K-3), while the listing is live, with a way to reach the
+// poster. Everyone sees one in a public category, and active members one in Member Connect
+// (decision 0041). Anything else at this address (a pending, rejected or expired listing, one in
+// Member Connect for someone who isn't a member, or no listing at all) is the same page not found,
+// not-found.tsx, with the same title: posters follow their own listings in My Account, moderators
+// in the moderation queue. It reads the viewer, so it renders at request time.
 
-// One read per request, shared by the metadata and the page. Null when there's no live listing; a
-// listing that can't be read at all shows a message instead.
+// One read per request, shared by the metadata and the page. Null when there's no live listing for
+// this viewer; a listing that can't be read at all shows a message instead.
 const loadListing = cache(async (id: string): Promise<ListingDetail | null | "unavailable"> => {
   try {
     return await getLiveListing(id);

@@ -9,6 +9,7 @@ import {
   TITLE_MAX_LENGTH,
   checkListing,
   checkPhoto,
+  isMembersOnly,
   isOwnPhotoPath,
   parsePrice,
   photoPathFor,
@@ -27,14 +28,19 @@ const DRAFT = {
 };
 
 describe("LISTING_CATEGORIES", () => {
-  it("lists the board's five categories, every level posts in all of them", () => {
-    expect(LISTING_CATEGORIES.map((category) => category.title)).toEqual([
-      "Musicians Wanted",
-      "Gear",
-      "Merch",
-      "Street Team",
-      "Member Connect",
+  it("lists the board's three categories, and who sees each one's listings", () => {
+    expect(LISTING_CATEGORIES.map(({ title, audience }) => [title, audience])).toEqual([
+      ["Musicians Wanted / Available", "everyone"],
+      ["Gear", "everyone"],
+      ["Member Connect", "members"],
     ]);
+  });
+
+  it("keeps Member Connect's listings for members, and no other category's", () => {
+    expect(isMembersOnly("member_connect")).toBe(true);
+    for (const category of ["musicians_wanted", "gear", ""]) {
+      expect(isMembersOnly(category), category).toBe(false);
+    }
   });
 });
 

@@ -25,7 +25,7 @@ export default function NewListingPage() {
     <>
       <PageHeader
         title="Post a listing"
-        intro={`Find bandmates, gigs and gear buyers. Free for members: a moderator reviews each listing before it goes live, and it runs for ${LISTING_DAYS} days.`}
+        intro={`Find bandmates, gigs, gear buyers and a buddy for the next show. Free for members: a moderator reviews each listing before it goes live, and it runs for ${LISTING_DAYS} days.`}
       />
       <div className="mx-auto w-full max-w-site px-gutter pb-12 sm:pb-16">
         <div className="max-w-2xl">

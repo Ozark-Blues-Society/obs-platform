@@ -63,7 +63,7 @@ test("the form moves focus to the field to fix", async ({ page }) => {
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Submit for review" }).click();
   await expect(main.getByLabel("Category")).toBeFocused();
-  await expect(main.getByLabel("Category")).toHaveAccessibleDescription("Choose a category.");
+  await expect(main.getByLabel("Category")).toHaveAccessibleDescription(/Choose a category\./);
 });
 
 test.describe("an active member", () => {

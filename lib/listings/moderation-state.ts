@@ -50,7 +50,7 @@ export const MODERATION_MESSAGES = {
   unavailable: "That didn't work. Please try again in a few minutes.",
 } as const;
 
-/** The category's name as the board writes it: "Musicians Wanted" for musicians_wanted. */
+/** The category's name as the board writes it: "Member Connect" for member_connect. */
 export function categoryTitle(category: ListingCategory): string {
   return LISTING_CATEGORIES.find((each) => each.value === category)?.title ?? category;
 }

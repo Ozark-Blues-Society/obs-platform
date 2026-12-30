@@ -26,10 +26,10 @@ values
     'L01 live', 'Tweed-style amp.', 'live', now() - interval '1 day', now() + interval '59 days'),
   ('00000000-0000-4000-8990-000000000002', '00000000-0000-4000-8980-000000000001', 'gear',
     'L02 pending', 'Harmonica set.', 'pending', null, null),
-  ('00000000-0000-4000-8990-000000000003', '00000000-0000-4000-8980-000000000001', 'merch',
+  ('00000000-0000-4000-8990-000000000003', '00000000-0000-4000-8980-000000000001', 'gear',
     'L03 past its date', 'Band T-shirts.', 'live', now() - interval '61 days',
     now() - interval '1 day'),
-  ('00000000-0000-4000-8990-000000000004', '00000000-0000-4000-8980-000000000001', 'merch',
+  ('00000000-0000-4000-8990-000000000004', '00000000-0000-4000-8980-000000000001', 'gear',
     'L04 live too', 'Posters.', 'live', now() - interval '1 day', now() + interval '59 days');
 
 -- The counts below start from no messages. A database that people tried the form on holds some
