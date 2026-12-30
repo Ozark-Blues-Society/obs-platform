@@ -161,7 +161,8 @@ star) or by a member (a circle with a person), each in its own color, and a key 
 explains the marks. The mark follows how the event arrived, so there's nothing to set. Events you
 add in the Studio are the Society's. [Gigs members send](#gigs-members-send) and [events venue
 directors send](#events-venue-directors-send) are a member's, also after you edit and publish them.
-The page never says which member.
+A copy made with **Duplicate** keeps the mark of the event it came from, so start the Society's own
+events from scratch, not from a member's gig. The page never says which member.
 
 Everyone can subscribe to the calendar in Google Calendar, Apple Calendar or Outlook, with the
 links under Coming up: new and changed events then show up in their own calendar app by

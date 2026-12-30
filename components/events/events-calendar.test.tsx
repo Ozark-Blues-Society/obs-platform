@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { EventOccurrence } from "@/lib/events/load";
@@ -260,6 +261,26 @@ describe("EventsCalendar", () => {
     render(calendar([JAM_8]), { container, hydrate: true });
     expect(window.location.search).toBe("?month=2026-12&q=revue");
     expect(searchBox()).toHaveValue("revue");
+  });
+
+  it("shows what a link says to someone coming back, not the search they left", () => {
+    // Next.js keeps a page someone leaves in a hidden <Activity>, and shows it again on their return.
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>{calendar([JAM_8, REVUE])}</Activity>
+    );
+    const { rerender } = render(page("visible"));
+    type("jam");
+    rerender(page("hidden"));
+    window.history.replaceState(null, "", "/events?month=2026-12&q=revue");
+    rerender(page("visible"));
+    expect(window.location.search).toBe("?month=2026-12&q=revue");
+    expect(searchBox()).toHaveValue("revue");
+
+    rerender(page("hidden"));
+    window.history.replaceState(null, "", "/events?month=2026-12");
+    rerender(page("visible"));
+    expect(window.location.search).toBe("?month=2026-12");
+    expect(searchBox()).toHaveValue("");
   });
 
   it("shows what the address says when it changes, as after Back", () => {

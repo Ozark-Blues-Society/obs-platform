@@ -18,9 +18,14 @@ type CalendarSearchProps = {
  */
 export function CalendarSearch({ query, onSearch }: CalendarSearchProps) {
   const box = useRef<HTMLInputElement>(null);
+  const ready = useRef(false);
 
-  // What was typed before the page was ready, when nothing listened to the box yet.
+  // What was typed before the page was ready, when nothing listened to the box yet. Only once: when
+  // someone leaves, Next.js keeps the page hidden with its box, and runs this again on their return.
+  // A link they came back by says what to show then, not the text they left.
   const searchEarlyText = useEffectEvent(() => {
+    if (ready.current) return;
+    ready.current = true;
     const typed = readQuery(box.current?.value);
     if (typed !== query) onSearch(typed);
   });

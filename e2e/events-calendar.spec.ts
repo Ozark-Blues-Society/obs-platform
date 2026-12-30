@@ -274,6 +274,21 @@ test("a search by town, venue or name narrows both views, and the address keeps 
   await expect(list.getByText(EVENTS.concert.title)).toBeVisible();
 });
 
+test("the Events link shows every event again after a search and an event's page", async ({
+  page,
+}) => {
+  await page.goto("/events");
+  await searchBox(page).fill("weekly jam");
+  await expect(page).toHaveURL("/events?q=weekly+jam");
+  await comingUp(page).getByRole("link", { name: EVENTS.jam.title }).click();
+  await expect(page.getByRole("heading", { level: 1, name: EVENTS.jam.title })).toBeVisible();
+  // The footer's link, which is there at any width.
+  await page.getByRole("contentinfo").getByRole("link", { name: "Events", exact: true }).click();
+  await expect(comingUp(page).getByText(EVENTS.concert.title)).toBeVisible();
+  await expect(searchBox(page)).toHaveValue("");
+  await expect(page).toHaveURL("/events");
+});
+
 test("a search by place finds a members-only event only for a member who may see it", async ({
   page,
 }) => {
