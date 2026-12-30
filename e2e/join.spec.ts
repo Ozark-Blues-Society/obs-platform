@@ -168,6 +168,14 @@ test.describe("the Join page", () => {
       "/sign-in?next=%2Fjoin",
     );
 
+    // Said before anyone pays, as in the privacy policy and the terms (decision 0041).
+    await expect(
+      page
+        .getByRole("region", { name: "Choose a membership" })
+        .getByText(
+          "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.",
+        ),
+    ).toBeVisible();
     for (const { title, price } of LEVELS) {
       const card = levelCard(page, title);
       await expect(card).toHaveCount(1);
