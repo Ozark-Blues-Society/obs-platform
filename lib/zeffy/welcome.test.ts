@@ -11,6 +11,7 @@ const WELCOME: WelcomeEmail = {
   level: "individual",
   expiresAt: "2027-11-20T17:30:00+00:00",
   autoRenew: true,
+  optedOut: false,
 };
 const LINK = "https://example.org/auth/confirm?token_hash=abc&type=email&next=%2Faccount";
 
@@ -46,6 +47,14 @@ describe("createWelcomeSender", () => {
     expect(email.text).toContain("Welcome to the Society, Jesse!");
     expect(email.text).toMatch(/Renews automatically on +November 20, 2027\n/);
     expect(email.text).toContain(" * Monthly newsletter\n");
+  });
+
+  it("tells an Artist where they stand in the Artist Directory", async () => {
+    const { sent, sendWelcome } = setup();
+    await sendWelcome({ ...WELCOME, level: "artist" });
+    await sendWelcome({ ...WELCOME, level: "artist", optedOut: true });
+    expect(sent[0].text).toContain("It shows once you've filled it in on My Account");
+    expect(sent[1].text).toContain("You asked us to leave you out of our public Artist Directory");
   });
 
   it("still sends it, with the My Account button, when no sign-in link can be made", async () => {

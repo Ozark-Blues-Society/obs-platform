@@ -246,6 +246,10 @@ async function realRules() {
       return { outcome: "not_applied", profileId: null };
     },
     flagDeleted: async () => true,
+    recordDirectoryAnswer: async (zeffyPaymentId: string, optedOut: boolean) => {
+      writes.push(["recordDirectoryAnswer", zeffyPaymentId, optedOut]);
+      return optedOut;
+    },
     claimWelcome: async () => true,
     releaseWelcome: async () => {},
     welcomeSent: async () => {},
@@ -561,6 +565,7 @@ describe("reviewPayment", () => {
           level: "artist",
           expiresAt: "2027-11-15T15:30:00+00:00",
           autoRenew: false,
+          optedOut: false,
         });
         return APPLIED;
       });

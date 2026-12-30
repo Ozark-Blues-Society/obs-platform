@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createZeffyClient } from "./client";
 import {
   fixtureLevelMapping,
+  membershipCampaign,
   offlineMembershipPayment,
   sponsorCampaign,
   zeffyErrors,
@@ -227,6 +228,33 @@ describe("writeOfflinePaymentToZeffy", () => {
         ],
       }),
     ]);
+  });
+
+  it("doesn't answer for an Artist about the Artist Directory, so that question is optional", async () => {
+    const payment = { ...PAYMENT, level: "artist" as const };
+    const { store } = memoryStore({ payment, rates: [rateOf("artist")] });
+    const { zeffy, sent } = zeffyAnswering(answer(200, membershipCampaign), createdAnswer());
+
+    await writeOfflinePaymentToZeffy(PAYMENT.id, { store, zeffy });
+
+    const [name, email, directory] = membershipCampaign.questions;
+    expect(sent[1].body).toMatchObject({
+      tickets: [
+        {
+          rate_id: rateOf("artist").rateId,
+          attendees: [
+            {
+              answers: [
+                { question_id: name.id, answer: "Curtis Bell" },
+                { question_id: email.id, answer: CURTIS.email },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    // The launch runbook's step 8.2 says so too: Zeffy refuses a payment without a required answer.
+    expect(directory).toMatchObject({ rate_ids: [rateOf("artist").rateId], required: false });
   });
 
   it("keeps the payment waiting when Zeffy refuses it with 403 organization_not_verified", async () => {

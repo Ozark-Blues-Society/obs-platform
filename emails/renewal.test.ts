@@ -58,6 +58,31 @@ describe("last renewal reminder", () => {
   });
 });
 
+describe("the Artist Directory in the renewal reminders", () => {
+  const LINE =
+    "If you have a listing in our Artist Directory, it's removed when your membership ends. It comes back when you renew as an Artist member.";
+  const reminders = {
+    "the first reminder": (props: Partial<RenewalReminderProps>) =>
+      renderEmail(RenewalReminderEmail, { ...RenewalReminderEmail.PreviewProps, ...props }),
+    "the last reminder": (props: Partial<RenewalReminderProps>) =>
+      renderEmail(RenewalLastReminderEmail, { ...RenewalLastReminderEmail.PreviewProps, ...props }),
+  };
+
+  it.each(Object.entries(reminders))("is in %s to Artists only", async (_, render) => {
+    expect((await render({ level: "artist" })).text).toContain(LINE);
+    for (const level of ["individual", "sponsor"] as const) {
+      expect((await render({ level })).text).not.toContain("Artist Directory");
+    }
+  });
+
+  it("isn't in the notices to members whose membership renews by itself", async () => {
+    for (const Notice of [RenewalNoticeEmail, RenewalLastNoticeEmail]) {
+      const { text } = await renderEmail(Notice, { ...Notice.PreviewProps, level: "artist" });
+      expect(text).not.toContain("Artist Directory");
+    }
+  });
+});
+
 describe("renewal notice, for members on auto-renew", () => {
   it("says the membership renews by itself on its renewal date, with nothing to do", async () => {
     const { subject, html, text } = await renderEmail(

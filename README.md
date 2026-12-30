@@ -2231,6 +2231,22 @@ payments become memberships (M-5).
   `lib/zeffy/payments.test.ts`, `lib/zeffy/payment-store.test.ts`, `lib/zeffy/welcome.test.ts` and
   `e2e/zeffy-webhook.spec.ts`, which posts signed fixtures to the running app. The end-to-end server
   gets the made-up secret they're signed with from `lib/zeffy/webhook-fixtures.ts`.
+- **An Artist's answer about the Artist Directory** (decision 0041). The membership form asks Artists
+  whether they want a listing in the public directory: the exact words are in the launch runbook's
+  step 8.2. A payment carries a question as its words, with no id, so
+  `lib/zeffy/directory-question.ts` knows this one by "Artist Directory", and reads the answer by
+  its words, as a yes or a no, or as a ticked box. The stored payment keeps this question and no
+  other. Once the payment is applied at the Artist level, `record_artist_directory_answer`
+  (`supabase/migrations/20261230093000_artist_directory_answers.sql`) puts the choice in the
+  member's [artist listing](#artist-listings), dated when they paid, unless they've chosen later on
+  My Account. So the same payment read again, night after night, never undoes what they chose since.
+  Nor does a renewal of the same subscription: Zeffy doesn't say whether it repeats the answers
+  given at the first checkout. An answer that's missing changes nothing, and one that says neither
+  yes nor no is logged with the payment's id: neither stops the payment. The welcome email tells the
+  Artist where they stand. The question has to stay optional in Zeffy, because the check and cash
+  payments the site writes there don't answer it. Tests: `lib/zeffy/directory-question.test.ts`,
+  `lib/zeffy/payments.test.ts`, `supabase/tests/artist_directory_answers_test.sql` and
+  `e2e/zeffy-webhook.spec.ts`.
 - **The nightly reconciliation** (M-5, `lib/zeffy/reconcile.ts`): the daily job's first step, off
   until `ZEFFY_API_KEY` is set (its summary then says `"zeffy": "off"`, and `"failed"` if the step
   itself threw). It processes the webhook's events still waiting, then lists the payments created
@@ -2328,6 +2344,8 @@ emails come here.
 - **Two levels, and Sponsor apart.** **Choose a membership** offers Individual and Artist
   (decision 0041). Sponsor has a section of its own below it, `/join#sponsor`, which the Sponsors
   page links to.
+- **Artist's listing is public.** Artist's card says so before the Join button, and that Zeffy's form
+  asks whether they want one (decision 0041; [Zeffy](#zeffy-payments)).
 - **Age.** `AGE_RULE` in `lib/members/levels.ts` says how old members have to be (decision 0041). It
   stands above the cards, and the privacy policy and the terms of use say it in the same words, so
   it's legal text: see [the legal pages](#contact-privacy-terms-and-the-404-page) before you change
