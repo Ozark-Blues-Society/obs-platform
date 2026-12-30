@@ -3,15 +3,14 @@
 // else on the page fills itself from the calendar, the blog and the sponsors. These fields are
 // public. Of the About page, the query takes only its web address: the page itself is read through
 // its members-only rules (components/home/home-page.tsx). Like the Join page's settings
-// (./join-page.ts), the answer is cached, one entry per perspective, and Sanity Live refreshes it
-// when editors publish. A field left empty shows the board's approved words (HOME_PAGE_TEXT), and so
+// (./join-page.ts), the answer is cached, one entry per perspective, for a minute at most
+// (../live.ts). A field left empty shows the board's approved words (HOME_PAGE_TEXT), and so
 // does the whole page until Site settings exists, with no Sanity project, or if Sanity can't be
 // reached, when a retry follows within minutes.
 //
 // The query lists the fields it reads, so it never sends a member perk code (they're read only in
 // ./member-perks.ts).
 import "server-only";
-import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { defineQuery, stegaClean } from "next-sanity";
@@ -94,7 +93,6 @@ export async function getHomePageSettings({
       "Loading the home page's settings from Sanity failed; showing the built-in words.",
       error,
     );
-    cacheLife("minutes");
     return DEFAULT_HOME_PAGE;
   }
 }

@@ -1,8 +1,8 @@
 // What the Donate page (backlog P-6) reads from Site settings: the sentence under its title, the
 // impact copy beside the form, the address of the Society's Zeffy donation form, and its donation
 // link on PayPal (decision 0041). All four are public. Like the home page's and the Join page's
-// settings (./home-page.ts, ./join-page.ts), the answer is cached, one entry per perspective, and
-// Sanity Live refreshes it when editors publish.
+// settings (./home-page.ts, ./join-page.ts), the answer is cached, one entry per perspective, for a
+// minute at most (../live.ts).
 //
 // An empty sentence shows the built-in one (DONATE_PAGE_TEXT). Empty impact copy, or no form address
 // the site accepts, leaves the page to show its marked placeholders. Until Site settings exists, or
@@ -13,7 +13,6 @@
 // The query lists the fields it reads, so it never sends a member perk code (they're read only in
 // ./member-perks.ts).
 import "server-only";
-import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { defineQuery, stegaClean, type PortableTextBlock } from "next-sanity";
@@ -86,7 +85,6 @@ export async function getDonatePageSettings({
   } catch (error) {
     unstable_rethrow(error);
     console.error("Loading the Donate page's settings from Sanity failed.", error);
-    cacheLife("minutes");
     return { ...DEFAULT_DONATE_PAGE, unavailable: true };
   }
 }

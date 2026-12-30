@@ -158,7 +158,7 @@ export async function getVenueNotes(venueId: string): Promise<string | null> {
 
 // Not exported, so nothing can ask as another level: the loaders above work out the level from the
 // session. Its arguments are the cache key, so each level gets its own entry, never a person.
-// Sanity Live refreshes the entries when editors publish.
+// An entry lasts a minute at most (../live.ts), so a contact an editor removes is gone within one.
 async function fetchForLevel(
   query: typeof DIRECTORY_QUERY | typeof VENUE_NOTES_QUERY,
   memberLevel: MembershipLevel,

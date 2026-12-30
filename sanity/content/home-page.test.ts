@@ -5,11 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   sanityFetch: vi.fn(),
   getDynamicFetchOptions: vi.fn(async () => ({ perspective: "published", stega: false })),
-  cacheLife: vi.fn(),
   connection: vi.fn(async () => {}),
   isConfigured: true,
 }));
-vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 // next-sanity/live only runs in React Server Components (see ../live.test.ts).
 vi.mock("../live", () => ({
@@ -189,7 +187,6 @@ describe("parseHomePageSettings", () => {
 describe("loadHomePageSettings", () => {
   beforeEach(() => {
     mocks.sanityFetch.mockReset();
-    mocks.cacheLife.mockReset();
     mocks.connection.mockClear();
     mocks.isConfigured = true;
   });
@@ -207,7 +204,7 @@ describe("loadHomePageSettings", () => {
     });
   });
 
-  it("shows the approved words without a Sanity project, and for a few minutes if Sanity fails", async () => {
+  it("shows the approved words without a Sanity project, and if Sanity fails", async () => {
     const options = { perspective: "published", stega: false } as const;
     mocks.isConfigured = false;
     await expect(getHomePageSettings(options)).resolves.toEqual(DEFAULT_HOME_PAGE);
@@ -217,7 +214,6 @@ describe("loadHomePageSettings", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.sanityFetch.mockRejectedValueOnce(new Error("Sanity is down"));
     await expect(getHomePageSettings(options)).resolves.toEqual(DEFAULT_HOME_PAGE);
-    expect(mocks.cacheLife).toHaveBeenCalledWith("minutes");
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });

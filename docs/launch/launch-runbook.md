@@ -399,7 +399,8 @@ The first deploy with Sanity settings is the first time these run on Netlify (de
 1. Open a page in one browser tab, and publish a small change to it in the Studio in another. The
    open page shows the change by itself within a few seconds. If it doesn't, check its address in
    the CORS origins (6.2). Then close the page, publish another change, and open the page again
-   after a minute: it shows that one too.
+   after a minute: it shows that one too. A change to a menu, the footer or the Contact page's
+   details can take half an hour, and then a second load of the page.
 2. Open a draft in the Studio's Presentation tool: the page shows the draft.
 
 ## 7. Email: Resend and email authentication

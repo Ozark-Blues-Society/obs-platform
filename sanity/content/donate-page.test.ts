@@ -5,11 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   sanityFetch: vi.fn(),
   getDynamicFetchOptions: vi.fn(async () => ({ perspective: "published", stega: false })),
-  cacheLife: vi.fn(),
   connection: vi.fn(async () => {}),
   isConfigured: true,
 }));
-vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 // next-sanity/live only runs in React Server Components (see ../live.test.ts).
 vi.mock("../live", () => ({
@@ -192,7 +190,6 @@ describe("parseDonatePageSettings", () => {
 describe("loadDonatePageSettings", () => {
   beforeEach(() => {
     mocks.sanityFetch.mockReset();
-    mocks.cacheLife.mockReset();
     mocks.connection.mockClear();
     mocks.isConfigured = true;
   });
@@ -218,13 +215,12 @@ describe("loadDonatePageSettings", () => {
     expect(mocks.sanityFetch).not.toHaveBeenCalled();
   });
 
-  it("says the form can't be shown, for a few minutes, if Sanity fails", async () => {
+  it("says the form can't be shown if Sanity fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.sanityFetch.mockRejectedValueOnce(new Error("Sanity is down"));
     await expect(
       getDonatePageSettings({ perspective: "published", stega: false }),
     ).resolves.toEqual({ ...DEFAULT_DONATE_PAGE, unavailable: true });
-    expect(mocks.cacheLife).toHaveBeenCalledWith("minutes");
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });

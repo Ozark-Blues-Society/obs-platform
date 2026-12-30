@@ -12,7 +12,6 @@
 // same level share an entry, and a visitor never gets a member's. Previews always read Sanity.
 import "server-only";
 import { stegaClean } from "next-sanity";
-import { cacheLife } from "next/cache";
 import { connection } from "next/server";
 import {
   activeLevel,
@@ -172,8 +171,8 @@ async function whoIsViewing(): Promise<Viewing> {
 // either, no two visits would share one.
 //
 // An open page clears the entries an editor's change touches (../refresh-content.ts), but nobody
-// may have the site open just then. So an entry lasts a minute at most: next-sanity's own year
-// would leave a page public that long after an editor made it members-only.
+// may have the site open just then. So an entry lasts a minute at most (../live.ts):
+// next-sanity's own year would leave a page public that long after an editor made it members-only.
 async function fetchForLevel(
   query: string,
   params: Record<string, unknown> & { memberLevel: string | null },
@@ -181,7 +180,6 @@ async function fetchForLevel(
   stega: boolean,
 ): Promise<unknown> {
   "use cache";
-  cacheLife("minutes");
   const { data } = await sanityFetch({ query, params, perspective, stega });
   return data;
 }

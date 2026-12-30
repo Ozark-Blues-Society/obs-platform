@@ -8,9 +8,7 @@ const mocks = vi.hoisted(() => ({
   isConfigured: true,
   fetch: vi.fn(),
   sanityFetch: vi.fn(),
-  cacheLife: vi.fn(),
 }));
-vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 // next-sanity/live only runs in React Server Components (see sanity/live.test.ts).
 vi.mock("../live", () => ({ client: { fetch: mocks.fetch }, sanityFetch: mocks.sanityFetch }));
 vi.mock("../env", () => ({
@@ -37,7 +35,6 @@ beforeEach(() => {
   mocks.isConfigured = true;
   mocks.fetch.mockReset();
   mocks.sanityFetch.mockReset();
-  mocks.cacheLife.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -122,11 +119,10 @@ describe("volunteerSignupsOpen", () => {
     expect(mocks.sanityFetch).not.toHaveBeenCalled();
   });
 
-  it("is closed for a few minutes when Sanity can't be read", async () => {
+  it("is closed when Sanity can't be read", async () => {
     mocks.sanityFetch.mockRejectedValueOnce(new Error("Sanity is down"));
 
     expect(await volunteerSignupsOpen()).toBe(false);
-    expect(mocks.cacheLife).toHaveBeenCalledWith("minutes");
     expect(console.error).toHaveBeenCalled();
   });
 });

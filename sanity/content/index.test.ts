@@ -6,13 +6,11 @@ import { itemQuery, listQuery } from "./gated-query";
 
 const mocks = vi.hoisted(() => ({
   isConfigured: true,
-  cacheLife: vi.fn(),
   connection: vi.fn(),
   sanityFetch: vi.fn(),
   getDynamicFetchOptions: vi.fn(),
   getViewer: vi.fn(),
 }));
-vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 // next-sanity/live only runs in React Server Components (see sanity/live.test.ts).
 vi.mock("../live", () => ({
@@ -76,16 +74,6 @@ beforeEach(() => {
 
 afterEach(() => {
   consoleError.mockRestore();
-});
-
-// e2e/shared-content.spec.ts tests the shared cache itself, where a minute is too long to wait for.
-it("keeps what a loader read for a minute, not next-sanity's year", async () => {
-  mocks.sanityFetch.mockResolvedValue({ data: null });
-  await getGatedItem("page", "about", "{ blocks }");
-  await listGatedItems("event", "{ body }");
-  await listPublicItems("post", "{ body }");
-  expect(mocks.sanityFetch).toHaveBeenCalledTimes(3);
-  expect(mocks.cacheLife.mock.calls).toEqual([["minutes"], ["minutes"], ["minutes"]]);
 });
 
 describe("getGatedItem", () => {
