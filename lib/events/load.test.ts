@@ -40,7 +40,10 @@ function listed(id: string, fields: Record<string, unknown> = {}, locked = false
     category: "concert",
     priceText: "$15",
     memberPrice: "$10",
-    content: locked ? null : { venue: { name: "Old Mill Music Hall" } },
+    postedByMember: false,
+    content: locked
+      ? null
+      : { venue: { name: "Old Mill Music Hall", address: "410 Mill Street, Riverbend" } },
     ...fields,
   };
 }
@@ -109,7 +112,7 @@ describe("loadEventOccurrences", () => {
         fromDate: "2026-12-01",
       },
     });
-    expect(EVENT_LIST_CONTENT).toBe('{ "venue": venue->{ name } }');
+    expect(EVENT_LIST_CONTENT).toBe('{ "venue": venue->{ name, address } }');
   });
 
   it("lists every date in the window, earliest first, each with its own key", async () => {
@@ -121,6 +124,7 @@ describe("loadEventOccurrences", () => {
         category: "jam",
         priceText: "Free",
         memberPrice: null,
+        postedByMember: true,
       }),
     ]);
     const dates = await loadEventOccurrences(DECEMBER.start, DECEMBER.end);
@@ -143,18 +147,23 @@ describe("loadEventOccurrences", () => {
       membersOnly: false,
       locked: false,
       venue: "Old Mill Music Hall",
+      address: "410 Mill Street, Riverbend",
       priceText: "Free",
       memberPrice: null,
+      postedBy: "member",
     });
+    expect(dates[2]).toMatchObject({ eventId: "revue", postedBy: "society" });
   });
 
-  it("gives a locked event no venue, and marks it", async () => {
+  it("gives a locked event no venue or address, and marks it", async () => {
     mocks.listGatedItems.mockResolvedValue([listed("social", {}, true)]);
     const [date] = await loadEventOccurrences(DECEMBER.start, DECEMBER.end);
     expect(date).toMatchObject({
       membersOnly: true,
       locked: true,
       venue: null,
+      address: null,
+      postedBy: "society",
       title: "Event social",
     });
   });

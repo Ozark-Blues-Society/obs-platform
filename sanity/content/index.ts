@@ -41,6 +41,7 @@ type PublicFields = {
     priceText?: string;
     memberPrice?: string;
     image?: unknown;
+    postedByMember?: boolean;
   };
 };
 

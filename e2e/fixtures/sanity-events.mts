@@ -8,6 +8,10 @@
  * check that no response reaches a viewer who may not see it. Its photo is public, like its title.
  * One event is at a venue from the venue directory, whose entry has a booking contact.
  *
+ * The jam is a member's, the blues night a venue director's, and the past show a member's whose
+ * account is deleted (decision 0034); the Society posted the others (decision 0041). The senders'
+ * names hold MEMBERS_ONLY_MARKER: the site says that a member posted an event, never which one.
+ *
  * Every venue has a web address, so it has a page (backlog V-3). Venues are public, so the secret
  * hall's page shows its name and address to anyone, marker included; what its page must never show
  * is the members-only social, the one event there. One more venue is only a draft, so outside a
@@ -139,6 +143,12 @@ function event(
 
 const venueRef = (id: string) => ({ _type: "reference", _ref: id });
 
+/** Who sent the jam and the blues night. No fixture member has this profile ID. */
+export const SENDER = {
+  profileId: "0e2e0e2e-0000-4000-8000-000000000041",
+  name: `E2E sender ${MEMBERS_ONLY_MARKER}`,
+};
+
 export const EVENT_DOCUMENTS = [
   ...[...Object.values(VENUES), DRAFT_VENUE].map(({ id, slug, ...fields }) => ({
     _id: id,
@@ -187,6 +197,8 @@ export const EVENT_DOCUMENTS = [
     venue: venueRef(VENUES.open.id),
     body: body(`The ${EVENTS.jam.title} in full.`),
     zeffyCampaign: ticketSale(TICKET_SALES.jam),
+    submittedBy: SENDER,
+    submissionStatus: "published",
   }),
   event(EVENTS.past, {
     category: "concert",
@@ -194,11 +206,14 @@ export const EVENT_DOCUMENTS = [
     venue: venueRef(VENUES.open.id),
     body: body(`The ${EVENTS.past.title} in full.`),
     zeffyCampaign: ticketSale(TICKET_SALES.past),
+    submissionStatus: "published",
   }),
   event(EVENTS.jukeJoint, {
     category: "concert",
     priceText: "$12",
     venue: venueRef(JUKE_JOINT.id),
     body: body(`The ${EVENTS.jukeJoint.title} in full.`),
+    submittedBy: { ...SENDER, directorOf: venueRef(JUKE_JOINT.id) },
+    submissionStatus: "published",
   }),
 ];

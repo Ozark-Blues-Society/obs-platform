@@ -187,6 +187,7 @@ export default function ComponentsPage() {
               venue="Old Mill Music Hall"
               price="$15"
               memberPrice="$10"
+              postedBy="society"
             />
             <EventCard
               title="Tuesday Night Blues Jam"
@@ -196,6 +197,7 @@ export default function ComponentsPage() {
               repeats="weekly"
               venue="The Riverside Tap"
               price="Free"
+              postedBy="member"
             />
             <EventCard
               title="Members' Holiday Social"

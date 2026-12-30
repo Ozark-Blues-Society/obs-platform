@@ -784,8 +784,8 @@ const post = await getGatedItem("post", slug, "{ excerpt, body }");
   The loader then checks again with `checkAccess`.
 - Each type's public fields are fixed in `PUBLIC_FIELDS`, after the approved concept. A locked post
   shows its headline, category, date and cover photo, a locked event its title, date, time, prices
-  and photo (not the venue), and a locked page its title and intro. Everything else goes in
-  `content`.
+  and photo and whether a member posted it (not the venue), and a locked page its title and intro.
+  Everything else goes in `content`.
 - `listGatedItems(type, content, { filter, params, order, limit })` does the same for lists, feeds
   and sitemaps. `listPublicItems` takes the same arguments but always asks as a visitor, for
   published content only, whoever is signed in and even in a preview: for what goes out to
@@ -943,7 +943,9 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
 `submissionStatus: "pending"`, which an editor reviews and publishes in the Studio
 ([`docs/volunteer-guide/events-and-venues.md`](docs/volunteer-guide/events-and-venues.md)).
 `submittedBy` stays on the event until the daily job deletes the member's account, 5 years after
-their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs)).
+their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs)). The Events page
+marks each event that has a `submissionStatus` as posted by a member, and every other one as posted
+by the Society (decision 0041). It never says which member: only that yes or no leaves Sanity.
 
 - **Who:** an active membership at the Band, Business or Sponsor level (`GIG_SUBMITTERS` in
   `lib/members/access.ts`). My Account shows the link only to them, the page shows everyone else

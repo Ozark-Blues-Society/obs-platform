@@ -23,15 +23,15 @@ names. See [Changing the brand](#changing-the-brand).
 | Token           | Value     | Prototype                                                 | Use for                                                                              |
 | --------------- | --------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `primary-dark`  | `#001a33` | `--night`; now a darker shade of the logo's navy          | Header, footer, hero, toast, the preview banner's button; text on `accent`           |
-| `primary`       | `#003060` | `--blue`; now the logo's navy                             | Page header band, dark buttons, date badges, selected pills                          |
+| `primary`       | `#003060` | `--blue`; now the logo's navy                             | Page header band, dark buttons, date badges, selected pills, the Society's mark on events |
 | `primary-light` | `#1f5288` | `--blue2`; now a lighter shade of the logo's navy         | Links                                                                                |
-| `primary-soft`  | `#e6eef7` | `--blue-soft`; now a tint of the logo's navy              | Default tags, calendar chips                                                         |
+| `primary-soft`  | `#e6eef7` | `--blue-soft`; now a tint of the logo's navy              | Default tags, calendar chips of the Society's events                                 |
 | `accent`        | `#c9973f` | `--brass`                                                 | Main buttons, call-to-action band, selected borders; as text only on dark            |
 | `accent-light`  | `#f0d49a` | `--brass-l`                                               | Accent text on `primary` and `primary-dark`                                          |
 | `accent-soft`   | `#f6e6c3` | brass tag background                                      | "Members only", "Pending" and "Expiring soon" tags; the preview banner               |
 | `accent-dark`   | `#7a5512` | brass tag text                                            | Accent text on light backgrounds: eyebrows, tags                                     |
-| `success`       | `#2b7349` | `--green` (`#2f7d4f`), darkened to pass AA on its tag     | "Active", "Published", "Live"; approve                                               |
-| `success-soft`  | `#dcefe3` | green tag background                                      | Success tags and messages                                                            |
+| `success`       | `#2b7349` | `--green` (`#2f7d4f`), darkened to pass AA on its tag     | "Active", "Published", "Live"; approve; the mark and date badge of a member's events  |
+| `success-soft`  | `#dcefe3` | green tag background                                      | Success tags and messages, calendar chips of members' events                         |
 | `danger`        | `#a8452f` | `--rust`                                                  | "Lapsed", reject, errors                                                             |
 | `danger-soft`   | `#f4dcd5` | rust tag background                                       | "Lapsed" tags, error alerts                                                          |
 | `canvas`        | `#f7f2e8` | `--cream`                                                 | Page background                                                                      |
@@ -72,10 +72,10 @@ A pair the site uses belongs here.
 | `accent-dark`   | `surface`       | Eyebrows on cards                                        | 6.59:1  | 4.5:1    |
 | `danger`        | `canvas`        | Error messages                                           | 5.29:1  | 4.5:1    |
 | `danger`        | `surface`       | Error messages on cards and forms                        | 5.81:1  | 4.5:1    |
-| `success`       | `canvas`        | Success messages                                         | 5.15:1  | 4.5:1    |
-| `primary`       | `primary-soft`  | Default tags, calendar chips                             | 11.27:1 | 4.5:1    |
+| `success`       | `canvas`        | Success messages, a member's mark in the calendar's key  | 5.15:1  | 4.5:1    |
+| `primary`       | `primary-soft`  | Default tags, calendar chips of the Society's events     | 11.27:1 | 4.5:1    |
 | `accent-dark`   | `accent-soft`   | "Members only", "Pending", "Expiring soon" tags          | 5.43:1  | 4.5:1    |
-| `success`       | `success-soft`  | "Active", "Published", "Live" tags                       | 4.79:1  | 4.5:1    |
+| `success`       | `success-soft`  | "Active", "Live" tags, calendar chips of members' events | 4.79:1  | 4.5:1    |
 | `danger`        | `danger-soft`   | "Lapsed" tags                                            | 4.51:1  | 4.5:1    |
 | `ink`           | `success-soft`  | Text in success messages                                 | 14.80:1 | 4.5:1    |
 | `ink`           | `danger-soft`   | Text in error alerts                                     | 13.57:1 | 4.5:1    |
@@ -91,7 +91,10 @@ A pair the site uses belongs here.
 | `accent-light`  | `primary`       | Date badge month, page header eyebrow                    | 9.17:1  | 4.5:1    |
 | `accent-light`  | `primary-light` | Sponsor spotlight's name, at the panel's lightest corner | 5.57:1  | 4.5:1    |
 | `primary-dark`  | `accent`        | Main buttons, call-to-action band; focus outline there   | 6.68:1  | 4.5:1    |
-| `white`         | `success`       | "Approve" button                                         | 5.75:1  | 4.5:1    |
+| `white`         | `success`       | "Approve" button, date badges of members' events         | 5.75:1  | 4.5:1    |
+| `success`       | `surface`       | A member's mark on event cards and the phone's calendar  | 5.66:1  | 3:1      |
+| `primary`       | `surface`       | The Society's mark there                                 | 12.98:1 | 3:1      |
+| `primary`       | `canvas`        | The Society's mark in the calendar's key                 | 11.82:1 | 3:1      |
 | `line-strong`   | `white`         | Form field border                                        | 3.71:1  | 3:1      |
 | `line-strong`   | `surface`       | Form field border on cards                               | 3.65:1  | 3:1      |
 | `line-strong`   | `canvas`        | Form field border on the page                            | 3.32:1  | 3:1      |

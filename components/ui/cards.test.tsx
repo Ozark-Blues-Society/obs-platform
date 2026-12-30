@@ -48,6 +48,19 @@ describe("EventCard", () => {
     const card = screen.getByRole("article");
     expect(card).not.toHaveTextContent("·");
     expect(card).not.toHaveTextContent("Members");
+    expect(card).not.toHaveTextContent("Posted by");
+  });
+
+  it("says who posted the event, in words, with the mark's color on the date too", () => {
+    const event = { title: "Blues Jam", href: "/events/jam", startsAt: "2026-07-01T23:00:00Z" };
+    const { rerender } = render(<EventCard {...event} postedBy="member" />);
+    const card = screen.getByRole("article");
+    expect(within(card).getByText("Posted by a member")).toBeVisible();
+    expect(card.querySelector("time")).toHaveClass("bg-success");
+
+    rerender(<EventCard {...event} postedBy="society" />);
+    expect(within(card).getByText("Posted by the Blues Society")).toBeVisible();
+    expect(card.querySelector("time")).toHaveClass("bg-primary");
   });
 });
 

@@ -11,9 +11,13 @@ import { listGatedItems, type GatedItem } from "@/sanity/content";
 import { eventPath } from "@/sanity/paths";
 import { EVENT_CATEGORIES, optionTitle } from "@/sanity/schemas/options";
 import { EVENT_LENGTH_MS, occurrencesBetween, readSchedule } from "./occurrences";
+import type { PostedBy } from "./posted-by";
 
-/** What a calendar shows of an event besides its public fields: where, if the viewer may see it. */
-export const EVENT_LIST_CONTENT = '{ "venue": venue->{ name } }';
+/**
+ * What a calendar shows of an event besides its public fields: where, if the viewer may see it. The
+ * address is for the calendar's search, which finds events by town (./search.ts).
+ */
+export const EVENT_LIST_CONTENT = '{ "venue": venue->{ name, address } }';
 
 /**
  * The events that may happen from $from to $to: those that start in that time, and repeating ones
@@ -57,14 +61,17 @@ export type EventOccurrence = {
   membersOnly: boolean;
   /** Whether this viewer may not see the event: then there's no venue. */
   locked: boolean;
-  /** The venue's name, only for viewers who may see the event. */
+  /** The venue's name and address, only for viewers who may see the event. */
   venue: string | null;
+  address: string | null;
   /** The prices as editors wrote them: "$15", "$10". */
   priceText: string | null;
   memberPrice: string | null;
+  /** Who posted it: a member (a gig, or a venue director's event) or the Society. Never which one. */
+  postedBy: PostedBy;
 };
 
-type EventContent = { venue?: { name?: unknown } | null };
+type EventContent = { venue?: { name?: unknown; address?: unknown } | null };
 type ListedEvent = GatedItem<"event", EventContent>;
 
 /** Every date of every event from `from` (included) to `to` (excluded), earliest first. */
@@ -168,6 +175,7 @@ function occurrencesOf(
   if (!schedule) return [];
   const stored = clean(event.category);
   const category = typeof stored === "string" && stored ? stored : null;
+  const postedBy: PostedBy = event.postedByMember === true ? "member" : "society";
   const shared = {
     eventId: event._id,
     href: eventPath(event.slug),
@@ -179,8 +187,10 @@ function occurrencesOf(
     membersOnly: event.visibility.audience !== "everyone",
     locked: !event.access.allowed,
     venue: event.access.allowed ? text(event.content?.venue?.name) : null,
+    address: event.access.allowed ? text(event.content?.venue?.address) : null,
     priceText: text(event.priceText),
     memberPrice: text(event.memberPrice),
+    postedBy,
   };
   return occurrencesBetween(schedule, from, to, limit).map((date) => ({
     ...shared,
