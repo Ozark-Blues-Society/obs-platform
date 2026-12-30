@@ -14,6 +14,7 @@ serve.
 
 | Table | Visitors (anon) | Signed-in members (authenticated), before row level security | Tests |
 | --- | --- | --- | --- |
+| `artist_listings` | read the directory's: what the artist wrote and the photo | read, with two more columns; add and change some | `artist_listings_test.sql` |
 | `listings` | read live, unexpired | read; add and change some columns; delete | `listings_test.sql` |
 | `listing_messages`, `listing_reminders` | — | — | `listing_messages_test.sql`, `listing_expiry_test.sql` |
 | `mailerlite_subscribers`, `membership_emails` | — | — | `mailerlite_subscribers_test.sql`, `membership_emails_test.sql` |
@@ -39,13 +40,17 @@ serve.
   test 9 fails if a new table gives the API's roles any by default (op-nbj21).
 - No function in `public` can be called by `anon` or `authenticated`: the daily jobs, the webhook,
   the classifieds messages, the newsletter box and listing renewal call them with the service role.
-  The six SECURITY DEFINER helpers in `private` (`has_role()` and the like) answer only about the
-  caller.
+  The SECURITY DEFINER helpers in `private` (`has_role()` and the like) answer only about the
+  caller, except `is_active_artist()`, which the Artist Directory's policies ask about each
+  listing's member. The API doesn't serve `private`, so nobody can ask it themselves.
 - Storage: buckets `member-files` and `listing-photos` are private. A member-file link is signed
   for 60 seconds after the route (`app/files/[id]/route.ts`) and the policies check the level; a
-  listing photo is public only while its listing is, and only at the version a moderator saw.
+  listing photo is public only while its listing is, and only at the version a moderator saw. An
+  artist's photo, in the same bucket, is public only while their listing is in the directory;
+  nobody reviews it first (decision 0041), so an administrator hides the listing instead.
 - Accepted: visitors can read every column of a live listing, `profile_id` included. It's the
-  poster's account id, which the photo's path shows anyway. A rejection's reason is cleared when
+  poster's account id, which the photo's path shows anyway (an artist listing's too, though its
+  `profile_id` column stays closed to visitors). A rejection's reason is cleared when
   the listing goes live again (`private.check_listing_change()`).
 
 ## The Zeffy webhook

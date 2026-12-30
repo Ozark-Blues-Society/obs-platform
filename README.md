@@ -1249,6 +1249,44 @@ back.
   `components/classifieds/classifieds.test.tsx` the pages' parts, and `e2e/classifieds.spec.ts` the
   pages against the local stack and Mailpit.
 
+## Artist listings
+
+An Artist member's listing for the public Artist Directory
+([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md), item 5): their act's name, a
+photo, contact details, a website and up to five social links. The table and its rules come from
+`supabase/migrations/20261230050000_artist_listings.sql`, and
+`supabase/tests/artist_listings_test.sql` tests who can do what.
+
+A listing is in the directory only while:
+
+- its member has an active membership at the Artist level;
+- it's filled in: an act name, and at least one way to reach the act (an email address, a phone
+  number, a website or a social link);
+- its member hasn't opted out;
+- no administrator has hidden it.
+
+Nothing copies the membership: the policies ask `private.is_active_artist()` each time someone
+reads, so a membership that ends takes the listing down by itself, and a renewal brings it back. The
+other three are the table's generated column `ready`.
+
+| Who                                  | `artist_listings`                                                                                            | Photos (bucket `listing-photos`)                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | sees those listings' photos                               |
+| An active Artist member              | adds their one listing; reads and changes it; opts out and back in                                           | uploads into their own folder; sees and removes their own |
+| An artist whose membership has ended | still reads, changes and opts out their own, which the public doesn't see                                    | sees and removes their own                                |
+| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | see every listing's photo                                 |
+| Server code using the service role   | nothing                                                                                                      | everything                                                |
+
+- **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
+  as for the classifieds: artists and administrators are the same database role. It also records
+  when a listing was hidden and by whom.
+- **To show the directory, read it as a visitor**, with a client that has no session. Row level
+  security also shows a signed-in artist their own listing, and an administrator all of them,
+  whether or not they're in the directory.
+- **Photos share the classifieds' bucket**, so its upload rules cover them, and so does the deletion
+  of a former member's folder ([Daily jobs](#daily-jobs)). Nobody reviews an artist's photo before
+  it shows: an administrator can hide the listing.
+
 ## About & Volunteer
 
 The About & Volunteer page (backlog P-5) is a page built in the Studio like any other: its text, a

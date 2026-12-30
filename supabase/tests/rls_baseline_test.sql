@@ -115,6 +115,7 @@ select set_eq(
     where n.nspname = 'public' and c.relkind in ('r', 'p')
   $$,
   array[
+    'artist_listings', -- artist_listings_test.sql
     'email_address_changes', -- email_address_changes_test.sql
     'gig_sender_removals', -- former_member_deletion_test.sql
     'gig_submissions', -- gig_submissions_test.sql
@@ -182,6 +183,14 @@ select set_eq(
     where n.nspname = 'public' and has_function_privilege(r.role, f.oid, 'EXECUTE')
   $$,
   array[
+    'anon SELECT artist_listings (act_name, contact_email, contact_phone, id, photo_path, '
+      || 'social_links, website)',
+    'authenticated SELECT artist_listings (act_name, contact_email, contact_phone, hidden_at, id, '
+      || 'opted_out, photo_path, profile_id, social_links, website)',
+    'authenticated INSERT artist_listings (act_name, contact_email, contact_phone, opted_out, '
+      || 'photo_path, social_links, website)',
+    'authenticated UPDATE artist_listings (act_name, contact_email, contact_phone, hidden_at, '
+      || 'opted_out, photo_path, social_links, website)',
     'anon SELECT listings',
     'authenticated SELECT listings',
     'authenticated INSERT listings (body, category, contact_pref, photo_path, price, title)',
