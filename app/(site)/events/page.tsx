@@ -12,7 +12,8 @@ import { siteUrl } from "@/lib/site/site-url";
 import { isoDate, monthName, monthRange, societyWallClock } from "@/lib/society-time";
 
 // The events calendar (backlog P-2, the approved concept's Events page): ?month=2026-12 picks
-// the month (this month by default), ?view=list shows it as a list, ?category=jam filters it.
+// the month (this month by default), ?view=list shows it as a list, ?category=jam filters it and
+// ?q=riverbend searches it (decision 0041).
 // Events are read through sanity/content, so members-only events come without their venue for a
 // viewer who may not see them. It reads the session, so the calendar renders at request time.
 
@@ -60,8 +61,8 @@ async function Calendar({ searchParams }: { searchParams: SearchParams }) {
   return (
     <EventsCalendar
       // No key: moving to another month keeps the calendar, so focus stays on the arrow and the
-      // status line says which month it is now. The view and the category are read from the
-      // address in the browser (useSearchParams), so Back and Forward bring back what it says.
+      // status line says which month it is now. The view, the category and the search are read from
+      // the address in the browser (useSearchParams), so Back and Forward bring back what it says.
       month={month}
       today={isoDate(societyWallClock(now))}
       dates={dates}

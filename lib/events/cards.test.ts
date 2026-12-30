@@ -15,8 +15,10 @@ const jam: EventOccurrence = {
   membersOnly: false,
   locked: false,
   venue: "Riverbend Brewing Co.",
+  address: "12 River Road, Riverbend",
   priceText: "Free",
   memberPrice: null,
+  postedBy: "member",
 };
 
 describe("eventCardProps", () => {
@@ -32,6 +34,10 @@ describe("eventCardProps", () => {
       price: "Free",
       memberPrice: undefined,
     });
+  });
+
+  it("leaves who posted it to the Events page, which has the key", () => {
+    expect(eventCardProps(jam)).not.toHaveProperty("postedBy");
   });
 
   it("says a locked event's place is for members", () => {

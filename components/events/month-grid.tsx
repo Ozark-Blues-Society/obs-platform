@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { LockIcon } from "@/components/ui/lock-icon";
+import { PostedByMark } from "@/components/ui/posted-by-mark";
 import { cx } from "@/lib/cx";
 import type { EventOccurrence } from "@/lib/events/load";
 import { calendarWeeks, societyDay } from "@/lib/events/month-grid";
+import { POSTED_BY } from "@/lib/events/posted-by";
 
 const WEEKDAYS = [
   ["Sun", "Sunday"],
@@ -27,9 +29,10 @@ type MonthGridProps = {
 
 /**
  * The month view (the approved concept's calendar): a table of the month's weeks, each day with
- * its events as links to their pages. Members-only events carry a lock and repeating ones a grey
- * chip. On a phone the chips shrink to colored bars, as in the concept; the list beside the grid
- * names them.
+ * its events as links to their pages. A chip's color and mark say who posted the event (decision
+ * 0041), as the calendar's key explains, and members-only events carry a lock. On a phone a chip
+ * shrinks to its mark: the concept's colored bars would tell the two apart by color alone. The list
+ * beside the grid names the events there.
  *
  * It sits in the calendar's container (events-calendar.tsx). In its narrow layout, as at a large
  * text size on a phone, the weekdays show their first letter and the days lose their side padding,
@@ -80,8 +83,9 @@ export function MonthGrid({ month, labelledBy, today, dates }: MonthGridProps) {
                     {Number(day.slice(8))}
                   </span>
                   {byDay.has(day) && (
-                    // A column that can shrink, so a long title ends in "…" inside its day.
-                    <ul className="mt-0.5 grid grid-cols-1 gap-0.75">
+                    // On a phone, a day's marks side by side. From there up, a column that can
+                    // shrink, so a long title ends in "…" inside its day.
+                    <ul className="mt-0.5 flex flex-wrap gap-0.5 sm:grid sm:grid-cols-1 sm:gap-0.75">
                       {byDay.get(day)!.map((date) => (
                         <li key={date.key} className="min-w-0">
                           <Chip date={date} />
@@ -105,26 +109,30 @@ export function MonthGrid({ month, labelledBy, today, dates }: MonthGridProps) {
 }
 
 function Chip({ date }: { date: EventOccurrence }) {
+  // Named in one string: Chrome puts a space between a flex link's parts (", members only"). The
+  // tooltip says the same, for a title that's cut off and for the mark.
+  const postedBy = `posted by ${POSTED_BY[date.postedBy]}`;
+  const name = [date.title, date.membersOnly && "members only", postedBy]
+    .filter(Boolean)
+    .join(", ");
   return (
     <Link
       href={date.href}
       // A month can hold dozens of chips: prefetching every event page would cost more than it saves.
       prefetch={false}
-      title={date.title}
-      // Named in one string: Chrome puts a space between a flex link's parts (", members only").
-      aria-label={date.membersOnly ? `${date.title}, members only` : undefined}
+      title={name}
+      aria-label={name}
       className={cx(
-        "flex items-center gap-1 overflow-hidden rounded-sm px-1.5 py-0.75 text-tag leading-tight font-normal tracking-normal whitespace-nowrap no-underline",
-        "max-sm:h-1.5 max-sm:p-0",
-        date.membersOnly
-          ? "bg-accent-soft text-accent-dark"
-          : date.repeats
-            ? "bg-muted-soft text-muted"
-            : "bg-primary-soft text-primary",
-        // Forced colors drop backgrounds: keep each bar visible as an outline.
-        "forced-colors:border forced-colors:border-[LinkText]",
+        "flex items-center gap-1 rounded-sm text-tag leading-tight font-normal tracking-normal whitespace-nowrap no-underline",
+        "sm:overflow-hidden sm:px-1 sm:py-0.75",
+        date.postedBy === "member"
+          ? "text-success sm:bg-success-soft"
+          : "text-primary sm:bg-primary-soft",
+        // Forced colors drop backgrounds: keep each chip visible as an outline.
+        "sm:forced-colors:border sm:forced-colors:border-[LinkText]",
       )}
     >
+      <PostedByMark postedBy={date.postedBy} className="size-4.5 sm:size-3.5" />
       {date.membersOnly && <LockIcon className="size-3 flex-none max-sm:hidden" />}
       <span className="min-w-0 truncate max-sm:sr-only">{date.title}</span>
     </Link>

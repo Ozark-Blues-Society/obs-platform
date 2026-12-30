@@ -6,17 +6,20 @@ import { useId } from "react";
 import { Card } from "@/components/ui/card";
 import { EventCard } from "@/components/ui/event-card";
 import { PillFilters, type PillOption } from "@/components/ui/pill-filters";
+import { PostedByMark } from "@/components/ui/posted-by-mark";
 import { cx } from "@/lib/cx";
 import {
   CATEGORY_FILTERS,
   calendarHref,
   readCalendarChoices,
   type CalendarView,
-  type CategoryFilter,
 } from "@/lib/events/calendar-params";
 import { eventCardProps } from "@/lib/events/cards";
 import type { EventOccurrence } from "@/lib/events/load";
+import { POSTED_BY, type PostedBy } from "@/lib/events/posted-by";
+import { matchesSearch, searchWords } from "@/lib/events/search";
 import { addMonths, monthName } from "@/lib/society-time";
+import { CalendarSearch } from "./calendar-search";
 import { FeedLinks, type FeedAddress } from "./feed-links";
 import { MonthGrid } from "./month-grid";
 
@@ -25,7 +28,7 @@ const VIEWS: readonly PillOption<CalendarView>[] = [
   { value: "list", label: "List" },
 ];
 
-/** How many events "Coming up" lists. */
+/** How many events "Coming up" lists. A search lists every one it finds. */
 const COMING_UP = 5;
 
 type EventsCalendarProps = {
@@ -41,11 +44,12 @@ type EventsCalendarProps = {
 };
 
 /**
- * The events calendar (backlog P-2, the approved concept's Events page): category filters, the
- * month as a grid or a list with links to the months before and after, "Coming up" and the
- * calendar feed. The category and the view live in the address: the pills change it in the
- * browser, without loading the page again, so a link to the page keeps them, and Back and Forward
- * bring back what the address said. Moving to another month loads that month's events.
+ * The events calendar (backlog P-2, the approved concept's Events page): a search box and category
+ * filters, a key to who posted each event (decision 0041), the month as a grid or a list with links
+ * to the months before and after, "Coming up" and the calendar feed. The search, the category and
+ * the view live in the address: the box and the pills change it in the browser, without loading the
+ * page again, so a link to the page keeps them, and Back and Forward bring back what the address
+ * said. Moving to another month loads that month's events.
  */
 export function EventsCalendar(props: EventsCalendarProps) {
   return <EventsCalendarView {...props} search={useSearchParams()} />;
@@ -60,17 +64,21 @@ export function EventsCalendarView({
   feed,
   search,
 }: EventsCalendarProps & { search: { get(key: string): string | null } }) {
-  const { view, category } = readCalendarChoices(search);
+  const { view, category, query } = readCalendarChoices(search);
   const titleId = useId();
-  const inCategory = (date: EventOccurrence) => category === "all" || date.category === category;
-  const shown = dates.filter(inCategory);
-  const comingUp = upcoming.filter(inCategory).slice(0, COMING_UP);
+  const words = searchWords(query);
+  const matches = (date: EventOccurrence) =>
+    (category === "all" || date.category === category) && matchesSearch(date, words);
+  const shown = dates.filter(matches);
+  const allComingUp = upcoming.filter(matches);
+  const comingUp = query ? allComingUp : allComingUp.slice(0, COMING_UP);
   const categoryName = CATEGORY_FILTERS.find((option) => option.value === category)?.label;
   const name = monthName(month);
 
   return (
     <div className="mx-auto w-full max-w-site px-gutter pt-7 pb-14">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <CalendarSearch query={query} onSearch={(value) => followInAddress("q", value || null)} />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <PillFilters
           label="Event category"
           options={CATEGORY_FILTERS}
@@ -84,9 +92,21 @@ export function EventsCalendarView({
           onChange={(value) => followInAddress("view", value === "month" ? null : value)}
         />
       </div>
-      <p role="status" className="sr-only">
-        {`${shown.length} ${shown.length === 1 ? "date" : "dates"}${category === "all" ? "" : ` (${categoryName})`} in ${name}`}
-      </p>
+      <div className="mt-4 mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-small">
+        {/* Screen readers announce the counts as they change. */}
+        <p role="status" className="min-w-0 wrap-break-word text-muted">
+          {`${counted(shown.length, "date")}${category === "all" ? "" : ` (${categoryName})`} in ${name}`}
+          {query && ` and ${counted(allComingUp.length, "event")} coming up match “${query}”`}
+        </p>
+        <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1">
+          {(Object.keys(POSTED_BY) as PostedBy[]).map((postedBy) => (
+            <li key={postedBy} className="flex items-center gap-1.5">
+              <PostedByMark postedBy={postedBy} className="size-4" />
+              Posted by {POSTED_BY[postedBy]}
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {/* One column on a phone, as wide as the page: an auto-sized one would grow with a large text
           size, and the page would scroll sideways. */}
@@ -99,10 +119,8 @@ export function EventsCalendarView({
           <Card className={cx(view === "month" && "overflow-hidden")}>
             <div className="flex items-center justify-between gap-2 border-b border-line px-4.5 py-3.5 @max-[17.5rem]:flex-wrap">
               <MonthLink
-                month={addMonths(month, -1)}
-                label="Previous month"
-                view={view}
-                category={category}
+                href={calendarHref(addMonths(month, -1), view, category, query)}
+                label={`Previous month, ${monthName(addMonths(month, -1))}`}
               >
                 ‹
               </MonthLink>
@@ -114,10 +132,8 @@ export function EventsCalendarView({
                 {name}
               </h2>
               <MonthLink
-                month={addMonths(month, 1)}
-                label="Next month"
-                view={view}
-                category={category}
+                href={calendarHref(addMonths(month, 1), view, category, query)}
+                label={`Next month, ${monthName(addMonths(month, 1))}`}
               >
                 ›
               </MonthLink>
@@ -129,16 +145,17 @@ export function EventsCalendarView({
                 <ul className="grid gap-3 p-4">
                   {shown.map((date) => (
                     <li key={date.key}>
-                      <EventCard {...eventCardProps(date)} />
+                      <EventCard {...eventCardProps(date)} postedBy={date.postedBy} />
                     </li>
                   ))}
                 </ul>
               )
             )}
             {shown.length === 0 && (
-              <p className="px-4.5 py-4 text-muted">
+              <p className="px-4.5 py-4 wrap-break-word text-muted">
                 Nothing on the calendar in {name}
-                {category === "all" ? "" : ` under ${categoryName}`}.
+                {category === "all" ? "" : ` under ${categoryName}`}
+                {query && ` matches “${query}”`}.
               </p>
             )}
           </Card>
@@ -152,12 +169,16 @@ export function EventsCalendarView({
             <ul className="mt-3 grid gap-3">
               {comingUp.map((date) => (
                 <li key={date.key}>
-                  <EventCard {...eventCardProps(date)} />
+                  <EventCard {...eventCardProps(date)} postedBy={date.postedBy} />
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-muted">Nothing coming up yet. Check back soon.</p>
+            <p className="mt-3 wrap-break-word text-muted">
+              {query
+                ? `Nothing coming up matches “${query}”.`
+                : "Nothing coming up yet. Check back soon."}
+            </p>
           )}
           <FeedLinks feed={feed} />
         </aside>
@@ -166,23 +187,16 @@ export function EventsCalendarView({
   );
 }
 
-function MonthLink({
-  month,
-  label,
-  view,
-  category,
-  children,
-}: {
-  month: string;
-  label: string;
-  view: CalendarView;
-  category: CategoryFilter;
-  children: string;
-}) {
+/** A number of things: "1 date", "4 dates". */
+function counted(count: number, thing: string): string {
+  return `${count} ${thing}${count === 1 ? "" : "s"}`;
+}
+
+function MonthLink({ href, label, children }: { href: string; label: string; children: string }) {
   return (
     <Link
-      href={calendarHref(month, view, category)}
-      aria-label={`${label}, ${monthName(month)}`}
+      href={href}
+      aria-label={label}
       className="flex size-8 flex-none items-center justify-center rounded-full border border-line bg-white text-body text-ink no-underline hover:border-line-strong"
     >
       <span aria-hidden="true">{children}</span>

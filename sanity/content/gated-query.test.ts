@@ -626,6 +626,38 @@ describe("readsOtherDocuments", () => {
   });
 });
 
+describe("who posted an event", () => {
+  it("says that a member did, even on a locked event, and never which one", async () => {
+    const submittedBy = { profileId: "profile-1", name: `${SECRET}: sender` };
+    const event = (name: string, fields: object): Doc => ({
+      ...docsFor(name, { audience: "members" })[2],
+      ...fields,
+    });
+    const events = (await run(
+      listQuery("event", CONTENT.event, { order: "title asc" }),
+      { memberLevel: null },
+      [
+        event("a gig", { submittedBy, submissionStatus: "published" }),
+        event("a venue director's", {
+          submittedBy: { ...submittedBy, directorOf: { _ref: "venue-1" } },
+          submissionStatus: "published",
+        }),
+        // The daily job takes submittedBy off once the member's account is deleted (decision 0034).
+        event("deleted member's", { submissionStatus: "published" }),
+        event("the Society's", {}),
+      ],
+    )) as Item[];
+    expect(events.map((found) => [found.title, found.locked, found.postedByMember])).toEqual([
+      ["Event a gig", true, true],
+      ["Event a venue director's", true, true],
+      ["Event deleted member's", true, true],
+      ["Event the Society's", true, false],
+    ]);
+    expect(JSON.stringify(events)).not.toContain(SECRET);
+    expect(JSON.stringify(events)).not.toContain("profile-1");
+  });
+});
+
 describe("PUBLIC_FIELDS", () => {
   it("never makes members-only parts public (docs/design/prototype.html)", () => {
     // A locked post shows no summary or post, a locked event no venue or description, and a

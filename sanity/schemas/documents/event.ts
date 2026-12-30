@@ -71,6 +71,8 @@ export const event = defineType({
         }),
       ],
     }),
+    // The calendar marks every event that has one as posted by a member (decision 0041). That's all
+    // the site shows of it.
     defineField({
       name: "submissionStatus",
       title: "Submission status",

@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { EventOccurrence } from "@/lib/events/load";
 import { EventsCalendarView } from "./events-calendar";
@@ -21,16 +23,25 @@ function date(
     membersOnly: false,
     locked: false,
     venue: "Old Mill Music Hall",
+    address: "410 Mill Street, Riverbend",
     priceText: "$15",
     memberPrice: null,
+    postedBy: "society",
     ...fields,
   };
 }
 
-// December 2026, in Central Time: the revue on Thursday the 10th, the jam on Tuesdays the 1st and
-// 8th, the members' social on Saturday the 12th.
+// December 2026, in Central Time: the revue on Thursday the 10th, the jam, which a member posted, on
+// Tuesdays the 1st and 8th, the members' social on Saturday the 12th.
 const REVUE = date("revue", "2026-12-11T01:30:00.000Z");
-const JAM = { category: "jam", categoryTitle: "Jam", repeats: "weekly" as const };
+const JAM = {
+  category: "jam",
+  categoryTitle: "Jam",
+  repeats: "weekly" as const,
+  venue: "The Tap",
+  address: "8 Main Street, Eureka Springs",
+  postedBy: "member" as const,
+};
 const JAM_1 = date("jam", "2026-12-02T01:00:00.000Z", JAM);
 const JAM_8 = date("jam", "2026-12-09T01:00:00.000Z", JAM);
 const SOCIAL = date("social", "2026-12-13T01:00:00.000Z", {
@@ -39,6 +50,7 @@ const SOCIAL = date("social", "2026-12-13T01:00:00.000Z", {
   membersOnly: true,
   locked: true,
   venue: null,
+  address: null,
 });
 const FEED = {
   https: "https://ozarkblues.example/events/feed.ics",
@@ -47,23 +59,28 @@ const FEED = {
 
 /**
  * Renders the calendar at `address`. `follow()` gives it the address again after something changed
- * it, as Next.js does through useSearchParams: after a pill's change, or Back and Forward.
+ * it, as Next.js does through useSearchParams: after a pill's change, or Back and Forward. Next.js
+ * can be behind the address bar while someone types: `follow(search)` gives it an earlier one.
  */
-function renderCalendar(address = "/events?month=2026-12") {
+function renderCalendar(
+  address = "/events?month=2026-12",
+  upcoming: readonly EventOccurrence[] = [JAM_8, REVUE, SOCIAL],
+) {
   window.history.replaceState(null, "", address);
-  const calendar = () => (
-    <EventsCalendarView
-      month="2026-12"
-      today="2026-12-08"
-      dates={[JAM_1, JAM_8, REVUE, SOCIAL]}
-      upcoming={[JAM_8, REVUE, SOCIAL]}
-      feed={FEED}
-      search={new URLSearchParams(window.location.search)}
-    />
-  );
-  const view = render(calendar());
-  return { follow: () => view.rerender(calendar()) };
+  const view = render(calendar(upcoming));
+  return { follow: (search?: string) => view.rerender(calendar(upcoming, search)) };
 }
+
+const calendar = (upcoming: readonly EventOccurrence[], search = window.location.search) => (
+  <EventsCalendarView
+    month="2026-12"
+    today="2026-12-08"
+    dates={[JAM_1, JAM_8, REVUE, SOCIAL]}
+    upcoming={upcoming}
+    feed={FEED}
+    search={new URLSearchParams(search)}
+  />
+);
 
 const table = () => screen.getByRole("table", { name: "December 2026" });
 /** The grid cell for a day of the month. */
@@ -72,6 +89,8 @@ const cellOf = (day: string) =>
     .getAllByRole("cell")
     .find((cell) => cell.querySelector("span")?.textContent === day)!;
 const comingUp = () => screen.getByRole("complementary", { name: "Coming up" });
+const searchBox = () => screen.getByRole("searchbox", { name: /^Search events/ });
+const type = (text: string) => fireEvent.change(searchBox(), { target: { value: text } });
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/events?month=2026-12");
@@ -85,14 +104,16 @@ describe("EventsCalendar", () => {
   it("draws the month with each date on its day, and today marked", () => {
     renderCalendar();
     expect(screen.getByRole("heading", { level: 2, name: "December 2026" })).toBeInTheDocument();
-    expect(within(cellOf("1")).getByRole("link", { name: "Event jam" })).toHaveAttribute(
-      "href",
-      "/events/jam",
-    );
-    expect(within(cellOf("8")).getByRole("link", { name: "Event jam" })).toBeInTheDocument();
-    expect(within(cellOf("10")).getByRole("link", { name: "Event revue" })).toBeInTheDocument();
+    const jam = { name: "Event jam, posted by a member" };
+    expect(within(cellOf("1")).getByRole("link", jam)).toHaveAttribute("href", "/events/jam");
+    expect(within(cellOf("8")).getByRole("link", jam)).toBeInTheDocument();
     expect(
-      within(cellOf("12")).getByRole("link", { name: "Event social, members only" }),
+      within(cellOf("10")).getByRole("link", { name: "Event revue, posted by the Blues Society" }),
+    ).toBeInTheDocument();
+    expect(
+      within(cellOf("12")).getByRole("link", {
+        name: "Event social, members only, posted by the Blues Society",
+      }),
     ).toBeInTheDocument();
     expect(cellOf("8")).toHaveAttribute("aria-current", "date");
     expect(cellOf("9")).not.toHaveAttribute("aria-current");
@@ -148,6 +169,118 @@ describe("EventsCalendar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(window.location.search).toBe("?month=2026-12");
+  });
+
+  it("marks who posted each event, with a shape of its own that the key explains", () => {
+    renderCalendar();
+    const shape = (element: HTMLElement) => element.querySelector("path")!.getAttribute("d");
+    const [society, member] = within(screen.getByRole("list", { name: "Key" })).getAllByRole(
+      "listitem",
+    );
+    expect(society).toHaveTextContent("Posted by the Blues Society");
+    expect(member).toHaveTextContent("Posted by a member");
+    expect(shape(society)).not.toBe(shape(member));
+
+    const [jam, revue] = within(comingUp()).getAllByRole("article");
+    expect(jam).toHaveTextContent("Posted by a member");
+    expect(revue).toHaveTextContent("Posted by the Blues Society");
+    for (const element of [jam, cellOf("8")]) expect(shape(element)).toBe(shape(member));
+    for (const element of [revue, cellOf("10")]) expect(shape(element)).toBe(shape(society));
+  });
+
+  it("searches the grid and Coming up by name, venue and town as someone types", () => {
+    const { follow } = renderCalendar();
+    const names = (place: HTMLElement) =>
+      within(place)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+    type("Eureka  springs ");
+    expect(window.location.search).toBe("?month=2026-12&q=Eureka+springs");
+    follow();
+    expect(names(table())).toEqual(["Event jam", "Event jam"]);
+    expect(within(comingUp()).getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "2 dates in December 2026 and 1 event coming up match “Eureka springs”",
+    );
+    // The box keeps what was typed, spaces and all, and the month links keep the search.
+    expect(searchBox()).toHaveValue("Eureka  springs ");
+    expect(screen.getByRole("link", { name: "Next month, January 2027" })).toHaveAttribute(
+      "href",
+      "/events?month=2027-01&q=Eureka+springs",
+    );
+
+    type("old mill");
+    follow();
+    expect(names(table())).toEqual(["Event revue"]);
+
+    // With a category too, an event has to match both.
+    fireEvent.click(screen.getByRole("button", { name: "Jam" }));
+    follow();
+    expect(
+      screen.getByText("Nothing on the calendar in December 2026 under Jam matches “old mill”."),
+    ).toBeVisible();
+    expect(within(comingUp()).getByText("Nothing coming up matches “old mill”.")).toBeVisible();
+
+    type("");
+    expect(window.location.search).toBe("?month=2026-12&category=jam");
+  });
+
+  it("lists every event a search finds in Coming up, five without one", () => {
+    const upcoming = Array.from({ length: 7 }, (_, index) =>
+      date(`gig-${index}`, `2027-01-0${index + 1}T01:00:00.000Z`),
+    );
+    const { follow } = renderCalendar(undefined, upcoming);
+    expect(within(comingUp()).getAllByRole("article")).toHaveLength(5);
+    type("gig");
+    follow();
+    expect(within(comingUp()).getAllByRole("article")).toHaveLength(7);
+  });
+
+  it("follows the address in the search box after Back, but not while someone types", () => {
+    const { follow } = renderCalendar("/events?month=2026-12&q=jam");
+    expect(searchBox()).toHaveValue("jam");
+    window.history.replaceState(null, "", "/events?month=2026-12&q=revue");
+    follow();
+    expect(searchBox()).toHaveValue("revue");
+
+    // The calendar catches up with "so" once the box and the address already say "social".
+    type("so");
+    const behind = window.location.search;
+    type("social");
+    follow(behind);
+    expect(searchBox()).toHaveValue("social");
+    follow();
+    expect(searchBox()).toHaveValue("social");
+  });
+
+  it("searches for what someone typed before the page was ready", () => {
+    // The page as the server sent it, typed in before React takes it over.
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(calendar([JAM_8]));
+    container.querySelector("input")!.value = "revue";
+    render(calendar([JAM_8]), { container, hydrate: true });
+    expect(window.location.search).toBe("?month=2026-12&q=revue");
+    expect(searchBox()).toHaveValue("revue");
+  });
+
+  it("shows what a link says to someone coming back, not the search they left", () => {
+    // Next.js keeps a page someone leaves in a hidden <Activity>, and shows it again on their return.
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>{calendar([JAM_8, REVUE])}</Activity>
+    );
+    const { rerender } = render(page("visible"));
+    type("jam");
+    rerender(page("hidden"));
+    window.history.replaceState(null, "", "/events?month=2026-12&q=revue");
+    rerender(page("visible"));
+    expect(window.location.search).toBe("?month=2026-12&q=revue");
+    expect(searchBox()).toHaveValue("revue");
+
+    rerender(page("hidden"));
+    window.history.replaceState(null, "", "/events?month=2026-12");
+    rerender(page("visible"));
+    expect(window.location.search).toBe("?month=2026-12");
+    expect(searchBox()).toHaveValue("");
   });
 
   it("shows what the address says when it changes, as after Back", () => {
