@@ -11,6 +11,8 @@ export async function shrinkPhoto(photo: Blob, longestSide: number): Promise<Blo
     image.src = url;
     await image.decode();
     const { naturalWidth, naturalHeight } = image;
+    // Some browsers give a drawing (SVG) without a set size a width of 0.
+    if (!naturalWidth || !naturalHeight) return null;
     const scale = Math.min(1, longestSide / Math.max(naturalWidth, naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(naturalWidth * scale));
