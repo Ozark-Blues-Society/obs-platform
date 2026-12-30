@@ -1,7 +1,7 @@
 -- Artist listings (decision 0041, item 5): row level security and the change rules on
--- public.artist_listings, and the Storage policy that shows an artist's photo. Viewing and signing a
--- URL both need SELECT on storage.objects, so the object queries below stand for what Storage lets
--- each person do with a photo.
+-- public.artist_listings, and who sees an artist's photo in Storage: only the artist. Viewing a
+-- photo and signing a link to it both need SELECT on storage.objects, so the object queries below
+-- stand for both.
 --
 -- A listing is in the public directory only while its member is an active Artist, it's filled in,
 -- they haven't opted out and no administrator has hidden it. Members 01 to 10 each have a listing,
@@ -11,7 +11,7 @@
 -- 00000000-0000-4000-8b10-, and the photos' names end in 00000000-0000-4000-8b20-<member>.jpg. The
 -- sections change the data as they go, so each one's expected results follow from the ones before.
 begin;
-select plan(66);
+select plan(72);
 
 create function pg_temp.member(n text)
 returns uuid
@@ -59,10 +59,16 @@ where p.id = pg_temp.member(m.n);
 insert into public.user_roles (profile_id, role)
 values
   (pg_temp.member('14'), 'admin'), (pg_temp.member('15'), 'editor'),
-  (pg_temp.member('15'), 'moderator'), (pg_temp.member('15'), 'membership_manager');
+  (pg_temp.member('15'), 'moderator'), (pg_temp.member('15'), 'membership_manager'),
+  -- An Artist too, whose listing is hidden.
+  (pg_temp.member('03'), 'moderator');
 
 insert into storage.objects (bucket_id, name)
 select 'listing-photos', pg_temp.photo(n) from test_members where n <= '11' or n = '13';
+-- Another photo in the first one's folder, such as a classifieds listing's. Their artist listing
+-- doesn't show it, so nobody else ever sees it below.
+insert into storage.objects (bucket_id, name)
+values ('listing-photos', pg_temp.member('01') || '/00000000-0000-4000-8b20-000000000099.jpg');
 
 insert into public.artist_listings (
   profile_id, act_name, photo_path, contact_email, contact_phone, website, social_links, opted_out,
@@ -112,7 +118,7 @@ select policies_are(
   'public', 'artist_listings',
   array[
     'Visitors read the Artist Directory',
-    'Members read the directory and their own; administrators read all',
+    'Members read the directory and their own; admins read all',
     'Active Artist members add their listing',
     'Artists change their own listing; administrators change any'
   ],
@@ -187,6 +193,24 @@ select lives_ok(
 );
 delete from public.artist_listings where profile_id = pg_temp.member('11');
 
+select results_eq(
+  $$
+    insert into public.artist_listings (
+      profile_id, act_name, contact_email, contact_phone, website, social_links
+    )
+    values
+      (pg_temp.member('11'), 'Email', 'act@example.com', null, null, null),
+      (pg_temp.member('12'), 'Phone', null, '(479) 555-0112', null, null),
+      (pg_temp.member('13'), 'Website', null, null, 'https://act.example.com', null),
+      (pg_temp.member('14'), 'Social link', null, null, null, 'https://act.example.com')
+    returning act_name, ready
+  $$,
+  $$ values ('Email', true), ('Phone', true), ('Website', true), ('Social link', true) $$,
+  'an act name and any one way to reach the act fill in a listing, without a photo'
+);
+delete from public.artist_listings
+where act_name in ('Email', 'Phone', 'Website', 'Social link');
+
 -- A visitor
 
 set local role anon;
@@ -198,7 +222,9 @@ select is(
     || 'past its membership''s end or of another level'
 );
 
-select is(pg_temp.sees(), array['01.jpg'], 'and sees only its photo');
+-- Whoever sees an object can also sign a link to it that outlives the listing, so nobody else sees
+-- the photo in Storage: the site makes short-lived links to it.
+select is(pg_temp.sees(), null::text[], 'and sees no photo in Storage, that listing''s included');
 
 select results_eq(
   $$
@@ -240,7 +266,7 @@ set local request.jwt.claims to
   '{"sub": "00000000-0000-4000-8b10-000000000013", "role": "authenticated"}';
 
 select is(pg_temp.reads(), array['01 In the directory'], 'another member reads what a visitor does');
-select is(pg_temp.sees(), array['01.jpg', '13.jpg'], 'and sees that photo and their own upload');
+select is(pg_temp.sees(), array['13.jpg'], 'and sees only their own upload in Storage');
 
 select is_empty(
   $$ update public.artist_listings set act_name = 'Changed' returning id $$,
@@ -341,7 +367,6 @@ select is(
   pg_temp.reads(), array['01 In the directory', '11 New'],
   'their listing is in the directory at once'
 );
-select is(pg_temp.sees(), array['01.jpg', '11.jpg'], 'with its photo');
 
 reset role;
 
@@ -364,6 +389,9 @@ select is(
   pg_temp.reads(), array['01 In the directory', '11 New'],
   'they still read their own listing'
 );
+select is(
+  pg_temp.sees(), array['01.jpg', '99.jpg'], 'and see their own photos, for the form on My Account'
+);
 
 reset role;
 
@@ -371,7 +399,6 @@ set local role anon;
 set local request.jwt.claims to '{"role": "anon"}';
 
 select is(pg_temp.reads(), array['11 New'], 'a visitor doesn''t');
-select is(pg_temp.sees(), array['11.jpg'], 'nor sees its photo');
 
 reset role;
 
@@ -403,7 +430,6 @@ set local request.jwt.claims to '{"role": "anon"}';
 select is(
   pg_temp.reads(), array['11 New'], 'a membership that ends takes its listing down by itself'
 );
-select is(pg_temp.sees(), array['11.jpg'], 'and the photo');
 
 reset role;
 
@@ -442,7 +468,6 @@ select is(
   pg_temp.reads(), array['01 In the directory', '11 New'],
   'renewing as an Artist brings it back by itself'
 );
-select is(pg_temp.sees(), array['01.jpg', '11.jpg'], 'with its photo');
 
 reset role;
 
@@ -461,6 +486,7 @@ select is(
   ],
   'an administrator reads every listing'
 );
+select is(pg_temp.sees(), null::text[], 'and sees no photo in Storage either');
 
 select throws_ok(
   format(
@@ -471,7 +497,12 @@ select throws_ok(
 )
 from (
   values
-    ('act_name = ''Changed''', 'change what a listing says'),
+    ('act_name = ''Changed''', 'change an act''s name'),
+    ('photo_path = null', 'take its photo off'),
+    ('contact_email = null', 'change its email address'),
+    ('contact_phone = ''1''', 'change its phone number'),
+    ('website = null', 'change its website'),
+    ('social_links = null', 'change its social links'),
     ('opted_out = true', 'opt an artist out')
 ) as attempt (change, what);
 
@@ -483,6 +514,16 @@ select results_eq(
   $$,
   array[true],
   'an administrator hides a listing, as of now, whatever time the request gives'
+);
+
+select results_eq(
+  $$
+    update public.artist_listings set hidden_at = now()
+    where profile_id = pg_temp.member('03')
+    returning hidden_at = now() - interval '1 day'
+  $$,
+  array[true],
+  'hiding a hidden listing again keeps when it was hidden'
 );
 
 reset role;
@@ -497,7 +538,6 @@ set local role anon;
 set local request.jwt.claims to '{"role": "anon"}';
 
 select is(pg_temp.reads(), array['11 New'], 'a visitor no longer reads it');
-select is(pg_temp.sees(), array['11.jpg'], 'nor sees its photo');
 
 reset role;
 
@@ -545,6 +585,33 @@ set local request.jwt.claims to '{"role": "anon"}';
 select is(pg_temp.reads(), array['01 Changed', '11 New'], 'and a visitor reads it again');
 
 reset role;
+
+-- Other staff can't show a hidden listing, their own included
+
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-4000-8b10-000000000003", "role": "authenticated"}';
+
+select throws_ok(
+  $$ update public.artist_listings set hidden_at = null where profile_id = pg_temp.member('03') $$,
+  '42501', 'only administrators can hide or show a listing',
+  'a moderator can''t show their own hidden listing'
+);
+
+reset role;
+
+-- Whoever hid it leaves
+
+delete from auth.users where id = pg_temp.member('14');
+
+select results_eq(
+  $$
+    select hidden_at is not null, hidden_by from public.artist_listings
+    where profile_id = pg_temp.member('03')
+  $$,
+  $$ values (true, null::uuid) $$,
+  'a hidden listing stays hidden once the account of whoever hid it is deleted'
+);
 
 select * from finish();
 rollback;

@@ -104,10 +104,22 @@ async function visitorReads(actName: string) {
   return data![0] ?? null;
 }
 
-/** The photo's bytes as a visitor downloads it from Storage, or null when they can't. */
-async function visitorDownloads(path: string): Promise<Buffer | null> {
-  const { data, error } = await visitor().storage.from(BUCKET).download(path);
-  return error ? null : Buffer.from(await data.arrayBuffer());
+/**
+ * The photo's bytes through a short-lived link the server makes, as the directory page does it.
+ * Nobody else can see the photo in Storage, or make a link of their own that would outlive the
+ * listing.
+ */
+async function photoThroughTheSite(client: SupabaseClient, path: string): Promise<Buffer> {
+  const bucket = visitor().storage.from(BUCKET);
+  expect((await bucket.download(path)).error, "a visitor opens the photo").not.toBeNull();
+  const signed = await bucket.createSignedUrl(path, 60);
+  expect(signed.error, "a visitor makes a link to the photo").not.toBeNull();
+
+  const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 60);
+  expect(error).toBeNull();
+  const response = await fetch(data!.signedUrl);
+  expect(response.ok).toBe(true);
+  return Buffer.from(await response.arrayBuffer());
 }
 
 async function signIn(page: Page, email: string) {
@@ -203,10 +215,10 @@ async function look(page: Page, jpeg: Buffer) {
   }, jpeg.toString("base64"));
 }
 
-test("an Artist fills in their listing, and anyone can see it and its photo", async ({
+test("an Artist fills in their listing with a photo, and anyone can see it", async ({
   page,
 }, testInfo) => {
-  await withMember(testInfo, "artist", async (artist) => {
+  await withMember(testInfo, "artist", async (artist, client) => {
     await signIn(page, artist.email);
     const card = cardOn(page);
     await expect(card.getByText("Not filled in", { exact: true })).toBeVisible();
@@ -257,7 +269,7 @@ test("an Artist fills in their listing, and anyone can see it and its photo", as
       .poll(() => shown.evaluate((image: HTMLImageElement) => image.naturalWidth))
       .toBeGreaterThan(0);
 
-    // A visitor reads the listing and its photo, and nothing that says which member it is.
+    // A visitor reads the listing, and nothing that says which member it is.
     const listing = (await visitorReads(artist.actName))!;
     expect(listing).toEqual({
       act_name: artist.actName,
@@ -274,7 +286,7 @@ test("an Artist fills in their listing, and anyone can see it and its photo", as
     expect(error?.code, "whose listing it is stays private").toBe("42501");
 
     // The photo is upright and smaller, and says nothing about where it was taken.
-    const photo = (await visitorDownloads(listing.photo_path))!;
+    const photo = await photoThroughTheSite(client, listing.photo_path);
     expect(photo.includes("Exif")).toBe(false);
     expect(photo.includes(TAKEN_AT)).toBe(false);
     expect(await look(page, photo)).toEqual({ size: [600, 1200], top: "red", bottom: "blue" });

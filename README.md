@@ -1258,8 +1258,9 @@ back.
 An Artist member's listing for the public Artist Directory
 ([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md), item 5): their act's name, a
 photo, contact details, a website and up to five social links. The table and its rules come from
-`supabase/migrations/20261230050000_artist_listings.sql`, and
-`supabase/tests/artist_listings_test.sql` tests who can do what.
+`supabase/migrations/20261230050000_artist_listings.sql`, and who sees the photos from
+`20261230060000_artist_photos_by_link_only.sql`. `supabase/tests/artist_listings_test.sql` tests who
+can do what.
 
 A listing is in the directory only while:
 
@@ -1275,10 +1276,10 @@ other three are the table's generated column `ready`.
 
 | Who                                  | `artist_listings`                                                                                            | Photos (bucket `listing-photos`)                          |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | sees those listings' photos                               |
+| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | nothing: the site makes a short-lived link to each photo  |
 | An active Artist member              | adds their one listing; reads and changes it; opts out and back in                                           | uploads into their own folder; sees and removes their own |
 | An artist whose membership has ended | still reads, changes and opts out their own, which the public doesn't see                                    | sees and removes their own                                |
-| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | see every listing's photo                                 |
+| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site makes the links                         |
 | Server code using the service role   | nothing                                                                                                      | everything                                                |
 
 - **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
@@ -1299,6 +1300,11 @@ other three are the table's generated column `ready`.
   pixels on its longest side, as a JPEG, the right way up. It draws the picture afresh, so what the
   camera saved with it, such as where it was taken, never leaves the member's device. Once the
   listing is saved, the photo it replaced is removed.
+- **Only the site makes links to the photos.** A server signs a short-lived link, with the service
+  role, to the photo of a listing it has read as the person looking (as a visitor, for the
+  directory). Nobody else sees a photo in Storage except the artist. Whoever sees an object can sign
+  a link to it for as long as they like, and that link would go on working after the artist opts
+  out, the membership ends or an administrator hides the listing.
 - **Photos share the classifieds' bucket**, so its upload rules cover them, and so does the deletion
   of a former member's folder ([Daily jobs](#daily-jobs)). Nobody reviews an artist's photo before
   it shows: an administrator can hide the listing.

@@ -90,8 +90,8 @@ select policies_are(
   'member_files has only the policies tested here'
 );
 
--- Every bucket's policies are on storage.objects: the listing-photos ones are tested in
--- listings_test.sql (K-1), and the one for artists' photos in artist_listings_test.sql.
+-- Every bucket's policies are on storage.objects: the listing-photos ones (K-1) are tested in
+-- listings_test.sql.
 select policies_are(
   'storage', 'objects',
   array[
@@ -100,11 +100,9 @@ select policies_are(
     'Editors remove member files',
     'Anyone sees the photos of listings they can read',
     'Active members upload listing photos',
-    'Members remove their unused listing photos',
-    'Anyone sees the photos of artist listings they can read'
+    'Members remove their unused listing photos'
   ],
-  'storage.objects has only the policies tested here, in listings_test.sql and in '
-    || 'artist_listings_test.sql'
+  'storage.objects has only the policies tested here and in listings_test.sql'
 );
 
 select table_privs_are(

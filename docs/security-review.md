@@ -46,8 +46,9 @@ serve.
 - Storage: buckets `member-files` and `listing-photos` are private. A member-file link is signed
   for 60 seconds after the route (`app/files/[id]/route.ts`) and the policies check the level; a
   listing photo is public only while its listing is, and only at the version a moderator saw. An
-  artist's photo, in the same bucket, is public only while their listing is in the directory;
-  nobody reviews it first (decision 0041), so an administrator hides the listing instead.
+  artist's photo, in the same bucket, is visible to nobody but the artist: the site makes a
+  short-lived link to it for whoever can read the listing. Nobody reviews it first (decision 0041),
+  so an administrator hides the listing instead.
 - Accepted: visitors can read every column of a live listing, `profile_id` included. It's the
   poster's account id, which the photo's path shows anyway (an artist listing's too, though its
   `profile_id` column stays closed to visitors). A rejection's reason is cleared when
