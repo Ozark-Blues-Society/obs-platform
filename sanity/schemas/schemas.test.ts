@@ -339,7 +339,10 @@ describe("the content model", () => {
     ]);
     const [, contact, features] = entry;
     const contactFields = contact.type.fields ?? [];
-    expect(contactFields.map((field) => field.type.title)).toEqual(["Phone", "Contact name"]);
+    expect(contactFields.map(({ name, type }) => [name, type.title])).toEqual([
+      ["phone", "Phone"],
+      ["name", "Contact name"],
+    ]);
     expect(features.type.title).toBe("Notes");
     expect(features.type.options?.list?.map((choice) => choice.title)).toEqual([
       "House PA",

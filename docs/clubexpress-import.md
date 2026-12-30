@@ -31,6 +31,10 @@ It emails nobody. Running it again changes nothing for a member already imported
   unless `--allow-host` names the project's host, for example
   `--allow-host abcdefgh.supabase.co`.
 - Give each member type its level, in a copy of the mapping ([below](#a-level-for-each-member-type)).
+- If `MAILERLITE_API_KEY` is set on the site, first put the current newsletter list in MailerLite, with
+  the people who unsubscribed from it: a human step ([launch runbook](launch/launch-runbook.md), section
+  15.1, step 2). The daily job adds every imported member to the newsletter, and leaves alone only those
+  MailerLite has as unsubscribed, bounced or junk.
 - The file must be UTF-8 text. In Excel, save it as **CSV UTF-8**. The command stops at any other
   encoding, which would garble accented letters in members' names.
 
@@ -210,9 +214,8 @@ so and names rows by their number alone.
 
 - Members sign in from the sign-in page with **Email me a sign-in link**. Telling them about the new
   site is Parker's decision; the import sends nothing.
-- The next daily job puts the imported members in their MailerLite groups (or press **Run now** on
-  the daily job in Netlify). The current newsletter list, with the people on it who aren't members,
-  goes into MailerLite through MailerLite's own import: a human step.
+- If `MAILERLITE_API_KEY` is set, the next daily job puts the imported members in their MailerLite
+  groups (or press **Run now** on the daily job in Netlify).
 - Renewal reminders go out 30 and 7 days before each membership ends, and the lapsed note 14 days
   after, as for every member. A membership that ended more than 20 days before the import gets no
   lapsed note.

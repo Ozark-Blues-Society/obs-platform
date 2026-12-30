@@ -141,6 +141,20 @@ describe("ListingForm", () => {
     );
   });
 
+  it("sends the listing only once every photo has been uploaded", async () => {
+    const arrived: (() => void)[] = [];
+    const upload = vi.fn(() => new Promise<void>((resolve) => arrived.push(resolve)));
+    const props = setup({ upload });
+    fillIn({ 1: photo("front.jpg"), 2: photo("back.jpg") });
+    await submit();
+    await waitFor(() => expect(arrived).toHaveLength(2));
+
+    await act(async () => arrived[0]());
+    expect(props.submit).not.toHaveBeenCalled();
+    await act(async () => arrived[1]());
+    expect(props.submit).toHaveBeenCalledOnce();
+  });
+
   it("moves focus to the first field to fix, whose description then holds the message", async () => {
     const props = setup();
     await submit();

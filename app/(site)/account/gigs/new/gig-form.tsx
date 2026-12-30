@@ -103,10 +103,12 @@ export function GigForm({ submit, venues, venue: fixedVenue }: Props) {
   };
 
   // When a check fails, focus goes to the field to fix, after the message has rendered: the
-  // field's description then includes it, so screen readers read it out.
+  // field's description then includes it, so screen readers read it out. A message from the server
+  // shows once `pending` ends, a moment after the state changes.
   useEffect(() => {
-    if (state.status === "error" && state.field) controlOf(formRef.current, state.field)?.focus();
-  }, [state]);
+    if (pending || state.status !== "error" || !state.field) return;
+    controlOf(formRef.current, state.field)?.focus();
+  }, [state, pending]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
