@@ -482,8 +482,8 @@ get their own campaign, still to come.
     website records there for Artists, which don't answer it.
   - Untick **Ask for all ticket types**, and pick the **Artist** rate only.
 
-      An Artist who leaves it blank decides on My Account. Nobody is listed before they fill in
-      their listing there. Step 8.7.12 checks that the site reads the answer.
+  An Artist who leaves it blank decides on My Account. Nobody is listed before they fill in their
+  listing there. Step 8.7.12 checks that the site reads the answer.
 - [ ] Its **Share** address goes in production **Site settings → Membership → Zeffy membership
       form**. Until then `/join` shows a placeholder instead of the Join buttons.
 - [ ] **Redirect to your own thank-you page** (edit the campaign → **Advanced settings** → **More
