@@ -1243,6 +1243,11 @@ back.
   If they take the number off their profile, people write instead. Row level security is unchanged:
   profiles stay unreadable to visitors and other members, and the number comes through the service
   role with the poster's name.
+- **A card's Contact button** goes to the form on the listing's page, `/classifieds/<id>#contact`. The
+  listing streams in, and its photos have no height until they load, so on a phone both push the
+  form down. `ArriveAt` (`components/layout/arrive-at.tsx`) goes to the form once the listing is
+  there, and again as the photos load, until the visitor scrolls. On a computer the form is beside
+  the listing, and its large scroll margin keeps the title in view.
 - **Decision 0009's checks against spam, with no third party:**
   - a hidden field (`website`) that people never see and scripts fill in: the script is told the
     message went, and nothing goes;

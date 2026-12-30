@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
+import { ArriveAt } from "@/components/layout/arrive-at";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { cx } from "@/lib/cx";
@@ -70,18 +71,21 @@ export function ListingView({ listing, contact }: ListingViewProps) {
         {/* Its text names the poster, whose first name can be one long word, and the answer after
             sending holds the sender's address too. On a phone it's a grid item in an auto column:
             wrap-anywhere lets its text shrink to fit, and min-w-0 lets the answer's box, which sets
-            its own wrap-break-word, wrap at the column's width. */}
+            its own wrap-break-word, wrap at the column's width. A card's Contact button leads here.
+            On a computer that's beside the listing, and the large scroll margin keeps the title in
+            view. */}
         <Card
           as="section"
           id="contact"
           aria-labelledby="contact-heading"
-          className="min-w-0 scroll-mt-6 p-5 wrap-anywhere lg:col-start-2"
+          className="min-w-0 scroll-mt-6 p-5 wrap-anywhere lg:col-start-2 lg:scroll-mt-[66vh]"
         >
           <h2 id="contact-heading" className="text-h3">
             Contact the poster
           </h2>
           <ContactPoster listing={listing} contact={contact} />
         </Card>
+        <ArriveAt id="contact" />
       </div>
     </>
   );

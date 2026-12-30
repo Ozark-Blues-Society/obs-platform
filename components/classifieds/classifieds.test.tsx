@@ -9,6 +9,7 @@ import { SignInHereLink } from "./sign-in-here-link";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/classifieds/00000000-0000-4000-8200-000000000008",
+  useRouter: () => ({ bfcacheId: "visit" }),
 }));
 
 // jsdom has <dialog> but not showModal() or close() (see components/ui/modal.test.tsx).
