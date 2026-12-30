@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     "What the Ozark Blues Society's website collects, why, who helps run it, and the choices you have.",
 };
 
-// The privacy policy (backlog P-7), with the Society's answers (decisions 0029, 0033 and 0034;
+// The privacy policy (backlog P-7), with the Society's answers (decisions 0029, 0033, 0034 and 0043;
 // approving legal text is Parker's, docs/HUMAN_GATES.md). It describes what the site does today:
 // when that changes (analytics, say, or a new form), change this too, and its "Last updated" date.
 export default function PrivacyPage() {
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         intro="What this website collects, why, and the choices you have."
       />
       <LegalText>
-        <p className="text-small text-muted">Last updated: December 22, 2026</p>
+        <p className="text-small text-muted">Last updated: December 30, 2026</p>
         <p>
           This policy explains what the Ozark Blues Society of Northwest Arkansas Inc. (&ldquo;the
           Society&rdquo;, &ldquo;we&rdquo;) collects through this website and the emails it sends,
@@ -52,11 +52,13 @@ export default function PrivacyPage() {
             Zeffy too.
           </li>
           <li>
-            <strong>Classifieds.</strong> Listings are public: their title, description, price,
-            photo and category, your first name and last initial, and the date. If you ask to be
-            contacted by phone, your phone number is shown with the listing. Your email address is
-            never shown. When someone writes to you through a listing, their name, email address and
-            message are emailed to you so you can reply; the website keeps no copy of the message.
+            <strong>Classifieds.</strong> Listings in Musicians Wanted / Available and Gear are
+            public, and only members with an active membership see those in Member Connect. A
+            listing shows its title, description, price, photos and category, your first name and
+            last initial, and the date. If you ask to be contacted by phone, your phone number is
+            shown with the listing. Your email address is never shown. When someone writes to you
+            through a listing, their name, email address and message are emailed to you so you can
+            reply; the website keeps no copy of the message.
           </li>
           <li>
             <strong>Gigs members send.</strong> The gig&rsquo;s details and photo, and your name, go
