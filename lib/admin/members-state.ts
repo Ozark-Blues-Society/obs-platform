@@ -205,7 +205,7 @@ export function memberName(member: Pick<MemberRow, "firstName" | "lastName" | "e
   return [member.firstName, member.lastName].filter(Boolean).join(" ").trim() || member.email;
 }
 
-/** "Band", or "" for none. */
+/** "Artist", or "" for none. */
 export function memberLevel(level: MembershipLevel | null): string {
   return level === null ? "" : levelTitle(level);
 }

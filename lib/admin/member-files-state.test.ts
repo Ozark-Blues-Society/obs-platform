@@ -85,10 +85,10 @@ describe("parseTitle", () => {
 
 describe("parseAudience", () => {
   it("reads every member, or the ticked levels in the board's order", () => {
-    expect(parseAudience("members", ["band"])).toEqual({ audience: "members", levels: [] });
-    expect(parseAudience("levels", ["sponsor", "band", "family"])).toEqual({
+    expect(parseAudience("members", ["artist"])).toEqual({ audience: "members", levels: [] });
+    expect(parseAudience("levels", ["sponsor", "artist", "family"])).toEqual({
       audience: "levels",
-      levels: ["band", "sponsor"],
+      levels: ["artist", "sponsor"],
     });
   });
 
@@ -103,8 +103,8 @@ describe("audienceLabel", () => {
   it("says who can download a file in words", () => {
     expect(audienceLabel("members", [])).toBe("Every member");
     expect(audienceLabel("levels", ["sponsor"])).toBe("Sponsor members");
-    expect(audienceLabel("levels", ["sponsor", "band", "business"])).toBe(
-      "Band, Business and Sponsor members",
+    expect(audienceLabel("levels", ["sponsor", "artist", "sponsor"])).toBe(
+      "Artist and Sponsor members",
     );
     expect(audienceLabel("levels", [])).toBe("Nobody (no level ticked)");
   });

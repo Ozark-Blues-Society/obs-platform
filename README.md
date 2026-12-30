@@ -196,12 +196,12 @@ until `supabase stop` removes it. On Linux, `ss -ltn | grep ':543'` should then 
 
 Synthetic data lives in `scripts/fixtures/`. Real member data never goes in the repo.
 
-- `members.mts`: 40 members across the four levels and three statuses (active, expiring,
+- `members.mts`: 40 members across the three levels and three statuses (active, expiring,
   lapsed), including the staff roles below.
 - `listings.mts`: classifieds in every category and status.
 - `events.mts`: events and venues. They live in Sanity: `pnpm fixtures:sanity` loads them into the
   development dataset (see [Loading the fixtures into Sanity](#loading-the-fixtures-into-sanity)).
-- `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Business, active)
+- `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Individual, active)
   directs The Riverside Tap (`fixture-venue-riverside-tap` in `events.mts`), linked by the fixture
   administrator (see [Venue directors](#venue-directors)).
 
@@ -768,6 +768,13 @@ backlog M-7). The rules are in `lib/members/access.ts`:
 - A membership is active while `profiles.expires_at` is in the future. Access ends at expires_at,
   with no grace period (board-decisions §4).
 - Draft mode (Studio previews and shared preview links) never counts as a membership.
+- Content saved for a level the Society no longer has stays members-only and readable: `band` counts
+  as Artist and `business` as Sponsor (`RETIRED_LEVELS` in `sanity/schemas/options.ts`, decision
+  0041). `sanity/content/stored-levels.ts` applies it to everything read from Sanity that holds
+  levels: visibility, the benefits table and the perk codes. The Studio shows editors a warning on
+  each, and changing any tick drops the old names. The rules of a list of levels are
+  `levelListRules()` in `validation.ts`, in place of Sanity's own check, whose error would keep an
+  editor from publishing.
 
 **Reading content.** Pages, posts and events are read only through `sanity/content`:
 
@@ -1683,7 +1690,7 @@ payments with no member), and checks the route refuses requests without the secr
 
 ## MailerLite member groups
 
-The site keeps seven groups in the Society's MailerLite account in step with the members' profiles
+The site keeps six groups in the Society's MailerLite account in step with the members' profiles
 (backlog E-3, `lib/mailerlite/sync.ts`), so the newsletter writer can send a campaign to the members
 who need it. Steps for volunteers:
 [`docs/volunteer-guide/mailerlite-groups.md`](docs/volunteer-guide/mailerlite-groups.md).
@@ -1694,8 +1701,7 @@ who need it. Steps for volunteers:
 | `Website: Expiring members`   | Members whose membership ends within 30 days (auto-renew ones too) |
 | `Website: Lapsed members`     | Members whose membership has ended                                 |
 | `Website: Individual members` | Individual members whose membership hasn't ended                   |
-| `Website: Band members`       | Band members whose membership hasn't ended                         |
-| `Website: Business members`   | Business members whose membership hasn't ended                     |
+| `Website: Artist members`     | Artist members whose membership hasn't ended                       |
 | `Website: Sponsor members`    | Sponsor members whose membership hasn't ended                      |
 
 A member is in their status's group and, until their membership lapses, their level's group. A
@@ -2012,7 +2018,9 @@ payments become memberships (M-5).
   (`supabase/tests/zeffy_level_mapping_changes_test.sql`). The local seed fills the mapping from
   `lib/zeffy/level-mapping.ts`, which holds the Society's Zeffy forms as built (decision 0026),
   with their real ids, which are public and need no key: the membership form's campaign and its
-  Individual, Band and Business rates. Sponsors pay on a campaign of their own, a rate for each
+  Individual and Artist rates. Artist's is the rate that was built as Band, renamed. The form's
+  Business rate isn't mapped, because Business is no longer offered (decision 0041): a payment at it
+  goes to the review list. Sponsors pay on a campaign of their own, a rate for each
   sponsor tier, and every one of its rates buys Sponsor (`sponsorTierMapping()`). Its ids are
   pending: once they arrive they go into `SPONSOR_CAMPAIGN`, and until then a sponsor's payment
   goes to the review list. To add the mapping to a stack seeded before it existed:
@@ -2174,30 +2182,34 @@ emails come here.
   (board decisions §1). Prices aren't in Sanity. The Society charges them on its Zeffy form, so a
   price changes there first, then in that file. The Zeffy fixtures take their prices from it.
 - **Benefits.** They come from Site settings' benefits table (`siteSettings.membershipBenefits`),
-  read by `sanity/content/join-page.ts`. Each card after the first says "Everything in Individual,
-  plus" (or Band, or Business) when it has all of that level's benefits, and lists only the new ones
-  (`lib/join/benefits.ts`). Until Site settings exists, or without a Sanity project, the board's
-  table shows.
+  read by `sanity/content/join-page.ts`. A card builds on the nearest level before it whose benefits
+  it has all of: it says "Everything in Individual, plus" and lists only the others
+  (`lib/join/benefits.ts`). So Sponsor builds on Individual, because only Artist has the Artist
+  Directory listing. Until Site settings exists, or without a Sanity project, the board's table
+  shows.
+- **Two levels, and Sponsor apart.** **Choose a membership** offers Individual and Artist
+  (decision 0041). Sponsor has a section of its own below it, `/join#sponsor`, which the Sponsors
+  page links to.
 - **Linked, not embedded.** Zeffy can't preselect a level from a link or an embed: its only
   documented link parameter is UTM tracking, which ticketing forms ignore. So every Join button is
   a link to the same form, and each card names the option to choose there ("On Zeffy's form, choose
-  Band"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
+  Artist"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
   is the exception: sponsors have a Zeffy campaign of their own, a rate for each sponsor tier, so
-  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as Band
-  (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
+  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as
+  Artist (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
   embed, and its thank-you redirect loads inside the frame. A same-tab link plus the form's own
   redirect gives the payer Zeffy's whole page and brings them back to the site.
 - **Where the form's address is set.** In the Studio, in **Site settings → Membership → Zeffy
   membership form** (`membershipFormUrl`). That way it changes without a code change.
   `lib/join/zeffy-form.ts` accepts only a Zeffy form's address (the Studio checks it with the same
   rule) and rebuilds the link from its parts. Until it's set, the page shows a marked placeholder
-  instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy
-  account before launch (decision 0020, Q-20261129-222701-863), never an agent. As built, it has
-  one yearly rate for each level but Sponsor, named like the levels (Individual, Band, Business),
-  and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026). Its address is in
-  the development dataset's Site settings. The sponsors' form has its own setting, **Zeffy sponsor
-  form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card shows a marked
-  placeholder instead of its Join button.
+  instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy account
+  before launch (decision 0020, Q-20261129-222701-863), never an agent. It has one yearly rate each
+  for Individual and Artist, named like the levels (it was built with Band and Business rates:
+  runbook, step 8.2), and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026).
+  Its address is in the development dataset's Site settings. The sponsors' form has its own setting,
+  **Zeffy sponsor form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card
+  shows a marked placeholder instead of its Join button.
 - **Sign in first.** The payment webhook (M-5) matches a payment to a member by the email given on
   Zeffy's form. So the page asks visitors to sign in first and pay with the same email. A signed-in
   member sees the address to pay with and where their membership stands (`findMyMembership()` in

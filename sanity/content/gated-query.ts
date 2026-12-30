@@ -29,6 +29,8 @@
 // $memberLevel is the viewer's level while their membership is active, or null: visitors, people
 // who never paid and members whose membership has ended (lib/members/access.ts activeLevel).
 
+import { namesLevel } from "./stored-levels";
+
 export const GATED_TYPES = ["page", "post", "event"] as const;
 export type GatedType = (typeof GATED_TYPES)[number];
 
@@ -47,9 +49,11 @@ export const PUBLIC_FIELDS: Record<GatedType, readonly string[]> = {
   event: ["title", "start", "recurrence", "category", "priceText", "memberPrice", "image"],
 };
 
-/** True when $memberLevel can see the item: the same rule as checkAccess in lib/members/access.ts. */
-export const CAN_VIEW =
-  '(visibility.audience == "everyone" || ($memberLevel != null && (visibility.audience == "members" || (visibility.audience == "levels" && $memberLevel in coalesce(visibility.levels, [])))))';
+/**
+ * True when $memberLevel can see the item: the same rule as checkAccess in lib/members/access.ts,
+ * on the levels as currentLevels() reads them.
+ */
+export const CAN_VIEW = `(visibility.audience == "everyone" || ($memberLevel != null && (visibility.audience == "members" || (visibility.audience == "levels" && ${namesLevel("$memberLevel", "coalesce(visibility.levels, [])")}))))`;
 
 /** Fields every gated item has, besides its type's public fields. */
 const COMMON_FIELDS =

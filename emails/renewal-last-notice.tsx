@@ -50,6 +50,6 @@ RenewalLastNoticeEmail.subject = ({ expiresAt }: Pick<RenewalReminderProps, "exp
 RenewalLastNoticeEmail.PreviewProps = {
   siteUrl: "http://localhost:3000",
   firstName: "Jordan",
-  level: "band",
+  level: "artist",
   expiresAt: "2026-12-03T18:00:00Z",
 } satisfies RenewalLastNoticeEmailProps;

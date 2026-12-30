@@ -77,9 +77,9 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
   }
   for (const path of [
     `/${PAGES.members.slug}`,
-    `/${PAGES.bandUp.slug}`,
+    `/${PAGES.someLevels.slug}`,
     `/blog/${POSTS.members.slug}`,
-    `/blog/${POSTS.bandUp.slug}`,
+    `/blog/${POSTS.someLevels.slug}`,
     `/blog/${POSTS.scheduled.slug}`,
     `/events/${EVENTS.social.slug}`,
     `/venues/${DRAFT_VENUE.slug}`,

@@ -111,8 +111,8 @@ the same check.
 ## Adding a new rate
 
 The level mapping says which membership level each rate of the Zeffy membership forms buys. The
-Society's membership form has a rate for each level but Sponsor, named after it (Individual, Band,
-Business). Sponsors pay on a form of their own, with a rate for each sponsor tier, and every one of
+Society's membership form has a rate for each level but Sponsor, named after it (Individual and
+Artist). Sponsors pay on a form of their own, with a rate for each sponsor tier, and every one of
 those rates buys Sponsor. If the Society adds a rate to a form, or replaces one to change a price,
 the first payment for it comes to the list as **Rate not in the level mapping**. So does a
 sponsor's payment until the sponsor form's rates are in the level mapping: choose **Sponsor** for

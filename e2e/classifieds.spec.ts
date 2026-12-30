@@ -43,7 +43,7 @@ async function deleteMembers(admin: SupabaseClient, prefix: string) {
   }
 }
 
-/** A new member with a year of Band membership, the phone number above and these names. */
+/** A new member with a year of Artist membership, the phone number above and these names. */
 async function addMember(
   admin: SupabaseClient,
   prefix: string,
@@ -62,7 +62,7 @@ async function addMember(
   const { error: updateError } = await admin
     .from("profiles")
     .update({
-      level: "band",
+      level: "artist",
       expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
       phone: POSTER_PHONE,
     })

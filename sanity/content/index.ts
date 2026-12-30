@@ -25,6 +25,7 @@ import { getViewer } from "@/lib/members/viewer";
 import { isConfigured } from "../env";
 import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from "../live";
 import { itemQuery, listQuery, type GatedType, type ListOptions } from "./gated-query";
+import { currentLevels } from "./stored-levels";
 
 export { LINK_TARGET } from "./gated-query";
 export type { GatedType, ListOptions } from "./gated-query";
@@ -50,7 +51,7 @@ export type GatedItem<T extends GatedType, Content> = PublicFields[T] & {
   _updatedAt?: string;
   /** The web address's last part (sanity/paths.ts), without edit markers. */
   slug: string;
-  /** Who can see it, without edit markers. */
+  /** Who can see it, without edit markers. Its levels are today's (./stored-levels.ts). */
   visibility: Visibility;
   /** Whether the viewer can see it, and if not, why: what the lock should say. */
   access: Access;
@@ -200,7 +201,7 @@ function gate<T extends GatedType, Content>(
   const levels = Array.isArray(fields.levels) ? fields.levels.map(clean) : [];
   const visibility: Visibility = {
     audience: clean(fields.audience),
-    levels: levels.filter((level): level is string => level !== null),
+    levels: currentLevels(levels.filter((level): level is string => level !== null)),
   };
 
   let access = checkAccess(visibility, viewer, now);

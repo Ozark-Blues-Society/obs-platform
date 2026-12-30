@@ -400,7 +400,7 @@ test("the server refuses another venue, a removed link and an ended membership, 
     );
 
     // Active again, at another level: any level directs venues.
-    await setMembership(me.id, "band", 90);
+    await setMembership(me.id, "artist", 90);
     await page.goto(FORM);
     await expect(main.getByLabel("Title")).toBeVisible();
   });

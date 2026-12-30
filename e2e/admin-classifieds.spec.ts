@@ -8,7 +8,7 @@ import { SUPABASE_URL } from "./support/supabase-auth";
 // with the synthetic fixture members (scripts/fixtures/members.mts). Each test sends listings of its
 // own as an active member, through Supabase's API, and decides only on those: the fixture listings
 // stay as the seed made them. Emails go to Mailpit (playwright.config.ts), never to real people.
-const POSTER = "marcus.lane@example.com"; // Band, active
+const POSTER = "marcus.lane@example.com"; // Artist, active
 const MODERATOR = "dale.ramsey@example.com";
 const QUEUE = "/admin/classifieds";
 

@@ -17,8 +17,7 @@ Their names start with "Website:", so they sit together in MailerLite's list of 
 | Website: Expiring members   | Members whose membership ends within 30 days             |
 | Website: Lapsed members     | Members whose membership has ended                       |
 | Website: Individual members | Individual members whose membership hasn't ended         |
-| Website: Band members       | Band members whose membership hasn't ended               |
-| Website: Business members   | Business members whose membership hasn't ended           |
+| Website: Artist members     | Artist members whose membership hasn't ended             |
 | Website: Sponsor members    | Sponsor members whose membership hasn't ended            |
 
 Every member is in one of the first three groups, the one for their status (see

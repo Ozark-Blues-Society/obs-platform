@@ -8,8 +8,10 @@ import {
   featuredSponsorRule,
   hrefRule,
   imageAltRule,
+  knownLevelsRule,
   linkRule,
   recurrenceUntilRule,
+  retiredLevelsRule,
   slugRule,
   spotlightTextRule,
   tableColumnsRule,
@@ -99,16 +101,55 @@ describe("recurrenceUntilRule", () => {
 
 describe("visibilityLevelsRule", () => {
   it("needs at least one level when only some levels can see it", () => {
-    const rule = (levels: string[] | undefined) =>
-      visibilityLevelsRule(levels, context({ parent: { audience: "levels" } }).ctx);
-    expect(rule(undefined)).toMatch(/Tick at least one membership level/);
-    expect(rule([])).toMatch(/Tick at least one membership level/);
-    expect(rule(["band"])).toBe(true);
+    const missing = {
+      message: expect.stringMatching(/^Tick at least one membership level/),
+      path: ["levels"],
+    };
+    expect(visibilityLevelsRule({ audience: "levels" })).toEqual(missing);
+    expect(visibilityLevelsRule({ audience: "levels", levels: [] })).toEqual(missing);
+    expect(visibilityLevelsRule({ audience: "levels", levels: ["artist"] })).toBe(true);
   });
 
   it("doesn't care about levels for everyone or all members", () => {
     for (const audience of ["everyone", "members"]) {
-      expect(visibilityLevelsRule(undefined, context({ parent: { audience } }).ctx)).toBe(true);
+      expect(visibilityLevelsRule({ audience })).toBe(true);
+    }
+    expect(visibilityLevelsRule(undefined)).toBe(true);
+  });
+});
+
+describe("knownLevelsRule", () => {
+  it("accepts today's levels and the two before them, and names anything else", () => {
+    expect(knownLevelsRule(undefined)).toBe(true);
+    expect(knownLevelsRule(["individual", "artist", "sponsor", "band", "business"])).toBe(true);
+    expect(knownLevelsRule(["artist", "family", "Band"])).toMatch(
+      /^Not a membership level: family, Band\. Tick the levels again\./,
+    );
+  });
+});
+
+describe("retiredLevelsRule", () => {
+  const { ctx } = context({ parent: { audience: "levels" } });
+
+  it("names the old levels and what each counts as now", () => {
+    expect(retiredLevelsRule(["individual", "band"], ctx)).toBe(
+      "This was saved for a level the Society no longer has: Band (counts as Artist). Tick the levels again. If the ticks already look right, untick one and tick it again.",
+    );
+    // In Site settings, whose lists always count.
+    expect(retiredLevelsRule(["business", "sponsor"], context({ parent: {} }).ctx)).toMatch(
+      /: Business \(counts as Sponsor\)\. Tick/,
+    );
+  });
+
+  it("is happy with today's levels, or none", () => {
+    for (const levels of [undefined, [], ["individual", "artist", "sponsor"]]) {
+      expect(retiredLevelsRule(levels, ctx)).toBe(true);
+    }
+  });
+
+  it("says nothing about a hidden list, for everyone or all members", () => {
+    for (const audience of ["everyone", "members"]) {
+      expect(retiredLevelsRule(["band"], context({ parent: { audience } }).ctx)).toBe(true);
     }
   });
 });
@@ -170,7 +211,7 @@ describe("hrefRule", () => {
     for (const ok of [
       "/events",
       "/",
-      "/join?level=band",
+      "/join?level=artist",
       "https://example.org/festival",
       "http://example.org",
       "mailto:info@example.org",

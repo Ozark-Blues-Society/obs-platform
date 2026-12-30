@@ -57,10 +57,13 @@ Pages, events and blog posts each have a **Who can see this?** setting:
 
 - **Everyone**: anyone on the internet.
 - **Members only, any level**: signed-in members whose membership hasn't expired.
-- **Only some membership levels**: tick the levels that can see it (Individual, Band, Business,
-  Sponsor).
+- **Only some membership levels**: tick the levels that can see it (Individual, Artist, Sponsor).
 
 ![The Who can see this page? setting, with Only some membership levels chosen and Band, Business and Sponsor ticked](images/studio-who-can-see.png)
+
+The Studio may warn that something was saved for a level the Society no longer has. The website
+counts Band as Artist and Business as Sponsor, so it still works, and you can still publish. To clear
+the warning, tick the levels again. If the ticks already look right, untick one and tick it again.
 
 Visitors who can't see something get a prompt to sign in or join instead. They still see a page's
 title and intro, a post's headline and an event's title and date. Members-only content is kept in

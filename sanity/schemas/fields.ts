@@ -1,7 +1,7 @@
 // Field definitions that several document types share.
 import { defineField } from "sanity";
 import { SOCIETY_TIME_ZONE } from "./options";
-import { imageAltRule, slugRule } from "./validation";
+import { imageAltRule, slugRule, visibilityLevelsRule } from "./validation";
 
 /** An image with a focal point (hotspot) and required alt text. */
 export function imageField(options: {
@@ -75,7 +75,7 @@ export function visibilityField(thing: "page" | "post" | "event") {
     type: "visibility",
     description: `${visitorsSee} Share-preview links never unlock it.`,
     initialValue: { audience: "everyone" },
-    validation: (rule) => rule.required(),
+    validation: (rule) => rule.required().custom(visibilityLevelsRule),
   });
 }
 

@@ -17,7 +17,7 @@ import {
 // Noon in the Ozarks on December 31, 2026 (Central Standard Time, UTC-6).
 const NOW = new Date("2026-12-31T18:00:00Z");
 const band = (expiresAt: string | null, autoRenew = false): MembershipFacts => ({
-  level: "band",
+  level: "artist",
   expiresAt,
   autoRenew,
 });
@@ -38,7 +38,7 @@ describe("membershipStanding", () => {
   it("has lapsed from the moment expires_at passes, with no grace period", () => {
     expect(membershipStanding(band(NOW.toISOString()), NOW)).toEqual({
       kind: "lapsed",
-      level: "band",
+      level: "artist",
       expiresAt: NOW.toISOString(),
       autoRenew: false,
     });
@@ -57,7 +57,7 @@ describe("membershipStanding", () => {
     for (const expiresAt of [NOW.toISOString(), "2026-10-01T05:00:00Z"]) {
       expect(membershipStanding(band(expiresAt, true), NOW)).toEqual({
         kind: "lapsed",
-        level: "band",
+        level: "artist",
         expiresAt,
         autoRenew: true,
       });
@@ -68,7 +68,7 @@ describe("membershipStanding", () => {
     const expiresAt = new Date(NOW.getTime() + 1000).toISOString();
     expect(membershipStanding(band(expiresAt), NOW)).toEqual({
       kind: "active",
-      level: "band",
+      level: "artist",
       expiresAt,
       autoRenew: false,
       endsSoon: true,
@@ -90,7 +90,7 @@ describe("membershipStanding", () => {
   it("never ends soon for a member on yearly auto-renew: it renews by itself", () => {
     expect(membershipStanding(band("2027-01-02T06:00:00Z", true), NOW)).toEqual({
       kind: "active",
-      level: "band",
+      level: "artist",
       expiresAt: "2027-01-02T06:00:00Z",
       autoRenew: true,
       endsSoon: false,
@@ -119,14 +119,14 @@ describe("membershipStanding", () => {
 describe("managedOnZeffy", () => {
   const activeMember = (autoRenew: boolean): MembershipStanding => ({
     kind: "active",
-    level: "band",
+    level: "artist",
     expiresAt: "2027-06-01T05:00:00Z",
     autoRenew,
     endsSoon: false,
   });
   const lapsedMember = (autoRenew: boolean): MembershipStanding => ({
     kind: "lapsed",
-    level: "band",
+    level: "artist",
     expiresAt: "2026-06-01T05:00:00Z",
     autoRenew,
   });
@@ -226,7 +226,7 @@ describe("formatting", () => {
   });
 
   it("names each level as the board does", () => {
-    const levels: MembershipLevel[] = ["individual", "band", "business", "sponsor"];
-    expect(levels.map(levelTitle)).toEqual(["Individual", "Band", "Business", "Sponsor"]);
+    const levels: MembershipLevel[] = ["individual", "artist", "sponsor"];
+    expect(levels.map(levelTitle)).toEqual(["Individual", "Artist", "Sponsor"]);
   });
 });

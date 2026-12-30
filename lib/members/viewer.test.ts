@@ -60,11 +60,11 @@ describe("getViewer", () => {
   });
 
   it("reads the signed-in member's own level and expiry", async () => {
-    db.profile = { level: "band", expires_at: "2027-07-04T00:00:00+00:00" };
+    db.profile = { level: "artist", expires_at: "2027-07-04T00:00:00+00:00" };
     expect(await getViewer()).toEqual({
       kind: "member",
       userId: BAND_ID,
-      level: "band",
+      level: "artist",
       expiresAt: "2027-07-04T00:00:00+00:00",
     });
     expect(db.filters).toEqual([["id", BAND_ID]]);

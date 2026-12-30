@@ -492,7 +492,7 @@ describe("writeOfflinePaymentToZeffy", () => {
         {
           items: offlineMembershipPayment.items.map((item) => ({
             ...item,
-            rate_id: rateOf("band").rateId,
+            rate_id: rateOf("artist").rateId,
           })),
         },
       ],
@@ -713,8 +713,7 @@ describe("offlinePaidAt", () => {
 describe("duesCents", () => {
   it("is the level's yearly dues, in cents", () => {
     expect(duesCents("individual")).toBe(3000);
-    expect(duesCents("band")).toBe(5000);
-    expect(duesCents("business")).toBe(10000);
+    expect(duesCents("artist")).toBe(5000);
     expect(duesCents("sponsor")).toBe(50000);
   });
 });

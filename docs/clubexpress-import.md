@@ -63,7 +63,7 @@ If ClubExpress changes the columns, change their names in your copy of the mappi
 
 The mapping lists the export's ten member types, each with `null`: no level yet, and nobody of that
 type is imported. **Parker confirms each one's level.** Copy the file (it holds no one's details),
-replace each `null` with `"individual"`, `"band"`, `"business"` or `"sponsor"`, and pass the copy
+replace each `null` with `"individual"`, `"artist"` or `"sponsor"`, and pass the copy
 with `--mapping`:
 
 ```bash
@@ -77,11 +77,11 @@ cp scripts/import/clubexpress-mapping.json ~/clubexpress/mapping.json
 - Leave `null` for a type whose members shouldn't get an account and the website's emails.
 - Do it before `--write`: the import never changes a member it has already imported.
 
-**Parker's choices (decision 0037):** every member type maps to `individual`. Musician Member gets an
-upgrade offer later. Family members are each individual, and people who share an email merge as
-above. Pending and Dropped members are left out of the import file. The join date comes from the
-Join Date report, joined to the export on Parker's laptop and named `joinedOn` in his mapping. The
-member files stay on his laptop.
+**Parker's choices (decision 0037):** every member type maps to `individual`, and decision 0041
+keeps it so. Musician Member gets an upgrade offer later. Family members are each individual, and
+people who share an email merge as above. Pending and Dropped members are left out of the import
+file. The join date comes from the Join Date report, joined to the export on Parker's laptop and
+named `joinedOn` in his mapping. The member files stay on his laptop.
 
 ### Rows with the same email address
 
@@ -230,7 +230,7 @@ so and names rows by their number alone.
 | `columns.household` | Optional: `Primary` or `Secondary` household member. Blank counts as primary, any other word as secondary. |
 | `columns.phone` | One column, or a list (home, cell, work): the first with a usable number wins. |
 | `dateFormat` | `MM/DD/YYYY`, `DD/MM/YYYY` or `YYYY-MM-DD`. A time of day after the date is ignored. |
-| `levels` | Each ClubExpress member type and its level: `individual`, `band`, `business`, `sponsor`, or `null` for none yet. |
+| `levels` | Each ClubExpress member type and its level: `individual`, `artist`, `sponsor`, or `null` for none yet. |
 | `yes` | The values in the automatic renewal column that mean yes (default `Yes`, `Y`, `True`, `1`). |
 
 Column names and member types match whatever their case and spacing. A key the config doesn't know

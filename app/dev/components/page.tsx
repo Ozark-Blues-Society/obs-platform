@@ -29,8 +29,8 @@ export const metadata: Metadata = {
 // Placeholder content, in the concept's style (docs/design/prototype.html).
 const MEMBERS = [
   { name: "Jordan Ellis", level: "Individual", status: "Active", expires: "Mar 14, 2027" },
-  { name: "Sam Okafor", level: "Band", status: "Expiring soon", expires: "Dec 20, 2026" },
-  { name: "Riley Brooks", level: "Business", status: "Lapsed", expires: "Oct 2, 2026" },
+  { name: "Sam Okafor", level: "Artist", status: "Expiring soon", expires: "Dec 20, 2026" },
+  { name: "Riley Brooks", level: "Individual", status: "Lapsed", expires: "Oct 2, 2026" },
 ] as const;
 
 const STATUS_TONE = { Active: "success", "Expiring soon": "accent", Lapsed: "danger" } as const;

@@ -7,15 +7,16 @@ and where the settings are, so you can answer their questions.
 
 ## What members see
 
-1. **The Membership page** lists the four levels with their yearly price, who each is for and its
-   benefits.
+1. **The Membership page** lists the two levels to choose from, Individual and Artist, with their
+   yearly price, who each is for and its benefits. **Sponsor the Society**, below them, has the
+   Sponsor level.
 2. **Sign in first.** The page asks people to sign in first and to pay with the same email address
    they sign in with. That address is how the website matches a payment to a member. Someone who
    isn't a member yet can't sign in. They pay with the address they'd like to use, and the website
    emails them a link to sign in once the payment comes through.
 3. **Join.** Each level has a **Join** button. It opens the Society's membership form on Zeffy.
    Zeffy can't be told which level was pressed, so the page says which option to choose on the form
-   ("On Zeffy's form, choose Band"). On the form, members can choose whether their membership renews
+   ("On Zeffy's form, choose Artist"). On the form, members can choose whether their membership renews
    by itself each year. Sponsors have a form of their own on Zeffy, with a rate for each sponsor
    tier: the Sponsor card's **Join** button opens it, and they choose their tier there.
 4. **After paying,** Zeffy sends them back to the website's thank-you page. If they're signed in,
@@ -51,7 +52,7 @@ Zeffy** link.
   [Site settings](site-settings.md)).
 - **The prices** are set on Zeffy's form, one option per level. The website shows them too, so when
   the board changes a price, change it on the Zeffy form and ask the website's developers to change
-  it on the website. Keep the form's options named like the levels (Individual, Band and Business),
+  it on the website. Keep the form's options named like the levels (Individual and Artist),
   because the Membership page tells members which one to choose. The sponsor tiers' names, prices
   and benefits are in the Studio too (see [Sponsor tiers](sponsors.md#sponsor-tiers)): keep them the
   same as on the sponsor form.
@@ -69,7 +70,7 @@ Zeffy** link.
   Membership page tell them that we have their payment and are checking it, so they don't need to pay
   again.
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
-  **Band** for a band. Sponsors choose their sponsor tier on the sponsor form.
+  **Artist** for a band. Sponsors choose their sponsor tier on the sponsor form.
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the
   [member list](members.md#recording-a-check-or-cash-payment), and Zeffy emails them its
   confirmation.

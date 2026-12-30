@@ -15,7 +15,7 @@ import { openSharedPreviewLink } from "./support/sanity";
 // stand-in for Sanity (e2e/fixtures/sanity-events.mts and sanity-content.mts), in the desktop and
 // phone (390px) projects. Venues are public, so the page is the same for everyone: the venue's
 // place, the details from its Directory entry that everyone may see, and its upcoming events for
-// everyone. These tests show that a booking contact never reaches the page, not even for a Band
+// everyone. These tests show that a booking contact never reaches the page, not even for an Artist
 // member who gets it in the directory, and that a members-only event never shows on its venue's
 // page, not even for a member who may see the event. The members are the synthetic fixture
 // members (scripts/fixtures/members.mts).
@@ -23,7 +23,7 @@ const MEMBERS = {
   // active members: they see every members-only event, and get the booking contacts in the venue
   // directory.
   individual: "shannon.oneal@example.com",
-  band: "tasha.moore@example.com",
+  artist: "tasha.moore@example.com",
 };
 
 const venuePath = (slug: string) => `/venues/${slug}`;
@@ -273,10 +273,10 @@ test.describe("a visitor", () => {
 });
 
 test.describe("a member", () => {
-  test("the API: a Band member gets no booking contact on a venue's page, only in the directory", async ({
+  test("the API: an Artist member gets no booking contact on a venue's page, only in the directory", async ({
     page,
   }) => {
-    await signIn(page, MEMBERS.band);
+    await signIn(page, MEMBERS.artist);
     await page.goto(JUKE_JOINT_PAGE);
     await expect(details(page).getByRole("definition")).toHaveText([
       new RegExp(`^${JUKE_JOINT.address}`),

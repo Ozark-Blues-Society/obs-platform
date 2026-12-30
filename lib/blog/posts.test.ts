@@ -293,7 +293,7 @@ describe("the blog's GROQ, run with groq-js", () => {
 
   it("gives a reader the post, the author's listed fields only, and the files", async () => {
     const query = itemQuery("post", POST_CONTENT);
-    const item = (await run(query, { slug: "members", memberLevel: "band" })) as {
+    const item = (await run(query, { slug: "members", memberLevel: "artist" })) as {
       content: Record<string, unknown>;
     };
     expect(item.content.excerpt).toBe(`${MEMBERS_ONLY}: the summary of members`);

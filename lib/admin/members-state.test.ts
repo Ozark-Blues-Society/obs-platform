@@ -25,7 +25,7 @@ const member = (changes: Partial<MemberRow> = {}): MemberRow => ({
   lastName: "Lane",
   email: "marcus.lane@example.com",
   phone: "479-555-0101",
-  level: "band",
+  level: "artist",
   expiresAt: central(2027, 5, 5).toISOString(),
   autoRenew: false,
   joinedAt: central(2023, 5, 5).toISOString(),
@@ -67,10 +67,10 @@ describe("memberStatus", () => {
 
 describe("readMemberFilters and memberFiltersQuery", () => {
   it("reads the search and the filters the screen offers", () => {
-    expect(readMemberFilters({ q: "  lane ", status: "expiring", level: "band" })).toEqual({
+    expect(readMemberFilters({ q: "  lane ", status: "expiring", level: "artist" })).toEqual({
       q: "lane",
       status: "expiring",
-      level: "band",
+      level: "artist",
     });
   });
 
@@ -129,9 +129,9 @@ describe("matchesSearch", () => {
 describe("filterMembers", () => {
   const members = withStatus(
     [
-      member({ id: "a", level: "band" }),
+      member({ id: "a", level: "artist" }),
       member({ id: "b", level: "individual", firstName: "Ruth", lastName: "Abbott" }),
-      member({ id: "c", level: "band", expiresAt: central(2026, 6, 1).toISOString() }),
+      member({ id: "c", level: "artist", expiresAt: central(2026, 6, 1).toISOString() }),
       member({ id: "d", level: null, expiresAt: null, joinedAt: null }),
     ],
     NOW,
@@ -143,9 +143,9 @@ describe("filterMembers", () => {
     expect(ids({ q: "", status: null, level: null })).toEqual(["a", "b", "c", "d"]);
     expect(ids({ q: "", status: "lapsed", level: null })).toEqual(["c"]);
     expect(ids({ q: "", status: "none", level: null })).toEqual(["d"]);
-    expect(ids({ q: "", status: null, level: "band" })).toEqual(["a", "c"]);
+    expect(ids({ q: "", status: null, level: "artist" })).toEqual(["a", "c"]);
     expect(ids({ q: "ruth", status: null, level: null })).toEqual(["b"]);
-    expect(ids({ q: "lane", status: "active", level: "band" })).toEqual(["a"]);
+    expect(ids({ q: "lane", status: "active", level: "artist" })).toEqual(["a"]);
   });
 });
 
@@ -157,22 +157,17 @@ describe("memberTotals", () => {
 
   it("counts each level's members by status, leaving out accounts that never paid", () => {
     const totals = memberTotals([
-      listed("active", "band"),
-      listed("active", "band"),
-      listed("expiring", "band"),
+      listed("active", "artist"),
+      listed("active", "artist"),
+      listed("expiring", "artist"),
       listed("lapsed", "sponsor"),
       listed("active", "individual"),
       listed("none", null),
       listed("none", null),
     ]);
-    expect(totals.levels.map(({ level }) => level)).toEqual([
-      "individual",
-      "band",
-      "business",
-      "sponsor",
-    ]);
+    expect(totals.levels.map(({ level }) => level)).toEqual(["individual", "artist", "sponsor"]);
     expect(totals.levels[1].counts).toEqual({ active: 2, expiring: 1, lapsed: 0, total: 3 });
-    expect(totals.levels[2].counts).toEqual({ active: 0, expiring: 0, lapsed: 0, total: 0 });
+    expect(totals.levels[2].counts).toEqual({ active: 0, expiring: 0, lapsed: 1, total: 1 });
     expect(totals.all).toEqual({ active: 3, expiring: 1, lapsed: 1, total: 5 });
     expect(totals.neverPaid).toBe(2);
   });
@@ -217,7 +212,7 @@ describe("membersCsv", () => {
       ),
     );
     expect(row).toBe(
-      '"Marcus","Lane","marcus.lane@example.com","479-555-0101","Band","Active","2027-03-14","Yes","2019-03-14"',
+      '"Marcus","Lane","marcus.lane@example.com","479-555-0101","Artist","Active","2027-03-14","Yes","2019-03-14"',
     );
     expect(end).toBe("");
   });

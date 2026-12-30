@@ -157,7 +157,7 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
     // As the Zeffy webhook will: the sign-up trigger has made the profile.
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "band", expires_at: member.expiresAt, auto_renew: member.autoRenew })
+      .update({ level: "artist", expires_at: member.expiresAt, auto_renew: member.autoRenew })
       .eq("id", id);
     expect(updateError).toBeNull();
   }
@@ -306,7 +306,7 @@ async function sendsNoRemindersWhileZeffyDoes(request: APIRequestContext, admin:
     expect(error).toBeNull();
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "band", expires_at: member.expiresAt, auto_renew: member.autoRenew })
+      .update({ level: "artist", expires_at: member.expiresAt, auto_renew: member.autoRenew })
       .eq("id", data.user!.id);
     expect(updateError).toBeNull();
   }
@@ -855,7 +855,7 @@ async function deletesFormerMembers(
     ids.push(id);
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "band", status: "lapsed", expires_at: expiresAt })
+      .update({ level: "artist", status: "lapsed", expires_at: expiresAt })
       .eq("id", id);
     expect(updateError).toBeNull();
     const { error: paymentError } = await admin.from("payments").insert({
@@ -863,7 +863,7 @@ async function deletesFormerMembers(
       kind: "zeffy",
       amount_cents: 5000,
       paid_at: "1996-10-14T17:00:00Z",
-      level: "band",
+      level: "artist",
       period_end: expiresAt,
       zeffy_payment_id: name,
       zeffy_details: { buyer: { email } },

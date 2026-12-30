@@ -26,7 +26,7 @@ set first_name = 'Ada', phone = '(479) 555-0161', notes = 'Asked about the jam n
 where id = '00000000-0000-4000-8a20-000000000001';
 
 update public.profiles
-set level = 'band', expires_at = '2027-06-01 17:00+00', joined_at = '2026-06-01 17:00+00',
+set level = 'artist', expires_at = '2027-06-01 17:00+00', joined_at = '2026-06-01 17:00+00',
   status = 'active'
 where id = '00000000-0000-4000-8a20-000000000003';
 
@@ -34,7 +34,7 @@ insert into public.payments (
   profile_id, kind, amount_cents, paid_at, level, period_end, zeffy_payment_id
 )
 values (
-  '00000000-0000-4000-8a20-000000000003', 'zeffy', 5000, '2026-06-01 17:00+00', 'band',
+  '00000000-0000-4000-8a20-000000000003', 'zeffy', 5000, '2026-06-01 17:00+00', 'artist',
   '2027-06-01 17:00+00', 'test-import-cleo'
 );
 
@@ -88,7 +88,7 @@ set local role service_role;
 select throws_ok(
   $$
     select * from public.record_import_payment(
-      '00000000-0000-4000-8a20-0000000000ff', 'band', '2027-03-31 23:59:59.999-05',
+      '00000000-0000-4000-8a20-0000000000ff', 'artist', '2027-03-31 23:59:59.999-05',
       '2026-04-01 17:00+00', '2019-03-14 17:00+00', null, null, null
     )
   $$,
@@ -111,7 +111,7 @@ select results_eq(
   $$
     select outcome, expires_at
     from public.record_import_payment(
-      '00000000-0000-4000-8a20-000000000002', 'band', '2030-03-31 23:59:59.999-05',
+      '00000000-0000-4000-8a20-000000000002', 'artist', '2030-03-31 23:59:59.999-05',
       '2029-04-01 17:00+00', '2019-03-14 17:00+00', '  Ben ', 'Hart', '(479) 555-0162'
     )
   $$,
@@ -127,7 +127,7 @@ select results_eq(
     where id = '00000000-0000-4000-8a20-000000000002'
   $$,
   $$
-    values ('Ben', 'Hart', '(479) 555-0162', 'band', 'active',
+    values ('Ben', 'Hart', '(479) 555-0162', 'artist', 'active',
       '2030-03-31 23:59:59.999-05'::timestamptz, '2019-03-14 17:00+00'::timestamptz, false,
       null::text)
   $$,
@@ -142,7 +142,7 @@ select results_eq(
     where profile_id = '00000000-0000-4000-8a20-000000000002'
   $$,
   $$
-    values ('import', 0, 'usd', '2029-04-01 17:00+00'::timestamptz, 'band',
+    values ('import', 0, 'usd', '2029-04-01 17:00+00'::timestamptz, 'artist',
       '2030-03-31 23:59:59.999-05'::timestamptz, false, true, null::text, null::text, null::uuid)
   $$,
   'and one payment records it: nothing paid to the website, no welcome email due'
@@ -194,7 +194,7 @@ select results_eq(
     from public.payments
     where profile_id = '00000000-0000-4000-8a20-000000000002'
   $$,
-  $$ values (1, 'band', '2030-03-31 23:59:59.999-05'::timestamptz) $$,
+  $$ values (1, 'artist', '2030-03-31 23:59:59.999-05'::timestamptz) $$,
   'and still has the one payment'
 );
 
@@ -205,7 +205,7 @@ select results_eq(
     where id = '00000000-0000-4000-8a20-000000000002'
   $$,
   $$
-    values ('Ben', 'Hart', 'band', '2030-03-31 23:59:59.999-05'::timestamptz,
+    values ('Ben', 'Hart', 'artist', '2030-03-31 23:59:59.999-05'::timestamptz,
       '2019-03-14 17:00+00'::timestamptz)
   $$,
   'and an unchanged profile'
@@ -214,7 +214,7 @@ select results_eq(
 select throws_ok(
   $$
     insert into public.payments (profile_id, kind, amount_cents, paid_at, level, period_end)
-    values ('00000000-0000-4000-8a20-000000000002', 'import', 0, now(), 'band', now())
+    values ('00000000-0000-4000-8a20-000000000002', 'import', 0, now(), 'artist', now())
   $$,
   '23505', null,
   'the database itself keeps a member to one import payment'
@@ -242,7 +242,7 @@ select results_eq(
     where p.id = '00000000-0000-4000-8a20-000000000003'
   $$,
   $$
-    values ('band', '2027-06-01 17:00+00'::timestamptz, '2026-06-01 17:00+00'::timestamptz,
+    values ('artist', '2027-06-01 17:00+00'::timestamptz, '2026-06-01 17:00+00'::timestamptz,
       null::text, 1)
   $$,
   'and nothing changes for them'
@@ -253,7 +253,7 @@ select results_eq(
 select results_eq(
   $$
     select outcome from public.record_import_payment(
-      '00000000-0000-4000-8a20-000000000004', 'business', now() + interval '10 days',
+      '00000000-0000-4000-8a20-000000000004', 'artist', now() + interval '10 days',
       now() - interval '355 days', '2020-01-05 18:00+00', 'Dee', 'Doe', null
     )
   $$,

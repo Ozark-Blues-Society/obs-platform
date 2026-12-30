@@ -99,8 +99,8 @@ beforeEach(() => {
   db.deleted = null;
   db.deleteError = null;
   db.current = null;
-  // An active Band member.
-  db.profile = { level: "band", expires_at: "2099-01-01T00:00:00Z", phone: null };
+  // An active Artist member.
+  db.profile = { level: "artist", expires_at: "2099-01-01T00:00:00Z", phone: null };
   db.removeError = null;
   db.calls = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -168,7 +168,7 @@ describe("renewListing", () => {
       ...{ reject_reason: null, created_at: "2026-09-01T15:00:00Z" },
       expires_at: "2026-11-01T18:00:00Z",
     };
-    db.profile = { level: "band", expires_at: "2026-11-20T00:00:00Z", phone: null };
+    db.profile = { level: "artist", expires_at: "2026-11-20T00:00:00Z", phone: null };
 
     expect(await renewListing({ id: LISTING_ID })).toEqual({
       status: "error",

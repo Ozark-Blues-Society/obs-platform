@@ -17,6 +17,7 @@ import {
   readsOtherDocuments,
   type GatedType,
 } from "./gated-query";
+import { currentLevels } from "./stored-levels";
 
 const SECRET = "Members-only text";
 
@@ -67,8 +68,11 @@ function docsFor(name: string, visibility: object | undefined): Doc[] {
 const VISIBILITIES: Record<string, object | undefined> = {
   everyone: { audience: "everyone" },
   members: { audience: "members" },
-  bandUp: { audience: "levels", levels: ["band", "business", "sponsor"] },
+  bandUp: { audience: "levels", levels: ["artist", "sponsor"] },
   sponsorOnly: { audience: "levels", levels: ["sponsor"] },
+  // Saved before decision 0041: Band is Artist now, and Business counts as Sponsor.
+  oldBandUp: { audience: "levels", levels: ["band", "business", "sponsor"] },
+  oldBusinessOnly: { audience: "levels", levels: ["business"] },
   noLevels: { audience: "levels" },
   emptyLevels: { audience: "levels", levels: [] },
   unknown: { audience: "public" },
@@ -150,8 +154,10 @@ describe("gated item queries", () => {
       for (const [name, visibility] of Object.entries(VISIBILITIES)) {
         for (const level of MEMBER_LEVELS) {
           const result = await item(type, name, level);
+          // The levels as the loaders read them (sanity/content/index.ts).
+          const stored = (visibility as { levels?: string[] } | undefined)?.levels;
           const { allowed } = checkAccess(
-            visibility as never,
+            { ...visibility, ...(stored && { levels: currentLevels(stored) }) } as never,
             viewerWith(level),
             new Date("2026-11-26T12:00:00Z"),
           );
@@ -169,14 +175,29 @@ describe("gated item queries", () => {
 
   it("open items for some levels only to those levels", async () => {
     expect((await item("event", "bandUp", "individual")).content).toBeNull();
-    expect((await item("event", "bandUp", "band")).content).toEqual({
+    expect((await item("event", "bandUp", "artist")).content).toEqual({
       body: expect.any(Array),
       venue: { name: "The Blue Door", address: "1 Main St" },
     });
-    expect((await item("page", "sponsorOnly", "business")).content).toBeNull();
+    expect((await item("page", "sponsorOnly", "individual")).content).toBeNull();
     expect((await item("page", "sponsorOnly", "sponsor")).content).toEqual({
       blocks: [{ _type: "textBlock", text: `${SECRET}: block` }],
     });
+  });
+
+  it("keep what was limited to Band or Business for some members only, and not for nobody", async () => {
+    const open = async (name: string) => {
+      const levels: (MembershipLevel | null)[] = [];
+      for (const level of MEMBER_LEVELS) {
+        const { locked, content } = await item("post", name, level);
+        expect(content === null).toBe(locked);
+        if (!locked) levels.push(level);
+      }
+      return levels;
+    };
+    expect(await open("oldBandUp")).toEqual(["artist", "sponsor"]);
+    // Not Individual, which is what Business members became.
+    expect(await open("oldBusinessOnly")).toEqual(["sponsor"]);
   });
 
   it("fail closed for a missing, unknown or empty audience", async () => {
@@ -208,6 +229,8 @@ describe("gated list queries", () => {
       ["Post members", false],
       ["Post missing", true],
       ["Post noLevels", true],
+      ["Post oldBandUp", true],
+      ["Post oldBusinessOnly", true],
       ["Post sponsorOnly", true],
       ["Post unknown", true],
     ]);

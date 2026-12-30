@@ -11,7 +11,7 @@ const row = (key: string, levels: MembershipLevel[]): BenefitRow => ({
 const keys = (benefits: { key: string }[]) => benefits.map((benefit) => benefit.key);
 
 describe("benefitsByLevel", () => {
-  it("lists the board's table as four cards that build on each other", () => {
+  it("lists the board's table as cards that build on Individual", () => {
     const cards = benefitsByLevel(
       BOARD_BENEFITS.map(({ _key, benefit, levels }) => ({ key: _key, text: benefit, levels })),
     );
@@ -23,40 +23,47 @@ describe("benefitsByLevel", () => {
       "drawings",
       "merch",
       "directory",
-      "booking-contacts",
       "gigs",
     ]);
-    expect(cards.band).toEqual({ includes: "individual", benefits: [] });
-    expect(cards.business.includes).toBe("band");
-    expect(keys(cards.business.benefits)).toEqual(["presales"]);
-    expect(cards.sponsor.includes).toBe("business");
-    // In the table's order.
-    expect(keys(cards.sponsor.benefits)).toEqual(["sponsor-discount", "spotlight"]);
+    expect(cards.artist).toEqual({
+      includes: "individual",
+      benefits: [{ key: "artist-directory", text: "Listing in the public Artist Directory" }],
+    });
+    // Sponsor doesn't get the listing, so its card builds on Individual too. In the table's order.
+    expect(cards.sponsor.includes).toBe("individual");
+    expect(keys(cards.sponsor.benefits)).toEqual(["sponsor-discount", "presales", "spotlight"]);
   });
 
-  it("lists all of a level's benefits when it lacks one of the level before", () => {
+  it("builds on the nearest level whose benefits it has all of", () => {
     const cards = benefitsByLevel([
-      row("a", ["individual", "band", "sponsor"]),
-      row("b", ["band", "business", "sponsor"]),
+      row("a", ["individual", "artist", "sponsor"]),
+      row("b", ["artist", "sponsor"]),
+      row("c", ["sponsor"]),
     ]);
-    // Business doesn't get a, so it doesn't build on Band; Sponsor builds on Business.
-    expect(cards.band).toEqual({ includes: "individual", benefits: [benefit("b")] });
-    expect(cards.business).toEqual({ benefits: [benefit("b")] });
-    expect(cards.sponsor).toEqual({ includes: "business", benefits: [benefit("a")] });
+    expect(cards.artist).toEqual({ includes: "individual", benefits: [benefit("b")] });
+    expect(cards.sponsor).toEqual({ includes: "artist", benefits: [benefit("c")] });
+  });
+
+  it("lists all of a level's benefits when every level before it has one it lacks", () => {
+    const cards = benefitsByLevel([
+      row("a", ["individual", "artist"]),
+      row("b", ["artist", "sponsor"]),
+      row("c", ["sponsor"]),
+    ]);
+    expect(cards.sponsor).toEqual({ benefits: [benefit("b"), benefit("c")] });
   });
 
   it("doesn't build on a level that has no benefits", () => {
-    const cards = benefitsByLevel([row("a", ["band", "business", "sponsor"])]);
+    const cards = benefitsByLevel([row("a", ["artist", "sponsor"])]);
     expect(cards.individual).toEqual({ benefits: [] });
-    expect(cards.band).toEqual({ benefits: [benefit("a")] });
-    expect(cards.business).toEqual({ includes: "band", benefits: [] });
+    expect(cards.artist).toEqual({ benefits: [benefit("a")] });
+    expect(cards.sponsor).toEqual({ includes: "artist", benefits: [] });
   });
 
   it("gives every level an empty card for an empty table", () => {
     expect(benefitsByLevel([])).toEqual({
       individual: { benefits: [] },
-      band: { benefits: [] },
-      business: { benefits: [] },
+      artist: { benefits: [] },
       sponsor: { benefits: [] },
     });
   });

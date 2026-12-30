@@ -475,7 +475,7 @@ describe("PAGE_CONTENT", () => {
       title: "Board minutes",
       excerpt: `${MEMBERS_ONLY}: the post's summary`,
       body: [{ _type: "block", children: [{ text: `${MEMBERS_ONLY}: the post` }] }],
-      visibility: { audience: "levels", levels: ["band"] },
+      visibility: { audience: "levels", levels: ["artist"] },
     },
   ];
 

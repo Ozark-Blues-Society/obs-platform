@@ -157,13 +157,13 @@ describe("getMyAccount", () => {
   });
 
   it("knows when the latest membership payment was made online on Zeffy", async () => {
-    db.profile = { email: "curtis.bell@example.com", level: "band", auto_renew: true };
+    db.profile = { email: "curtis.bell@example.com", level: "artist", auto_renew: true };
     db.payment = { kind: "zeffy", zeffy_type: "online" };
     expect(await getMyAccount()).toMatchObject({ autoRenew: true, paidOnline: true });
   });
 
   it("doesn't count a check, cash or imported payment as paid online, nor one entered in Zeffy", async () => {
-    db.profile = { email: "curtis.bell@example.com", level: "band" };
+    db.profile = { email: "curtis.bell@example.com", level: "artist" };
     for (const payment of [
       { kind: "check", zeffy_type: null },
       { kind: "cash", zeffy_type: null },
@@ -267,14 +267,14 @@ describe("findMyMembership", () => {
   it("reads the signed-in member's own address and membership, and little else", async () => {
     db.profile = {
       email: "curtis.bell@example.com",
-      level: "band",
+      level: "artist",
       expires_at: "2027-05-06T17:00:00+00:00",
       auto_renew: true,
     };
     expect(await findMyMembership()).toEqual({
       memberId: MEMBER_ID,
       email: "curtis.bell@example.com",
-      level: "band",
+      level: "artist",
       expiresAt: "2027-05-06T17:00:00+00:00",
       autoRenew: true,
       paymentInReview: false,

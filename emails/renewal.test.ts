@@ -25,7 +25,7 @@ describe("renewal reminder", () => {
     expect(subject).toBe("Time to renew your Ozark Blues Society membership");
     expect(html).toContain("Time to renew, Jordan");
     expect(text).toContain("Your membership ends on December 26, 2026.");
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Member until +December 26, 2026\n/);
     expect(text).toContain("Pay for another year, or choose yearly auto-renew");
     expect(text).toContain("isn't set to renew automatically");
@@ -69,7 +69,7 @@ describe("renewal notice, for members on auto-renew", () => {
     expect(html).toContain("Your renewal is coming up, Jordan");
     expect(text).toContain("so it renews by itself on December 26, 2026.");
     expect(text).toContain("there's nothing you need to do");
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Renewal date +December 26, 2026\n/);
     expect(text).toContain("is set to renew automatically. We let you know 30 days and 7 days");
   });
@@ -172,7 +172,7 @@ describe("lapsed note", () => {
     expect(subject).toBe("Your Ozark Blues Society membership has ended");
     expect(html).toContain("Jordan, your membership has ended");
     expect(text).toContain("ended on November 12, 2026, so members-only events and pages");
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Ended on +November 12, 2026\n/);
     expect(text).toContain("We send this note once, two weeks after a membership ends.");
   });
@@ -244,7 +244,7 @@ describe("lapsed note, for members on auto-renew", () => {
     expect(text).toMatch(
       /set to renew by itself, but Zeffy, .+ couldn't take the renewal payment\./,
     );
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Ended on +November 12, 2026\n/);
     expect(text).toContain("We send this note once, two weeks after a membership ends.");
   });

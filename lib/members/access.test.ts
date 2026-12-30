@@ -22,37 +22,37 @@ const member = (level: Member["level"], expiresAt: string | null): Viewer => ({
 });
 
 const individual = member("individual", at(30 * DAY));
-const band = member("band", at(30 * DAY));
-const lapsed = member("band", at(-14 * DAY));
+const band = member("artist", at(30 * DAY));
+const lapsed = member("artist", at(-14 * DAY));
 const neverPaid = member(null, null);
 
 const EVERYONE = { audience: "everyone" };
 const MEMBERS = { audience: "members" };
-const BAND_UP = { audience: "levels", levels: ["band", "business", "sponsor"] };
+const BAND_UP = { audience: "levels", levels: ["artist", "sponsor"] };
 
 describe("activeLevel", () => {
   it("is the level while expires_at is in the future", () => {
-    expect(activeLevel(band, NOW)).toBe("band");
+    expect(activeLevel(band, NOW)).toBe("artist");
     expect(activeLevel(member("sponsor", at(1)), NOW)).toBe("sponsor");
   });
 
   it("is null from expires_at on: there is no grace period", () => {
-    expect(activeLevel(member("band", NOW.toISOString()), NOW)).toBeNull();
-    expect(activeLevel(member("band", at(-1)), NOW)).toBeNull();
+    expect(activeLevel(member("artist", NOW.toISOString()), NOW)).toBeNull();
+    expect(activeLevel(member("artist", at(-1)), NOW)).toBeNull();
     expect(activeLevel(lapsed, NOW)).toBeNull();
   });
 
   it("is null for visitors, members who never paid and unreadable dates", () => {
     expect(activeLevel(VISITOR, NOW)).toBeNull();
     expect(activeLevel(neverPaid, NOW)).toBeNull();
-    expect(activeLevel(member("band", null), NOW)).toBeNull();
+    expect(activeLevel(member("artist", null), NOW)).toBeNull();
     expect(activeLevel(member(null, at(DAY)), NOW)).toBeNull();
-    expect(activeLevel(member("band", "not a date"), NOW)).toBeNull();
+    expect(activeLevel(member("artist", "not a date"), NOW)).toBeNull();
   });
 
   it("reads Postgres timestamps as Supabase returns them", () => {
-    expect(activeLevel(member("band", "2026-11-26T12:00:00.001+00:00"), NOW)).toBe("band");
-    expect(activeLevel(member("band", "2026-11-26T12:00:00+00:00"), NOW)).toBeNull();
+    expect(activeLevel(member("artist", "2026-11-26T12:00:00.001+00:00"), NOW)).toBe("artist");
+    expect(activeLevel(member("artist", "2026-11-26T12:00:00+00:00"), NOW)).toBeNull();
   });
 });
 
@@ -81,7 +81,7 @@ describe("checkAccess", () => {
   it("asks members whose membership has ended to renew, from expires_at on", () => {
     expect(checkAccess(MEMBERS, lapsed, NOW)).toEqual({ allowed: false, reason: "renew" });
     expect(checkAccess(BAND_UP, lapsed, NOW)).toEqual({ allowed: false, reason: "renew" });
-    const endsNow = member("band", NOW.toISOString());
+    const endsNow = member("artist", NOW.toISOString());
     expect(checkAccess(MEMBERS, endsNow, NOW)).toEqual({ allowed: false, reason: "renew" });
     expect(checkAccess(MEMBERS, endsNow, new Date(NOW.getTime() - 1))).toEqual({ allowed: true });
   });
@@ -122,7 +122,7 @@ describe("checkAccess", () => {
 
 describe("checkMembership", () => {
   it("allows an active member at every level (decision 0041)", () => {
-    for (const level of ["individual", "band", "business", "sponsor"] as const) {
+    for (const level of ["individual", "artist", "sponsor"] as const) {
       expect(checkMembership(member(level, at(DAY)), NOW)).toEqual({ allowed: true });
     }
   });
@@ -137,7 +137,7 @@ describe("checkMembership", () => {
       reason: "renew",
     });
     // A level without an expiry, or an expiry without a level, isn't a membership.
-    for (const viewer of [member("band", null), member(null, at(DAY))]) {
+    for (const viewer of [member("artist", null), member(null, at(DAY))]) {
       expect(checkMembership(viewer, NOW)).toEqual({ allowed: false, reason: "join" });
     }
   });
@@ -145,10 +145,10 @@ describe("checkMembership", () => {
 
 describe("isMembershipLevel", () => {
   it("accepts the four levels and nothing else", () => {
-    for (const level of ["individual", "band", "business", "sponsor"]) {
+    for (const level of ["individual", "artist", "sponsor"]) {
       expect(isMembershipLevel(level)).toBe(true);
     }
-    for (const value of ["family", "Band", "", null, undefined, 1]) {
+    for (const value of ["family", "Artist", "", null, undefined, 1]) {
       expect(isMembershipLevel(value)).toBe(false);
     }
   });

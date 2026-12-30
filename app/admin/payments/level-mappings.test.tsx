@@ -10,7 +10,7 @@ import { LevelMappings } from "./level-mappings";
 
 const MAPPINGS: LevelMapping[] = [
   { campaignId: "campaign-1", rateId: "rate-1", level: "individual" },
-  { campaignId: "campaign-1", rateId: "rate-2", level: "band" },
+  { campaignId: "campaign-1", rateId: "rate-2", level: "artist" },
 ];
 
 const rowOf = (rateId: string) =>
@@ -28,7 +28,7 @@ describe("LevelMappings", () => {
     const band = rowOf("rate-2");
     expect(band).toHaveTextContent("Rate rate-2 of campaign campaign-1");
     const level = within(band).getByLabelText("Level");
-    expect(level).toHaveValue("band");
+    expect(level).toHaveValue("artist");
     expect(level).toHaveAccessibleDescription("Rate rate-2 of campaign campaign-1");
     expect(within(band).getByRole("button", { name: "Remove" })).toHaveAccessibleDescription(
       "Rate rate-2 of campaign campaign-1",
@@ -82,7 +82,7 @@ describe("LevelMappings", () => {
       status: "error",
       field: "rateId",
       message: REVIEW_MESSAGES.rateMissing,
-      values: { campaignId: "campaign-9", rateId: "", level: "business" },
+      values: { campaignId: "campaign-9", rateId: "", level: "individual" },
     };
     const add = vi.fn(async (): Promise<AddMappingState> => answer);
     render(<LevelMappings mappings={MAPPINGS} add={add} update={vi.fn()} />);
@@ -91,28 +91,30 @@ describe("LevelMappings", () => {
     fireEvent.change(within(form).getByLabelText("Campaign id"), {
       target: { value: "campaign-9" },
     });
-    fireEvent.change(within(form).getByLabelText("Level"), { target: { value: "business" } });
+    fireEvent.change(within(form).getByLabelText("Level"), { target: { value: "individual" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add rate" }));
 
     const rate = within(form).getByLabelText("Rate id");
     expect(await within(form).findByRole("alert")).toHaveTextContent(REVIEW_MESSAGES.rateMissing);
     expect(rate).toHaveAttribute("aria-invalid", "true");
     expect(within(form).getByLabelText("Campaign id")).toHaveValue("campaign-9");
-    expect(within(form).getByLabelText("Level")).toHaveValue("business");
+    expect(within(form).getByLabelText("Level")).toHaveValue("individual");
 
-    answer = { status: "added", message: "Added rate rate-9 as Business." };
+    answer = { status: "added", message: "Added rate rate-9 as Individual." };
     fireEvent.change(rate, { target: { value: "rate-9" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add rate" }));
 
     // The status region is always in the page, empty until the rate is added: wait for its text.
     await waitFor(() =>
-      expect(within(form).getByRole("status")).toHaveTextContent("Added rate rate-9 as Business."),
+      expect(within(form).getByRole("status")).toHaveTextContent(
+        "Added rate rate-9 as Individual.",
+      ),
     );
     const [, sent] = add.mock.calls[1] as unknown as [AddMappingState, FormData];
     expect(Object.fromEntries(sent)).toEqual({
       campaignId: "campaign-9",
       rateId: "rate-9",
-      level: "business",
+      level: "individual",
     });
   });
 });

@@ -9,7 +9,7 @@ import {
 
 export type { MembershipLevel };
 
-/** The level's name as the board writes it: "Band" for band. */
+/** The level's name as the board writes it: "Artist" for artist. */
 export function levelName(level: MembershipLevel): string {
   return optionTitle(MEMBERSHIP_LEVELS, level);
 }

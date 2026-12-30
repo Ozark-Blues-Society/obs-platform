@@ -76,10 +76,11 @@ test("the Sponsors page shows the featured sponsor, then the current sponsors by
   await expect(page.getByText(SPONSORS.ended.name)).toHaveCount(0);
   await expect(page.getByText(SPONSORS_PAGE.featuredEnded.name)).toHaveCount(0);
 
-  // Sponsor is a membership level, so becoming one starts at Membership Benefits & Join.
+  // Sponsor is a membership level, so becoming one starts at Membership Benefits & Join, in the
+  // sponsors' section of it.
   await expect(main.getByRole("link", { name: "Join as a sponsor" })).toHaveAttribute(
     "href",
-    "/join",
+    "/join#sponsor",
   );
 
   // The long name wraps rather than making a phone scroll sideways.

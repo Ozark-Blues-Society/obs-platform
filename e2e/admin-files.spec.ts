@@ -3,10 +3,10 @@ import { EDITOR, FIXTURE_PASSWORD, accessToken, supabaseHeaders } from "./suppor
 import { SUPABASE_URL } from "./support/supabase-auth";
 
 // The members-only files screen (backlog M-7) against the local Supabase stack, with the synthetic
-// fixture members (scripts/fixtures/members.mts): the fixture editor uploads a file for Band and up,
+// fixture members (scripts/fixtures/members.mts): the fixture editor uploads a file for some levels,
 // members download it (or don't), and the editor removes it. Both members' memberships end within
 // 30 days ("expiring"), which doesn't change what they can download.
-const BAND_MEMBER = "ray.booker@example.com";
+const ARTIST_MEMBER = "ray.booker@example.com";
 const INDIVIDUAL_MEMBER = "rosa.delgado@example.com";
 
 /**
@@ -88,8 +88,8 @@ test.describe("an editor", () => {
     });
     await upload.getByLabel("Name").fill(title);
     await upload.getByLabel("Only some membership levels").check();
-    await upload.getByLabel("Band").check();
-    await upload.getByLabel("Business").check();
+    await upload.getByLabel("Artist").check();
+    await upload.getByLabel("Sponsor").check();
     await upload.getByRole("button", { name: "Upload file" }).click();
 
     await expect(upload.getByText(`Added "${title}".`)).toBeVisible();
@@ -103,13 +103,13 @@ test.describe("an editor", () => {
       .getByRole("region", { name: "Files" })
       .getByRole("listitem")
       .filter({ hasText: title });
-    await expect(listed).toContainText("Band and Business members");
+    await expect(listed).toContainText("Artist and Sponsor members");
     await expect(listed).toContainText("Booking guide.pdf");
     await expect(listed).toContainText(code);
 
-    // A Band member gets it; an Individual member doesn't.
-    const band = await memberPage(browser, BAND_MEMBER);
-    const allowed = await band.request.get(`/files/${code}`);
+    // An Artist member gets it; an Individual member doesn't.
+    const artist = await memberPage(browser, ARTIST_MEMBER);
+    const allowed = await artist.request.get(`/files/${code}`);
     expect(allowed.status()).toBe(200);
     expect(await allowed.text()).toBe(body);
     expect(allowed.headers()["content-disposition"]).toMatch(
@@ -125,9 +125,9 @@ test.describe("an editor", () => {
     await listed.getByRole("button", { name: `Remove ${title}` }).click();
     await expect(page.getByText(`Removed "${title}".`)).toBeVisible();
     await expect(listed).toHaveCount(0);
-    expect((await band.request.get(`/files/${code}`, { maxRedirects: 0 })).status()).toBe(404);
+    expect((await artist.request.get(`/files/${code}`, { maxRedirects: 0 })).status()).toBe(404);
 
-    await band.context().close();
+    await artist.context().close();
     await individual.context().close();
   });
 

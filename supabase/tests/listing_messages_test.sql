@@ -15,7 +15,7 @@ values
   ('00000000-0000-4000-8980-000000000002', 'test.messages-member@example.com');
 
 update public.profiles
-set level = 'band', expires_at = now() + interval '200 days'
+set level = 'artist', expires_at = now() + interval '200 days'
 where id = '00000000-0000-4000-8980-000000000001';
 
 insert into public.listings (

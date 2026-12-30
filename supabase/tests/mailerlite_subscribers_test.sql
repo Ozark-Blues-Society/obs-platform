@@ -15,7 +15,7 @@ values
   ('00000000-0000-4000-8940-000000000003', 'test.ml-other@example.com', '{}');
 
 update public.profiles
-set level = 'band', status = 'active', expires_at = '2031-07-15 23:00+00'
+set level = 'artist', status = 'active', expires_at = '2031-07-15 23:00+00'
 where id in ('00000000-0000-4000-8940-000000000001', '00000000-0000-4000-8940-000000000002');
 
 -- Who can reach the table and the functions. The behaviour tests below cover what they do.
@@ -82,7 +82,7 @@ select results_eq(
   $$,
   $$
     values (null::text, null::text, '{}'::text[], true, 'test.ml-member@example.com', 'Ada',
-      'Quinn', 'band', 'active')
+      'Quinn', 'artist', 'active')
   $$,
   'taking a member never synced returns their profile and nothing synced'
 );
@@ -112,7 +112,7 @@ select results_eq(
       'Ada', 'Quinn', array['101', '105']
     )
   $$,
-  $$ values (true, 'test.ml-member@example.com', 'Ada', 'Quinn', 'band', 'active') $$,
+  $$ values (true, 'test.ml-member@example.com', 'Ada', 'Quinn', 'artist', 'active') $$,
   'finishing returns the profile as it is now'
 );
 

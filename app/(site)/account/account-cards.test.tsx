@@ -23,7 +23,7 @@ const active = (changes: Partial<Extract<MembershipStanding, { kind: "active" }>
   }) as const;
 const LAPSED: MembershipStanding = {
   kind: "lapsed",
-  level: "band",
+  level: "artist",
   expiresAt: EXPIRES,
   autoRenew: false,
 };
@@ -140,7 +140,7 @@ describe("MembershipCard", () => {
       "Your membership has ended",
     );
     expect(facts()).toEqual([
-      ["Level", "Band"],
+      ["Level", "Artist"],
       ["Status", "Ended"],
       ["Ended on", "March 14, 2027"],
     ]);
@@ -172,7 +172,7 @@ describe("MembershipCard", () => {
         "Your membership has ended",
       );
       expect(facts()).toEqual([
-        ["Level", "Band"],
+        ["Level", "Artist"],
         ["Status", "Ended"],
         ["Ended on", "March 14, 2027"],
       ]);

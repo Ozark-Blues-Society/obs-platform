@@ -42,7 +42,7 @@ const details = (payment: unknown): MembershipPayment => {
 
 const unmapped = details({
   ...recurringMembershipPayment,
-  items: [{ ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Band" }],
+  items: [{ ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Artist" }],
 });
 
 function row(changes: Partial<FlaggedPaymentRow> = {}): FlaggedPaymentRow {
@@ -95,9 +95,9 @@ describe("flaggedPayment", () => {
       amount: "$30.00",
       paidAt: "2026-11-15T15:30:00+00:00",
       buyer: { name: "Jesse Carter", email: "jesse.carter@example.com" },
-      rate: { campaignId: unmapped.campaign_id, rateId: "rate-new", title: "Band" },
+      rate: { campaignId: unmapped.campaign_id, rateId: "rate-new", title: "Artist" },
       member: null,
-      detail: "Its rate (“Band”) isn't in the level mapping, so no membership changed.",
+      detail: "Its rate (“Artist”) isn't in the level mapping, so no membership changed.",
       receiptUrl: unmapped.receipt_url,
       canProcessAgain: true,
       appliesToMember: false,
@@ -263,10 +263,10 @@ describe("listFlaggedPayments", () => {
 describe("listLevelMappings", () => {
   it("reads the mapping, leaving out a level it doesn't know", async () => {
     db.rows = [
-      { campaign_id: "c", rate_id: "r1", level: "band" },
+      { campaign_id: "c", rate_id: "r1", level: "artist" },
       { campaign_id: "c", rate_id: "r2", level: "patron" },
     ];
-    expect(await listLevelMappings()).toEqual([{ campaignId: "c", rateId: "r1", level: "band" }]);
+    expect(await listLevelMappings()).toEqual([{ campaignId: "c", rateId: "r1", level: "artist" }]);
     expect(db.calls[0]).toEqual(["zeffy_level_mappings", "select", "campaign_id, rate_id, level"]);
   });
 

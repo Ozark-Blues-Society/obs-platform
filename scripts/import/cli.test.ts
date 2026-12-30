@@ -180,6 +180,6 @@ describe("runCli", () => {
     const { code, printed } = await run([csv, "--mapping", mapping]);
     expect(code).toBe(0);
     expect(printed).toContain(`Mapping: ${mapping}`);
-    expect(printed).toContain("  By level: Individual 0, Band 0, Business 0, Sponsor 1");
+    expect(printed).toContain("  By level: Individual 0, Artist 0, Sponsor 1");
   });
 });

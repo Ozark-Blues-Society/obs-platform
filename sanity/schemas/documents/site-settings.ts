@@ -13,6 +13,7 @@ import { richTextLink } from "../objects/rich-text";
 import {
   donationFormTypeRule,
   hrefRule,
+  levelListRules,
   zeffyDonationFormRule,
   zeffyFormRule,
 } from "../validation";
@@ -179,7 +180,7 @@ export const siteSettings = defineType({
               of: [defineArrayMember({ type: "string" })],
               description: "Tick every membership level that gets this benefit.",
               options: { list: optionList(MEMBERSHIP_LEVELS), layout: "grid" },
-              validation: (rule) => rule.required().min(1).unique(),
+              validation: (rule) => levelListRules(rule, { required: true }),
             }),
           ],
           preview: {
@@ -314,7 +315,7 @@ export const siteSettings = defineType({
               of: [defineArrayMember({ type: "string" })],
               description: "Tick every membership level that gets this code.",
               options: { list: optionList(MEMBERSHIP_LEVELS), layout: "grid" },
-              validation: (rule) => rule.required().min(1).unique(),
+              validation: (rule) => levelListRules(rule, { required: true }),
             }),
           ],
           preview: {

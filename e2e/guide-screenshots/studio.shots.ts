@@ -122,7 +122,7 @@ test("a page's settings and blocks", async ({ page, request }) => {
         visibility: {
           _type: "visibility",
           audience: "levels",
-          levels: ["band", "business", "sponsor"],
+          levels: ["artist", "sponsor"],
         },
         menuPlacement: "member-resources",
         menuOrder: 1,
