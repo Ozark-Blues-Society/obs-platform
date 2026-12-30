@@ -4,7 +4,7 @@ import { Tag } from "@/components/ui/tag";
 import type { LevelBenefits } from "@/lib/join/benefits";
 import type { ZeffyForm } from "@/lib/join/zeffy-form";
 import { cx } from "@/lib/cx";
-import { formatDues, LEVEL_DUES, type LevelDues } from "@/lib/members/levels";
+import { AGE_RULE, formatDues, LEVEL_DUES, type LevelDues } from "@/lib/members/levels";
 import { levelTitle } from "@/lib/members/membership";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 
@@ -22,7 +22,7 @@ const FORM_LEVELS = LEVEL_DUES.filter(({ level }) => level !== "sponsor");
  * The Join buttons are links. Zeffy can't preselect a level from a link or an embed, so each card
  * names the option to choose on the form, whose rates Zeffy names like the levels. Without a form
  * address in Site settings the cards have no buttons, and a marked placeholder says joining online
- * opens soon.
+ * opens soon. The age rule stands above the cards either way.
  */
 export function LevelCards({
   benefits,
@@ -60,6 +60,7 @@ export function LevelCards({
           </p>
         </div>
       )}
+      <p className="mt-4 max-w-prose">{AGE_RULE}</p>
       <ul className={CARD_GRID}>
         {FORM_LEVELS.map((dues) => (
           <li key={dues.level} className="flex">

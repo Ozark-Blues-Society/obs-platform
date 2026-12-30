@@ -466,6 +466,9 @@ get their own campaign, still to come.
       **Artist** on the form.
 - [ ] Take the **Business** rate off the form, so nobody can buy it. The site gives no level for it:
       a payment for it would wait on the review list, for an administrator to settle with the buyer.
+- [ ] Add the age rule to the form's description, under **Describe your Membership**, because people
+      can open the form without seeing the website (decision 0041): "Members must be 13 or over, and
+      members under 18 need a parent's or guardian's permission."
 - [ ] Its **Share** address goes in production **Site settings → Membership → Zeffy membership
       form**. Until then `/join` shows a placeholder instead of the Join buttons.
 - [ ] **Redirect to your own thank-you page** (edit the campaign → **Advanced settings** → **More
