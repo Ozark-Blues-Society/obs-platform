@@ -1,18 +1,37 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { LISTING_MESSAGES, type SubmitListingResult } from "@/lib/listings/listing-state";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  LISTING_MESSAGES,
+  type PreparePhotosResult,
+  type SubmitListingResult,
+} from "@/lib/listings/listing-state";
 import { ListingForm } from "./listing-form";
 
-const PHOTO_PATH = "00000000-0000-4000-8100-000000000019/3f2b9c1e-8d4a-4e6f-9b2c-7a1d5e8f0c3b.jpg";
+// The browser makes the photos smaller (e2e/listings.spec.ts checks the real thing): here the
+// stand-in gives back a small JPEG that names the photo it came from, or null for a file it can't
+// read.
+const shrink = vi.hoisted(() => vi.fn<(photo: Blob, longest: number) => Promise<Blob | null>>());
+vi.mock("@/lib/photos/shrink-photo", () => ({ shrinkPhoto: shrink }));
+
+beforeEach(() => {
+  shrink.mockReset();
+  shrink.mockImplementation(async (photo) =>
+    photo.type.startsWith("image/")
+      ? new File(["smaller"], `small ${(photo as File).name}`, { type: "image/jpeg" })
+      : null,
+  );
+});
 
 function setup(overrides: Partial<Parameters<typeof ListingForm>[0]> = {}) {
   const props = {
-    prepare: vi.fn(async () => ({
-      status: "ready" as const,
-      path: PHOTO_PATH,
-      uploadUrl: "http://storage/upload?token=t",
+    prepare: vi.fn(async (photos: object[]): Promise<PreparePhotosResult> => ({
+      status: "ready",
+      uploads: photos.map((_, n) => ({
+        path: `member/${n + 1}.jpg`,
+        uploadUrl: `http://storage/${n + 1}`,
+      })),
     })),
-    upload: vi.fn(async () => true),
+    upload: vi.fn(async () => {}),
     submit: vi.fn(async (): Promise<SubmitListingResult> => ({
       status: "submitted",
       title: "Tweed-style amp",
@@ -24,21 +43,20 @@ function setup(overrides: Partial<Parameters<typeof ListingForm>[0]> = {}) {
   return props;
 }
 
-function fillIn({ photo }: { photo?: File } = {}) {
+function fillIn(photos: { [number: number]: File } = {}) {
   fireEvent.change(screen.getByLabelText("Category"), { target: { value: "gear" } });
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Tweed-style amp" } });
   fireEvent.change(screen.getByLabelText("Details"), { target: { value: "Hand-wired." } });
   fireEvent.change(screen.getByLabelText("Price (optional)"), { target: { value: "650" } });
-  if (photo) choosePhoto(photo);
+  for (const [number, file] of Object.entries(photos)) {
+    const input = photoInput(Number(number));
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    fireEvent.change(input);
+  }
 }
 
-function choosePhoto(file: File) {
-  const input = screen.getByLabelText("Photo (optional)") as HTMLInputElement;
-  Object.defineProperty(input, "files", { value: [file], configurable: true });
-  fireEvent.change(input);
-}
-
-const jpeg = () => new File(["jpeg bytes"], "amp.jpg", { type: "image/jpeg" });
+const photoInput = (number: number) => screen.getByLabelText<HTMLInputElement>(`Photo ${number}`);
+const photo = (name: string, type = "image/jpeg") => new File(["as taken"], name, { type });
 
 /** Presses Submit for review, which takes focus first, as a click or a key press on it does. */
 async function submit() {
@@ -62,7 +80,7 @@ describe("ListingForm", () => {
       body: "Hand-wired.",
       price: "650",
       contactPref: "email",
-      photoPath: null,
+      photoPaths: [],
     });
     expect(props.prepare).not.toHaveBeenCalled();
     expect(props.upload).not.toHaveBeenCalled();
@@ -82,15 +100,45 @@ describe("ListingForm", () => {
     expect(screen.getByLabelText("Category")).toHaveValue("");
   });
 
-  it("uploads the photo to the one-time link first, then sends the listing with it", async () => {
-    const props = setup();
-    fillIn({ photo: jpeg() });
+  it("takes up to three photos, and says what happens to them", () => {
+    setup();
+    const photos = screen.getByRole("group", { name: "Photos (optional)" });
+    expect(photos).toHaveAccessibleDescription(/^Up to 3 JPEG, PNG or WebP photos\./);
+    expect(photos).toHaveAccessibleDescription(
+      /made smaller .* where they were taken, is left out/,
+    );
+    expect(within(photos).getAllByLabelText(/^Photo \d$/)).toHaveLength(3);
+  });
+
+  it.each([
+    ["one photo", { 1: photo("amp.jpg") }, ["amp.jpg"]],
+    ["one photo, in the last place", { 3: photo("amp.jpg") }, ["amp.jpg"]],
+    [
+      "three photos",
+      { 1: photo("front.jpg"), 2: photo("back.png", "image/png"), 3: photo("knobs.jpg") },
+      ["front.jpg", "back.png", "knobs.jpg"],
+    ],
+  ])("makes %s smaller, uploads each to its own link, then sends them", async (...given) => {
+    const [, chosen, names] = given;
+    const upload = vi.fn<(url: string, photo: Blob) => Promise<void>>(async () => {});
+    const props = setup({ upload });
+    fillIn(chosen);
     await submit();
 
     await waitFor(() => expect(props.submit).toHaveBeenCalledOnce());
-    expect(props.prepare).toHaveBeenCalledWith({ size: 10, type: "image/jpeg" });
-    expect(props.upload).toHaveBeenCalledWith("http://storage/upload?token=t", expect.any(File));
-    expect(props.submit).toHaveBeenCalledWith(expect.objectContaining({ photoPath: PHOTO_PATH }));
+    expect(shrink.mock.calls.map(([file, side]) => [(file as File).name, side])).toEqual(
+      names.map((name) => [name, 1600]),
+    );
+    // Only the smaller ones leave the browser.
+    expect(props.prepare).toHaveBeenCalledExactlyOnceWith(
+      names.map(() => ({ size: "smaller".length, type: "image/jpeg" })),
+    );
+    expect(upload.mock.calls.map(([url, file]) => [url, (file as File).name])).toEqual(
+      names.map((name, n) => [`http://storage/${n + 1}`, `small ${name}`]),
+    );
+    expect(props.submit).toHaveBeenCalledWith(
+      expect.objectContaining({ photoPaths: names.map((_, n) => `member/${n + 1}.jpg`) }),
+    );
   });
 
   it("moves focus to the first field to fix, whose description then holds the message", async () => {
@@ -113,13 +161,13 @@ describe("ListingForm", () => {
     expect(props.submit).not.toHaveBeenCalled();
   });
 
-  it("checks the photo before uploading anything", async () => {
+  it("reads every photo before uploading anything, and names the one that can't be read", async () => {
     const props = setup();
-    fillIn({ photo: new File(["gif"], "amp.gif", { type: "image/gif" }) });
+    fillIn({ 1: photo("amp.jpg"), 2: photo("receipt.pdf", "application/pdf") });
     await submit();
-    const photo = screen.getByLabelText("Photo (optional)");
-    expect(photo).toHaveFocus();
-    expect(photo).toHaveAccessibleDescription(expect.stringContaining(LISTING_MESSAGES.photoType));
+    await waitFor(() => expect(photoInput(2)).toHaveFocus());
+    expect(photoInput(2)).toHaveAccessibleDescription(LISTING_MESSAGES.photoUnreadable);
+    expect(photoInput(1)).not.toHaveAccessibleDescription();
     expect(props.prepare).not.toHaveBeenCalled();
   });
 
@@ -212,11 +260,21 @@ describe("ListingForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(LISTING_MESSAGES.renew);
   });
 
-  it("doesn't send the listing when the photo upload fails", async () => {
-    const props = setup({ upload: vi.fn(async () => false) });
-    fillIn({ photo: jpeg() });
+  it("keeps what was typed when the photos are refused, or a request doesn't get through", async () => {
+    const prepare = vi
+      .fn<() => Promise<PreparePhotosResult>>()
+      .mockResolvedValueOnce({ status: "error", message: LISTING_MESSAGES.photosTooBig })
+      .mockRejectedValueOnce(new Error("Failed to fetch"));
+    const props = setup({ prepare });
+    fillIn({ 1: photo("amp.jpg") });
     await submit();
-    expect(await screen.findByRole("alert")).toHaveTextContent(LISTING_MESSAGES.uploadFailed);
+    expect(await screen.findByRole("alert")).toHaveTextContent(LISTING_MESSAGES.photosTooBig);
+    await submit();
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(LISTING_MESSAGES.unavailable),
+    );
+    expect(screen.getByLabelText("Title")).toHaveValue("Tweed-style amp");
+    expect(props.upload).not.toHaveBeenCalled();
     expect(props.submit).not.toHaveBeenCalled();
   });
 

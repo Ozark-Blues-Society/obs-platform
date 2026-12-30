@@ -11,7 +11,8 @@
 --
 -- The test user is created here, inside the transaction. Its id starts 00000000-0000-4000-8a40-,
 -- the listings' 00000000-0000-4000-8a50- and the photos' 00000000-0000-4000-8a60-; the last two
--- digits name a listing below, and its photo has the same ones.
+-- digits name a listing below, and its photo has the same ones. The first listing has two more, 11
+-- and 12.
 begin;
 select plan(21);
 
@@ -29,38 +30,41 @@ $$;
 
 insert into storage.objects (bucket_id, name, version)
 select 'listing-photos', pg_temp.photo(n), 'v' || n
-from unnest(array['01', '03', '04', '05', '09']) as n;
+from unnest(array['01', '03', '04', '05', '09', '11', '12']) as n;
 
 -- Listings, as K-1, K-2 and K-4 leave them: approving sets expires_at 60 days later, and the daily
 -- job marks a listing expired once that has passed.
 insert into public.listings (
-  id, profile_id, category, title, body, photo_path, status, reject_reason, approved_at, expires_at
+  id, profile_id, category, title, body, photo_paths, status, reject_reason, approved_at, expires_at
 )
 select
   ('00000000-0000-4000-8a50-0000000000' || l.n)::uuid, '00000000-0000-4000-8a40-000000000001',
-  'gear', l.title, 'Details.', l.photo, l.status::public.listing_status, l.reject_reason,
+  'gear', l.title, 'Details.', l.photos, l.status::public.listing_status, l.reject_reason,
   l.expires_at - interval '60 days', l.expires_at
 from (
   values
     -- May 16, noon: 30 days before June 15.
-    ('01', 'Came down 30 days ago', 'expired', null, pg_temp.photo('01'),
+    ('01', 'Came down 30 days ago', 'expired', null,
+      array[pg_temp.photo('01'), pg_temp.photo('11'), pg_temp.photo('12')],
       '2001-05-16 17:00+00'::timestamptz),
     -- May 16, 11:30 PM: still 30 days in the Ozarks, though it's May 17 in UTC.
-    ('02', 'Came down 30 days ago, late', 'expired', null, null, '2001-05-17 04:30+00'),
+    ('02', 'Came down 30 days ago, late', 'expired', null, '{}', '2001-05-17 04:30+00'),
     -- May 17, 12:30 AM: 29 days.
-    ('03', 'Came down 29 days ago', 'expired', null, pg_temp.photo('03'), '2001-05-17 05:30+00'),
+    ('03', 'Came down 29 days ago', 'expired', null, array[pg_temp.photo('03')],
+      '2001-05-17 05:30+00'),
     -- Long ago: the runs since were missed.
-    ('04', 'Came down in January', 'expired', null, pg_temp.photo('04'), '2001-01-10 18:00+00'),
+    ('04', 'Came down in January', 'expired', null, array[pg_temp.photo('04')],
+      '2001-01-10 18:00+00'),
     -- Taken down by a moderator, so rejected: the dates stay.
-    ('05', 'Taken down in January', 'rejected', 'Sold elsewhere.', pg_temp.photo('05'),
+    ('05', 'Taken down in January', 'rejected', 'Sold elsewhere.', array[pg_temp.photo('05')],
       '2001-01-10 18:00+00'),
     -- Never approved, so no dates.
-    ('06', 'Pending', 'pending', null, null, null),
+    ('06', 'Pending', 'pending', null, '{}', null),
     -- Still on the classifieds.
-    ('07', 'Live', 'live', null, null, '2001-06-20 17:00+00'),
+    ('07', 'Live', 'live', null, '{}', '2001-06-20 17:00+00'),
     -- Its 60 days ended in January, but no run has marked it expired.
-    ('08', 'Live past its end', 'live', null, null, '2001-01-10 18:00+00')
-) as l (n, title, status, reject_reason, photo, expires_at);
+    ('08', 'Live past its end', 'live', null, '{}', '2001-01-10 18:00+00')
+) as l (n, title, status, reject_reason, photos, expires_at);
 
 -- What hangs on a listing: the reminder sent before it came down, and a message to its poster.
 insert into public.listing_reminders (listing_id, expires_at)
@@ -144,10 +148,11 @@ select results_eq(
   $$
     values
       (pg_temp.photo('01'), now()), (pg_temp.photo('04'), now()),
-      (pg_temp.photo('09'), '2001-06-14 13:00+00'::timestamptz)
+      (pg_temp.photo('09'), '2001-06-14 13:00+00'::timestamptz),
+      (pg_temp.photo('11'), now()), (pg_temp.photo('12'), now())
   $$,
-  'the deleted listings'' photos are noted for the job, beside one left from before; nothing for a '
-    || 'listing without a photo or one that stays'
+  'the deleted listings'' photos are noted for the job, all three of one listing''s, beside one left '
+    || 'from before; nothing for a listing without a photo or one that stays'
 );
 
 select is_empty(

@@ -38,13 +38,13 @@ export type ListingContact =
   | { kind: "phone"; phone: string }
   | { kind: "message"; defaults: ContactDefaults };
 
-/** A listing's own page adds its photo and how the viewer can reach the poster. */
+/** A listing's own page adds its photos and how the viewer can reach the poster. */
 export type ListingDetail = PublicListing & {
   /**
-   * The photo as the moderator approved it, through a short-lived link; "missing" when it can't be
-   * shown (replaced in Storage since, or Storage didn't answer); null without a photo.
+   * Short-lived links to the photos as the moderator approved them, in the poster's order, without
+   * any that can't be shown (replaced in Storage since, or Storage didn't answer).
    */
-  photo: { status: "shown"; url: string } | { status: "missing" } | null;
+  photos: string[];
   contact: ListingContact;
 };
 
