@@ -4,6 +4,7 @@ import { expect, test, type APIRequestContext, type Page, type TestInfo } from "
 import { addListings, type ListingFixture } from "./support/listings";
 import { MAILPIT_URL, clearInbox, emailsTo } from "./support/mailpit";
 import { FIXTURE_PASSWORD, supabaseHeaders } from "./support/member-files";
+import { phonePhoto } from "./support/photos";
 import { clientAs, secretKey, SUPABASE_URL } from "./support/supabase-auth";
 import { giveRole } from "./support/supabase-roles";
 
@@ -92,6 +93,24 @@ async function addLiveListing(
 ): Promise<TestListing> {
   const [id] = await addListings(admin, poster, [{ ...listing, status: "live" }]);
   return { id, title: listing.title, path: `/classifieds/${id}` };
+}
+
+/** Uploads `count` copies of a photo to `poster`'s folder, for a listing's photo_paths. */
+async function uploadPhotos(
+  poster: TestMember,
+  count: number,
+  { photo, contentType }: { photo: Buffer; contentType: string },
+): Promise<string[]> {
+  const bucket = (await clientAs(poster.email, poster.password)).storage.from("listing-photos");
+  const paths = Array.from(
+    { length: count },
+    () => `${poster.id}/${randomUUID()}.${contentType === "image/png" ? "png" : "jpg"}`,
+  );
+  for (const path of paths) {
+    const { error } = await bucket.upload(path, photo, { contentType });
+    expect(error, "uploading a photo").toBeNull();
+  }
+  return paths;
 }
 
 /**
@@ -262,6 +281,71 @@ test.describe("a listing's page", () => {
       expect(sent).toContain(listing.title);
       expect(sent).not.toContain(poster.email);
       expect(sent).not.toContain(POSTER_PHONE);
+    });
+  });
+
+  test("a card's Contact button leads to the form, which stays in view as the photos load", async ({
+    page,
+  }, testInfo) => {
+    await withMembers(testInfo, "contact", async ({ admin, poster }) => {
+      const upright = { photo: await phonePhoto(page), contentType: "image/jpeg" };
+      const listing = await addLiveListing(admin, poster, {
+        category: "gear",
+        title: `E2E long listing ${testInfo.project.name}`,
+        body: "Played every weekend since 1998. ".repeat(60),
+        photo_paths: await uploadPhotos(poster, 3, upright),
+      });
+      // The photos come only once the page has gone to the form.
+      const { promise: photosMayCome, resolve: letPhotosCome } = Promise.withResolvers<void>();
+      await page.route("**/storage/v1/object/sign/listing-photos/**", async (route) => {
+        await photosMayCome;
+        await route.continue();
+      });
+
+      await page.goto("/classifieds");
+      // As in Safari before version 27, the browser doesn't keep what's in view in place itself
+      // when something above it grows.
+      await page.addStyleTag({ content: "html { overflow-anchor: none }" });
+      const button = page.getByRole("link", { name: `Contact Lou T. about “${listing.title}”` });
+      await button.scrollIntoViewIfNeeded();
+      const scrolled = () => page.evaluate(() => window.scrollY);
+      const placeOnTheList = await scrolled();
+      await button.click();
+      await expect(page).toHaveURL(`${listing.path}#contact`);
+
+      const main = page.getByRole("main");
+      const heading = main.getByRole("heading", { name: "Contact the poster" });
+      const expectTheFormInView = async () => {
+        await expect(heading).toBeInViewport({ ratio: 1 });
+        if (page.viewportSize()!.width < 1024) {
+          // Below the listing: at the top of the window, with the form under it.
+          await expect
+            .poll(() => heading.evaluate((it) => it.getBoundingClientRect().top))
+            .toBeLessThan(100);
+        } else {
+          // Beside the listing, whose title stays where it was.
+          await expect(main.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+          expect(await scrolled()).toBe(0);
+        }
+      };
+      await expectTheFormInView();
+      letPhotosCome();
+      const photos = main.getByRole("article").getByRole("img");
+      await expect(photos).toHaveCount(3);
+      for (const photo of await photos.all()) {
+        await expect
+          .poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+          .toBeGreaterThan(1);
+      }
+      await expectTheFormInView();
+
+      await page.goBack();
+      await expect(button).toBeInViewport();
+      await expect.poll(scrolled).toBe(placeOnTheList);
+
+      // Someone who opens the form's own address gets there too.
+      await page.goto(`${listing.path}#contact`);
+      await expectTheFormInView();
     });
   });
 
@@ -505,12 +589,10 @@ test.describe("Member Connect, for members only (decision 0041)", () => {
   /** A live Member Connect listing with photos, and words of its own in its title and details. */
   async function addConnectListing(admin: SupabaseClient, poster: TestMember, photos = 1) {
     const word = `connect${randomBytes(6).toString("hex")}`;
-    const photoPaths = Array.from({ length: photos }, () => `${poster.id}/${randomUUID()}.png`);
-    const bucket = (await clientAs(poster.email, poster.password)).storage.from("listing-photos");
-    for (const path of photoPaths) {
-      const { error } = await bucket.upload(path, PHOTO, { contentType: "image/png" });
-      expect(error, "uploading a photo").toBeNull();
-    }
+    const photoPaths = await uploadPhotos(poster, photos, {
+      photo: PHOTO,
+      contentType: "image/png",
+    });
     const listing = await addLiveListing(admin, poster, {
       category: "member_connect",
       title: `E2E buddy for the Delta Night show ${word}`,

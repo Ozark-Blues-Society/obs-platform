@@ -6,7 +6,9 @@ import { useEffect, useRef } from "react";
 /**
  * Takes a visitor who came by a link to a section, such as /join#sponsor, to it again once the part
  * of the page this sits in has streamed in. The browser goes there as soon as the page shows, and
- * the parts that come later push the section down, often off the screen.
+ * the parts that come later push the section down, often off the screen. Photos above it do the
+ * same, since they have no height until they load. So this goes there again whenever the page's
+ * height changes, until the visitor scrolls.
  */
 export function ArriveAt({ id }: { id: string }) {
   // Once a visit. Next.js keeps a page people leave, and runs its effects again when they're back.
@@ -15,9 +17,22 @@ export function ArriveAt({ id }: { id: string }) {
   const { bfcacheId: visit } = useRouter();
   const arrived = useRef<string>(null);
   useEffect(() => {
-    if (arrived.current === visit) return;
-    arrived.current = visit;
-    if (window.location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView();
+    if (arrived.current === visit || window.location.hash !== `#${id}`) return;
+    let place = 0;
+    const goThere = () => {
+      document.getElementById(id)?.scrollIntoView();
+      place = window.scrollY;
+    };
+    goThere();
+    // Runs once at the start, and then before the browser shows the page at a new height.
+    const height = new ResizeObserver(() => {
+      arrived.current = visit;
+      // The page is somewhere else once the visitor scrolls, or the browser does: to the place they
+      // left, or to keep the section where it was as the page grows (Safari only from version 27).
+      if (Math.abs(window.scrollY - place) <= 1) goThere();
+    });
+    height.observe(document.body);
+    return () => height.disconnect();
   }, [id, visit]);
   return null;
 }
