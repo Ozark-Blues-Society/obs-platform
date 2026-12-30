@@ -1,8 +1,9 @@
 // Venues for venue directors (backlogs V-2 and V-4, decision 0030): the published venues an
 // administrator can link a member to on the Roles screen, and what has become of the venues members
-// are linked to. Venues are public (sanity/schemas/documents/venue.ts), so nothing here needs a
-// gate. Reads go to Sanity's API, not its CDN, so a venue an editor has just published or taken down
-// counts at once, and give up after a few seconds.
+// are linked to. A venue is public (sanity/schemas/documents/venue.ts), but the list of them is the
+// members' venue directory (decision 0041), so the callers check who is asking. Reads go to Sanity's
+// API, not its CDN, so a venue an editor has just published or taken down counts at once, and give
+// up after a few seconds.
 import "server-only";
 import type { VenueChoice } from "@/lib/gigs/gig-state";
 import { isConfigured } from "../env";

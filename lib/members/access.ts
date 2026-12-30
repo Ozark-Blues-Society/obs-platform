@@ -63,8 +63,9 @@ export type MembershipAccess =
 
 /**
  * Whether `viewer` has an active membership at `now`, at any level. Every active member may send
- * gigs to the events calendar, see the venue directory's booking contacts, and act as the director
- * of a venue an administrator links them to (board-decisions §1, decision 0041).
+ * gigs to the events calendar, see the venue directory with its booking contacts, and act as the
+ * director of a venue an administrator links them to (board-decisions §1, decision 0041). Nobody
+ * else sees any of the directory.
  */
 export function checkMembership(viewer: Viewer, now: Date): MembershipAccess {
   if (viewer.kind === "visitor") return { allowed: false, reason: "sign-in" };

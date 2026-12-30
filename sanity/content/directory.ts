@@ -1,42 +1,37 @@
-// The venue directory (backlog M-9): venues that book blues, with their addresses and details for
-// everyone, and each venue's booking contact for active members only, at any level (board-decisions
-// §1, decisions 0024 and 0041). Its rows are Directory entries, which sit in the private dataset
-// because of those contacts and are read here, on the server, with the read token (decision 0001).
+// The venue directory (backlog M-9): venues that book blues, with their address, phone, contact name
+// and notes, for active members only, at any level (decision 0041). Its rows are Directory entries,
+// which sit in the private dataset and are read here, on the server, with the read token (decision
+// 0001).
 //
-// As for pages, posts and events (./index.ts), who sees a contact is decided twice. The query
-// selects the booking contact only when $memberLevel, an active member's level or null, isn't null,
-// so a contact never leaves Sanity for anyone else. Then this module checks the answer again before
-// handing it on.
+// As for pages, posts and events (./index.ts), who sees it is decided twice. This module asks Sanity
+// only for someone whose membership is active. And its queries return nothing unless $memberLevel,
+// an active member's level or null, isn't null.
 //
 // Read Directory entries only here: never with `...`, and never through another document's query
-// (a page's blocks, an event's venue). Either would skip these rules. Event pages and the
-// calendar dereference the venue, which holds nothing members-only (sanity/schemas/documents/
-// venue.ts). A venue's own page (backlog V-3) gets its entry's public details from
-// getVenueDetails, which never selects the booking contact, for anyone.
+// (a page's blocks, an event's venue). Either would skip these rules. Event pages, the calendar and
+// a venue's own page (backlog V-3) show visitors the venue's name and address from the venue itself,
+// which holds nothing members-only (sanity/schemas/documents/venue.ts).
 import "server-only";
 import { stegaClean } from "next-sanity";
 import { connection } from "next/server";
-import { activeLevel } from "@/lib/members/access";
+import { activeLevel, checkMembership, type MembershipAccess } from "@/lib/members/access";
 import { getViewer } from "@/lib/members/viewer";
-import type { MembershipLevel } from "@/sanity/schemas/options";
+import { VENUE_FEATURES, type MembershipLevel } from "@/sanity/schemas/options";
 import { isConfigured } from "../env";
 import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from "../live";
 
 /**
- * Directory entries with a venue, as someone whose active membership level is $memberLevel (null
- * for anyone without one) may see them: everything but the booking contact for everyone, and the
- * contact only for active members. No server code, so tests run it with groq-js.
+ * Directory entries with a venue, for someone whose active membership level is $memberLevel: none
+ * when it's null, for anyone without one. No server code, so tests run it with groq-js.
  */
-export const DIRECTORY_QUERY = `*[_type == "directoryEntry" && defined(venue)]{
+export const DIRECTORY_QUERY = `*[_type == "directoryEntry" && $memberLevel != null && defined(venue)]{
   _id,
   "venue": venue->{ name, address, "slug": slug.current },
-  capacity,
-  pay,
-  notes,
-  "bookingContact": select($memberLevel != null => bookingContact{ name, email, phone })
+  "phone": bookingContact.phone,
+  "contactName": bookingContact.name,
+  features,
+  notes
 }`;
-
-export type DirectoryContact = { name?: string; email?: string; phone?: string };
 
 /** A row of the directory. Text keeps its edit markers in a preview. */
 export type DirectoryEntry = {
@@ -47,19 +42,16 @@ export type DirectoryEntry = {
   address?: string;
   /** The venue's web address (its page is /venues/<slug>), once an editor has made one. */
   slug?: string;
-  capacity?: string;
-  pay?: string;
+  phone?: string;
+  contactName?: string;
+  /** What's ticked, then the Other text: "House PA · Outdoor · Duo acts only". */
   notes?: string;
-  /** Who books the music: only for active members, and only if it's filled in. */
-  contact?: DirectoryContact;
 };
 
 export type VenueDirectory = {
-  /** Whether the rows carry booking contacts: for active members. */
-  contacts: boolean;
-  /** Whether nobody is signed in, so the note about booking contacts can offer to sign in. */
-  visitor: boolean;
-  /** The rows by venue name, for everyone. */
+  /** Whether this viewer may see the directory, or why not, which decides what the lock says. */
+  access: MembershipAccess;
+  /** The rows by venue name; none for a viewer who may not see them. */
   entries: DirectoryEntry[];
 };
 
@@ -74,30 +66,32 @@ const fields = (value: unknown): Fields | undefined =>
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && stegaClean(value).trim() !== "" ? value : undefined;
 
-function contactOf(value: unknown): DirectoryContact | undefined {
-  const contact = fields(value);
-  const name = text(contact?.name);
-  const email = text(contact?.email);
-  const phone = text(contact?.phone);
-  if (!name && !email && !phone) return undefined;
-  return { ...(name && { name }), ...(email && { email }), ...(phone && { phone }) };
+/**
+ * An entry's Notes as one line: what's ticked, in the board's order, with the text box's words in
+ * place of Other. Text without the tick isn't shown, as the Studio says beside it.
+ */
+function notesOf(entry: Fields | undefined): string | undefined {
+  const ticked: unknown[] = Array.isArray(entry?.features) ? stegaClean(entry.features) : [];
+  const notes = VENUE_FEATURES.filter(({ value }) => ticked.includes(value))
+    .map(({ value, title }) => (value === "other" ? text(entry?.notes) : title))
+    .filter((note) => note !== undefined);
+  return notes.length > 0 ? notes.join(" · ") : undefined;
 }
 
 const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
 /**
  * Turns the query's answer into the directory's rows, by venue name, skipping entries whose venue
- * is missing or has no name (a draft venue, or one that was deleted). Booking contacts stay only
- * when `withContacts`, whatever Sanity sent.
+ * is missing or has no name (a draft venue, or one that was deleted). It takes the board's fields
+ * only, whatever else Sanity sent.
  */
-export function parseDirectory(data: unknown, withContacts: boolean): DirectoryEntry[] {
+export function parseDirectory(data: unknown): DirectoryEntry[] {
   const entries = (Array.isArray(data) ? data : []).flatMap((item): DirectoryEntry[] => {
     const entry = fields(item);
     const id = typeof entry?._id === "string" ? stegaClean(entry._id) : "";
     const place = fields(entry?.venue);
     const venue = text(place?.name);
     if (!id || !venue) return [];
-    const contact = withContacts ? contactOf(entry?.bookingContact) : undefined;
     const slug = typeof place?.slug === "string" ? stegaClean(place.slug).trim() : "";
     return [
       {
@@ -105,10 +99,9 @@ export function parseDirectory(data: unknown, withContacts: boolean): DirectoryE
         venue,
         address: text(place?.address),
         ...(slug && { slug }),
-        capacity: text(entry?.capacity),
-        pay: text(entry?.pay),
-        notes: text(entry?.notes),
-        ...(contact && { contact }),
+        phone: text(entry?.phone),
+        contactName: text(entry?.contactName),
+        notes: notesOf(entry),
       },
     ];
   });
@@ -116,87 +109,66 @@ export function parseDirectory(data: unknown, withContacts: boolean): DirectoryE
 }
 
 /**
- * The public details of the Directory entry for the venue $venue (its ID), for the venue's page:
- * capacity, how it pays and notes, which everyone may see (decision 0024). Never the booking
- * contact, whoever asks. If the venue has more than one entry, the oldest. No server code, so tests
- * run it with groq-js.
- */
-export const VENUE_DETAILS_QUERY = `*[_type == "directoryEntry" && venue._ref == $venue] | order(_createdAt asc)[0]{
-  capacity,
-  pay,
-  notes
-}`;
-
-/** What a venue's page shows from its Directory entry. Text keeps its edit markers in a preview. */
-export type VenueDetails = { capacity?: string; pay?: string; notes?: string };
-
-/**
- * Turns VENUE_DETAILS_QUERY's answer into the details to show, or null if the venue has no entry or
- * nothing in it to show. It takes those three fields only, whatever else Sanity sent.
- */
-export function parseVenueDetails(data: unknown): VenueDetails | null {
-  const entry = fields(data);
-  const capacity = text(entry?.capacity);
-  const pay = text(entry?.pay);
-  const notes = text(entry?.notes);
-  if (!capacity && !pay && !notes) return null;
-  return { ...(capacity && { capacity }), ...(pay && { pay }), ...(notes && { notes }) };
-}
-
-/**
- * The public details of the venue `venueId`'s Directory entry (see VENUE_DETAILS_QUERY), or null.
- * The same for everyone, so cached per venue and perspective only. It reads the request (a preview
- * shows drafts), so call it inside a <Suspense> boundary.
- */
-export async function getVenueDetails(venueId: string): Promise<VenueDetails | null> {
-  if (!isConfigured) return null;
-  await connection();
-  return parseVenueDetails(await fetchVenueDetails(venueId, await getDynamicFetchOptions()));
-}
-
-async function fetchVenueDetails(
-  venue: string,
-  { perspective, stega }: DynamicFetchOptions,
-): Promise<unknown> {
-  "use cache";
-  const { data } = await sanityFetch({
-    query: VENUE_DETAILS_QUERY,
-    params: { venue },
-    perspective,
-    stega,
-  });
-  return data;
-}
-
-/**
- * The venue directory as this viewer may see it: every row for everyone, and booking contacts
- * only for members with an active membership. It reads the session, so call it inside a <Suspense>
- * boundary.
+ * The venue directory as this viewer may see it: every row for members with an active membership,
+ * and none for anyone else, for whom Sanity isn't asked. It reads the session, so call it inside a
+ * <Suspense> boundary.
  */
 export async function listDirectory(): Promise<VenueDirectory> {
-  // At request time only: whether the rows carry contacts depends on who is asking.
+  // At request time only: whether there are rows depends on who is asking.
   await connection();
   const viewer = await getViewer();
-  const level = activeLevel(viewer, new Date());
-  const contacts = level !== null;
-  const visitor = viewer.kind === "visitor";
-  if (!isConfigured) return { contacts, visitor, entries: [] };
-  const data = await fetchForLevel(level, await getDynamicFetchOptions());
-  return { contacts, visitor, entries: parseDirectory(data, contacts) };
+  const now = new Date();
+  const access = checkMembership(viewer, now);
+  const level = activeLevel(viewer, now);
+  if (!access.allowed || !level || !isConfigured) return { access, entries: [] };
+  const data = await fetchForLevel(DIRECTORY_QUERY, level, {}, await getDynamicFetchOptions());
+  return { access, entries: parseDirectory(data) };
 }
 
-// Not exported, so nothing can ask for another level's rows: listDirectory works out the level
-// from the session. Its arguments are the cache key, so each level (and null, for everyone
-// without an active membership) gets its own entry, never a person. Sanity Live refreshes the
-// entries when editors publish.
+/**
+ * The Notes of the Directory entry for the venue $venue (its ID), for the venue's page: for active
+ * members only, like the directory. If the venue has more than one entry, the oldest. No server
+ * code, so tests run it with groq-js.
+ */
+export const VENUE_NOTES_QUERY = `*[_type == "directoryEntry" && $memberLevel != null && venue._ref == $venue] | order(_createdAt asc)[0]{ features, notes }`;
+
+/** Turns VENUE_NOTES_QUERY's answer into the Notes line, or null if there's nothing to show. */
+export function parseVenueNotes(data: unknown): string | null {
+  return notesOf(fields(data)) ?? null;
+}
+
+/**
+ * The Notes from the venue `venueId`'s Directory entry, for its page, or null: always null for
+ * anyone without an active membership, for whom Sanity isn't asked. It reads the session, so call
+ * it inside a <Suspense> boundary.
+ */
+export async function getVenueNotes(venueId: string): Promise<string | null> {
+  await connection();
+  const level = activeLevel(await getViewer(), new Date());
+  if (!level || !isConfigured) return null;
+  return parseVenueNotes(
+    await fetchForLevel(
+      VENUE_NOTES_QUERY,
+      level,
+      { venue: venueId },
+      await getDynamicFetchOptions(),
+    ),
+  );
+}
+
+// Not exported, so nothing can ask as another level: the loaders above work out the level from the
+// session. Its arguments are the cache key, so each level gets its own entry, never a person.
+// Sanity Live refreshes the entries when editors publish.
 async function fetchForLevel(
-  memberLevel: MembershipLevel | null,
+  query: typeof DIRECTORY_QUERY | typeof VENUE_NOTES_QUERY,
+  memberLevel: MembershipLevel,
+  params: { venue?: string },
   { perspective, stega }: DynamicFetchOptions,
 ): Promise<unknown> {
   "use cache";
   const { data } = await sanityFetch({
-    query: DIRECTORY_QUERY,
-    params: { memberLevel },
+    query,
+    params: { ...params, memberLevel },
     perspective,
     stega,
   });

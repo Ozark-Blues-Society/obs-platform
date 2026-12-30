@@ -107,6 +107,27 @@ export function retiredLevelsRule(
   return `This was saved for a level the Society no longer has: ${listOf(names)}. ${TICK_AGAIN}`;
 }
 
+/** Whether a Directory entry's Notes have Other ticked, which has a text box of its own. */
+export function otherIsTicked(entry: unknown): boolean {
+  const features = (entry as { features?: unknown } | undefined)?.features;
+  return Array.isArray(features) && features.includes("other");
+}
+
+/** Other, once ticked, needs its text. */
+export function otherNoteRule(note: string | undefined, context: ValidationContext): RuleResult {
+  if (!otherIsTicked(context.parent) || note?.trim()) return true;
+  return "Say what Other stands for, or untick it.";
+}
+
+/**
+ * A warning, not an error: the website shows the text only while Other is ticked. Entries written
+ * before the tick boxes (decision 0041) have text and no ticks.
+ */
+export function untickedNoteRule(note: string | undefined, context: ValidationContext): RuleResult {
+  if (!note?.trim() || otherIsTicked(context.parent)) return true;
+  return "The website doesn't show this text unless Other is ticked. Tick Other, or clear the box.";
+}
+
 /** A members-only file's code, as the website's Members-only files screen shows it. */
 export function memberFileCodeRule(code: string | undefined): RuleResult {
   // A missing code is reported by rule.required().

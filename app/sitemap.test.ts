@@ -36,7 +36,7 @@ const ITEMS: Record<string, object[]> = {
   event: [item("event", "fall-fest", true), item("event", "members-social", false)],
 };
 
-/** Venues are public: every one with a web address has a page (backlog V-3). */
+/** The pages of the venues that events for everyone are at (backlog V-3, decision 0041). */
 const VENUE_PAGES = [
   { slug: "old-mill-music-hall", updatedAt: UPDATED },
   { slug: "the-bluebird-lounge" },

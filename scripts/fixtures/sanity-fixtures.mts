@@ -4,8 +4,8 @@
  * op-4nd.1). `pnpm fixtures:sanity` runs it (./sanity-import.mts).
  *
  * - Each fixture venue becomes a public venue (name, web address, address, map link) and a
- *   directoryEntry with the rest (`<venue id>-directory`): public details, and a booking contact
- *   for active members.
+ *   directoryEntry with the rest (`<venue id>-directory`): the booking contact and notes, for active
+ *   members.
  * - Each fixture event becomes an event. Its start is `startsInDays` days after today's date in
  *   Central Time, at `startTime` there, stored in UTC; a repeat runs until the date `untilInDays`
  *   days after today.
@@ -102,12 +102,8 @@ function venueDocuments(venue: FixtureVenue): FixtureDocument[] {
       _id: directoryEntryId(venue.id),
       _type: "directoryEntry",
       venue: reference(venue.id),
-      ...present({ capacity: venue.capacity, pay: venue.pay, notes: venue.notes }),
-      bookingContact: present({
-        name: venue.booking.contact,
-        email: venue.booking.email,
-        phone: venue.booking.phone,
-      }),
+      bookingContact: present({ phone: venue.booking.phone, name: venue.booking.contact }),
+      ...present({ features: venue.features.length ? venue.features : null, notes: venue.other }),
     },
   ];
 }

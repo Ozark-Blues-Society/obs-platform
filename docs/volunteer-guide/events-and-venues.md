@@ -204,9 +204,9 @@ the change.
 - **Name**: the venue's name, as event pages and the calendar show it.
 - **Web address**: press **Generate** to make it from the name. The venue's page lives at
   `/venues/<web address>`. No two venues can have the same one.
-- **Address** and **Map link**: shown on the venue's page, on its events' pages and in the
-  [venue directory](#the-venue-directory). Put the town in the address: the calendar's search finds
-  events by it.
+- **Address** and **Map link**: shown on the venue's page and on its events' pages. Members see the
+  address in the [venue directory](#the-venue-directory) too. Put the town in the address: the
+  calendar's search finds events by it.
 
 Everything on a venue is public, so never put booking contacts there. They go in the venue's
 directory entry, where only members see them. For the same reason,
@@ -219,22 +219,22 @@ nothing links to one. Open each one, press **Generate** next to **Web address**,
 
 ### The venue's page
 
-Every published venue has its own page at `/venues/<web address>`, the same for everyone. It
-shows:
+Every published venue has its own page at `/venues/<web address>`, open to everyone. It shows:
 
 - the venue's name, address and map link;
-- the capacity, how it pays and notes from its directory entry, if it has one;
 - its coming events that everyone can see, soonest first: every date of a repeating event, up to
   a year ahead and at most the next 30 dates, each linking to its event page, with a link to the
-  full calendar.
+  full calendar;
+- to members whose membership is active, the notes from its directory entry, if it has one.
 
 Event pages and the venue directory link the venue's name to its page. The page is listed for
-search engines, and a link to it shows the venue's name and address.
+search engines once the venue has an event that everyone can see. A link to it shows the venue's
+name and address.
 
 It never shows a booking contact, not even to members: contacts stay in the venue directory. It
 never lists a members-only event either, not even to members who can see the event: only members
-may know where one happens, and the page is the same for everyone. A venue that's only a draft has
-no page until you publish it; a preview from the Studio shows it.
+may know where one happens, and the page lists the same events for everyone. A venue that's only a
+draft has no page until you publish it; a preview from the Studio shows it.
 
 ## Gigs members send
 
@@ -325,26 +325,29 @@ cancel an event they've sent, so expect to hear from them when something changes
 
 ## The venue directory
 
-The venue directory is a list of venues that book blues, open to everyone, with who to contact for
-members. Each row is a **Directory entry**:
+The venue directory is a list of venues that book blues, with who to contact. It's for **members**
+only, at every level, while their membership is active. Each row is a **Directory entry**:
 
 - **Venue**: pick the venue, or create it there. The row shows the venue's name, linked to
   [its page](#the-venues-page), and its address, and the rows are in order of venue name. An
   entry with no venue picked doesn't show.
-- **Capacity**, **How it pays** and **Notes**: details everyone sees, here and on the venue's page.
-- **Booking contact** (name, email and phone): only **members** see these, at every level, while
-  their membership is active. Visitors never do.
+- **Booking contact**: the **Phone** and **Contact name** of whoever books the music, a person or a
+  desk.
+- **Notes**: tick everything that's true of the venue: **House PA**, **Seasonal**, **Outdoor**,
+  **Smoking venue**, **All ages** or **Other**. Ticking **Other** opens a text box for what the
+  other ticks don't cover, such as "Acoustic and duo acts only". Members see those words in place
+  of "Other". If you untick it, the words stay in the Studio but leave the website.
 
 To show the directory on the website, add a **Table** block to a page (usually one built from the
 Directory template) and set **What the table shows** to **The venue directory**. The rows fill
 themselves from the directory entries, with a search box above them. Set the page's **Who can see
-this?** to **Everyone**, so visitors see the list too. Who sees what:
+this?** to **Everyone**, so visitors can find it and see how to join. Who sees what:
 
-| Who                                | What they see                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Members whose membership is active | Every row: venue, address, booking contact, capacity, how it pays and notes                                              |
-| Everyone else, visitors included   | Every row without the booking contact column, and a note that contacts are for members, with a Sign in link for visitors |
+| Who                                | What they see                                                                                                        |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Members whose membership is active | Every venue: its name, address, phone, contact name and notes, with the search box                                   |
+| Everyone else, visitors included   | A short message that the directory is for members, with a way to sign in, join or renew. No search box and no venues |
 
-The website leaves out booking contacts before it sends the page to anyone who may not see them,
-so they can't be found in the page's code either. A preview link doesn't change this: it never
-shows a contact to someone who may not see it.
+The website leaves out the directory before it sends the page to anyone who may not see it, so it
+can't be found in the page's code either. A preview link doesn't change this: to see the directory
+in a preview, sign in to the website as a member whose membership is active.

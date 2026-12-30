@@ -174,10 +174,9 @@ const VALID: Record<string, Record<string, unknown>> = {
   directoryEntry: {
     _type: "directoryEntry",
     venue: ref("fixture-venue-old-mill"),
-    capacity: "350",
-    pay: "Door split or guarantee",
+    bookingContact: { phone: "(479) 555-0164", name: "Sam Ortega" },
+    features: ["house-pa", "all-ages", "other"],
     notes: "Sound tech provided.",
-    bookingContact: { name: "Sam Ortega", email: "booking.oldmill@example.com" },
   },
   person: {
     _type: "person",
@@ -315,21 +314,43 @@ describe("the content model", () => {
     expect(missing).toEqual([]);
   });
 
-  it("keeps booking contacts off the public venue type, in their own labelled fields", () => {
-    type Compiled = {
-      fields: { name: string; type: { description?: string; fields?: Compiled["fields"] } }[];
+  it("keeps the members' venue directory off the public venue type, with the board's fields", () => {
+    type Field = {
+      name: string;
+      type: {
+        title?: string;
+        description?: string;
+        fields?: Field[];
+        options?: { list?: { title: string }[] };
+      };
     };
-    const venue = schema.get("venue") as Compiled;
-    expect(venue.fields.map((field) => field.name)).toEqual(["name", "slug", "address", "mapUrl"]);
-    const entry = schema.get("directoryEntry") as Compiled;
-    const booking = entry.fields.find((field) => field.name === "bookingContact");
-    expect(booking?.type.fields?.map((field) => field.name)).toEqual(["name", "email", "phone"]);
-    const descriptions = [
-      booking?.type.description,
-      ...(booking?.type.fields ?? []).map((f) => f.type.description),
-    ];
-    for (const text of descriptions) {
-      expect(text).toContain("Only members whose membership is active see this.");
+    const { fields: venue } = schema.get("venue") as { fields: Field[] };
+    expect(venue.map((field) => field.name)).toEqual(["name", "slug", "address", "mapUrl"]);
+
+    // Venue (its name and address), phone, contact name and notes, and no more (decision 0041).
+    const { fields: entry } = schema.get("directoryEntry") as { fields: Field[] };
+    expect(entry.map((field) => field.name)).toEqual([
+      "venue",
+      "bookingContact",
+      "features",
+      "notes",
+    ]);
+    const [, contact, features] = entry;
+    const contactFields = contact.type.fields ?? [];
+    expect(contactFields.map((field) => field.type.title)).toEqual(["Phone", "Contact name"]);
+    expect(features.type.title).toBe("Notes");
+    expect(features.type.options?.list?.map((choice) => choice.title)).toEqual([
+      "House PA",
+      "Seasonal",
+      "Outdoor",
+      "Smoking venue",
+      "All ages",
+      "Other",
+    ]);
+    for (const field of [...entry.slice(1), ...contactFields]) {
+      expect(field.type.description, field.name).toContain(
+        "Only members whose membership is active see this.",
+      );
     }
   });
 
@@ -615,6 +636,45 @@ describe("Studio validation", () => {
       "membershipBenefits.b1.levels: Required",
       "perkCodes.p1.levels: Required",
     ]);
+  });
+
+  it("asks what Other stands for in a venue's notes, and takes only the board's ticks", async () => {
+    const entry = VALID.directoryEntry;
+    const say = "notes: Say what Other stands for, or untick it.";
+    expect(await errors({ ...entry, notes: undefined })).toEqual([say]);
+    expect(await errors({ ...entry, notes: "  " })).toEqual([say]);
+    expect(await errors({ ...entry, features: ["outdoor"], notes: undefined })).toEqual([]);
+    expect(await errors({ ...entry, features: undefined, notes: undefined })).toEqual([]);
+    expect(await errors({ ...entry, features: ["karaoke"], notes: undefined })).toHaveLength(1);
+  });
+
+  it("still publishes a Directory entry from before decision 0041, and warns about its notes", async () => {
+    const before = {
+      _type: "directoryEntry",
+      venue: ref("fixture-venue-old-mill"),
+      capacity: "350",
+      pay: "Door split or guarantee",
+      notes: "Sound tech provided.",
+      bookingContact: { name: "Sam Ortega", email: "booking.oldmill@example.com" },
+    };
+    expect(await errors(before)).toEqual([]);
+    expect(await warnings(before)).toEqual([
+      "notes: The website doesn't show this text unless Other is ticked. Tick Other, or clear the box.",
+    ]);
+    expect(await warnings({ ...before, features: ["other"] })).toEqual([]);
+    expect(await warnings({ ...before, notes: undefined })).toEqual([]);
+  });
+
+  it("shows the notes' Other box once Other is ticked, and while it holds text", () => {
+    type Hidden = (context: { parent?: unknown; value?: unknown }) => boolean;
+    const { fields } = schema.get("directoryEntry") as {
+      fields: { name: string; type: { hidden?: Hidden } }[];
+    };
+    const hidden = fields.find((field) => field.name === "notes")!.type.hidden!;
+    expect(hidden({ parent: undefined, value: undefined })).toBe(true);
+    expect(hidden({ parent: { features: ["outdoor"] }, value: undefined })).toBe(true);
+    expect(hidden({ parent: { features: ["outdoor", "other"] }, value: undefined })).toBe(false);
+    expect(hidden({ parent: {}, value: "Sound tech provided." })).toBe(false);
   });
 
   it("checks members-only files: link text, and a code from the website", async () => {

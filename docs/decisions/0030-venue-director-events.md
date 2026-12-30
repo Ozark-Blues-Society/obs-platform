@@ -2,7 +2,7 @@
 
 Status: Accepted (Parker, 2026-12-21, Discord: "Yes to all relayed"; answers relayed from his laptop session, Q-20261211-063200-3522).
 
-**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** who can be a director.
+**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** who can be a director, and what venue pages show from the venue directory, which is for active members only.
 
 ## Decision
 

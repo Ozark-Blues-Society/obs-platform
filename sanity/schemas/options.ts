@@ -102,6 +102,19 @@ export const LOGO_PLACEMENTS = [
   { value: "name", title: "Name only, no logo" },
 ] as const;
 
+/**
+ * What the venue directory's Notes can say about a venue, one tick box each, in the board's order
+ * (decision 0041). `other` has a text box of its own (./documents/directory-entry.ts).
+ */
+export const VENUE_FEATURES = [
+  { value: "house-pa", title: "House PA" },
+  { value: "seasonal", title: "Seasonal" },
+  { value: "outdoor", title: "Outdoor" },
+  { value: "smoking", title: "Smoking venue" },
+  { value: "all-ages", title: "All ages" },
+  { value: "other", title: "Other" },
+] as const;
+
 /** Forms the form block can show. Each one is built in code (the volunteer form is P-5). */
 export const FORMS = [
   { value: "volunteer", title: "Volunteer sign-up (sent to the volunteer coordinator)" },

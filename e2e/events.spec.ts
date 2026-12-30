@@ -43,10 +43,8 @@ const MEMBERS = {
 /** The venues' booking contacts, which only the venue directory may show, to active members. */
 const BOOKING_CONTACTS = [
   BOOKING_CONTACT_MARKER, // in the Juke Joint's contact's name
-  DIRECTORY.contact.email,
   DIRECTORY.contact.phone,
   DIRECTORY.desk.name,
-  DIRECTORY.desk.email,
 ];
 
 const eventUrl = (slug: string) => `/events/${slug}`;

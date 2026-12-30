@@ -52,9 +52,9 @@ const VISITOR_PAGES = [
   `/${PAGES.standard.slug}`,
   `/${PAGES.spotlight.slug}`,
   `/${PAGES.members.slug}`, // locked
-  `/${PAGES.venues.slug}`,
+  `/${PAGES.venues.slug}`, // the venue directory: locked, on a page for everyone
   `/venues/${VENUES.open.slug}`, // a venue's page, with its events
-  `/venues/${JUKE_JOINT.slug}`, // and with its directory details
+  `/venues/${JUKE_JOINT.slug}`, // and with none coming up
   `/${ABOUT_PAGE.slug}`,
   "/contact",
   "/privacy",
@@ -72,6 +72,7 @@ const MEMBER_PAGES: Record<string, string[]> = {
     "/account/listings",
     "/account/listings/new",
     `/${PAGES.venues.slug}`,
+    `/venues/${JUKE_JOINT.slug}`, // with the directory's notes
     "/classifieds?category=member-connect",
   ],
   [ARTIST]: ["/account/gigs/new"],
