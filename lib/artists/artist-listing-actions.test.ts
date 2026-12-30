@@ -157,7 +157,6 @@ describe("saveArtistListing", () => {
         profile_id: MEMBER_ID,
         columns: {
           act_name: "The Mavis Crane Band",
-          photo_path: OLD_PHOTO,
           contact_email: null,
           contact_phone: null,
           website: "https://maviscrane.example/",
@@ -165,6 +164,8 @@ describe("saveArtistListing", () => {
         },
       },
     ]);
+    // Not the photo: another tab may have just replaced it, and its old one is gone.
+    expect(written()).not.toHaveProperty("photo_path");
     expect(refresh).toHaveBeenCalledOnce();
   });
 

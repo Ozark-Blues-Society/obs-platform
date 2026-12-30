@@ -110,7 +110,8 @@ export async function saveArtistListing(form: FormData): Promise<SaveArtistListi
 
     const saved = await saveRow(supabase, user.id, {
       act_name: actName,
-      photo_path: photoPath,
+      // Only when it changes: another tab may have replaced or removed the photo in the meantime.
+      ...(photoPath !== before ? { photo_path: photoPath } : {}),
       contact_email: contactEmail,
       contact_phone: contactPhone,
       website,
