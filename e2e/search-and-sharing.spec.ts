@@ -69,6 +69,7 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
   for (const path of [
     "/",
     "/events",
+    "/artists",
     "/contact",
     "/privacy",
     "/terms",
@@ -156,6 +157,7 @@ test("each built-in page describes itself, unlike the site's default", async ({ 
     "/sponsors",
     "/join",
     "/donate",
+    "/artists",
     "/classifieds",
     "/contact",
     "/privacy",

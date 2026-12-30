@@ -65,7 +65,10 @@ describe("ArtistListingCard", () => {
       ["Website", "maviscrane.example"],
       ["Social links", "facebook.com/maviscraneinstagram.com/maviscrane"],
     ]);
-    expect(links()).toEqual([["Edit your listing", "/account/artist-listing"]]);
+    expect(links()).toEqual([
+      ["Artist Directory", "/artists"],
+      ["Edit your listing", "/account/artist-listing"],
+    ]);
     expect(buttons()).toEqual(["Opt out of the directory"]);
   });
 

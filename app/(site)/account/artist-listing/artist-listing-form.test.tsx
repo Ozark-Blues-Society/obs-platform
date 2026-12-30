@@ -116,6 +116,27 @@ describe("ArtistListingForm", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it.each([
+    ["a new listing", null, true],
+    ["one in the directory", LISTING, true],
+    ["one its artist has opted out", { ...LISTING, optedOut: true }, false],
+    ["one an administrator has hidden", { ...LISTING, hidden: true }, false],
+  ])(
+    "links to the directory once %s is saved, if it's there: %s",
+    async (_what, listing, there) => {
+      setup({ listing });
+      type("Act name", "The Mavis Crane Band");
+      type("Website (optional)", "maviscrane.example");
+      await save();
+      const outcome = screen.getByRole("status");
+      await waitFor(() => expect(outcome).toHaveTextContent("Saved."));
+      const links = within(outcome).getAllByRole("link");
+      expect(links.map((link) => link.getAttribute("href"))).toEqual(
+        there ? ["/artists", "/account"] : ["/account"],
+      );
+    },
+  );
+
   it("puts a problem on its field and moves there, without asking the server", async () => {
     const saveFn = setup();
     type("Act name", "The Mavis Crane Band");

@@ -71,6 +71,7 @@ describe("sitemap.xml", () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls.filter((url) => url.includes("/blog"))).toEqual([]);
     expect(urls).toContain(`${ORIGIN}/events/fall-fest`);
+    expect(urls).toContain(`${ORIGIN}/artists`);
     expect(urls).toHaveLength(BUILT_IN_PAGES.length - 1 + 4);
     expect(mocks.listPublicItems.mock.calls.map(([type]) => type)).toEqual(["page", "event"]);
   });

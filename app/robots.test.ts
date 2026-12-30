@@ -60,6 +60,7 @@ describe("robots.txt", () => {
       "/events/fall-fest",
       "/blog",
       "/blog/fall-fest-recap",
+      "/artists",
       "/classifieds",
       "/sponsors",
       "/join",

@@ -46,6 +46,7 @@ setting is made, except the classifieds:
 | **The blog**: its pages, the home page's latest posts and the Monthly digest screen | **hidden** ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)) | `SHOW_BLOG`, which stays unset. `true` and a new deploy bring them back, with every post published by then |
 | Search engines: robots.txt lets them in and names the sitemap | 1 | `ALLOW_SEARCH_ENGINES`, on launch day only (step 11.3). Until then the production deploy, which is the test site, keeps them out ([decision 0036](../decisions/0036-test-site-on-production-deploy.md)) |
 | Sign-in, My Account, members-only content, venue directory, admin screens | 1 | the Supabase and Sanity variables (section 4) |
+| Artist Directory ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)) | 1 | the Supabase variables (section 4). The header links it from the start, and it says that no artists are listed yet until an Artist member fills in their listing on My Account |
 | Join and renew on Zeffy, the payment webhook, the payment review list, check and cash payments written to Zeffy, Buy tickets, the Studio's ticket sale picker, Zeffy contact updates | 1 | the Zeffy variables, the webhook in Zeffy and the membership form's address (section 8) |
 | Sign-in emails, the welcome email | 1 | Resend and Supabase's email settings (section 7). Zeffy sends the receipts. |
 | Import from Zeffy (Z-2), My tickets (Z-5) | 2 | come on at Launch 1 with `ZEFFY_API_KEY`, which Launch 1 needs |
@@ -1074,8 +1075,8 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
   A 200 means that domain shows its own copy of the site: check that `SITE_URL` is the primary
   domain, then deploy again. A 000 means its DNS or certificate isn't ready (step 11.5).
 - [ ] Each page opens, at phone width and on a computer: home, events (month and list), an event,
-      sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and an address that doesn't
-      exist (the not-found page).
+      the Artist Directory, sponsors, Join, Donate, About & Volunteer, Contact, privacy, terms, and
+      an address that doesn't exist (the not-found page).
 - [ ] The blog is hidden (decision 0041): `/blog` shows the not-found page, and neither the menus nor
       the home page link to it. If it opens, `SHOW_BLOG` is set: remove it and deploy.
 - [ ] The calendar feed, `/events/feed.ics`, opens in a calendar app.

@@ -200,6 +200,8 @@ Synthetic data lives in `scripts/fixtures/`. Real member data never goes in the 
 - `members.mts`: 40 members across the three levels and three statuses (active, expiring,
   lapsed), including the staff roles below.
 - `listings.mts`: classifieds in every category and status.
+- `artist-listings.mts`: Artist members' listings for the [Artist Directory](#artist-listings):
+  three that are in it, and three kept out, by an opt-out, an administrator and an ended membership.
 - `events.mts`: events and venues. They live in Sanity: `pnpm fixtures:sanity` loads them into the
   development dataset (see [Loading the fixtures into Sanity](#loading-the-fixtures-into-sanity)).
 - `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Individual, active)
@@ -209,8 +211,8 @@ Synthetic data lives in `scripts/fixtures/`. Real member data never goes in the 
 `supabase/seed.sql` is generated from the fixtures by `pnpm fixtures:generate`, and `pnpm test`
 fails if it's out of date. The seed loads only tables that exist: the members' sign-ins, their
 profiles, the staff roles, the venue directors, the Zeffy level mapping (from
-`lib/zeffy/level-mapping.ts`, see [Zeffy (payments)](#zeffy-payments)) and the classifieds
-listings.
+`lib/zeffy/level-mapping.ts`, see [Zeffy (payments)](#zeffy-payments)), the artist listings and the
+classifieds listings.
 
 Every fixture member can sign in locally with their address (for example
 `avery.collins@example.com`) and the password `obs-local-dev`. These four have staff roles (see
@@ -1279,18 +1281,22 @@ other three are the table's generated column `ready`.
 
 | Who                                  | `artist_listings`                                                                                            | Photos (bucket `listing-photos`)                          |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | nothing: the site makes a short-lived link to each photo  |
+| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | nothing: the site sends them each listing's photo         |
 | An active Artist member              | adds their one listing; reads and changes it; opts out and back in                                           | uploads into their own folder; sees and removes their own |
 | An artist whose membership has ended | still reads, changes and opts out their own, which the public doesn't see                                    | sees and removes their own                                |
-| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site makes the links                         |
+| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site sends them the photos                   |
 | Server code using the service role   | nothing                                                                                                      | everything                                                |
 
 - **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
   as for the classifieds: artists and administrators are the same database role. It also records
   when a listing was hidden and by whom.
-- **To show the directory, read it as a visitor**, with a client that has no session. Row level
-  security also shows a signed-in artist their own listing, and an administrator all of them,
-  whether or not they're in the directory.
+- **The Artist Directory page** is `/artists` (`app/(site)/artists/`): each act's photo, name and
+  ways to reach it, in the order of their names. `listArtists()` (`lib/artists/directory.ts`) reads
+  it **as a visitor, whoever is asking**, with a client that has no session
+  (`createVisitorClient()`, `lib/supabase/visitor.ts`): row level security also shows a signed-in
+  artist their own listing, and an administrator all of them, whether or not they're in the
+  directory. It reads the listings for each request, so one that's hidden or opted out is gone the
+  next time someone looks.
 - **On My Account**, an active Artist member gets a card: where the listing stands (in the
   directory, not filled in, opted out, hidden, or why it isn't shown), what it says, and a link to
   its form, `/account/artist-listing`. The form tells them it's public, and that members under 18
@@ -1303,14 +1309,24 @@ other three are the table's generated column `ready`.
   pixels on its longest side, as a JPEG, the right way up. It draws the picture afresh, so what the
   camera saved with it, such as where it was taken, never leaves the member's device. Once the
   listing is saved, the photo it replaced is removed.
-- **Only the site makes links to the photos.** A server signs a short-lived link, with the service
-  role, to the photo of a listing it has read as the person looking (as a visitor, for the
-  directory). Nobody else sees a photo in Storage except the artist. Whoever sees an object can sign
-  a link to it for as long as they like, and that link would go on working after the artist opts
-  out, the membership ends or an administrator hides the listing.
+- **The site sends the photos itself**, from `/artists/<listing id>/photo` (`artistPhotoPath()`).
+  The route reads the listing as the person asking, then fetches its photo with the service role
+  (`SUPABASE_SECRET_KEY`), so a photo leaves with its listing, and the artist and administrators
+  still see it. The address names the listing, never the member's account, which the photo's path in
+  Storage does. Nobody but the artist sees a photo in Storage: whoever sees an object can sign a
+  link to it for as long as they like, and that link would go on working after the artist opts out,
+  the membership ends or an administrator hides the listing.
+- **Photos count against Netlify's monthly allowance**, because the site sends them. So they load
+  only as they come near the screen, and a browser that already has one asks whether it may still
+  show it, and gets a short answer without the photo.
+- **A photo that isn't there** (nothing checks that a listing's photo is still in Storage) shows as
+  the drawn stage scene, as it does for a listing without one.
 - **Photos share the classifieds' bucket**, so its upload rules cover them, and so does the deletion
   of a former member's folder ([Daily jobs](#daily-jobs)). Nobody reviews an artist's photo before
   it shows: an administrator can hide the listing.
+- `lib/artists/*.test.ts` tests the rules, the reads and the Server Functions,
+  `app/(site)/artists/[id]/photo/route.test.ts` who gets a photo, and `e2e/artist-listing.spec.ts`
+  the form, My Account and the directory against the local stack.
 
 ## About & Volunteer
 
@@ -2681,11 +2697,12 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 - **Pages** render their content without a `<main>` of their own: the layout's carries the id the
   "Skip to main content" link targets. Most start with `<PageHeader title="…" intro="…" />`
   (`components/layout/page-header.tsx`), the blue band that holds the page's one `<h1>`.
-- **Menus** (`lib/site/navigation.ts`): Events, Classifieds, Sponsors and Donate are always in the
-  header, with Blog after Events while the blog is shown, plus the pages and links editors put in a menu (a page's Show in menu; Other menu links in Site
-  settings), which `sanity/site-chrome.ts` loads in a `"use cache"` function. With no Sanity
-  project, or if Sanity fails, the built-in links still show. Below the `lg` breakpoint (1024px) a
-  Menu button opens the menu; Escape closes it and puts focus back on the button.
+- **Menus** (`lib/site/navigation.ts`): Events, Artist Directory, Classifieds, Sponsors and Donate
+  are always in the header, with Blog after Events while the blog is shown, plus the pages and links
+  editors put in a menu (a page's Show in menu; Other menu links in Site settings), which
+  `sanity/site-chrome.ts` loads in a `"use cache"` function. With no Sanity project, or if Sanity
+  fails, the built-in links still show. Below the `lg` breakpoint (1024px) a Menu button opens the
+  menu; Escape closes it and puts focus back on the button.
 - **Account links**: Sign in and Join, or My Account, from `getCurrentUser()` inside `<Suspense>`,
   so the rest of the header is prerendered. Without Supabase settings, everyone is a visitor.
 - **The footer** shows Site settings' footer fields and the editors' footer links.

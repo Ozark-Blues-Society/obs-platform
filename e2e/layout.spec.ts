@@ -9,6 +9,7 @@ import { blockSanity } from "./support/sanity";
 
 const BUILT_IN_LINKS = [
   ["Events", "/events"],
+  ["Artist Directory", "/artists"],
   ["Classifieds", "/classifieds"],
   ["Sponsors", "/sponsors"],
   ["Donate", "/donate"],

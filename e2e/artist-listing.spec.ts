@@ -1,14 +1,15 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { ARTIST_LISTING_MESSAGES } from "../lib/artists/artist-listing-state";
+import { ARTIST_LISTINGS } from "../scripts/fixtures/artist-listings.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { clientAs, PUBLISHABLE_KEY, secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
-// An Artist member's listing for the public Artist Directory (decision 0041), on My Account and its
-// form, against the local Supabase stack: filling it in, opting out and back in, the membership
-// ending and renewing, and an administrator hiding it. What the public sees is checked as a visitor
-// through Supabase's own APIs, as the directory page reads it.
+// An Artist member's listing for the public Artist Directory (decision 0041), on My Account, on its
+// form and in the directory, against the local Supabase stack: filling it in, opting out and back in,
+// the membership ending and renewing, and an administrator hiding it. What the public sees is checked
+// in the directory as a visitor, and through Supabase's own APIs, which anyone can ask too.
 //
 // Each test makes the member it needs, and deletes them, their listing and its photos afterwards.
 // The addresses and act names carry the browser project's name, so the desktop and phone runs
@@ -17,11 +18,15 @@ import { clientAs, PUBLISHABLE_KEY, secretKey, SUPABASE_URL } from "./support/su
 const ADDRESS_PREFIX = "artist-listing.";
 const PASSWORD = "artist-listing-e2e-only";
 const ADMINISTRATOR = "avery.collins@example.com";
+/** The fixture listings (scripts/fixtures/artist-listings.mts) that nothing keeps out. */
+const IN_THE_DIRECTORY = ["Night Owls", "The Ruth Abbott Trio", "Chris Price, solo guitar"];
 const DAY = 24 * 60 * 60 * 1000;
 const FORM = "/account/artist-listing";
+const DIRECTORY = "/artists";
 const BUCKET = "listing-photos";
 /** What a visitor may read of a listing: the directory's fields, and nothing about the member. */
-const PUBLIC_COLUMNS = "act_name, photo_path, contact_email, contact_phone, website, social_links";
+const PUBLIC_COLUMNS =
+  "id, act_name, photo_path, contact_email, contact_phone, website, social_links";
 
 type Artist = { id: string; email: string; actName: string };
 
@@ -104,29 +109,65 @@ async function visitorReads(actName: string) {
   return data![0] ?? null;
 }
 
+/** Adds the artist's listing as they would, with this photo, and returns it as a visitor reads it. */
+async function addListing(
+  client: SupabaseClient,
+  { id, email, actName }: Artist,
+  photo: Buffer,
+  contact: { contact_email?: string; contact_phone?: string },
+) {
+  const photo_path = `${id}/${randomUUID()}.jpg`;
+  const { error: uploadError } = await client.storage
+    .from(BUCKET)
+    .upload(photo_path, photo, { contentType: "image/jpeg" });
+  expect(uploadError).toBeNull();
+  const artist = await clientAs(email, PASSWORD);
+  const { error } = await artist
+    .from("artist_listings")
+    .insert({ act_name: actName, photo_path, ...contact });
+  expect(error).toBeNull();
+  return (await visitorReads(actName))!;
+}
+
 /**
- * The photo's bytes through a short-lived link the server makes, as the directory page does it.
- * Nobody else can see the photo in Storage, or make a link of their own that would outlive the
- * listing.
+ * The photo as the site sends it to a visitor. That's the only way to it: nobody but the artist can
+ * see it in Storage, or make a link of their own that would outlive the listing.
  */
-async function photoThroughTheSite(client: SupabaseClient, path: string): Promise<Buffer> {
+async function photoFromTheSite(
+  baseURL: string,
+  { id, photo_path: path }: { id: string; photo_path: string },
+): Promise<Buffer> {
   const bucket = visitor().storage.from(BUCKET);
   expect((await bucket.download(path)).error, "a visitor opens the photo").not.toBeNull();
   const signed = await bucket.createSignedUrl(path, 60);
   expect(signed.error, "a visitor makes a link to the photo").not.toBeNull();
 
-  const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 60);
-  expect(error).toBeNull();
-  const response = await fetch(data!.signedUrl);
-  expect(response.ok).toBe(true);
+  const response = await fetch(`${baseURL}${DIRECTORY}/${id}/photo`);
+  expect(response.status).toBe(200);
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function signIn(page: Page, email: string) {
+/** The directory, as the site sends it to a visitor. */
+async function directoryHtml(baseURL: string): Promise<string> {
+  const response = await fetch(`${baseURL}${DIRECTORY}`);
+  expect(response.status).toBe(200);
+  return response.text();
+}
+
+/** What a visitor gets from the site: whether the directory has the act, and its photo's status. */
+async function onTheSite(baseURL: string, listing: { id: string; act_name: string }) {
+  const photo = await fetch(`${baseURL}${DIRECTORY}/${listing.id}/photo`);
+  const listed = (await directoryHtml(baseURL)).includes(listing.act_name);
+  return { listed, photo: photo.status };
+}
+const SHOWN = { listed: true, photo: 200 };
+const GONE = { listed: false, photo: 404 };
+
+async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.goto("/sign-in?next=%2Faccount");
   const form = page.getByRole("region", { name: "Sign in with a password" });
   await form.getByLabel("Email address").fill(email);
-  await form.getByLabel("Password").fill(PASSWORD);
+  await form.getByLabel("Password").fill(password);
   await form.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/account$/);
 }
@@ -217,8 +258,9 @@ async function look(page: Page, jpeg: Buffer) {
 
 test("an Artist fills in their listing with a photo, and anyone can see it", async ({
   page,
+  baseURL,
 }, testInfo) => {
-  await withMember(testInfo, "artist", async (artist, client) => {
+  await withMember(testInfo, "artist", async (artist) => {
     await signIn(page, artist.email);
     const card = cardOn(page);
     await expect(card.getByText("Not filled in", { exact: true })).toBeVisible();
@@ -272,6 +314,7 @@ test("an Artist fills in their listing with a photo, and anyone can see it", asy
     // A visitor reads the listing, and nothing that says which member it is.
     const listing = (await visitorReads(artist.actName))!;
     expect(listing).toEqual({
+      id: expect.any(String),
       act_name: artist.actName,
       photo_path: expect.stringMatching(new RegExp(`^${artist.id}/[0-9a-f-]{36}\\.jpg$`)),
       contact_email: null,
@@ -286,12 +329,32 @@ test("an Artist fills in their listing with a photo, and anyone can see it", asy
     expect(error?.code, "whose listing it is stays private").toBe("42501");
 
     // The photo is upright and smaller, and says nothing about where it was taken.
-    const photo = await photoThroughTheSite(client, listing.photo_path);
+    const photo = await photoFromTheSite(baseURL!, listing);
     expect(photo.includes("Exif")).toBe(false);
     expect(photo.includes(TAKEN_AT)).toBe(false);
     expect(await look(page, photo)).toEqual({ size: [600, 1200], top: "red", bottom: "blue" });
 
-    await main.getByRole("link", { name: "Back to My Account" }).first().click();
+    // The directory has the act, its photo and the ways to reach it. It says nothing about which
+    // member it is, the photo's address included.
+    const html = await directoryHtml(baseURL!);
+    expect(html).toContain(`${DIRECTORY}/${listing.id}/photo`);
+    expect(html).not.toContain(artist.id);
+    await main.getByRole("link", { name: "See the Artist Directory" }).click();
+    await expect(page).toHaveURL(new RegExp(`${DIRECTORY}$`));
+    const act = page.getByRole("article").filter({ hasText: artist.actName });
+    await expect(act.getByRole("link")).toHaveText([
+      "maviscrane.example",
+      "facebook.com/maviscrane",
+      "instagram.com/maviscrane",
+    ]);
+    const actPhoto = act.getByRole("img", { name: `Photo of ${artist.actName}` });
+    await actPhoto.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => actPhoto.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(600);
+    await expectNoSidewaysScrolling(page);
+
+    await page.goto("/account");
     await expect(card.getByText("In the directory", { exact: true })).toBeVisible();
     await expect(card).toContainText("facebook.com/maviscrane");
     await expectNoSidewaysScrolling(page);
@@ -300,15 +363,14 @@ test("an Artist fills in their listing with a photo, and anyone can see it", asy
 
 test("an Artist opts out and back in, and an administrator can hide the listing", async ({
   page,
+  baseURL,
 }, testInfo) => {
-  await withMember(testInfo, "artist", async (artist) => {
-    const { error } = await (
-      await clientAs(artist.email, PASSWORD)
-    )
-      .from("artist_listings")
-      .insert({ act_name: artist.actName, contact_phone: "(479) 555-0123" });
-    expect(error).toBeNull();
-    expect(await visitorReads(artist.actName)).toMatchObject({ contact_phone: "(479) 555-0123" });
+  await withMember(testInfo, "artist", async (artist, client) => {
+    const listing = await addListing(client, artist, await phonePhoto(page), {
+      contact_phone: "(479) 555-0123",
+    });
+    expect(listing).toMatchObject({ contact_phone: "(479) 555-0123" });
+    expect(await onTheSite(baseURL!, listing)).toEqual(SHOWN);
 
     await signIn(page, artist.email);
     const card = cardOn(page);
@@ -317,6 +379,7 @@ test("an Artist opts out and back in, and an administrator can hide the listing"
     await expect(card.getByRole("status")).toHaveText("You've opted out of the Artist Directory.");
     await expect(card.getByText("Opted out", { exact: true })).toBeVisible();
     expect(await visitorReads(artist.actName)).toBeNull();
+    expect(await onTheSite(baseURL!, listing)).toEqual(GONE);
 
     // The form says so too, in place of saying the listing is public.
     const form = await page.context().newPage();
@@ -332,7 +395,7 @@ test("an Artist opts out and back in, and an administrator can hide the listing"
     await expect(optIn).toBeFocused();
     await optIn.press("Enter");
     await expect(card.getByText("In the directory", { exact: true })).toBeVisible();
-    expect(await visitorReads(artist.actName)).not.toBeNull();
+    expect(await onTheSite(baseURL!, listing)).toEqual(SHOWN);
 
     const administrator = await clientAs(ADMINISTRATOR, FIXTURE_PASSWORD);
     const { data } = await administrator
@@ -342,6 +405,7 @@ test("an Artist opts out and back in, and an administrator can hide the listing"
       .select("id");
     expect(data).toHaveLength(1);
     expect(await visitorReads(artist.actName)).toBeNull();
+    expect(await onTheSite(baseURL!, listing)).toEqual(GONE);
     await page.reload();
     await expect(card.getByText("Hidden", { exact: true })).toBeVisible();
     await expect(card.getByRole("link", { name: "contact the Society" })).toBeVisible();
@@ -354,14 +418,12 @@ test("an Artist opts out and back in, and an administrator can hide the listing"
 
 test("the listing leaves the directory when the membership ends, and comes back on renewal", async ({
   page,
+  baseURL,
 }, testInfo) => {
   await withMember(testInfo, "artist", async (artist, client) => {
-    const { error } = await (
-      await clientAs(artist.email, PASSWORD)
-    )
-      .from("artist_listings")
-      .insert({ act_name: artist.actName, contact_email: "booking@maviscrane.example" });
-    expect(error).toBeNull();
+    const listing = await addListing(client, artist, await phonePhoto(page), {
+      contact_email: "booking@maviscrane.example",
+    });
     await signIn(page, artist.email);
     const card = cardOn(page);
     await expect(card.getByText("In the directory", { exact: true })).toBeVisible();
@@ -369,6 +431,7 @@ test("the listing leaves the directory when the membership ends, and comes back 
     await test.step("the membership ends", async () => {
       await setMembership(client, artist.id, { expires_at: inDays(-1) });
       expect(await visitorReads(artist.actName)).toBeNull();
+      expect(await onTheSite(baseURL!, listing)).toEqual(GONE);
       await page.reload();
       await expect(card.getByText("Membership ended", { exact: true })).toBeVisible();
       await expect(card).toContainText(
@@ -383,9 +446,8 @@ test("the listing leaves the directory when the membership ends, and comes back 
 
     await test.step("they renew", async () => {
       await setMembership(client, artist.id, { expires_at: inDays(364) });
-      expect(await visitorReads(artist.actName)).toMatchObject({
-        contact_email: "booking@maviscrane.example",
-      });
+      expect(await visitorReads(artist.actName)).toEqual(listing);
+      expect(await onTheSite(baseURL!, listing)).toEqual(SHOWN);
       await page.goto("/account");
       await expect(card.getByText("In the directory", { exact: true })).toBeVisible();
     });
@@ -393,6 +455,7 @@ test("the listing leaves the directory when the membership ends, and comes back 
     await test.step("they renew at another level instead", async () => {
       await setMembership(client, artist.id, { level: "individual" });
       expect(await visitorReads(artist.actName)).toBeNull();
+      expect(await onTheSite(baseURL!, listing)).toEqual(GONE);
       await page.reload();
       await expect(card.getByText("Not shown", { exact: true })).toBeVisible();
     });
@@ -410,5 +473,43 @@ test("a member who isn't an Artist sees no listing, and no form", async ({ page 
       "The Artist Directory is for Artist members",
     );
     await expect(page.getByRole("button", { name: "Save your listing" })).toHaveCount(0);
+  });
+});
+
+test("the directory shows everyone the same listings, their own and the hidden ones left out", async ({
+  page,
+}) => {
+  const acts = ARTIST_LISTINGS.map(({ actName }) => actName);
+  const listed = async () => {
+    await page.goto(DIRECTORY);
+    await expect(page.getByRole("article").first()).toBeVisible();
+    const headings = await page.getByRole("article").getByRole("heading").allTextContents();
+    return acts.filter((act) => headings.includes(act));
+  };
+  expect(await listed()).toEqual(IN_THE_DIRECTORY);
+
+  // Two people the database shows more: an artist who has opted out, and an administrator.
+  for (const email of ["ray.booker@example.com", ADMINISTRATOR]) {
+    await page.context().clearCookies();
+    await signIn(page, email, FIXTURE_PASSWORD);
+    expect(await listed(), email).toEqual(IN_THE_DIRECTORY);
+  }
+});
+
+test("a photo that's gone from Storage leaves a drawing in its place", async ({
+  page,
+}, testInfo) => {
+  await withMember(testInfo, "artist", async (artist, client) => {
+    const contact = { contact_phone: "(479) 555-0123" };
+    const listing = await addListing(client, artist, await phonePhoto(page), contact);
+    const { error } = await client.storage.from(BUCKET).remove([listing.photo_path]);
+    expect(error).toBeNull();
+
+    await page.goto(DIRECTORY);
+    const act = page.getByRole("article").filter({ hasText: artist.actName });
+    await act.scrollIntoViewIfNeeded();
+    await expect(act.locator("svg")).toBeVisible();
+    await expect(act.getByRole("img")).toHaveCount(0);
+    await expect(act.getByRole("link", { name: "(479) 555-0123" })).toBeVisible();
   });
 });

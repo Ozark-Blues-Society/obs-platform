@@ -145,6 +145,7 @@ export const RESERVED_PAGE_SLUGS: readonly string[] = [
   "account",
   "admin",
   "api",
+  "artists", // the Artist Directory (decision 0041)
   "auth",
   "blog",
   "classifieds",

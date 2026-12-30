@@ -46,6 +46,7 @@ const VISITOR_PAGES = [
   "/join/thanks",
   "/donate",
   "/sign-in",
+  "/artists",
   "/classifieds",
   "/classifieds?category=member-connect", // members only: locked
   "/classifieds/no-such-listing", // the 404 page of a listing that isn't there, or is for members
@@ -110,7 +111,16 @@ const BLOG_PAGES: Record<string, string[]> = {
  * and on many devices the fallback is wider than Inter: on CI's Ubuntu, DejaVu Sans (op-3ad.15).
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
-  visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
+  visitor: [
+    "/",
+    "/events",
+    "/events?view=list",
+    "/artists",
+    "/sponsors",
+    "/join",
+    "/donate",
+    "/contact",
+  ],
   "a visitor": ["/"], // the home page's latest posts, with the blog shown
   [INDIVIDUAL]: ["/account"],
   [ARTIST]: ["/account/artist-listing", "/account/gigs/new"],

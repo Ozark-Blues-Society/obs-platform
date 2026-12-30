@@ -21,7 +21,7 @@
 ## Repo layout (target)
 
 ```
-app/(site)/...        public pages, events, blog, classifieds, sponsors, donate
+app/(site)/...        public pages, events, artists, blog, classifieds, sponsors, donate
 app/(site)/account/   My Account, my listings (in the site layout, for its header and footer)
 app/admin/...         members, moderation (role-gated)
 app/studio/[[...]]    Sanity Studio
@@ -83,7 +83,7 @@ RLS: a member reads/updates only their own profile (never their own level/status
 listings are public, except Member Connect's, which only active members read (decision 0041); owners
 manage their own; moderators update status. Artist listings are public while `ready` and their
 member's Artist membership is active, asked of the profile on every read; the artist manages their own
-and administrators hide or show any. Admin views check user_roles.
+and administrators hide or show any. The site sends a listing's photo to whoever can read the listing. Admin views check user_roles.
 Every policy gets a test. Functions that policies and triggers call live in the `private` schema,
 which the Data API doesn't expose.
 
