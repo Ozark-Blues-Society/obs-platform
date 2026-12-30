@@ -13,6 +13,8 @@ import {
 import { ARTISTS_PATH, ARTIST_LISTING_PATH, CONTACT_PATH, JOIN_PATH } from "@/lib/site/navigation";
 import { ArtistOptOut } from "./artist-opt-out";
 
+const HEADING_ID = "artist-listing-heading";
+
 const TAGS: Record<ArtistListingStanding, { tone: TagTone; text: string }> = {
   public: { tone: "success", text: "In the directory" },
   empty: { tone: "accent", text: "Not filled in" },
@@ -68,10 +70,10 @@ export function ArtistListingCard({
   const filledIn = listing !== null && isFilledIn(listing);
   const { tone, text } = TAGS[standing];
   return (
-    <Card as="section" aria-labelledby="artist-listing-heading" className="mt-8 p-5.5">
+    <Card as="section" aria-labelledby={HEADING_ID} className="mt-8 p-5.5">
       <p className="text-eyebrow text-accent-dark uppercase">Artist Directory</p>
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 id="artist-listing-heading" className="text-h3">
+        <h2 id={HEADING_ID} tabIndex={-1} className="text-h3">
           Your artist listing
         </h2>
         <Tag tone={tone}>{text}</Tag>
@@ -84,9 +86,13 @@ export function ArtistListingCard({
             {filledIn ? "Edit your listing" : "Fill in your listing"}
           </ButtonLink>
         )}
-        {/* With nothing filled in there's nothing to opt out of: an empty listing isn't shown. */}
-        {standing !== "empty" && listing && (
-          <ArtistOptOut optedOut={listing.optedOut} setOptOut={setOptOut} />
+        {listing && (
+          <ArtistOptOut
+            optedOut={listing.optedOut}
+            offered={standing !== "empty"}
+            headingId={HEADING_ID}
+            setOptOut={setOptOut}
+          />
         )}
       </div>
     </Card>
