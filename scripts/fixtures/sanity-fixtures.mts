@@ -5,7 +5,7 @@
  *
  * - Each fixture venue becomes a public venue (name, web address, address, map link) and a
  *   directoryEntry with the rest (`<venue id>-directory`): public details, and a booking contact
- *   for Band and up.
+ *   for active members.
  * - Each fixture event becomes an event. Its start is `startsInDays` days after today's date in
  *   Central Time, at `startTime` there, stored in UTC; a repeat runs until the date `untilInDays`
  *   days after today.

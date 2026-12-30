@@ -13,8 +13,8 @@ type VenueDetailsProps = {
 
 /**
  * A venue page's facts (backlog V-3): where it is, and the Directory entry's details everyone may
- * see. Never a booking contact: those stay in the venue directory, for Band, Business and Sponsor
- * members (decision 0001).
+ * see. Never a booking contact: those stay in the venue directory, for active members (decision
+ * 0001).
  */
 export function VenueDetails({ address, mapUrl, capacity, pay, notes }: VenueDetailsProps) {
   const map = mapUrl && isWebAddress(mapUrl) ? mapUrl : null;

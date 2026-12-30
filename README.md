@@ -561,14 +561,14 @@ a staff role: no `app_role` value, no admin screen and no Content Studio account
   the how-to is [`docs/volunteer-guide/roles.md`](docs/volunteer-guide/roles.md#venue-directors)):
   an administrator adds a link by the member's address and a venue from the published ones, and
   removes links. The page and each Server Function check the Administrator role, and an add checks
-  that the venue is still published. The list says when a director's membership isn't an active
-  Business or Sponsor one, and when a venue isn't published any more (only a draft, or nothing, is
-  left in Sanity), so the link does nothing. The venues come from Sanity's API, not its CDN
+  that the venue is still published. The list says when a director's membership isn't active, and
+  when a venue isn't published any more (only a draft, or nothing, is left in Sanity), so the link
+  does nothing. The venues come from Sanity's API, not its CDN
   (`sanity/content/venues.ts`), so the section waits for Sanity and the roles above it don't.
 - **Who directs a venue right now:** `getDirectedVenues()` in `lib/venues/directors.ts` (server
   only) gives the venues a member's links point to that are still published, while their
-  membership is active at one of `VENUE_DIRECTOR_LEVELS` (`lib/members/access.ts`: Business and
-  Sponsor). It reads as the signed-in member, so row level security gives only their own links.
+  membership is active, at any level (decision 0041). It reads as the signed-in member, so row
+  level security gives only their own links.
   My Account and the event form ask it on every request, so a removed link, an ended membership or
   an unpublished venue counts at once.
 - **Adding events (V-4):** My Account shows a card for each venue the member directs
@@ -672,8 +672,8 @@ project or dataset, so every command has to say which ones it's for (`--project`
     with `levels` holding membership levels. M-7 gates on it on the server (decision 0001).
   - Venues are public: event pages, the ICS feed, the venue directory and each venue's own page
     show them. Directory details (public too, decision 0024) and the `bookingContact` object live
-    on `directoryEntry`. Select `bookingContact` only for Band, Business and Sponsor members (M-9),
-    and never fetch directory entries with `...`.
+    on `directoryEntry`. Select `bookingContact` only for active members (M-9, decision 0041), and
+    never fetch directory entries with `...`.
   - Site settings is a singleton (document ID `siteSettings`, registered under
     `document.singletons` in `sanity.config.ts`). Its benefits table starts as board-decisions §1,
     and its **Zeffy sends renewal reminders** switch starts off (the daily job reads it).
@@ -821,9 +821,8 @@ whatever page shows it (`components/blocks/venue-directory.tsx`):
 - Its rows, the Directory entries, go to everyone: each venue's name and address, and the entry's
   capacity, pay and notes (decision 0024). `$memberLevel` is the viewer's active membership level,
   or null for anyone without one.
-- The query selects an entry's booking contact only when `$memberLevel` is in
-  `BOOKING_CONTACT_LEVELS` (`lib/members/access.ts`: Band, Business and Sponsor, board-decisions §1),
-  and the loader drops contacts again for every other level and for null. Everyone without
+- The query selects an entry's booking contact only when `$memberLevel` isn't null, so for every
+  active member (decision 0041), and the loader drops contacts again for null. Everyone without
   contacts gets a note saying who sees them, with a Sign in link for visitors.
 - A venue holds only public fields (name, address, map link), so an event that dereferences
   `venue->` can't reach a contact. Read Directory entries only through `listDirectory()`: never with
@@ -923,10 +922,9 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   (see [Venue directors](#venue-directors)). Nobody else sees it. It has its own loading boundary,
   and like My gigs it stays off until the website can write to Sanity.
 - **My gigs:** the gigs the member sent and where each one stands, with the way in to submit a gig
-  for Band, Business and Sponsor members whose membership is active (see
-  [Member gig submissions](#member-gig-submissions)). Anyone else sees it only for gigs they sent
-  before, without the way in. It has its own loading boundary, and it stays off until the website
-  can write to Sanity.
+  while their membership is active (see [Member gig submissions](#member-gig-submissions)). Anyone
+  else sees it only for gigs they sent before, without the way in. It has its own loading boundary,
+  and it stays off until the website can write to Sanity.
 - **My listings:** the member's classifieds listings and where each one stands, with a link to My
   listings, where they renew and remove them (see [My listings](#my-listings)). It has its own
   loading boundary, so the rest of the page doesn't wait for the listings or fail with them.
@@ -936,8 +934,8 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
 
 ## Member gig submissions
 
-Band, Business and Sponsor members send their gigs to the events calendar from My Account
-(decision 0003, backlog N-1): the form at `/account/gigs/new`
+Members send their gigs to the events calendar from My Account (decisions 0003 and 0041, backlog
+N-1): the form at `/account/gigs/new`
 (`app/(site)/account/gigs/new/`). A gig never goes on the site by itself. It becomes a Sanity
 draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name) and
 `submissionStatus: "pending"`, which an editor reviews and publishes in the Studio
@@ -945,7 +943,7 @@ draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name
 `submittedBy` stays on the event until the daily job deletes the member's account, 5 years after
 their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs)).
 
-- **Who:** an active membership at the Band, Business or Sponsor level (`GIG_SUBMITTERS` in
+- **Who:** every member whose membership is active, at any level (`checkMembership()` in
   `lib/members/access.ts`). My Account shows the link only to them, the page shows everyone else
   why there's no form, and the Server Function, `submitGig` in `lib/gigs/gig-actions.ts`, checks
   the session and the membership again before anything else. The member is whoever is signed in:
@@ -972,14 +970,14 @@ their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs
   uploaded under a plain file name (`gig-photo.<ext>`), not the one on the member's device. Like
   every Sanity image, an uploaded photo can be opened by anyone with its address, even before the
   gig is published.
-- **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing
-  Individual members, members whose membership ended and people who never paid, with nothing
-  written), `sanity/content/gig-submissions.test.ts`, the form's tests, and
+- **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing members
+  whose membership ended and people who never paid, with nothing written),
+  `sanity/content/gig-submissions.test.ts`, the form's tests, and
   `sanity/schemas/schemas.test.ts`, which runs the Studio's own validation on the drafts.
   `e2e/gig-submission.spec.ts` sends gigs through the e2e stand-in for Sanity, which takes writes
-  with its made-up write token: the drafts stay unpublished, an Individual member's and a
-  non-member's copy of a Band member's request is refused, and the write token never reaches the
-  browser.
+  with its made-up write token: the drafts stay unpublished, a member's request sent again by
+  someone whose membership ended, or who never paid, is refused, and the write token never reaches
+  the browser.
 - **The editors' review (N-2):** the Studio's **Member submissions** list, under Events
   (`sanity/structure.ts`): events whose `submissionStatus` is `pending`, as the Studio sees them
   (drafts in place of their published copies). `sanity/gig-review.tsx` changes an event's actions

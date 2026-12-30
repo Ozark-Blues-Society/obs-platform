@@ -2,6 +2,7 @@
 import { evaluate, parse } from "groq-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Viewer } from "@/lib/members/access";
+import type { MembershipLevel } from "@/sanity/schemas/options";
 
 const mocks = vi.hoisted(() => ({
   isConfigured: true,
@@ -90,15 +91,8 @@ async function run(query: string, params: Record<string, unknown>): Promise<unkn
 }
 
 describe("DIRECTORY_QUERY", () => {
-  it("gives everyone without an active membership what Individual members get", async () => {
-    // The venues, their addresses and details are public (decision 0024).
+  it("gives anyone without an active membership the venues, with no booking contact", async () => {
     const result = await run(DIRECTORY_QUERY, { memberLevel: null });
-    expect(result).toEqual(await run(DIRECTORY_QUERY, { memberLevel: "individual" }));
-    expect(result).toHaveLength(2);
-  });
-
-  it("gives Individual members the venues and their details, with no booking contact", async () => {
-    const result = await run(DIRECTORY_QUERY, { memberLevel: "individual" });
     expect(result).toEqual([
       {
         _id: "entry-old-mill",
@@ -120,8 +114,8 @@ describe("DIRECTORY_QUERY", () => {
     expect(JSON.stringify(result)).not.toContain(CONTACT_MARKER);
   });
 
-  it("adds the booking contact for Band, Business and Sponsor members", async () => {
-    for (const memberLevel of ["band", "business", "sponsor"]) {
+  it("adds the booking contact for active members, at every level", async () => {
+    for (const memberLevel of ["individual", "band", "business", "sponsor"]) {
       const result = (await run(DIRECTORY_QUERY, { memberLevel })) as {
         bookingContact: unknown;
       }[];
@@ -136,13 +130,6 @@ describe("DIRECTORY_QUERY", () => {
         },
         null,
       ]);
-    }
-  });
-
-  it("gives no level, or an unknown one, no contacts", async () => {
-    for (const memberLevel of [null, "family", "Band", ""]) {
-      const result = await run(DIRECTORY_QUERY, { memberLevel });
-      expect(JSON.stringify(result), String(memberLevel)).not.toContain(CONTACT_MARKER);
     }
   });
 
@@ -354,7 +341,7 @@ const OLD_MILL_ANSWER = {
 
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
-const member = (level: "individual" | "band" | "sponsor" | null, expiresAt: string | null) =>
+const member = (level: MembershipLevel | null, expiresAt: string | null) =>
   ({
     kind: "member",
     userId: "00000000-0000-4000-8100-000000000018",
@@ -401,44 +388,34 @@ describe("listDirectory", () => {
     expect(mocks.connection).toHaveBeenCalledTimes(cases.length);
   });
 
-  it("asks Sanity with the member's level, and keeps the contacts for Band and up", async () => {
-    mocks.getViewer.mockResolvedValue(member("band", inDays(30)));
-    mocks.sanityFetch.mockResolvedValue({ data: [OLD_MILL_ANSWER] });
-    await expect(listDirectory()).resolves.toEqual({
-      contacts: true,
-      visitor: false,
-      entries: [
-        {
-          id: "entry-old-mill",
-          venue: "Old Mill Music Hall",
-          address: "1 Mill St",
-          capacity: undefined,
-          pay: undefined,
-          notes: undefined,
-          contact: { name: "Sam Ortega" },
-        },
-      ],
-    });
-    expect(mocks.sanityFetch).toHaveBeenCalledWith({
-      query: DIRECTORY_QUERY,
-      params: { memberLevel: "band" },
-      perspective: "published",
-      stega: false,
-    });
-  });
-
-  it("drops contacts for an Individual member even if Sanity sent some", async () => {
-    mocks.getViewer.mockResolvedValue(member("individual", inDays(30)));
-    mocks.sanityFetch.mockResolvedValue({ data: [OLD_MILL_ANSWER] });
-    const directory = await listDirectory();
-    expect(directory.contacts).toBe(false);
-    expect(directory.visitor).toBe(false);
-    expect(directory.entries).toHaveLength(1);
-    expect(JSON.stringify(directory)).not.toContain("Sam Ortega");
-    expect(mocks.sanityFetch).toHaveBeenCalledWith(
-      expect.objectContaining({ params: { memberLevel: "individual" } }),
-    );
-  });
+  it.each(["individual", "band", "business", "sponsor"] as const)(
+    "asks Sanity with the member's level, and keeps the contacts: %s",
+    async (level) => {
+      mocks.getViewer.mockResolvedValue(member(level, inDays(30)));
+      mocks.sanityFetch.mockResolvedValue({ data: [OLD_MILL_ANSWER] });
+      await expect(listDirectory()).resolves.toEqual({
+        contacts: true,
+        visitor: false,
+        entries: [
+          {
+            id: "entry-old-mill",
+            venue: "Old Mill Music Hall",
+            address: "1 Mill St",
+            capacity: undefined,
+            pay: undefined,
+            notes: undefined,
+            contact: { name: "Sam Ortega" },
+          },
+        ],
+      });
+      expect(mocks.sanityFetch).toHaveBeenCalledWith({
+        query: DIRECTORY_QUERY,
+        params: { memberLevel: level },
+        perspective: "published",
+        stega: false,
+      });
+    },
+  );
 
   it("follows a preview's perspective, for the member's own level only", async () => {
     mocks.getViewer.mockResolvedValue(member("sponsor", inDays(3)));

@@ -21,8 +21,7 @@ export const MY_LISTINGS_PATH = `${ACCOUNT_PATH}/listings`;
 export const NEW_LISTING_PATH = `${MY_LISTINGS_PATH}/new`;
 
 /**
- * Submit a gig (N-1, decision 0003): the form for Band, Business and Sponsor members, part of My
- * Account.
+ * Submit a gig (N-1, decisions 0003 and 0041): the form for active members, part of My Account.
  */
 export const NEW_GIG_PATH = `${ACCOUNT_PATH}/gigs/new`;
 

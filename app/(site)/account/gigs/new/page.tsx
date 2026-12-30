@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   title: "Submit a gig · Ozark Blues Society",
 };
 
-// Band, Business and Sponsor members send their gigs to the events calendar (decision 0003,
+// Active members, at any level, send their gigs to the events calendar (decisions 0003 and 0041,
 // backlog N-1). Each one becomes a draft that an editor reviews and publishes. Members-only, like
 // all of /account (the proxy sends visitors to sign in). This page checks the membership and how
 // many of the member's gigs are waiting for an editor (N-3), and so does the Server Function
@@ -78,26 +78,17 @@ async function NewGig() {
         {access.reason === "renew" && submitter.expiresAt ? (
           <p>
             Your membership ended on {formatSocietyDate(submitter.expiresAt)}. Renew it to post your
-            gigs: posting is open to Band, Business and Sponsor members whose membership is current.
-          </p>
-        ) : access.reason === "level" ? (
-          <p>
-            Posting gigs on the events calendar is a benefit of Band, Business and Sponsor
-            memberships. Your membership is at the Individual level.
+            gigs.
           </p>
         ) : (
           <p>
-            Posting gigs on the events calendar is a benefit of Band, Business and Sponsor
-            memberships. Join the Society at one of those levels to post your gigs.
+            Posting gigs on the events calendar is a benefit of membership. Join the Society to post
+            your gigs.
           </p>
         )}
         <p className="mt-6">
           <ButtonLink href={JOIN_PATH}>
-            {access.reason === "renew"
-              ? "Renew your membership"
-              : access.reason === "level"
-                ? "See the membership levels"
-                : "Join the Society"}
+            {access.reason === "renew" ? "Renew your membership" : "Join the Society"}
           </ButtonLink>
         </p>
       </div>

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { VENUE_DIRECTOR_LEVELS } from "@/lib/members/access";
 import { ZEFFY_LEVEL_MAPPING } from "@/lib/zeffy/level-mapping";
 import {
   LISTING_CATEGORIES as SITE_LISTING_CATEGORIES,
@@ -168,12 +167,11 @@ describe("events", () => {
 });
 
 describe("venue directors", () => {
-  it("are active Business or Sponsor members, each linked once to a fixture venue", () => {
+  it("are active members, each linked once to a fixture venue", () => {
     expect(VENUE_DIRECTORS.length).toBeGreaterThan(0);
     for (const { email, venueId } of VENUE_DIRECTORS) {
       const member = memberByEmail(email);
       expect(member.status, email).toBe("active");
-      expect(VENUE_DIRECTOR_LEVELS, email).toContain(member.level);
       expect(
         VENUES.map((v) => v.id),
         venueId,

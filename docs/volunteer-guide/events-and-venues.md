@@ -1,8 +1,8 @@
 # Events and venues
 
 Add an event once and it shows on the calendar, on its own event page, on its venue's page and on
-the home page. Band, Business and Sponsor members can send their gigs too, and venue directors
-their venue's events: see [Gigs members send](#gigs-members-send) and
+the home page. Members can send their gigs too, and venue directors their venue's events: see
+[Gigs members send](#gigs-members-send) and
 [Events venue directors send](#events-venue-directors-send).
 
 ## Adding an event
@@ -194,7 +194,7 @@ the change.
   [venue directory](#the-venue-directory).
 
 Everything on a venue is public, so never put booking contacts there. They go in the venue's
-directory entry, where only Band, Business and Sponsor members see them. For the same reason,
+directory entry, where only members see them. For the same reason,
 don't make a venue for a private gathering: leave the event's venue empty, and send the address
 by email.
 
@@ -216,16 +216,16 @@ shows:
 Event pages and the venue directory link the venue's name to its page. The page is listed for
 search engines, and a link to it shows the venue's name and address.
 
-It never shows a booking contact, not even to Band, Business and Sponsor members: contacts stay in
-the venue directory. It never lists a members-only event either, not even to members who can see
-the event: only members may know where one happens, and the page is the same for everyone. A
-venue that's only a draft has no page until you publish it; a preview from the Studio shows it.
+It never shows a booking contact, not even to members: contacts stay in the venue directory. It
+never lists a members-only event either, not even to members who can see the event: only members
+may know where one happens, and the page is the same for everyone. A venue that's only a draft has
+no page until you publish it; a preview from the Studio shows it.
 
 ## Gigs members send
 
-Band, Business and Sponsor members can send their own gigs from My Account (**Submit a gig**).
-Nothing they send goes on the website by itself: each gig arrives in **Events** as a draft, for an
-editor to check and publish.
+Members can send their own gigs from My Account (**Submit a gig**), at every level, while their
+membership is active. Nothing they send goes on the website by itself: each gig arrives in
+**Events** as a draft, for an editor to check and publish.
 
 A member's gig is an ordinary event draft with two extra fields at the top, which the website
 fills in and you can't change:
@@ -317,18 +317,18 @@ members. Each row is a **Directory entry**:
   [its page](#the-venues-page), and its address, and the rows are in order of venue name. An
   entry with no venue picked doesn't show.
 - **Capacity**, **How it pays** and **Notes**: details everyone sees, here and on the venue's page.
-- **Booking contact** (name, email and phone): only **Band, Business and Sponsor** members see
-  these, while their membership is active. Individual members and visitors never do.
+- **Booking contact** (name, email and phone): only **members** see these, at every level, while
+  their membership is active. Visitors never do.
 
 To show the directory on the website, add a **Table** block to a page (usually one built from the
 Directory template) and set **What the table shows** to **The venue directory**. The rows fill
 themselves from the directory entries, with a search box above them. Set the page's **Who can see
 this?** to **Everyone**, so visitors see the list too. Who sees what:
 
-| Who                                | What they see                                                                                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Band, Business and Sponsor members | Every row: venue, address, booking contact, capacity, how it pays and notes                                                                 |
-| Everyone else, visitors included   | Every row without the booking contact column, and a note that contacts are for Band, Business and Sponsor, with a Sign in link for visitors |
+| Who                                | What they see                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Members whose membership is active | Every row: venue, address, booking contact, capacity, how it pays and notes                                              |
+| Everyone else, visitors included   | Every row without the booking contact column, and a note that contacts are for members, with a Sign in link for visitors |
 
 The website leaves out booking contacts before it sends the page to anyone who may not see them,
 so they can't be found in the page's code either. A preview link doesn't change this: it never

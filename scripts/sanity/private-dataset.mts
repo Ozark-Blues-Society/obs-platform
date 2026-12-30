@@ -20,7 +20,7 @@
 export const MEMBERS_ONLY_QUERY =
   '*[(_type in ["page", "post", "event"] && visibility.audience != "everyone") || (_type == "directoryEntry" && defined(bookingContact))]{ _id, _type }';
 
-/** Directory entries with a booking contact, which only Band, Business and Sponsor members see. */
+/** Directory entries with a booking contact, which only active members see. */
 export const BOOKING_CONTACTS_QUERY = '*[_type == "directoryEntry" && defined(bookingContact)]';
 
 /** What an anonymous query can see: nothing at all, if the dataset is private. */

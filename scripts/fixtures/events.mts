@@ -26,7 +26,7 @@ export interface FixtureVenue {
   capacity: string;
   /** How the venue usually pays bands, as the directory's Pay column shows it. */
   pay: string | null;
-  /** Venue directory booking contact: visible to Band, Business and Sponsor members only. */
+  /** Venue directory booking contact: visible to active members only. */
   booking: { contact: string; email: string | null; phone: string | null };
   notes: string | null;
 }

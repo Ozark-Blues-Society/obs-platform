@@ -1,12 +1,11 @@
 import { defineField, defineType } from "sanity";
 
-const BOOKING_ONLY = "Only Band, Business and Sponsor members see this.";
+const BOOKING_ONLY = "Only members whose membership is active see this.";
 
 /**
  * A row in the venue directory (the Directory page's table). Everyone sees its venue and details
  * (decision 0024). The booking contact is one object so that M-9 can leave it out of the query for
- * everyone but Band, Business and Sponsor members: never select it with `...` (board-decisions §1,
- * decision 0001).
+ * everyone but active members: never select it with `...` (board-decisions §1, decision 0001).
  */
 export const directoryEntry = defineType({
   name: "directoryEntry",
@@ -45,7 +44,7 @@ export const directoryEntry = defineType({
       name: "bookingContact",
       title: "Booking contact",
       type: "object",
-      description: `Who books the music. ${BOOKING_ONLY} Individual members and visitors never do.`,
+      description: `Who books the music. ${BOOKING_ONLY} Visitors never do.`,
       options: { collapsible: false },
       fields: [
         defineField({

@@ -28,9 +28,8 @@ const LAPSED_DIRECTOR: Record<Project, Member> = {
 
 const VENUE_DIRECTOR_INTRO =
   "A venue director adds events at their venue from My Account, and an editor reviews each one " +
-  "before it goes live. Directors need an active Business or Sponsor membership.";
-const CANT_DIRECT =
-  "Can't add events at the moment: their membership isn't an active Business or Sponsor membership.";
+  "before it goes live. Directors need an active membership, at any level.";
+const CANT_DIRECT = "Can't add events at the moment: their membership isn't active.";
 const UNPUBLISHED = "Not published any more, so this link does nothing.";
 
 function projectOf(testInfo: TestInfo): Project {

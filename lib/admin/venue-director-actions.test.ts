@@ -176,7 +176,6 @@ describe("addVenueDirector", () => {
       "a member whose membership has lapsed",
       { expires_at: new Date(Date.now() - DAY).toISOString() },
     ],
-    ["a Band member", { level: "band" }],
     ["a member who never paid", { level: null, expires_at: null }],
   ])("links %s, and says they can't add events yet", async (_case, change) => {
     db.profile = { ...GRACE, ...change };
@@ -184,8 +183,8 @@ describe("addVenueDirector", () => {
     await expect(add({ email: GRACE.email, venue: RIVERSIDE.id })).resolves.toEqual({
       status: "added",
       message:
-        "Grace Holloway now directs The Riverside Tap. They can add events there once they have " +
-        "an active Business or Sponsor membership.",
+        "Grace Holloway now directs The Riverside Tap. They can add events there once their " +
+        "membership is active.",
     });
     expect(changes()).toHaveLength(1);
   });

@@ -66,9 +66,8 @@ and an **Add an event** button. The form has the venue filled in, and takes the 
 time, price, description and a photo. For a show somewhere else, they use **Submit a gig**, as other
 members do. Nobody else sees the card.
 
-- A director needs an **active Business or Sponsor membership**. If theirs lapses or is at another
-  level, their link stays, but they can't add events until it's active at one of those levels
-  again. The list says so under their name.
+- A director needs an **active membership**, at any level. If theirs lapses, their link stays, but
+  they can't add events until it's active again. The list says so under their name.
 - The venue must be published in the Content Studio (see [Venues](events-and-venues.md#venues)). If
   an editor unpublishes or deletes it, the link does nothing, and the list says the venue isn't
   published any more. Remove the link, or ask an editor to publish the venue again.
@@ -85,9 +84,9 @@ Ask the member which email address they sign in with.
 3. Select **Add director**.
 
 The screen confirms it, for example "Grace Holloway now directs The Riverside Tap", and they appear
-under **Current venue directors**. If their membership isn't an active Business or Sponsor one, the
-confirmation says they can add events once it is. If no account uses that address, the screen says
-so: check the spelling, or ask which address they use.
+under **Current venue directors**. If their membership isn't active, the confirmation says they can
+add events once it is. If no account uses that address, the screen says so: check the spelling, or
+ask which address they use.
 
 ### Removing a director
 

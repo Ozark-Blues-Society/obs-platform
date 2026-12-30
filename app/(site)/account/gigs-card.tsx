@@ -10,15 +10,9 @@ import {
   waitingCount,
   type MyGig,
 } from "@/lib/gigs/my-gigs-state";
-import { submitsGigs } from "@/lib/members/access";
 import type { MembershipStanding } from "@/lib/members/membership";
 import { NEW_GIG_PATH } from "@/lib/site/navigation";
 import { formatSocietyDate } from "@/lib/society-time";
-
-/** Whether the member may post gigs: an active membership at the Band, Business or Sponsor level. */
-export function postsGigs(membership: MembershipStanding): boolean {
-  return membership.kind === "active" && submitsGigs(membership.level);
-}
 
 /** What the card says when the member's gigs can't be read from Sanity right now. */
 export const GIGS_CANT_SHOW =
@@ -27,11 +21,11 @@ export const GIGS_CANT_SHOW =
 /**
  * My gigs on My Account (decision 0003, backlogs N-1 and N-3): the gigs the member sent and where
  * each one stands (waiting for an editor, published or declined), with the way in to "Submit a
- * gig" for members whose membership is active at the Band, Business or Sponsor level. Anyone else
- * sees the card only for gigs they sent before (when their membership has ended, say), and never
- * the way in: Individual members don't get the form. The form's page and its Server Function check
- * the membership again. `gigs` is null when Sanity couldn't be asked. The events a venue's director
- * sends (backlog V-4) are listed too, and don't count towards the member's own gigs waiting.
+ * gig" for members whose membership is active, at any level (decision 0041). Anyone else sees the
+ * card only for gigs they sent before their membership ended, and never the way in. The form's page
+ * and its Server Function check the membership again. `gigs` is null when Sanity couldn't be asked.
+ * The events a venue's director sends (backlog V-4) are listed too, and don't count towards the
+ * member's own gigs waiting.
  */
 export function GigsCard({
   membership,
@@ -42,7 +36,7 @@ export function GigsCard({
   gigs: readonly MyGig[] | null;
   now: Date;
 }) {
-  const canSubmit = postsGigs(membership);
+  const canSubmit = membership.kind === "active";
   const listed = gigs ? gigsToList(gigs, now) : [];
   if (!canSubmit && listed.length === 0) return null;
   const full = gigs !== null && waitingCount(gigs, null) >= PENDING_GIGS_MAX;
@@ -90,10 +84,7 @@ export function GigsCard({
           </p>
         )
       ) : (
-        <p className="mt-4">
-          Posting gigs is a benefit of Band, Business and Sponsor memberships while they&rsquo;re
-          current.
-        </p>
+        <p className="mt-4">Posting gigs is a benefit of membership. Join or renew to send more.</p>
       )}
       <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
         Up to {PENDING_GIGS_MAX} of your gigs can wait for an editor at one time
