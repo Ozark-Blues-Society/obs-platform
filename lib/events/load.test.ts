@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { monthRange } from "@/lib/society-time";
 import { listQuery } from "@/sanity/content/gated-query";
 
-const mocks = vi.hoisted(() => ({ listGatedItems: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listGatedItems: vi.fn(), directoryPhotos: vi.fn() }));
 vi.mock("@/sanity/content", () => ({ listGatedItems: mocks.listGatedItems }));
+vi.mock("@/lib/artists/directory", () => ({ directoryPhotos: mocks.directoryPhotos }));
 
 const {
   EVENT_LIST_CONTENT,
@@ -50,9 +51,16 @@ function listed(id: string, fields: Record<string, unknown> = {}, locked = false
 
 const DECEMBER = monthRange("2026-12");
 
+/** An Artist member whose listing is in the directory with a photo, and a member who has none. */
+const ARTIST = "0a0a0a0a-0000-4000-8000-000000000001";
+const NO_LISTING = "0a0a0a0a-0000-4000-8000-000000000002";
+const PHOTO = { src: "/artists/listing-1/photo?v=1", alt: "Photo of Night Owls" };
+
 beforeEach(() => {
   mocks.listGatedItems.mockReset();
   mocks.listGatedItems.mockResolvedValue([]);
+  mocks.directoryPhotos.mockReset();
+  mocks.directoryPhotos.mockResolvedValue(new Map([[ARTIST, PHOTO]]));
 });
 
 describe("the window filter", () => {
@@ -101,7 +109,7 @@ describe("the window filter", () => {
 });
 
 describe("loadEventOccurrences", () => {
-  it("reads events through sanity/content, venue in the members-only part", async () => {
+  it("reads events through sanity/content, venue and sender in the members-only part", async () => {
     await loadEventOccurrences(DECEMBER.start, DECEMBER.end);
     expect(mocks.listGatedItems).toHaveBeenCalledWith("event", EVENT_LIST_CONTENT, {
       filter: EVENT_WINDOW_FILTER,
@@ -112,7 +120,9 @@ describe("loadEventOccurrences", () => {
         fromDate: "2026-12-01",
       },
     });
-    expect(EVENT_LIST_CONTENT).toBe('{ "venue": venue->{ name, address } }');
+    expect(EVENT_LIST_CONTENT).toBe(
+      '{ "venue": venue->{ name, address }, "sentBy": select(!defined(submittedBy.directorOf) => submittedBy.profileId) }',
+    );
   });
 
   it("lists every date in the window, earliest first, each with its own key", async () => {
@@ -208,6 +218,90 @@ describe("loadEventOccurrences", () => {
       categoryTitle: null,
       priceText: null,
     });
+  });
+});
+
+describe("the photos of the artists who sent the events", () => {
+  const sent = (id: string, sentBy: unknown) =>
+    listed(id, { postedByMember: true, content: { venue: null, sentBy } });
+
+  it("shows an act's photo on every date of its event, and never says which member it is", async () => {
+    mocks.listGatedItems.mockResolvedValue([
+      {
+        ...sent("residency", ARTIST),
+        start: "2026-12-02T01:00:00Z",
+        recurrence: { frequency: "weekly", until: "2026-12-08" },
+      },
+      sent("solo", NO_LISTING),
+      listed("concert"),
+    ]);
+    const dates = await loadEventOccurrences(DECEMBER.start, DECEMBER.end);
+    expect(dates.map(({ eventId, artistPhoto }) => [eventId, artistPhoto])).toEqual([
+      ["residency", PHOTO],
+      ["concert", undefined],
+      ["solo", undefined],
+      ["residency", PHOTO],
+    ]);
+    // The dates go to the browser.
+    expect(JSON.stringify(dates)).not.toContain(ARTIST);
+    expect(JSON.stringify(dates)).not.toContain(NO_LISTING);
+  });
+
+  it("finds the act in a preview too, where text carries edit markers", async () => {
+    mocks.listGatedItems.mockResolvedValue([sent("gig", withEditMarker(ARTIST))]);
+    const [date] = await loadEventOccurrences(DECEMBER.start, DECEMBER.end);
+    expect(date.artistPhoto).toEqual(PHOTO);
+  });
+
+  it("doesn't look for photos when no member sent an event", async () => {
+    mocks.listGatedItems.mockResolvedValue([listed("concert"), listed("social", {}, true)]);
+    await loadEventOccurrences(DECEMBER.start, DECEMBER.end);
+    expect(mocks.directoryPhotos).not.toHaveBeenCalled();
+  });
+
+  it("leaves them out of the upcoming lists that don't ask", async () => {
+    mocks.listGatedItems.mockResolvedValue([sent("gig", ARTIST)]);
+    const now = new Date("2026-12-01T15:00:00Z");
+    const [without] = await loadUpcomingEvents(now, { eachEventOnce: true });
+    expect(without).not.toHaveProperty("artistPhoto");
+    expect(mocks.directoryPhotos).not.toHaveBeenCalled();
+    const [asked] = await loadUpcomingEvents(now, { eachEventOnce: true, artistPhotos: true });
+    expect(asked.artistPhoto).toEqual(PHOTO);
+  });
+
+  it("asks Sanity who sent a gig, not a director's event or one the viewer can't open", async () => {
+    // The query sanity/content sends, run with groq-js, Sanity's own GROQ engine.
+    const event = (id: string, submittedBy?: object, audience = "everyone") => ({
+      _id: id,
+      _type: "event",
+      slug: { _type: "slug", current: id },
+      visibility: { audience },
+      ...(submittedBy && { submittedBy: { name: "Sam Rivers", ...submittedBy } }),
+    });
+    const dataset = [
+      event("gig", { profileId: ARTIST }),
+      event("members-gig", { profileId: ARTIST }, "members"),
+      event("director", { profileId: ARTIST, directorOf: { _type: "reference", _ref: "venue" } }),
+      event("former-member"),
+    ];
+    const query = parse(listQuery("event", EVENT_LIST_CONTENT));
+    const senders = async (memberLevel: string | null) => {
+      const found = await (await evaluate(query, { dataset, params: { memberLevel } })).get();
+      expect(JSON.stringify(found)).not.toContain("Sam Rivers");
+      return found.map((each: { slug: string; content: { sentBy: unknown } | null }) => [
+        each.slug,
+        each.content && each.content.sentBy,
+      ]);
+    };
+    const gigs = [
+      ["gig", ARTIST],
+      ["members-gig", null],
+      ["director", null],
+      ["former-member", null],
+    ];
+    expect(await senders(null)).toEqual(gigs);
+    gigs[1] = ["members-gig", ARTIST];
+    expect(await senders("individual")).toEqual(gigs);
   });
 });
 

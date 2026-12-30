@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useId } from "react";
+import { ArtistPhoto } from "@/components/artists/artist-photo";
 import { Card } from "@/components/ui/card";
 import { EventCard } from "@/components/ui/event-card";
 import { PillFilters, type PillOption } from "@/components/ui/pill-filters";
@@ -145,7 +146,7 @@ export function EventsCalendarView({
                 <ul className="grid gap-3 p-4">
                   {shown.map((date) => (
                     <li key={date.key}>
-                      <EventCard {...eventCardProps(date)} postedBy={date.postedBy} />
+                      <DateCard date={date} />
                     </li>
                   ))}
                 </ul>
@@ -169,7 +170,7 @@ export function EventsCalendarView({
             <ul className="mt-3 grid gap-3">
               {comingUp.map((date) => (
                 <li key={date.key}>
-                  <EventCard {...eventCardProps(date)} postedBy={date.postedBy} />
+                  <DateCard date={date} />
                 </li>
               ))}
             </ul>
@@ -184,6 +185,18 @@ export function EventsCalendarView({
         </aside>
       </div>
     </div>
+  );
+}
+
+/** One date's card: who posted it and, for an Artist member's gig, the photo of their act. */
+function DateCard({ date }: { date: EventOccurrence }) {
+  const { postedBy, artistPhoto } = date;
+  return (
+    <EventCard
+      {...eventCardProps(date)}
+      postedBy={postedBy}
+      photo={artistPhoto && <ArtistPhoto {...artistPhoto} />}
+    />
   );
 }
 

@@ -5,6 +5,9 @@ how to reach them. They write it themselves, on **My Account**. Nobody checks a 
 it's in the directory as soon as the artist saves it. An administrator can hide one that shouldn't
 be there, on the admin **Artist Directory** screen.
 
+The photo also shows on the **Events** page, beside [the gigs the artist sends
+in](events-and-venues.md#gigs-members-send), while the listing is in the directory.
+
 Open the screen from the admin menu, or by adding `/admin/artists` to the website's address, for
 example `https://<the Society's website>/admin/artists`, and sign in if the website asks. Anyone else
 who opens it is told that only administrators can hide artist listings.
@@ -25,8 +28,8 @@ the ways to reach the act, whose it is (select the name to open their page in
 
 ## Hiding a listing
 
-Select **Hide** next to it. It leaves the directory straight away, with its photo, and the screen
-confirms it.
+Select **Hide** next to it. It leaves the directory straight away, with its photo, which leaves the
+Events page too, and the screen confirms it.
 
 The artist doesn't get an email. My Account tells them that an administrator has hidden the listing,
 and to contact the Society if they have a question. If they should change something, let them know:

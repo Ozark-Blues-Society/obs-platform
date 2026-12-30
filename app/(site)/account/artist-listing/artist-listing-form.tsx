@@ -177,7 +177,7 @@ export function ArtistListingForm({ save, listing, photoUrl }: Props) {
           type="file"
           name="photo"
           label={photoUrl ? "A new photo (optional)" : "Photo (optional)"}
-          hint="A JPEG, PNG or WebP photo of your act. It's made smaller before it's sent, and what your camera saved with it, such as where it was taken, is left out."
+          hint="A JPEG, PNG or WebP photo of your act. It also shows on the Events page, beside the gigs you send in. It's made smaller before it's sent, and what your camera saved with it, such as where it was taken, is left out."
           error={fieldError("photo")}
           accept={PHOTO_TYPES}
         />

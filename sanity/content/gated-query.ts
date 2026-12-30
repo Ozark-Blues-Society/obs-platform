@@ -37,7 +37,7 @@ export type GatedType = (typeof GATED_TYPES)[number];
 /**
  * Whether a member posted an event, for the calendar's color code (decision 0041): a gig a member
  * sent from My Account (decision 0003) or an event a venue's director sent (decision 0030), not one
- * an editor added. A yes or no: who sent it (submittedBy) is for the editors only. It reads
+ * an editor added. Only that yes or no is public, never who sent it (submittedBy). It reads
  * submissionStatus, which both kinds always have, because submittedBy comes off once the member's
  * account is deleted (decision 0034), and the event is still a member's.
  */

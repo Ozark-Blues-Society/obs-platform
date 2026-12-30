@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listArtists } from "./directory";
+import { directoryPhotos, listArtists } from "./directory";
 import { artistPhotoPath } from "./directory-state";
 
 const ID = "00000000-0000-4000-8300-000000000001";
@@ -22,9 +22,12 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@supabase/supabase-js", () => ({
   createClient: (_url: string, key: string, options: object) => {
     db.calls.push(["client", key, options]);
+    const answer = async () => ({ data: db.rows, error: db.error });
     const builder = {
       select: (columns: string) => (db.calls.push(["select", columns]), builder),
-      order: async () => ({ data: db.rows, error: db.error }),
+      not: (...filter: unknown[]) => (db.calls.push(["not", ...filter]), builder),
+      order: answer,
+      abortSignal: (signal: AbortSignal) => (db.calls.push(["abortSignal", signal]), answer()),
     };
     return { from: (table: string) => (db.calls.push(["from", table]), builder) };
   },
@@ -103,6 +106,41 @@ describe("listArtists", () => {
   it("fails when the listings can't be read, so the page says so", async () => {
     db.error = { code: "08006", message: "connection failure" };
     await expect(listArtists()).rejects.toThrow("08006 connection failure");
+  });
+});
+
+describe("directoryPhotos", () => {
+  const AS_A_VISITOR = {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  };
+
+  it("asks as a visitor for the listings with a photo, and doesn't wait long", async () => {
+    await directoryPhotos();
+    expect(db.calls).toEqual([
+      ["client", "sb_publishable_test", AS_A_VISITOR],
+      ["from", "artist_listings"],
+      ["select", "id, act_name, photo_path"],
+      ["not", "photo_path", "is", null],
+      ["abortSignal", expect.any(AbortSignal)],
+    ]);
+  });
+
+  it("finds each photo by its artist's account, and doesn't name the account in it", async () => {
+    db.rows = [{ id: ID, act_name: "Night Owls", photo_path: PHOTO }];
+    const photos = await directoryPhotos();
+    expect([...photos.keys()]).toEqual([MEMBER]);
+    const photo = photos.get(MEMBER);
+    expect(photo).toEqual({ src: artistPhotoPath(ID, PHOTO), alt: "Photo of Night Owls" });
+    expect(JSON.stringify(photo)).not.toContain(MEMBER);
+  });
+
+  it("finds none when the listings can't be read, so the calendar still shows", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.rows = [{ id: ID, act_name: "Night Owls", photo_path: PHOTO }];
+    db.error = { code: "08006", message: "connection failure" };
+    expect((await directoryPhotos()).size).toBe(0);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("08006"));
+    logged.mockRestore();
   });
 });
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
+import { cache } from "react";
 import { createVisitorClient } from "@/lib/supabase/visitor";
 import { artistPhotoPath, type DirectoryArtist } from "./directory-state";
 
@@ -42,3 +43,38 @@ export async function listArtists(): Promise<DirectoryArtist[]> {
     }))
     .sort((a, b) => a.actName.localeCompare(b.actName, "en", { numeric: true }));
 }
+
+/** An act's photo from the directory, as another page shows it: its address and its alt text. */
+export type DirectoryPhoto = { src: string; alt: string };
+
+/** How long the calendar waits for the photos: they're an extra, so it then shows without them. */
+const PHOTOS_TIMEOUT_MS = 3_000;
+
+/**
+ * The photos in the directory, by the account of the member whose listing each is in: the events
+ * calendar knows who sent a gig by their account. As for listArtists(), they're read as a visitor, so
+ * a listing that isn't in the directory (opted out, hidden, or its membership over) has no photo
+ * here, whoever is asking. The database doesn't tell visitors whose a listing is, but a photo's
+ * folder in Storage is its member's account. The accounts stay on the server: don't hand the map to
+ * a page.
+ *
+ * Empty if the listings can't be read, so the calendar still shows. One read for each request.
+ */
+export const directoryPhotos = cache(async (): Promise<ReadonlyMap<string, DirectoryPhoto>> => {
+  await connection();
+  const { data, error } = await createVisitorClient()
+    .from("artist_listings")
+    .select("id, act_name, photo_path")
+    .not("photo_path", "is", null)
+    .abortSignal(AbortSignal.timeout(PHOTOS_TIMEOUT_MS));
+  if (error) {
+    console.error(`The calendar shows no artists' photos: ${error.code} ${error.message}`);
+    return new Map();
+  }
+  return new Map(
+    ((data ?? []) as { id: string; act_name: string; photo_path: string }[]).map((row) => [
+      row.photo_path.split("/")[0],
+      { src: artistPhotoPath(row.id, row.photo_path), alt: `Photo of ${row.act_name}` },
+    ]),
+  );
+});

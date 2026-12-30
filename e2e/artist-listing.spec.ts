@@ -1,17 +1,21 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { ARTIST_LISTING_MESSAGES } from "../lib/artists/artist-listing-state";
+import { societyMonth } from "../lib/society-time";
 import { ARTIST_LISTINGS } from "../scripts/fixtures/artist-listings.mts";
+import { startIn } from "./fixtures/clock.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { TAKEN_AT, look, phonePhoto } from "./support/photos";
+import { deleteFromStandIn, writeToStandIn } from "./support/sanity";
 import { clientAs, PUBLISHABLE_KEY, secretKey, SUPABASE_URL } from "./support/supabase-auth";
 import { giveRole } from "./support/supabase-roles";
 
 // An Artist member's listing for the public Artist Directory (decision 0041), on My Account, on its
 // form and in the directory, against the local Supabase stack: filling it in, opting out and back in,
 // the membership ending and renewing, and an administrator hiding it. What the public sees is checked
-// in the directory as a visitor, and through Supabase's own APIs, which anyone can ask too.
+// in the directory as a visitor, and through Supabase's own APIs, which anyone can ask too. Its photo
+// is also on the Events page, beside the gigs the artist sends in.
 //
 // Each test makes the member it needs, and deletes them, their listing and its photos afterwards.
 // The addresses and act names carry the browser project's name, so the desktop and phone runs
@@ -411,6 +415,94 @@ test("the listing leaves the directory when the membership ends, and comes back 
       await page.reload();
       await expect(card.getByText("Not shown", { exact: true })).toBeVisible();
     });
+  });
+});
+
+test("a gig an Artist sent in shows their photo on the Events page, only while the listing is public", async ({
+  page,
+  request,
+}, testInfo) => {
+  await withMember(testInfo, "artist", async (artist, client) => {
+    const listing = await addListing(client, artist, await phonePhoto(page), {
+      contact_phone: "(479) 555-0123",
+    });
+    // More than two years ahead, so no list or feed another test checks has them, and in a month
+    // nobody has opened: the site remembers what a month showed. The odd months are the phone's.
+    const odd = testInfo.project.name === "phone" ? 1 : 0;
+    const start = startIn(31 * (30 + 2 * randomInt(200) + odd));
+    const sent = (title: string, by: { directorOf?: object } = {}) => ({
+      _id: `event-${randomUUID()}`,
+      _type: "event",
+      title: `${title} ${artist.actName}`,
+      slug: { _type: "slug", current: randomUUID() },
+      start,
+      visibility: { audience: "everyone" },
+      submittedBy: { profileId: artist.id, name: "Sam Rivers", ...by },
+      submissionStatus: "published",
+    });
+    const gig = sent("Gig by");
+    // The venue's event: the band that plays needn't be its director's.
+    const venuesEvent = sent("Sent for a venue by", {
+      directorOf: { _type: "reference", _ref: "venue-e2e-old-mill" },
+    });
+    const calendar = `/events?month=${societyMonth(new Date(start))}&view=list`;
+    const card = ({ title }: { title: string }) =>
+      page.getByRole("article").filter({ hasText: title });
+    const photo = card(gig).getByRole("img", { name: `Photo of ${artist.actName}` });
+
+    /** The calendar as the artist sees it, signed in, and as the site sends it to a visitor. */
+    const expectPhoto = async (shown: boolean) => {
+      await page.goto(calendar);
+      await expect(card(venuesEvent)).toBeVisible();
+      await expect(card(venuesEvent).getByRole("img")).toHaveCount(0);
+      await expect(card(gig)).toBeVisible();
+      await expect(card(gig).getByRole("img")).toHaveCount(shown ? 1 : 0);
+      const html = await (await request.get(calendar)).text();
+      expect(html).toContain(gig.title);
+      expect(html.includes(listing.id), "the photo is in the page").toBe(shown);
+      // The photo is of an act. Whose account sent the gig is for the editors.
+      expect(html).not.toContain(artist.id);
+      expect(html).not.toContain("Sam Rivers");
+    };
+
+    await writeToStandIn(request, [{ create: gig }, { create: venuesEvent }]);
+    try {
+      await signIn(page, artist.email);
+      await test.step("in the directory", async () => {
+        await expectPhoto(true);
+        await photo.scrollIntoViewIfNeeded();
+        await expect
+          .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+        await expectNoSidewaysScrolling(page);
+      });
+
+      const asArtist = await clientAs(artist.email, PASSWORD);
+      const administrator = await clientAs(ADMINISTRATOR, FIXTURE_PASSWORD);
+      const change = async (as: SupabaseClient, values: object) => {
+        const table = as.from("artist_listings");
+        const { data } = await table.update(values).eq("id", listing.id).select("id");
+        expect(data).toHaveLength(1);
+      };
+      await test.step("opted out, and back in", async () => {
+        await change(asArtist, { opted_out: true });
+        await expectPhoto(false);
+        await change(asArtist, { opted_out: false });
+        await expectPhoto(true);
+      });
+      await test.step("hidden by an administrator, and shown again", async () => {
+        await change(administrator, { hidden_at: new Date().toISOString() });
+        await expectPhoto(false);
+        await change(administrator, { hidden_at: null });
+        await expectPhoto(true);
+      });
+      await test.step("the membership has ended", async () => {
+        await setMembership(client, artist.id, { expires_at: inDays(-1) });
+        await expectPhoto(false);
+      });
+    } finally {
+      await deleteFromStandIn(request, [gig._id, venuesEvent._id]);
+    }
   });
 });
 

@@ -162,7 +162,14 @@ explains the marks. The mark follows how the event arrived, so there's nothing t
 add in the Studio are the Society's. [Gigs members send](#gigs-members-send) and [events venue
 directors send](#events-venue-directors-send) are a member's, also after you edit and publish them.
 A copy made with **Duplicate** keeps the mark of the event it came from, so start the Society's own
-events from scratch, not from a member's gig. The page never says which member.
+events from scratch, not from a member's gig. The page never names the member.
+
+**The artist's photo**: a gig an Artist member sends shows the photo from their listing in the
+[Artist Directory](artist-directory.md), under the date, in **List** and in **Coming up**. It's there
+only while anyone can see the listing: it goes when the artist opts out, an administrator hides the
+listing or the membership ends, and comes back with the listing. There's nothing to set, and it
+isn't the event's own **Photo**. An event a venue director sends doesn't show one, because the
+director's own act may not be the one playing.
 
 Everyone can subscribe to the calendar in Google Calendar, Apple Calendar or Outlook, with the
 links under Coming up: new and changed events then show up in their own calendar app by

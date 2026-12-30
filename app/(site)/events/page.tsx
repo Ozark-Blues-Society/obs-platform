@@ -53,7 +53,7 @@ async function Calendar({ searchParams }: { searchParams: SearchParams }) {
   const { start, end } = monthRange(month);
   const [dates, upcoming, origin] = await Promise.all([
     loadEventOccurrences(start, end),
-    loadUpcomingEvents(now, { eachEventOnce: true }),
+    loadUpcomingEvents(now, { eachEventOnce: true, artistPhotos: true }),
     siteAddress(),
   ]);
   const feed = new URL(FEED_PATH, origin);
