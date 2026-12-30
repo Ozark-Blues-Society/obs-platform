@@ -53,7 +53,8 @@ export interface ZeffyLevelMapping {
 
 /**
  * The Society's membership form on Zeffy, "Ozark Blues Society NWA's Membership" (decision 0026): a
- * ticketing campaign with one yearly rate for each level but Sponsor, named like the levels.
+ * ticketing campaign with one yearly rate for each level but Sponsor, named like the levels. Artist
+ * is the rate that was Band, renamed (decision 0041).
  */
 export const MEMBERSHIP_CAMPAIGN_ID = "902707e5-1b71-4bad-b582-6a6e1f7d9604";
 
@@ -80,7 +81,9 @@ export function sponsorTierMapping(campaign: ZeffyTierCampaign | null): ZeffyLev
 }
 
 export const ZEFFY_LEVEL_MAPPING: readonly ZeffyLevelMapping[] = [
-  // The membership form's rates, as Zeffy names them: Individual, Band and Business.
+  // The membership form's rates: Individual and Artist. Its Business rate (decision 0026) isn't
+  // here, because the Society no longer offers that level (decision 0041): if someone still pays
+  // for it, the payment goes to the review list, where an administrator decides.
   {
     campaignId: MEMBERSHIP_CAMPAIGN_ID,
     rateId: "a0ec29d4-ba56-470f-972c-1ab3b514c19a",
@@ -89,12 +92,7 @@ export const ZEFFY_LEVEL_MAPPING: readonly ZeffyLevelMapping[] = [
   {
     campaignId: MEMBERSHIP_CAMPAIGN_ID,
     rateId: "174f24de-2cf7-4760-8292-e40f83555c45",
-    level: "band",
-  },
-  {
-    campaignId: MEMBERSHIP_CAMPAIGN_ID,
-    rateId: "556b6feb-3c73-42c8-8eba-a30e2180c045",
-    level: "business",
+    level: "artist",
   },
   ...sponsorTierMapping(SPONSOR_CAMPAIGN),
 ];

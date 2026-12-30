@@ -101,7 +101,7 @@ test("a visitor sees the Studio's words, the next events, the latest posts, the 
   const posts = main.getByRole("region", { name: "News, recaps & band spotlights" });
   await expect(posts.getByRole("heading", { level: 3 })).toHaveText([
     POSTS.recap.title,
-    POSTS.bandUp.title,
+    POSTS.someLevels.title,
     POSTS.members.title,
   ]);
   await expect(posts.getByText(`The summary of ${POSTS.recap.title}.`)).toBeVisible();
@@ -131,18 +131,18 @@ test("a visitor gets nothing members-only from the home page", async ({ request 
   // The members-only items are there, with only what everyone may see.
   expect(sent).toContain(EVENTS.social.title);
   expect(sent).toContain(POSTS.members.title);
-  expect(sent).toContain(POSTS.bandUp.title);
+  expect(sent).toContain(POSTS.someLevels.title);
   expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
   expect(sent).not.toContain(`The summary of ${POSTS.members.title}`);
-  expect(sent).not.toContain(`The summary of ${POSTS.bandUp.title}`);
+  expect(sent).not.toContain(`The summary of ${POSTS.someLevels.title}`);
 });
 
 test("a signed-in member sees the members-only event's venue and the posts' summaries", async ({
   page,
 }, testInfo) => {
-  // Active Business and Sponsor members (scripts/fixtures/members.mts) that no other test signs in
-  // as: they may see the social and both members-only posts.
-  await signIn(page, onPhone(testInfo) ? "russell.boyd@example.com" : "frank.delaney@example.com");
+  // Active Artist and Sponsor members (scripts/fixtures/members.mts) that no test signs out: they
+  // may see the social and both members-only posts.
+  await signIn(page, onPhone(testInfo) ? "russell.boyd@example.com" : "tasha.moore@example.com");
   await page.goto("/");
   const main = page.getByRole("main");
 
@@ -155,7 +155,7 @@ test("a signed-in member sees the members-only event's venue and the posts' summ
 
   const posts = main.getByRole("region", { name: "News, recaps & band spotlights" });
   await expect(posts.getByText(`The summary of ${POSTS.members.title}.`)).toBeVisible();
-  await expect(posts.getByText(`The summary of ${POSTS.bandUp.title}.`)).toBeVisible();
+  await expect(posts.getByText(`The summary of ${POSTS.someLevels.title}.`)).toBeVisible();
   // So the visitor's check above would see the marker if it were sent.
   expect(await everythingSent(page.request, "/")).toContain(MEMBERS_ONLY_MARKER);
 });

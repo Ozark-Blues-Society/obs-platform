@@ -18,7 +18,7 @@ const MANAGER = "jordan.ellis@example.com"; // Membership Manager, the role the 
 const MODERATOR = "dale.ramsey@example.com";
 const EDITOR = "morgan.hale@example.com";
 
-// A member of the screenshots' own (Band, ends in 12 days), and the buyer of a payment for a rate
+// A member of the screenshots' own (Artist, ends in 12 days), and the buyer of a payment for a rate
 // the level mapping doesn't have yet.
 const MEMBER = { email: "lou.hartley@example.com", first: "Lou", last: "Hartley" };
 const BUYER = { email: "sam.ortega@example.com", first: "Sam", last: "Ortega" };
@@ -121,7 +121,7 @@ test("the member list and recording a check payment", async ({ page }) => {
   const { error: profileError } = await db
     .from("profiles")
     .update({
-      level: "band",
+      level: "artist",
       status: "expiring",
       expires_at: expiresAt.toISOString(),
       joined_at: new Date(expiresAt.getTime() - 3 * 365 * DAY).toISOString(),
@@ -135,7 +135,7 @@ test("the member list and recording a check payment", async ({ page }) => {
     kind: "zeffy",
     amount_cents: 5000,
     paid_at: new Date(expiresAt.getTime() - 365 * DAY).toISOString(),
-    level: "band",
+    level: "artist",
     period_end: expiresAt.toISOString(),
     zeffy_payment_id: randomUUID(),
   });
@@ -165,7 +165,7 @@ test("the member list and recording a check payment", async ({ page }) => {
 
 test("a payment to review and the level mapping", async ({ page }) => {
   // As the webhook flags a payment for a rate the level mapping doesn't have: here the Society
-  // made a new Band rate on the Zeffy form, at the board's Band price.
+  // made a new Artist rate on the Zeffy form, at the board's Artist price.
   const created = Math.floor(Date.now() / 1000) - 2 * 60 * 60;
   const amount = 5000;
   const payment = {
@@ -180,7 +180,12 @@ test("a payment to review and the level mapping", async ({ page }) => {
       last_name: BUYER.last,
     },
     items: [
-      { ...recurringMembershipPayment.items[0], amount, rate_id: randomUUID(), rate_title: "Band" },
+      {
+        ...recurringMembershipPayment.items[0],
+        amount,
+        rate_id: randomUUID(),
+        rate_title: "Artist",
+      },
     ],
     recurring: recurringMembershipPayment.recurring && {
       ...recurringMembershipPayment.recurring,

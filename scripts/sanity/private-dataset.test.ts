@@ -184,7 +184,7 @@ describe("ANONYMOUS_QUERY", () => {
     const dataset = [
       { _id: "p1", _type: "post", visibility: { audience: "everyone" } },
       { _id: "p2", _type: "post", visibility: { audience: "members" } },
-      { _id: "e1", _type: "event", visibility: { audience: "levels", levels: ["band"] } },
+      { _id: "e1", _type: "event", visibility: { audience: "levels", levels: ["artist"] } },
       { _id: "g1", _type: "page" },
       { _id: "v1", _type: "venue", name: "The Blue Door" },
       {

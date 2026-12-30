@@ -476,14 +476,14 @@ describe("ContentPage", () => {
     render(
       <ContentPage
         page={page({
-          visibility: { audience: "levels", levels: ["band", "business", "sponsor"] },
+          visibility: { audience: "levels", levels: ["artist", "sponsor"] },
           access: { allowed: false, reason: "level" },
           content: null,
         })}
       />,
     );
     expect(
-      screen.getByRole("heading", { name: "This page is for Band, Business and Sponsor members" }),
+      screen.getByRole("heading", { name: "This page is for Artist and Sponsor members" }),
     ).toBeInTheDocument();
     expect(screen.getByText("It isn't part of your membership level.")).toBeInTheDocument();
   });

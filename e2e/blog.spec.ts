@@ -9,13 +9,13 @@ import { openSharedPreviewLink } from "./support/sanity";
 // posts for a visitor and a member. e2e/members-only-items.spec.ts covers the post page's locks in
 // depth, and the synthetic fixture members are in scripts/fixtures/members.mts.
 
-/** An active Individual member: may read members' posts, not the one for Band and up. */
+/** An active Individual member: may read members' posts, not the one for Artist and Sponsor. */
 const INDIVIDUAL = "shannon.oneal@example.com";
 
 /** Every post that's out, latest first. The scheduled one isn't, and the draft is a preview's. */
 const LISTED = [
   POSTS.recap.title,
-  POSTS.bandUp.title,
+  POSTS.someLevels.title,
   POSTS.members.title,
   POSTS.public.title,
   POSTS.education.title,
@@ -87,7 +87,7 @@ test.describe("a visitor", () => {
     // Screen readers hear who it's for, as on the post's page.
     for (const [title, forWhom] of [
       [POSTS.members.title, "members"],
-      [POSTS.bandUp.title, "Band, Business and Sponsor members"],
+      [POSTS.someLevels.title, "Artist and Sponsor members"],
     ]) {
       const locked = card(page, title);
       await expect(locked.getByText("Members only")).toBeVisible();
@@ -136,7 +136,7 @@ test.describe("a visitor", () => {
     await categories.getByRole("link", { name: "Society News" }).click();
     await expect(page).toHaveURL(/\/blog\?category=society-news$/);
     await expect(headlines(page)).toHaveText([
-      POSTS.bandUp.title,
+      POSTS.someLevels.title,
       POSTS.members.title,
       POSTS.public.title,
     ]);
@@ -228,20 +228,20 @@ test.describe("a member", () => {
     await expect(members.getByText("Members only")).toBeVisible();
     await expect(members.getByText(`The summary of ${POSTS.members.title}.`)).toBeVisible();
 
-    const bandUp = card(page, POSTS.bandUp.title);
-    await expect(bandUp.getByText("Members only")).toBeVisible();
-    await expect(bandUp.getByText(`The summary of ${POSTS.bandUp.title}`)).toHaveCount(0);
+    const someLevels = card(page, POSTS.someLevels.title);
+    await expect(someLevels.getByText("Members only")).toBeVisible();
+    await expect(someLevels.getByText(`The summary of ${POSTS.someLevels.title}`)).toHaveCount(0);
     // Screen readers hear why, as on the post's page: it's for other levels, not "sign in".
     await expect(
-      bandUp.getByText(
-        "This post is for Band, Business and Sponsor members. It isn't part of your membership level.",
+      someLevels.getByText(
+        "This post is for Artist and Sponsor members. It isn't part of your membership level.",
       ),
     ).toBeAttached();
 
     // page.request carries the member's session: the members' summary is sent, the other not.
     const sent = await everythingSent(page.request, "/blog");
     expect(sent).toContain(`The summary of ${POSTS.members.title}.`);
-    expect(sent).not.toContain(`The summary of ${POSTS.bandUp.title}`);
+    expect(sent).not.toContain(`The summary of ${POSTS.someLevels.title}`);
   });
 });
 

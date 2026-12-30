@@ -76,7 +76,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const { preparePhotoUpload, submitListing } = await import("./listing-actions");
 
 const activeProfile = (phone: string | null = "(479) 555-0119") => ({
-  level: "band",
+  level: "artist",
   expires_at: new Date(Date.now() + 75 * DAY).toISOString(),
   phone,
 });

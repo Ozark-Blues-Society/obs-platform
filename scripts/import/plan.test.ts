@@ -31,14 +31,14 @@ describe("planImport on the sample export", () => {
     expect(result.blocked).toBe(false);
     expect(result.members.map((m) => [m.row, m.memberNumber, m.email, m.level, m.status])).toEqual([
       [2, "10001", "lucinda.marsh@example.com", "individual", "active"],
-      [3, "10002", "theo.banks@example.com", "band", "active"],
-      [4, "10003", "marisol.ortega@example.com", "business", "expiring"],
+      [3, "10002", "theo.banks@example.com", "artist", "active"],
+      [4, "10003", "marisol.ortega@example.com", "artist", "expiring"],
       [5, "10004", "gus.whitaker@example.com", "sponsor", "active"],
       [6, "10005", "ines.calloway@example.com", "individual", "lapsed"],
-      [7, "10006", "wendell.pricehale@example.com", "band", "active"],
+      [7, "10006", "wendell.pricehale@example.com", "artist", "active"],
       [14, "10013", "shared.household@example.com", "individual", "active"],
       // A member number needn't be digits only.
-      [15, "A1", "j.okafor@example.com", "business", "active"],
+      [15, "A1", "j.okafor@example.com", "artist", "active"],
       [17, "10015", "fern.tolliver@example.com", "individual", "active"],
       [18, "10016", "basil.rourke@example.com", "sponsor", "active"],
       [19, "10017", "della.mayhew@example.com", "individual", "active"],
@@ -138,10 +138,10 @@ describe("planImport", () => {
       `${HEADER}\na@example.com, BUSINESS ,1/31/2027,A,,,yes\nb@example.com,band,1/31/2027,B,,,TRUE\nc@example.com,Band,1/31/2027,C,,,No\nd@example.com,Band,1/31/2027,D,,,0\n`,
     );
     expect(result.members.map((m) => [m.level, m.warnings.map((w) => w.code)])).toEqual([
-      ["business", ["no_join_date", "auto_renew"]],
-      ["band", ["no_join_date", "auto_renew"]],
-      ["band", ["no_join_date"]],
-      ["band", ["no_join_date"]],
+      ["individual", ["no_join_date", "auto_renew"]],
+      ["artist", ["no_join_date", "auto_renew"]],
+      ["artist", ["no_join_date"]],
+      ["artist", ["no_join_date"]],
     ]);
     const custom = plan(
       `${HEADER}\na@example.com,Band,1/31/2027,A,,1/1/2026,X\nb@example.com,Band,1/31/2027,B,,1/1/2026,Yes\n`,

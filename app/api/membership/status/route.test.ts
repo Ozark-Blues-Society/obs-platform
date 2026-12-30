@@ -20,14 +20,14 @@ describe("GET /api/membership/status", () => {
     viewer.getViewer.mockResolvedValue({
       kind: "member",
       userId: "00000000-0000-4000-8100-000000000001",
-      level: "band",
+      level: "artist",
       expiresAt: "2027-11-29T18:00:00+00:00",
     });
     const response = await GET();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toEqual({
-      level: "band",
+      level: "artist",
       expiresAt: "2027-11-29T18:00:00+00:00",
     });
     expect(server.connection).toHaveBeenCalled();

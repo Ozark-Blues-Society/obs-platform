@@ -37,7 +37,7 @@ update public.profiles
 set
   level = case id
     when '00000000-0000-4000-8930-000000000001' then 'individual'::public.membership_level
-    else 'band'
+    else 'artist'
   end,
   expires_at = case id
     when '00000000-0000-4000-8930-000000000003' then now() - interval '1 day'

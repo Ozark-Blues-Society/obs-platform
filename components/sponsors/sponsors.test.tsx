@@ -192,7 +192,7 @@ describe("CurrentSponsorsByTier", () => {
 });
 
 describe("BecomeASponsor", () => {
-  it("sends sponsors to Membership Benefits & Join", () => {
+  it("sends sponsors to the Sponsor section of Membership Benefits & Join", () => {
     render(<BecomeASponsor />);
 
     expect(
@@ -200,7 +200,7 @@ describe("BecomeASponsor", () => {
     ).toHaveTextContent("Become a sponsor");
     expect(screen.getByRole("link", { name: "Join as a sponsor" })).toHaveAttribute(
       "href",
-      "/join",
+      "/join#sponsor",
     );
   });
 });

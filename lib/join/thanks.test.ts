@@ -24,11 +24,11 @@ describe("recordedMembership", () => {
     expect(
       recordedMembership(NEVER_PAID, { level: null, expiresAt: "2027-12-31T06:00:00Z" }, NOW),
     ).toBeNull();
-    expect(recordedMembership(NEVER_PAID, { level: "band", expiresAt: "soon" }, NOW)).toBeNull();
+    expect(recordedMembership(NEVER_PAID, { level: "artist", expiresAt: "soon" }, NOW)).toBeNull();
   });
 
   it("is the new membership once a first payment or a renewal after it ended is recorded", () => {
-    const paid: MembershipStatus = { level: "band", expiresAt: "2027-12-31T18:00:00Z" };
+    const paid: MembershipStatus = { level: "artist", expiresAt: "2027-12-31T18:00:00Z" };
     expect(recordedMembership(NEVER_PAID, paid, NOW)).toEqual(paid);
     expect(recordedMembership(LAPSED, paid, NOW)).toEqual(paid);
   });
@@ -40,7 +40,7 @@ describe("recordedMembership", () => {
     const renewed = { level: "individual", expiresAt: "2028-01-10T06:00:00Z" } as const;
     expect(recordedMembership(ENDING, renewed, NOW)).toEqual(renewed);
     // Another level on the same day, by whatever rule M-5 applies.
-    const upgraded = { level: "band", expiresAt: ENDING.expiresAt } as const;
+    const upgraded = { level: "artist", expiresAt: ENDING.expiresAt } as const;
     expect(recordedMembership(ENDING, upgraded, NOW)).toEqual(upgraded);
     // An earlier end date isn't a payment.
     const earlier = { level: "individual", expiresAt: "2027-01-05T06:00:00Z" } as const;
@@ -64,7 +64,7 @@ describe("parseMembershipStatus", () => {
       null,
       "active",
       { level: "family", expiresAt: null },
-      { level: "band", expiresAt: 20270101 },
+      { level: "artist", expiresAt: 20270101 },
       { error: "Sign in to check your membership." },
     ]) {
       expect(parseMembershipStatus(value), JSON.stringify(value)).toBeNull();
@@ -105,7 +105,7 @@ describe("saveBaseline, readBaseline and clearBaseline", () => {
       "{",
       "null",
       '"text"',
-      JSON.stringify({ memberId: MEMBER, level: "band" }),
+      JSON.stringify({ memberId: MEMBER, level: "artist" }),
     ]) {
       storage.items.set(BASELINE_KEY, saved);
       expect(readBaseline(storage, MEMBER, NOW), saved).toBeNull();

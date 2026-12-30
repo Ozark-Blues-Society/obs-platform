@@ -16,7 +16,7 @@ function renderForm(action: Action) {
       action={action}
       profileId={PROFILE_ID}
       requestId={REQUEST_ID}
-      defaultLevel="band"
+      defaultLevel="artist"
       paidOnRange={RANGE}
     />,
   );
@@ -46,18 +46,13 @@ describe("RecordPaymentForm", () => {
     expect(within(paidBy).getByLabelText("Cash")).not.toBeChecked();
 
     const level = screen.getByLabelText("Level it pays for");
-    expect(level).toHaveValue("band");
+    expect(level).toHaveValue("artist");
     expect(level).toHaveAccessibleDescription("It's recorded at the level's yearly dues.");
     expect(
       within(level)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual([
-      "Individual ($30 a year)",
-      "Band ($50 a year)",
-      "Business ($100 a year)",
-      "Sponsor ($500 a year)",
-    ]);
+    ).toEqual(["Individual ($30 a year)", "Artist ($50 a year)", "Sponsor ($500 a year)"]);
 
     const paidOn = screen.getByLabelText("Day it was paid");
     expect(paidOn).toHaveAttribute("type", "date");
@@ -120,7 +115,7 @@ describe("RecordPaymentForm", () => {
     expect(status).toHaveTextContent("Recorded: a cash payment.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Cash")).not.toBeChecked();
-    expect(screen.getByLabelText("Level it pays for")).toHaveValue("band");
+    expect(screen.getByLabelText("Level it pays for")).toHaveValue("artist");
     expect(screen.getByLabelText("Day it was paid")).toHaveValue("2026-11-30");
 
     fireEvent.click(screen.getByLabelText("Check"));
@@ -157,7 +152,7 @@ describe("RecordPaymentForm", () => {
         status: "error",
         field: "paidOn",
         message: RECORD_MESSAGES.paidOnFuture,
-        values: { kind: "cash", level: "band", paidOn: "2026-12-01" },
+        values: { kind: "cash", level: "artist", paidOn: "2026-12-01" },
         requestId: REQUEST_ID,
       }),
     );
@@ -179,7 +174,7 @@ describe("RecordPaymentForm", () => {
         status: "error",
         field: null,
         message: RECORD_MESSAGES.unavailable,
-        values: { kind: "check", level: "band", paidOn: "2026-11-30" },
+        values: { kind: "check", level: "artist", paidOn: "2026-11-30" },
         requestId: REQUEST_ID,
       }),
     );

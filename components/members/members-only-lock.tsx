@@ -97,7 +97,7 @@ export function lockWords(
   }
 }
 
-/** "Band, Business and Sponsor" for those levels, in the board's order; empty for none. */
+/** "Artist and Sponsor" for those levels, in the board's order; empty for none. */
 export function levelTitles(levels: readonly string[]): string {
   const names = MEMBERSHIP_LEVELS.filter((level) => levels.includes(level.value)).map(
     (level) => level.title,

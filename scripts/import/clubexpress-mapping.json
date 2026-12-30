@@ -1,5 +1,5 @@
 {
-  "$comment": "The Society's ClubExpress export -> member fields (docs/clubexpress-import.md). Give each member type its level in a copy of this file: individual, band, business or sponsor. Parker confirms them; null means none yet, and nobody of that type is imported. Staff notes have no field on purpose: members can read their own profile's notes.",
+  "$comment": "The Society's ClubExpress export -> member fields (docs/clubexpress-import.md). Give each member type its level in a copy of this file: individual, artist or sponsor. Parker confirms them; null means none yet, and nobody of that type is imported. Staff notes have no field on purpose: members can read their own profile's notes.",
   "columns": {
     "memberNumber": "member_number",
     "firstName": "first_name",

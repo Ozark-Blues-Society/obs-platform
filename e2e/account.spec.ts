@@ -33,7 +33,7 @@ const ADMINISTRATOR = { admin: "avery.collins@example.com", password: FIXTURE_PA
 const DAY = 24 * 60 * 60 * 1000;
 
 type Membership = {
-  level: "individual" | "band" | "business" | "sponsor";
+  level: "individual" | "artist" | "sponsor";
   /** Days from now until expires_at: negative once it has lapsed. */
   expiresInDays: number;
   autoRenew: boolean;
@@ -332,7 +332,7 @@ test("a member who paid on Zeffy manages their payment there: the link opens Zef
 }, testInfo) => {
   // Paid once, without auto-renew: Zeffy still has the payment and its receipt.
   const membership = {
-    level: "band",
+    level: "artist",
     expiresInDays: 150,
     autoRenew: false,
     paidBy: "zeffy",
@@ -341,7 +341,7 @@ test("a member who paid on Zeffy manages their payment there: the link opens Zef
     const toZeffy = await keepOffline(page);
     await signIn(page, member.email);
 
-    const card = page.getByRole("region", { name: "Band member" });
+    const card = page.getByRole("region", { name: "Artist member" });
     expect(await facts(card)).toContainEqual(["Auto-renew", "Off"]);
     const manage = card.getByRole("link", { name: MANAGE_PAYMENT });
     await expect(manage).toHaveAttribute("href", ZEFFY_MANAGE_PAYMENT_URL);
@@ -358,16 +358,16 @@ test("a member who paid on Zeffy manages their payment there: the link opens Zef
     // Back returns to My Account.
     await page.goBack();
     await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByRole("region", { name: "Band member" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Artist member" })).toBeVisible();
   });
 });
 
 test("a member whose membership ends soon is asked to renew", async ({ page }, testInfo) => {
-  const membership = { level: "band", expiresInDays: 12, autoRenew: false } as const;
+  const membership = { level: "artist", expiresInDays: 12, autoRenew: false } as const;
   await withMember(testInfo, "ends-soon", membership, async (member) => {
     await signIn(page, member.email);
 
-    const card = page.getByRole("region", { name: "Band member" });
+    const card = page.getByRole("region", { name: "Artist member" });
     expect(await facts(card)).toContainEqual(["Status", "Expiring soon"]);
     await expect(card).toContainText(
       `Renew by ${longDate(member.expiresAt)} to keep your member perks.`,
@@ -410,7 +410,7 @@ test("a member whose auto-renewal hasn't been paid is sent to Zeffy first, to up
   page,
 }, testInfo) => {
   const membership = {
-    level: "band",
+    level: "artist",
     expiresInDays: -3,
     autoRenew: true,
     paidBy: "zeffy",
@@ -421,7 +421,7 @@ test("a member whose auto-renewal hasn't been paid is sent to Zeffy first, to up
 
     const card = page.getByRole("region", { name: "Your membership has ended" });
     expect(await facts(card)).toEqual([
-      ["Level", "Band"],
+      ["Level", "Artist"],
       ["Status", "Ended"],
       ["Ended on", longDate(member.expiresAt)],
     ]);

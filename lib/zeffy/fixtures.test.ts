@@ -29,22 +29,26 @@ const {
 /** A Zeffy id: a UUID, as Zeffy's campaign and rate ids are. */
 const ZEFFY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The ids of the Society's membership form, as Parker read them from Zeffy (decision 0026). */
+/**
+ * The ids of the Society's membership form, as Parker read them from Zeffy (decision 0026). Artist
+ * is the rate that was Band, and Business is no longer offered (decision 0041).
+ */
 const AS_BUILT = {
   campaign: "902707e5-1b71-4bad-b582-6a6e1f7d9604",
   individual: "a0ec29d4-ba56-470f-972c-1ab3b514c19a",
-  band: "174f24de-2cf7-4760-8292-e40f83555c45",
+  artist: "174f24de-2cf7-4760-8292-e40f83555c45",
   business: "556b6feb-3c73-42c8-8eba-a30e2180c045",
 };
 
 describe("ZEFFY_LEVEL_MAPPING", () => {
-  it("maps the membership form's rates as built: Individual, Band and Business (decision 0026)", () => {
+  it("maps the membership form's Individual and Artist rates, and not its Business rate", () => {
     expect(MEMBERSHIP_CAMPAIGN_ID).toBe(AS_BUILT.campaign);
     expect(ZEFFY_LEVEL_MAPPING.filter((m) => m.level !== "sponsor")).toEqual([
       { campaignId: AS_BUILT.campaign, rateId: AS_BUILT.individual, level: "individual" },
-      { campaignId: AS_BUILT.campaign, rateId: AS_BUILT.band, level: "band" },
-      { campaignId: AS_BUILT.campaign, rateId: AS_BUILT.business, level: "business" },
+      { campaignId: AS_BUILT.campaign, rateId: AS_BUILT.artist, level: "artist" },
     ]);
+    // A payment at it waits on the review list, for an administrator to decide.
+    expect(ZEFFY_LEVEL_MAPPING.map((m) => m.rateId)).not.toContain(AS_BUILT.business);
   });
 
   it("maps every rate of the sponsors' campaign to Sponsor, and no other rate", () => {
@@ -108,8 +112,7 @@ describe("the Zeffy fixtures", () => {
     expect(membershipCampaign.id).toBe(MEMBERSHIP_CAMPAIGN_ID);
     expect(membershipCampaign.rates.map(({ id, title, amount }) => [id, title, amount])).toEqual([
       [AS_BUILT.individual, "Individual", 3000],
-      [AS_BUILT.band, "Band", 5000],
-      [AS_BUILT.business, "Business", 10000],
+      [AS_BUILT.artist, "Artist", 5000],
     ]);
     // The sponsors' own campaign (decision 0026), until its ids arrive: one tier, Sponsor (§8).
     expect(sponsorCampaign.id).toMatch(SYNTHETIC_ZEFFY_ID);

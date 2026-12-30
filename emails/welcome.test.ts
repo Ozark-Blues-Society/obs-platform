@@ -9,10 +9,10 @@ const renderWelcome = (overrides: Partial<WelcomeEmailProps> = {}) =>
   renderEmail(WelcomeEmail, { ...props, ...overrides });
 
 describe("welcome email", () => {
-  it("previews with the benefits a Band member gets from the board's table", () => {
+  it("previews with the benefits an Artist member gets from the board's table", () => {
     // The sender passes the rows of the site settings' benefits table for the member's level.
-    const bandRows = BOARD_BENEFITS.filter((row) => row.levels.includes("band"));
-    expect(props.level).toBe("band");
+    const bandRows = BOARD_BENEFITS.filter((row) => row.levels.includes("artist"));
+    expect(props.level).toBe("artist");
     expect(props.benefits).toEqual(bandRows.map((row) => row.benefit));
   });
 
@@ -24,7 +24,7 @@ describe("welcome email", () => {
       expect(version).toContain("Welcome to the Society, Jordan!");
       expect(version).toContain("Your membership is active.");
     }
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Member until +November 26, 2027\n/);
     expect(text).not.toContain("Renews automatically");
   });

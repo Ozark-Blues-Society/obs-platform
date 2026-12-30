@@ -302,7 +302,7 @@ describe("loadVenueEvents", () => {
       slug: { _type: "slug", current: id },
       start: "2026-12-12T02:00:00Z",
       recurrence: { frequency: "none" },
-      visibility: { audience, levels: audience === "levels" ? ["band"] : [] },
+      visibility: { audience, levels: audience === "levels" ? ["artist"] : [] },
       ...(venue && { venue: { _type: "reference", _ref: venue } }),
       ...extra,
     });
@@ -320,7 +320,7 @@ describe("loadVenueEvents", () => {
         recurrence: { frequency: "weekly" },
       }),
     ];
-    for (const memberLevel of [null, "individual", "band", "sponsor"]) {
+    for (const memberLevel of [null, "individual", "artist", "sponsor"]) {
       const found = await (
         await evaluate(parse(query), { dataset, params: { ...params, memberLevel } })
       ).get();

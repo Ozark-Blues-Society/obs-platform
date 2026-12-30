@@ -1,6 +1,12 @@
 // Custom validation rules for the Content Studio. Each returns true when the value is fine, or a
 // message for the editor that says what to change. Unit tests: validation.test.ts.
-import { getPublishedId, type SlugValue, type ValidationContext } from "sanity";
+import {
+  getPublishedId,
+  type ArrayRule,
+  type CustomValidatorResult,
+  type SlugValue,
+  type ValidationContext,
+} from "sanity";
 import { zeffyForm } from "@/lib/join/zeffy-form";
 import { isFileId } from "@/lib/members/files";
 import { videoEmbed, type VideoProvider } from "@/lib/pages/video";
@@ -8,6 +14,7 @@ import { dateInSocietyTimeZone } from "@/lib/society-time";
 import { isZeffyId } from "@/lib/zeffy/ids";
 import { isOnZeffy, isTicketSaleUrl } from "@/lib/zeffy/ticket-sale-link";
 import { apiVersion } from "@/sanity/env";
+import { MEMBERSHIP_LEVELS, optionTitle, RETIRED_LEVELS } from "./options";
 
 export type RuleResult = true | string;
 
@@ -43,14 +50,61 @@ export function recurrenceUntilRule(
   return true;
 }
 
-/** "Only some membership levels" needs at least one level ticked. */
+/**
+ * "Only some membership levels" needs at least one level ticked. A rule for the whole "Who can see
+ * this?" field, as the rules of its list of levels don't run while the list is empty.
+ */
 export function visibilityLevelsRule(
+  visibility: { audience?: string; levels?: string[] } | undefined,
+): CustomValidatorResult {
+  if (visibility?.audience !== "levels" || visibility.levels?.length) return true;
+  return {
+    message: "Tick at least one membership level, or choose who can see this above.",
+    path: ["levels"],
+  };
+}
+
+/**
+ * The rules of a list of membership levels. skip() leaves out Sanity's own check that every value
+ * has a tick box: it's an error, so an editor couldn't publish any change to something saved for
+ * Band or Business before decision 0041, even where the list is hidden. Those get a warning.
+ */
+export function levelListRules(rule: ArrayRule<unknown[]>, { required = false } = {}) {
+  const levels = rule.skip().unique().custom(knownLevelsRule);
+  return [
+    required ? levels.required().min(1) : levels,
+    rule.skip().custom(retiredLevelsRule).warning(),
+  ];
+}
+
+const TICK_AGAIN =
+  "Tick the levels again. If the ticks already look right, untick one and tick it again.";
+
+/** Every value is a level the Society has, or had before decision 0041. */
+export function knownLevelsRule(levels: string[] | undefined): RuleResult {
+  const known: string[] = [...MEMBERSHIP_LEVELS, ...RETIRED_LEVELS].map(({ value }) => value);
+  const unknown = (levels ?? []).filter((level) => !known.includes(level));
+  return unknown.length === 0 || `Not a membership level: ${unknown.join(", ")}. ${TICK_AGAIN}`;
+}
+
+/**
+ * A warning, not an error: the site counts Band as Artist and Business as Sponsor
+ * (sanity/content/stored-levels.ts), so nothing breaks, but they have no tick box, so the ticks
+ * don't show everyone who can see it. Changing any tick drops the old names.
+ */
+export function retiredLevelsRule(
   levels: string[] | undefined,
   context: ValidationContext,
 ): RuleResult {
+  // Hidden, and without meaning, while everyone or every member can see the item.
   const audience = (context.parent as { audience?: string } | undefined)?.audience;
-  if (audience !== "levels" || (levels && levels.length > 0)) return true;
-  return "Tick at least one membership level, or choose who can see this above.";
+  if (audience && audience !== "levels") return true;
+  const old = RETIRED_LEVELS.filter(({ value }) => levels?.includes(value));
+  if (old.length === 0) return true;
+  const names = old.map(
+    ({ title, now }) => `${title} (counts as ${optionTitle(MEMBERSHIP_LEVELS, now)})`,
+  );
+  return `This was saved for a level the Society no longer has: ${listOf(names)}. ${TICK_AGAIN}`;
 }
 
 /** A members-only file's code, as the website's Members-only files screen shows it. */

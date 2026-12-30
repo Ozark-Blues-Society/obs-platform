@@ -19,6 +19,7 @@ import { isMembershipLevel } from "@/lib/members/access";
 import { BOARD_BENEFITS } from "../schemas/board-benefits";
 import { isConfigured } from "../env";
 import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from "../live";
+import { currentLevels } from "./stored-levels";
 
 export const JOIN_PAGE_QUERY = defineQuery(`*[_id == "siteSettings"][0]{
   membershipBenefits[]{ _key, benefit, levels },
@@ -69,9 +70,8 @@ export function parseJoinPageSettings(data: unknown): JoinPageSettings {
     const row = fields(item);
     const key = plain(row?._key);
     const benefit = text(row?.benefit);
-    const levels = (Array.isArray(row?.levels) ? row.levels : [])
-      .map(plain)
-      .filter(isMembershipLevel);
+    const stored = Array.isArray(row?.levels) ? row.levels.map(plain) : [];
+    const levels = currentLevels(stored).filter(isMembershipLevel);
     return key && benefit && levels.length > 0 ? [{ key, text: benefit, levels }] : [];
   });
   const form = zeffyForm(plain(settings.membershipFormUrl));

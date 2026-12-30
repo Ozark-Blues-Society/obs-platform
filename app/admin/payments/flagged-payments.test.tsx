@@ -11,9 +11,9 @@ const UNMAPPED: FlaggedPayment = {
   amount: "$30.00",
   paidAt: "2026-11-15T15:30:00+00:00",
   buyer: { name: "Jesse Carter", email: "jesse.carter@example.com" },
-  rate: { campaignId: "campaign-1", rateId: "rate-new", title: "Band" },
+  rate: { campaignId: "campaign-1", rateId: "rate-new", title: "Artist" },
   member: null,
-  detail: "Its rate (“Band”) isn't in the level mapping, so no membership changed.",
+  detail: "Its rate (“Artist”) isn't in the level mapping, so no membership changed.",
   receiptUrl: "https://example.com/zeffy/receipts/1",
   canProcessAgain: true,
   appliesToMember: false,
@@ -46,7 +46,7 @@ describe("FlaggedPayments", () => {
     expect(unmapped).toHaveTextContent("Rate not in the level mapping");
     expect(unmapped).toHaveTextContent("Flagged Nov 29, 2026");
     expect(unmapped).toHaveTextContent("Buyer’s emailjesse.carter@example.com");
-    expect(unmapped).toHaveTextContent("RateBand (rate id rate-new)");
+    expect(unmapped).toHaveTextContent("RateArtist (rate id rate-new)");
     expect(unmapped).toHaveTextContent("MemberNone");
     expect(within(unmapped).getByRole("link", { name: "The receipt in Zeffy" })).toHaveAttribute(
       "href",
@@ -68,7 +68,7 @@ describe("FlaggedPayments", () => {
     render(<FlaggedPayments payments={[UNMAPPED, REFUNDED]} mappings={[]} action={vi.fn()} />);
 
     const unmapped = cardOf("Jesse Carter — $30.00");
-    expect(within(unmapped).getByLabelText("Level for the “Band” rate")).toHaveValue("band");
+    expect(within(unmapped).getByLabelText("Level for the “Artist” rate")).toHaveValue("artist");
     expect(
       within(unmapped).getByRole("button", { name: "Add the rate and apply the payment" }),
     ).toHaveAccessibleDescription("Jesse Carter — $30.00");
@@ -88,7 +88,7 @@ describe("FlaggedPayments", () => {
     const unmapped = cardOf("Jesse Carter — $30.00");
     expect(within(unmapped).queryByLabelText(/Level for/)).toBeNull();
     expect(unmapped).toHaveTextContent(
-      "An administrator adds the “Band” rate to the level mapping first. Then select Process again.",
+      "An administrator adds the “Artist” rate to the level mapping first. Then select Process again.",
     );
     expect(
       within(unmapped)
@@ -98,13 +98,13 @@ describe("FlaggedPayments", () => {
   });
 
   it("offers an administrator Process again once the rate is in the mapping", () => {
-    const mappings = [{ campaignId: "campaign-1", rateId: "rate-new", level: "band" as const }];
+    const mappings = [{ campaignId: "campaign-1", rateId: "rate-new", level: "artist" as const }];
     render(<FlaggedPayments payments={[UNMAPPED]} mappings={mappings} action={vi.fn()} />);
 
     const unmapped = cardOf("Jesse Carter — $30.00");
     expect(within(unmapped).queryByLabelText(/Level for/)).toBeNull();
     expect(unmapped).toHaveTextContent(
-      "The “Band” rate is in the level mapping now, as Band. Select Process again to apply the payment.",
+      "The “Artist” rate is in the level mapping now, as Artist. Select Process again to apply the payment.",
     );
     expect(
       within(unmapped)
@@ -154,7 +154,7 @@ describe("FlaggedPayments", () => {
     render(<FlaggedPayments payments={[UNMAPPED]} mappings={[]} action={action} />);
 
     const unmapped = cardOf("Jesse Carter — $30.00");
-    fireEvent.change(within(unmapped).getByLabelText("Level for the “Band” rate"), {
+    fireEvent.change(within(unmapped).getByLabelText("Level for the “Artist” rate"), {
       target: { value: "individual" },
     });
     fireEvent.click(

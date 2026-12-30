@@ -93,7 +93,7 @@ describe("sitemap.xml", () => {
       _id: `page-${audience}`,
       _type: "page",
       slug: { _type: "slug", current: audience },
-      visibility: { _type: "visibility", audience, levels: ["band"] },
+      visibility: { _type: "visibility", audience, levels: ["artist"] },
     }));
     const query = listQuery("page", "{ _id }", { filter });
     const found = await (

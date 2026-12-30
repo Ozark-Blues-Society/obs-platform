@@ -88,7 +88,7 @@ export function formatAmount(cents: number, currency: string): string {
 
 /**
  * The level a rate's title names, if any: the Society names the membership form's rates after the
- * levels (decision 0020), so "Band" suggests Band. Only a suggestion: an administrator chooses.
+ * levels (decision 0020), so "Artist" suggests Artist. Only a suggestion: an administrator chooses.
  */
 export function suggestedLevel(rateTitle: string | null): MembershipLevel | null {
   const title = rateTitle?.trim().toLowerCase() ?? "";

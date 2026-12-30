@@ -31,7 +31,7 @@ const NEW_GIG = "/account/gigs/new";
 /** The made-up write token playwright.config.ts gives the app: it must never reach a browser. */
 const WRITE_TOKEN = "e2e-stand-in-write-token";
 
-type Level = "individual" | "band" | "business" | "sponsor";
+type Level = "individual" | "artist" | "sponsor";
 /** A membership: the level, and the days from now until expires_at. Null: never paid. */
 type Membership = { level: Level; expiresInDays: number } | null;
 type TestMember = { id: string; email: string };
@@ -335,7 +335,7 @@ test("the editors get an email about the gig, with a link to it in the Studio", 
     testInfo,
     request,
     "editors",
-    { level: "band", expiresInDays: 90 },
+    { level: "artist", expiresInDays: 90 },
     async (me) => {
       try {
         await signIn(page, me.email, NEW_GIG);
@@ -366,7 +366,7 @@ test("the editors get an email about the gig, with a link to it in the Studio", 
 });
 
 /**
- * Captures the gig form's Server Function request as an active Band member sends it, without
+ * Captures the gig form's Server Function request as an active Artist member sends it, without
  * letting it through, so the test can send the same request with someone else's session.
  */
 async function captureSubmission(page: Page, title: string) {
@@ -404,12 +404,12 @@ test("without an active membership there's no form, and the server refuses the g
   await withMember(
     testInfo,
     request,
-    "band-capture",
-    { level: "band", expiresInDays: 90 },
-    (band) =>
-      withMember(testInfo, request, "lapsed", { level: "band", expiresInDays: -5 }, (lapsed) =>
+    "artist-capture",
+    { level: "artist", expiresInDays: 90 },
+    (artist) =>
+      withMember(testInfo, request, "lapsed", { level: "artist", expiresInDays: -5 }, (lapsed) =>
         withMember(testInfo, request, "never-paid", null, async (neverPaid) => {
-          await signIn(page, band.email, NEW_GIG);
+          await signIn(page, artist.email, NEW_GIG);
           const submission = await captureSubmission(page, title);
 
           for (const [who, why, message] of [
@@ -472,8 +472,8 @@ test("the write token never reaches the browser", async ({ page, request, baseUR
   await withMember(
     testInfo,
     request,
-    "business",
-    { level: "business", expiresInDays: 30 },
+    "write-token",
+    { level: "individual", expiresInDays: 30 },
     async (me) => {
       await signIn(page, me.email);
       await page.getByRole("link", { name: "Submit a gig" }).click();

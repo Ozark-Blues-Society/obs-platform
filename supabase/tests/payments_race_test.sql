@@ -175,7 +175,7 @@ begin
     values
       ('00000000-0000-4000-89b1-000000000004', 'individual', '2027-06-01 15:00+00',
         '2026-06-01 15:00+00'),
-      ('00000000-0000-4000-89b1-000000000005', 'band', '2027-06-01 15:00+00',
+      ('00000000-0000-4000-89b1-000000000005', 'artist', '2027-06-01 15:00+00',
         '2026-06-01 15:00+00')
   $sql$);
   perform extensions.dblink_exec('race_setup', $sql$
@@ -186,7 +186,7 @@ begin
       ('00000000-0000-4000-89b1-0000000000a4', '00000000-0000-4000-89b1-000000000004', 'check',
         3000, 'usd', '2026-06-01 15:00+00', 'individual', '2027-06-01 15:00+00', false),
       ('00000000-0000-4000-89b1-0000000000a5', '00000000-0000-4000-89b1-000000000005', 'cash',
-        5000, 'usd', '2026-06-01 15:00+00', 'band', '2027-06-01 15:00+00', false)
+        5000, 'usd', '2026-06-01 15:00+00', 'artist', '2027-06-01 15:00+00', false)
   $sql$);
 
   perform extensions.dblink_connect(name, pg_temp.connection(pg_temp.race_database()))
@@ -219,7 +219,7 @@ begin
     do $first$
     begin
       perform public.apply_zeffy_payment(
-        'race-pay-1', '00000000-0000-4000-89b1-000000000001', null, '2027-06-01 15:00+00', 'band',
+        'race-pay-1', '00000000-0000-4000-89b1-000000000001', null, '2027-06-01 15:00+00', 'artist',
         false, 5000, 'usd', '2026-06-01 15:00+00', null, null, '{}'
       );
       perform pg_advisory_xact_lock(1);
@@ -250,7 +250,7 @@ begin
   perform extensions.dblink_send_query('race_second', $sql$
     select outcome
     from public.apply_zeffy_payment(
-      'race-pay-1', '00000000-0000-4000-89b1-000000000002', null, '2027-06-01 15:00+00', 'band',
+      'race-pay-1', '00000000-0000-4000-89b1-000000000002', null, '2027-06-01 15:00+00', 'artist',
       false, 5000, 'usd', '2026-06-01 15:00+00', null, null, '{}'
     )
   $sql$);
@@ -312,7 +312,7 @@ begin
   perform extensions.dblink_send_query('race_apply', $sql$
     select outcome
     from public.apply_zeffy_payment(
-      'race-pay-2', '00000000-0000-4000-89b1-000000000003', null, '2027-06-01 15:00+00', 'band',
+      'race-pay-2', '00000000-0000-4000-89b1-000000000003', null, '2027-06-01 15:00+00', 'artist',
       false, 5000, 'usd', '2026-06-01 15:00+00', null, null, '{}'
     )
   $sql$);
@@ -573,7 +573,7 @@ begin
         select outcome
         from public.apply_zeffy_payment(
           'race-pay-6', '00000000-0000-4000-89b1-000000000005', '2027-06-01 15:00+00',
-          '2028-06-01 15:00+00', 'band', false, 5000, 'usd', '2026-06-01 15:00+00', null, null,
+          '2028-06-01 15:00+00', 'artist', false, 5000, 'usd', '2026-06-01 15:00+00', null, null,
           '{"type": "manual"}'
         )
       ) <> 'already_applied' then

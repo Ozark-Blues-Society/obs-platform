@@ -101,18 +101,18 @@ WelcomeEmail.subject = () => "Welcome to the Ozark Blues Society";
 WelcomeEmail.PreviewProps = {
   siteUrl: "http://localhost:3000",
   firstName: "Jordan",
-  level: "band",
+  level: "artist",
   expiresAt: "2027-11-26T18:00:00Z",
   autoRenew: false,
-  // The Band rows of the board's benefits table (docs/spec/board-decisions.md §1).
+  // The Artist rows of the board's benefits table (docs/spec/board-decisions.md §1).
   benefits: [
     "Post in the classifieds",
     "Event calendar, including members-only events",
     "Monthly newsletter",
     "Eligible for VIP drawings, All Access passes and giveaways",
     "15% off Society merchandise (not bulk)",
-    "Venue directory: venue names and details",
-    "Venue directory: booking contacts",
+    "Venue directory, with booking contacts",
     "Post gigs on the Event Calendar",
+    "Listing in the public Artist Directory",
   ],
 } satisfies WelcomeEmailProps;

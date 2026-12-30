@@ -5,7 +5,7 @@ import { SUPABASE_URL } from "./support/supabase-auth";
 // Posting a classifieds listing (backlog K-1) against the local Supabase stack, with the synthetic
 // fixture members (scripts/fixtures/members.mts). Posting needs an active membership at any level
 // (board-decisions §7); a new listing waits for a moderator, unseen by the public.
-const ACTIVE_MEMBER = "marcus.lane@example.com"; // Band, active, phone (479) 555-0119
+const ACTIVE_MEMBER = "marcus.lane@example.com"; // Artist, active, phone (479) 555-0119
 const LAPSED_MEMBER = "lena.park@example.com"; // Individual, lapsed 14 days ago
 const MODERATOR = "dale.ramsey@example.com";
 const NEW_LISTING = "/account/listings/new";

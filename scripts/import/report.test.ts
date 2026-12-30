@@ -152,7 +152,7 @@ describe("formatReport", () => {
     expect(canNameMemberTypes([...ten, "Type k"], true)).toBe(false);
 
     // Any other row's type in the mapping shows it, whether or not it has a level yet.
-    for (const level of ["band", null] as const) {
+    for (const level of ["artist", null] as const) {
       const report = reportOn(
         "Email,Member Type,Expiration Date\na@example.com,Band,1/1/2027\nb@example.com,Lifetime,1/1/2027\n",
         otherMapping((config) => (config.levels = { Band: level })),
@@ -206,7 +206,7 @@ describe("formatReport", () => {
     expect(report).toContain(
       "  22 rows: 11 can be imported, 2 merged into another row (the same email address), 8 can't, 1 left out (ended more than 5 years ago)",
     );
-    expect(report).toContain("  By level: Individual 5, Band 2, Business 2, Sponsor 2");
+    expect(report).toContain("  By level: Individual 5, Artist 4, Sponsor 2");
     expect(report).toContain("  By status today: active 9, expiring 1, lapsed 1");
     // Whether the membership is current says which rows to fix first.
     expect(report).toContain(

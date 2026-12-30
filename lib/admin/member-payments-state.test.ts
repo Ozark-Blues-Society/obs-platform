@@ -97,10 +97,10 @@ describe("zeffyErrorMessage", () => {
     [null, "It's waiting to be written to Zeffy."],
     ["not_connected", "The website isn't connected to Zeffy yet."],
     ["no_member", "The member's account is gone."],
-    ["no_rate", "The level mapping has no Zeffy rate for the Band level."],
+    ["no_rate", "The level mapping has no Zeffy rate for the Artist level."],
     [
       "several_rates",
-      "The level mapping has more than one Zeffy rate for the Band level, so the website can't tell which to record.",
+      "The level mapping has more than one Zeffy rate for the Artist level, so the website can't tell which to record.",
     ],
     ["no_campaign", "Zeffy has no membership form with the id in the level mapping."],
     [
@@ -127,7 +127,7 @@ describe("zeffyErrorMessage", () => {
       "A payment recorded in Zeffy by hand for this member is on the Payment review list, and it may be this one. Process it again there first: if it's this one, the website marks this one as in Zeffy.",
     ],
   ])("explains %s to staff", (stored, message) => {
-    expect(zeffyErrorMessage(stored, "band")).toBe(message);
+    expect(zeffyErrorMessage(stored, "artist")).toBe(message);
   });
 
   it("names no level when the payment has none", () => {

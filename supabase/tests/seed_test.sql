@@ -68,7 +68,7 @@ select is(
     from public.profiles
     where id::text like '00000000-0000-4000-8100-%'
   ),
-  12,
+  9,
   'the fixture profiles cover every level and status'
 );
 
@@ -132,6 +132,7 @@ select results_eq(
     where m.rate_id in (
       'a0ec29d4-ba56-470f-972c-1ab3b514c19a',
       '174f24de-2cf7-4760-8292-e40f83555c45',
+      -- The form's Business rate: no longer offered, so mapped to nothing (decision 0041).
       '556b6feb-3c73-42c8-8eba-a30e2180c045'
     )
     order by m.level
@@ -139,10 +140,9 @@ select results_eq(
   $$
     values
       ('902707e5-1b71-4bad-b582-6a6e1f7d9604', 'a0ec29d4-ba56-470f-972c-1ab3b514c19a', 'individual'),
-      ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '174f24de-2cf7-4760-8292-e40f83555c45', 'band'),
-      ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '556b6feb-3c73-42c8-8eba-a30e2180c045', 'business')
+      ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '174f24de-2cf7-4760-8292-e40f83555c45', 'artist')
   $$,
-  'the seed maps the Zeffy membership form''s Individual, Band and Business rates (decision 0026)'
+  'the seed maps the Zeffy membership form''s Individual and Artist rates, and not its Business rate'
 );
 
 select results_eq(

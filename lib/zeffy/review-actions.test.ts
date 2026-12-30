@@ -29,7 +29,7 @@ const FORMER = { first_name: "Pat", last_name: "Doe", email: "pat.new@example.co
 const details = (() => {
   const parsed = parseMembershipPayment({
     ...recurringMembershipPayment,
-    items: [{ ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Band" }],
+    items: [{ ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Artist" }],
   });
   if (!parsed.ok) throw new Error(parsed.problem);
   return parsed.payment;
@@ -195,7 +195,7 @@ function recording(result: PaymentResult) {
           zeffyPaymentId: details.id,
           email: "jesse.carter@example.com",
           firstName: "Jesse",
-          level: "band",
+          level: "artist",
           expiresAt: "2027-11-15T15:30:00+00:00",
           autoRenew: true,
         });
@@ -218,13 +218,13 @@ function storeStandIn(flagDeleted = true) {
 
 /**
  * The real payment rules (lib/zeffy/payments.ts), with a store that has the buyer as the one
- * member and the rate mapped at Band. `writes` records what the rules ask the database to change.
+ * member and the rate mapped at Artist. `writes` records what the rules ask the database to change.
  */
 async function realRules() {
   const actual = await vi.importActual<typeof import("./payments")>("./payments");
   const writes: unknown[][] = [];
   const store: PaymentStore = {
-    levelFor: async () => "band",
+    levelFor: async () => "artist",
     membersWithEmail: async () => [{ id: MEMBER_ID, expiresAt: null }],
     membersWithFormerEmail: async () => [],
     createMember: async () => null,
@@ -302,7 +302,7 @@ describe("reviewPayment", () => {
   it("is for administrators and membership managers only", async () => {
     db.roles = ["moderator", "editor"];
     for (const intent of ["resolve", "dismiss", "process", "map"]) {
-      expect(await press(intent, { level: "band" })).toEqual({
+      expect(await press(intent, { level: "artist" })).toEqual({
         status: "error",
         message: REVIEW_MESSAGES.notStaff,
       });
@@ -312,7 +312,7 @@ describe("reviewPayment", () => {
 
   it("lets only administrators add a rate to the mapping", async () => {
     db.roles = ["membership_manager"];
-    expect(await press("map", { level: "band" })).toEqual({
+    expect(await press("map", { level: "artist" })).toEqual({
       status: "error",
       message: REVIEW_MESSAGES.notAdmin,
     });
@@ -453,7 +453,7 @@ describe("reviewPayment", () => {
       ] as const) {
         record.mockClear();
         db.payment = openFlag(flag);
-        const answer = await press(intent, { level: "band" });
+        const answer = await press(intent, { level: "artist" });
         expect(record, `${intent} on ${JSON.stringify(flag)}`).toHaveBeenCalledWith(
           details,
           expect.anything(),
@@ -495,7 +495,7 @@ describe("reviewPayment", () => {
           return {
             ...recurringMembershipPayment,
             items: [
-              { ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Band" },
+              { ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Artist" },
             ],
           };
         },
@@ -558,7 +558,7 @@ describe("reviewPayment", () => {
           zeffyPaymentId: details.id,
           email: "jesse.carter@example.com",
           firstName: null,
-          level: "band",
+          level: "artist",
           expiresAt: "2027-11-15T15:30:00+00:00",
           autoRenew: false,
         });
@@ -586,7 +586,9 @@ describe("reviewPayment", () => {
     /** The stored payment as Zeffy's API sends it now, with `changes`. */
     const zeffyRecord = (changes: Record<string, unknown> = {}) => ({
       ...recurringMembershipPayment,
-      items: [{ ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Band" }],
+      items: [
+        { ...recurringMembershipPayment.items[0], rate_id: "rate-new", rate_title: "Artist" },
+      ],
       ...changes,
     });
     let answer: () => Promise<unknown>;
@@ -724,7 +726,7 @@ describe("reviewPayment", () => {
     it("reads Zeffy before adding the rate, then applies Zeffy's copy", async () => {
       const record = recording(APPLIED);
       db.record = record;
-      expect((await press("map", { level: "band" })).status).toBe("done");
+      expect((await press("map", { level: "artist" })).status).toBe("done");
       const zeffyAt = db.calls.findIndex((call) => call[0] === "zeffy");
       const insertAt = db.calls.findIndex((call) => call[1] === "insert");
       expect(zeffyAt).toBeGreaterThanOrEqual(0);
@@ -744,7 +746,7 @@ describe("reviewPayment", () => {
         async () => zeffyRecord({ items: "none" }),
       ]) {
         answer = failing;
-        expect(await press("map", { level: "band" })).toEqual({
+        expect(await press("map", { level: "artist" })).toEqual({
           status: "error",
           message: REVIEW_MESSAGES.unavailable,
         });
@@ -755,15 +757,15 @@ describe("reviewPayment", () => {
 
     it("adds the rate, then flags a payment Zeffy no longer has as deleted", async () => {
       answer = async () => null;
-      expect(await press("map", { level: "band" })).toEqual({
+      expect(await press("map", { level: "artist" })).toEqual({
         status: "error",
-        message: `Added the “Band” rate to the level mapping as Band. ${REVIEW_MESSAGES.deletedInZeffy}`,
+        message: `Added the “Artist” rate to the level mapping as Artist. ${REVIEW_MESSAGES.deletedInZeffy}`,
       });
       expect(changes()).toEqual([
         [
           "zeffy_level_mappings",
           "insert",
-          { campaign_id: details.campaign_id, rate_id: "rate-new", level: "band" },
+          { campaign_id: details.campaign_id, rate_id: "rate-new", level: "artist" },
         ],
       ]);
       expect(db.calls).toContainEqual(["flagDeleted", details.id]);
@@ -774,7 +776,7 @@ describe("reviewPayment", () => {
     it("maps the payment's own rate at the chosen level, then applies the payment", async () => {
       expect(await press("map", { level: "individual" })).toEqual({
         status: "done",
-        message: `Added the “Band” rate to the level mapping as Individual. Applied Jesse Carter's payment. The membership runs until November 15, 2027. The website made an account for their email address and emailed them a welcome with a sign-in link.`,
+        message: `Added the “Artist” rate to the level mapping as Individual. Applied Jesse Carter's payment. The membership runs until November 15, 2027. The website made an account for their email address and emailed them a welcome with a sign-in link.`,
       });
       expect(changes()).toEqual([
         [
@@ -795,7 +797,7 @@ describe("reviewPayment", () => {
 
     it("maps only an unmapped rate's payment", async () => {
       db.payment = openFlag({ review_reason: "unmatched" });
-      expect(await press("map", { level: "band" })).toEqual({
+      expect(await press("map", { level: "artist" })).toEqual({
         status: "error",
         message: REVIEW_MESSAGES.unavailable,
       });
@@ -804,15 +806,15 @@ describe("reviewPayment", () => {
 
     it("goes on when someone mapped the rate at the same level meanwhile", async () => {
       db.insertError = { code: "23505", message: "duplicate key" };
-      db.mapped = { level: "band" };
-      expect((await press("map", { level: "band" })).status).toBe("done");
+      db.mapped = { level: "artist" };
+      expect((await press("map", { level: "artist" })).status).toBe("done");
       expect(db.record).toHaveBeenCalled();
     });
 
     it("stops when someone mapped the rate at another level meanwhile", async () => {
       db.insertError = { code: "23505", message: "duplicate key" };
       db.mapped = { level: "sponsor" };
-      expect(await press("map", { level: "band" })).toEqual({
+      expect(await press("map", { level: "artist" })).toEqual({
         status: "error",
         message:
           "That rate is already in the level mapping, as Sponsor. If that's wrong, change it in the level mapping below, then select Process again.",
@@ -822,7 +824,7 @@ describe("reviewPayment", () => {
 
     it("takes a refusal from the database as a lost role", async () => {
       db.insertError = { code: "42501", message: "row-level security" };
-      expect(await press("map", { level: "band" })).toEqual({
+      expect(await press("map", { level: "artist" })).toEqual({
         status: "error",
         message: REVIEW_MESSAGES.notAdmin,
       });
@@ -834,18 +836,18 @@ describe("reviewPayment", () => {
 describe("addLevelMapping", () => {
   const add = (fields: Record<string, string>) =>
     addLevelMapping({ status: "idle" } satisfies AddMappingState, formOf(fields));
-  const FIELDS = { campaignId: " campaign-1 ", rateId: "rate-1", level: "business" };
+  const FIELDS = { campaignId: " campaign-1 ", rateId: "rate-1", level: "individual" };
 
   it("adds the rate, trimmed, as the administrator", async () => {
     expect(await add(FIELDS)).toEqual({
       status: "added",
-      message: "Added rate rate-1 as Business.",
+      message: "Added rate rate-1 as Individual.",
     });
     expect(changes()).toEqual([
       [
         "zeffy_level_mappings",
         "insert",
-        { campaign_id: "campaign-1", rate_id: "rate-1", level: "business" },
+        { campaign_id: "campaign-1", rate_id: "rate-1", level: "individual" },
       ],
     ]);
   });

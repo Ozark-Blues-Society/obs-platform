@@ -15,10 +15,10 @@ export function sampleMapping(): Mapping {
   const levels: Mapping["levels"] = {
     ...config.levels,
     Member: "individual",
-    "Musician Member": "band",
+    "Musician Member": "artist",
     Family: "individual",
     "Friend of OBS": "sponsor",
-    "Board Member": "business",
+    "Board Member": "artist",
   };
   return { ...config, levels };
 }
@@ -38,7 +38,12 @@ export function otherMapping(change?: (config: Mapping) => void): Mapping {
       autoRenew: "Auto Renew",
     },
     dateFormat: "MM/DD/YYYY",
-    levels: { Individual: "individual", Band: "band", Business: "business", Sponsor: "sponsor" },
+    levels: {
+      Individual: "individual",
+      Band: "artist",
+      Business: "individual",
+      Sponsor: "sponsor",
+    },
     yes: ["Yes", "Y", "True", "1"],
   };
   change?.(config);

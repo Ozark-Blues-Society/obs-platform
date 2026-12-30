@@ -36,8 +36,8 @@ const MEMBERS = {
   individual: "shannon.oneal@example.com",
   // an Individual member whose membership ended 14 days ago;
   lapsed: "lena.park@example.com",
-  // an active Band member, who also gets the venues' booking contacts in the venue directory.
-  band: "tasha.moore@example.com",
+  // an active Artist member, who also gets the venues' booking contacts in the venue directory.
+  artist: "tasha.moore@example.com",
 };
 
 /** The venues' booking contacts, which only the venue directory may show, to active members. */
@@ -295,13 +295,13 @@ test.describe("a member", () => {
   });
 });
 
-test.describe("a Band member", () => {
+test.describe("an Artist member", () => {
   // A venue's booking contact is on its venue directory entry, for active members (backlog M-9,
   // decision 0041). Events read only the venue: its name and address, never the entry.
   test("gets booking contacts in the venue directory, never with an event at one of its venues", async ({
     page,
   }) => {
-    await signIn(page, MEMBERS.band);
+    await signIn(page, MEMBERS.artist);
     // The contacts do reach this member, in the directory...
     const directory = await everythingSent(page.request, `/${PAGES.venues.slug}`);
     for (const contact of BOOKING_CONTACTS) expect(directory).toContain(contact);

@@ -83,11 +83,11 @@ describe("subscribeToNewsletter", () => {
 
   it("adds someone MailerLite has to the group as they are", async () => {
     const api = fakeMailerLite({ doubleOptIn: true });
-    api.addSubscriber(ADA, "active", ["Website: Band members"]);
+    api.addSubscriber(ADA, "active", ["Website: Artist members"]);
 
     expect(await subscribeToNewsletter(clientFor(api), ADA)).toBe("added");
 
-    expect(groupsOf(api, ADA)).toEqual([NEWSLETTER, "Website: Band members"]);
+    expect(groupsOf(api, ADA)).toEqual([NEWSLETTER, "Website: Artist members"]);
     expect(api.subscriber(ADA)?.status).toBe("active");
     expect(api.confirmationEmails).toEqual([]);
   });
@@ -209,7 +209,7 @@ describe("saveEmailChoices", () => {
 
   it("takes a member off a list and leaves the rest as it was", async () => {
     const api = fakeMailerLite();
-    api.addSubscriber(ADA, "active", [NEWSLETTER, EVENTS, "Website: Band members"]);
+    api.addSubscriber(ADA, "active", [NEWSLETTER, EVENTS, "Website: Artist members"]);
 
     const saved = await saveEmailChoices(clientFor(api), member, {
       newsletter: true,
@@ -217,13 +217,13 @@ describe("saveEmailChoices", () => {
     });
 
     expect(saved).toEqual({ choices: { newsletter: true, events: false }, paused: false });
-    expect(groupsOf(api, ADA)).toEqual([NEWSLETTER, "Website: Band members"]);
+    expect(groupsOf(api, ADA)).toEqual([NEWSLETTER, "Website: Artist members"]);
     expect(api.subscriber(ADA)?.status).toBe("active");
   });
 
   it("takes a member off both lists and changes nothing else", async () => {
     const api = fakeMailerLite();
-    api.addSubscriber(ADA, "active", [NEWSLETTER, EVENTS, "Website: Band members"]);
+    api.addSubscriber(ADA, "active", [NEWSLETTER, EVENTS, "Website: Artist members"]);
 
     const saved = await saveEmailChoices(clientFor(api), member, {
       newsletter: false,
@@ -231,7 +231,7 @@ describe("saveEmailChoices", () => {
     });
 
     expect(saved).toEqual({ choices: { newsletter: false, events: false }, paused: false });
-    expect(groupsOf(api, ADA)).toEqual(["Website: Band members"]);
+    expect(groupsOf(api, ADA)).toEqual(["Website: Artist members"]);
     expect(api.subscriber(ADA)?.status).toBe("active");
     expect(sentNoStatus(api)).toBe(true);
   });

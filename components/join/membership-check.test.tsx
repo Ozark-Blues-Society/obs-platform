@@ -45,7 +45,7 @@ describe("MembershipCheck", () => {
 
   it("checks the member's status every few seconds and shows the membership once it's recorded", async () => {
     const expiresAt = new Date(Date.now() + ONE_YEAR).toISOString();
-    const fetch = answer(NEVER_PAID, NEVER_PAID, { level: "band", expiresAt });
+    const fetch = answer(NEVER_PAID, NEVER_PAID, { level: "artist", expiresAt });
     render(<MembershipCheck memberId={MEMBER_ID} atLoad={NEVER_PAID} />);
     const region = screen.getByRole("status");
     expect(region).toHaveTextContent("We’re checking for your payment");
@@ -61,7 +61,7 @@ describe("MembershipCheck", () => {
     // The same region, so screen readers announce the change where the member already is.
     expect(screen.getByRole("status")).toBe(region);
     expect(screen.getByRole("heading", { name: "Your membership is confirmed" })).toBeVisible();
-    expect(region).toHaveTextContent(/Your Band membership runs until \w+ \d+, \d{4}\./);
+    expect(region).toHaveTextContent(/Your Artist membership runs until \w+ \d+, \d{4}\./);
     expect(screen.getByRole("link", { name: "My Account" })).toHaveAttribute("href", "/account");
 
     // It stops checking.
@@ -90,21 +90,21 @@ describe("MembershipCheck", () => {
   it("shows a payment recorded before Zeffy brought the member back at once, and forgets the saved membership", async () => {
     const fetch = answer(NEVER_PAID);
     const paid = {
-      level: "business",
+      level: "individual",
       expiresAt: new Date(Date.now() + ONE_YEAR).toISOString(),
     } as const;
     // The Join page saved the membership as it was; by now the webhook has recorded the payment.
     saveBaseline(window.sessionStorage, MEMBER_ID, NEVER_PAID, new Date());
     render(<MembershipCheck memberId={MEMBER_ID} atLoad={paid} />);
     await wait(0);
-    expect(screen.getByRole("status")).toHaveTextContent("Your Business membership runs until");
+    expect(screen.getByRole("status")).toHaveTextContent("Your Individual membership runs until");
     expect(fetch).not.toHaveBeenCalled();
     expect(readBaseline(window.sessionStorage, MEMBER_ID, new Date())).toBeNull();
   });
 
   it("ignores a membership saved for someone else", async () => {
     const active = {
-      level: "band",
+      level: "artist",
       expiresAt: new Date(Date.now() + ONE_YEAR).toISOString(),
     } as const;
     const fetch = answer(active);
@@ -170,17 +170,17 @@ describe("MembershipCheck", () => {
 
   it("keeps a confirmation when the page is refreshed", async () => {
     const paid = {
-      level: "band",
+      level: "artist",
       expiresAt: new Date(Date.now() + ONE_YEAR).toISOString(),
     } as const;
     const fetch = answer(paid);
     const { rerender } = render(<MembershipCheck memberId={MEMBER_ID} atLoad={NEVER_PAID} />);
     await wait(POLL_INTERVAL_MS);
-    expect(screen.getByRole("status")).toHaveTextContent("Your Band membership runs until");
+    expect(screen.getByRole("status")).toHaveTextContent("Your Artist membership runs until");
 
     rerender(<MembershipCheck memberId={MEMBER_ID} atLoad={{ ...paid }} />);
     await wait(POLL_TIMEOUT_MS * 2);
-    expect(screen.getByRole("status")).toHaveTextContent("Your Band membership runs until");
+    expect(screen.getByRole("status")).toHaveTextContent("Your Artist membership runs until");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 

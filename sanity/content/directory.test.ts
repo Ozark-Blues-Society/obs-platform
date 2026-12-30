@@ -115,7 +115,7 @@ describe("DIRECTORY_QUERY", () => {
   });
 
   it("adds the booking contact for active members, at every level", async () => {
-    for (const memberLevel of ["individual", "band", "business", "sponsor"]) {
+    for (const memberLevel of ["individual", "artist", "sponsor"]) {
       const result = (await run(DIRECTORY_QUERY, { memberLevel })) as {
         bookingContact: unknown;
       }[];
@@ -159,7 +159,7 @@ describe("VENUE_DETAILS_QUERY", () => {
 
   it("gives a venue's page its entry's public details, and never the booking contact", async () => {
     // The same for everyone: it takes no level, and a level passed anyway changes nothing.
-    for (const memberLevel of [undefined, null, "band", "sponsor"]) {
+    for (const memberLevel of [undefined, null, "artist", "sponsor"]) {
       const result = await details({ venue: "venue-old-mill", memberLevel });
       expect(result, String(memberLevel)).toEqual({
         capacity: "350",
@@ -360,7 +360,7 @@ describe("listDirectory", () => {
     const cases: [Viewer, boolean][] = [
       [{ kind: "visitor" }, true],
       [member(null, null), false],
-      [member("band", inDays(-1)), false],
+      [member("artist", inDays(-1)), false],
       [member("sponsor", new Date(Date.now() - 1000).toISOString()), false],
     ];
     // Even if Sanity sent a contact: the loader drops it again.
@@ -388,7 +388,7 @@ describe("listDirectory", () => {
     expect(mocks.connection).toHaveBeenCalledTimes(cases.length);
   });
 
-  it.each(["individual", "band", "business", "sponsor"] as const)(
+  it.each(["individual", "artist", "sponsor"] as const)(
     "asks Sanity with the member's level, and keeps the contacts: %s",
     async (level) => {
       mocks.getViewer.mockResolvedValue(member(level, inDays(30)));
@@ -436,7 +436,7 @@ describe("listDirectory", () => {
 
   it("reads nothing without a Sanity project", async () => {
     mocks.isConfigured = false;
-    mocks.getViewer.mockResolvedValueOnce(member("band", inDays(30)));
+    mocks.getViewer.mockResolvedValueOnce(member("artist", inDays(30)));
     await expect(listDirectory()).resolves.toEqual({
       contacts: true,
       visitor: false,

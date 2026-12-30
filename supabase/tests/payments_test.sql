@@ -26,7 +26,7 @@ values
   ('00000000-0000-4000-89b0-000000000008', 'test.payments.eve@example.com');
 
 update public.profiles
-set first_name = 'Ada', last_name = 'Lovell', level = 'band', expires_at = '2027-03-14 15:00+00',
+set first_name = 'Ada', last_name = 'Lovell', level = 'artist', expires_at = '2027-03-14 15:00+00',
   joined_at = '2026-03-14 15:00+00'
 where id = '00000000-0000-4000-89b0-000000000001';
 
@@ -43,7 +43,7 @@ insert into public.payments (
 values
   -- Ada's applied payment.
   ('test-pay-ada-1', '00000000-0000-4000-89b0-000000000001', 'zeffy', 5000,
-    '2026-03-14 15:00+00', 'band', '2027-03-14 15:00+00', null, null, null, null, null),
+    '2026-03-14 15:00+00', 'artist', '2027-03-14 15:00+00', null, null, null, null, null),
   -- Ada's payment with an unmapped rate, dismissed by the admin.
   ('test-pay-ada-2', '00000000-0000-4000-89b0-000000000001', 'zeffy', 3000,
     '2026-04-01 15:00+00', null, null, 'unmapped_rate', '2026-04-01 16:00+00',
@@ -52,8 +52,8 @@ values
   ('test-pay-ada-3', '00000000-0000-4000-89b0-000000000001', 'zeffy', 3000,
     '2026-05-01 15:00+00', null, null, 'unmapped_rate', '2026-05-01 16:00+00', null, null, null),
   -- Ben's payment, refunded in full after it was applied: open.
-  ('test-pay-ben-1', '00000000-0000-4000-89b0-000000000002', 'zeffy', 10000,
-    '2026-06-01 15:00+00', 'business', '2027-06-01 15:00+00', 'refunded', '2026-06-03 10:00+00',
+  ('test-pay-ben-1', '00000000-0000-4000-89b0-000000000002', 'zeffy', 50000,
+    '2026-06-01 15:00+00', 'sponsor', '2027-06-01 15:00+00', 'refunded', '2026-06-03 10:00+00',
     null, null, null),
   -- A payment nobody could be matched to: open.
   ('test-pay-nobody', null, 'zeffy', 3000,
@@ -689,7 +689,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-pay-cleo-2', '00000000-0000-4000-89b0-000000000006', '2026-12-31 18:30+00',
-      '2028-02-10 18:30+00', 'band', false, 5000, 'usd', '2027-01-20 18:30+00', null, null,
+      '2028-02-10 18:30+00', 'artist', false, 5000, 'usd', '2027-01-20 18:30+00', null, null,
       '{"id": "test-pay-cleo-2"}'
     )
   $$,
@@ -707,7 +707,7 @@ select results_eq(
     select outcome, first_membership, welcome_due
     from public.apply_zeffy_payment(
       'test-pay-cleo-2', '00000000-0000-4000-89b0-000000000006', '2027-02-10 18:30+00',
-      '2028-02-10 18:30+00', 'band', false, 5000, 'usd', '2027-01-20 18:30+00', 'Other', 'Name',
+      '2028-02-10 18:30+00', 'artist', false, 5000, 'usd', '2027-01-20 18:30+00', 'Other', 'Name',
       '{"id": "test-pay-cleo-2"}'
     )
   $$,
@@ -723,7 +723,7 @@ select results_eq(
   $$,
   $$
     values (
-      'band', '2028-02-10 18:30+00'::timestamptz, false, '2026-02-10 18:30+00'::timestamptz,
+      'artist', '2028-02-10 18:30+00'::timestamptz, false, '2026-02-10 18:30+00'::timestamptz,
       'Cleo', 'Marsh'
     )
   $$,
@@ -752,7 +752,7 @@ select results_eq(
   $$,
   $$
     values (
-      'band', '2029-02-10 18:30+00'::timestamptz, false, '2025-12-01 18:30+00'::timestamptz
+      'artist', '2029-02-10 18:30+00'::timestamptz, false, '2025-12-01 18:30+00'::timestamptz
     )
   $$,
   'but leaves the level and auto-renew to the latest payment, and moves the join date back'
@@ -763,7 +763,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-pay-cleo-2', '00000000-0000-4000-89b0-000000000006', '2029-02-10 18:30+00',
-      '2030-02-10 18:30+00', 'band', true, 5000, 'usd', '2027-01-20 18:30+00', null, null,
+      '2030-02-10 18:30+00', 'artist', true, 5000, 'usd', '2027-01-20 18:30+00', null, null,
       '{"id": "test-pay-cleo-2"}'
     )
   $$,
@@ -786,7 +786,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-pay-ada-4', '00000000-0000-4000-89b0-000000000001', null, '2028-03-14 15:00+00',
-      'band', false, 5000, 'usd', '2027-03-01 15:00+00', 'Someone', 'Else', '{}'
+      'artist', false, 5000, 'usd', '2027-03-01 15:00+00', 'Someone', 'Else', '{}'
     )
   $$,
   array['stale'],
@@ -798,7 +798,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-pay-ada-4', '00000000-0000-4000-89b0-000000000001', '2027-03-14 15:00+00',
-      '2028-03-14 15:00+00', 'band', false, 5000, 'usd', '2027-03-01 15:00+00', 'Someone',
+      '2028-03-14 15:00+00', 'artist', false, 5000, 'usd', '2027-03-01 15:00+00', 'Someone',
       'Else', '{}'
     )
   $$,
@@ -820,7 +820,7 @@ select throws_ok(
   $$
     select * from public.apply_zeffy_payment(
       'test-pay-ghost', '00000000-0000-4000-89b0-0000000000ff', null, '2027-05-01 15:00+00',
-      'band', false, 5000, 'usd', '2026-05-01 15:00+00', null, null, '{}'
+      'artist', false, 5000, 'usd', '2026-05-01 15:00+00', null, null, '{}'
     )
   $$,
   'P0002', null,
@@ -1049,7 +1049,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-pay-ada-5', '00000000-0000-4000-89b0-000000000001', '2028-03-14 15:00+00',
-      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2028-03-01 15:00+00', null, null, '{}',
+      '2029-03-14 15:00+00', 'artist', false, 5000, 'usd', '2028-03-01 15:00+00', null, null, '{}',
       '00000000-0000-4000-89b0-000000000004'
     )
   $$,
@@ -1066,7 +1066,7 @@ select results_eq(
   $$,
   $$
     values (
-      'band', '2029-03-14 15:00+00'::timestamptz, 'reprocessed',
+      'artist', '2029-03-14 15:00+00'::timestamptz, 'reprocessed',
       '00000000-0000-4000-89b0-000000000004', true
     )
   $$,
@@ -1099,7 +1099,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-pay-cleo-2', '00000000-0000-4000-89b0-000000000002', null, '2028-01-20 18:30+00',
-      'band', true, 5000, 'usd', '2027-01-20 18:30+00', null, null, '{}'
+      'artist', true, 5000, 'usd', '2027-01-20 18:30+00', null, null, '{}'
     )
   $$,
   array['already_applied'],

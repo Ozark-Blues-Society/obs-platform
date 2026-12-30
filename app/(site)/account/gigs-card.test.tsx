@@ -11,7 +11,7 @@ const NOW = new Date("2026-12-01T18:00:00Z");
 const active = (changes: Partial<Extract<MembershipStanding, { kind: "active" }>> = {}) =>
   ({
     kind: "active",
-    level: "band",
+    level: "artist",
     expiresAt: "2027-03-15T00:00:00Z",
     autoRenew: false,
     endsSoon: false,
@@ -19,7 +19,7 @@ const active = (changes: Partial<Extract<MembershipStanding, { kind: "active" }>
   }) as const;
 const LAPSED: MembershipStanding = {
   kind: "lapsed",
-  level: "band",
+  level: "artist",
   expiresAt: "2026-11-01T00:00:00Z",
   autoRenew: false,
 };
@@ -64,7 +64,7 @@ function listed(): [string, string][] {
 }
 
 describe("GigsCard", () => {
-  it.each(["band", "business", "sponsor"] as const)(
+  it.each(["artist", "sponsor"] as const)(
     "offers an active %s member the gig form, before they've sent any gigs",
     (level) => {
       render(<GigsCard membership={active({ level })} gigs={[]} now={NOW} />);
@@ -165,7 +165,7 @@ describe("GigsCard", () => {
   it("lists the events a venue's director sent among their gigs, with where each stands", () => {
     render(
       <GigsCard
-        membership={active({ level: "business" })}
+        membership={active({ level: "individual" })}
         gigs={[
           venueEvent("c", JAN_8, "declined"),
           venueEvent("a", DEC_4, "pending"),
@@ -190,7 +190,7 @@ describe("GigsCard", () => {
     const events = Array.from({ length: 20 }, (_, n) => venueEvent(`${n}`, DEC_4, "pending"));
     render(
       <GigsCard
-        membership={active({ level: "business" })}
+        membership={active({ level: "individual" })}
         gigs={[...events, gig("own", DEC_4, "pending")]}
         now={NOW}
       />,
@@ -219,7 +219,7 @@ describe("GigsCard", () => {
     }
   });
 
-  it.each(["individual", "band", "business", "sponsor"] as const)(
+  it.each(["individual", "artist", "sponsor"] as const)(
     "offers the form to an active member at the %s level",
     (level) => {
       render(<GigsCard membership={active({ level, endsSoon: true })} gigs={[]} now={NOW} />);

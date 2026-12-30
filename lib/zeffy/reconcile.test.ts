@@ -334,7 +334,7 @@ describe("reconcileZeffyPayments", () => {
       id: `payment-${n}`,
       kind: "check",
       profileId: `profile-${n}`,
-      level: "band",
+      level: "artist",
       amountCents: 5000,
       paidAt: "2026-11-20T18:00:00+00:00",
     }));
@@ -464,7 +464,7 @@ describe("reconcileZeffyPayments", () => {
           id: "payment-9",
           kind: "check",
           profileId: "profile-9",
-          level: "band",
+          level: "artist",
           amountCents: 5000,
           paidAt: "2026-11-20T18:00:00+00:00",
         },

@@ -159,7 +159,7 @@ export const RECORD_MESSAGES = {
   unavailable: "The payment couldn't be recorded. Please try again in a few minutes.",
 } as const;
 
-/** "Recorded: a check of $50.00 (Band) from Ada Lovell, paid Monday, November 30, 2026. …" */
+/** "Recorded: a check of $50.00 (Artist) from Ada Lovell, paid Monday, November 30, 2026. …" */
 export function recordedMessage({
   kind,
   level,

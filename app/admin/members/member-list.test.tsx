@@ -20,7 +20,7 @@ const member = (changes: Partial<MemberRow>): MemberRow => ({
   lastName: "Lane",
   email: "marcus.lane@example.com",
   phone: null,
-  level: "band",
+  level: "artist",
   expiresAt: at(2027, 5, 5),
   autoRenew: false,
   joinedAt: at(2023, 5, 5),
@@ -62,8 +62,7 @@ describe("MemberTotalsTable", () => {
     expect(rows).toEqual([
       "LevelActiveExpiring soonLapsedTotal",
       "Individual0101",
-      "Band1001",
-      "Business0000",
+      "Artist1001",
       "Sponsor0000",
       "All levels1102",
     ]);
@@ -72,7 +71,7 @@ describe("MemberTotalsTable", () => {
 });
 
 describe("MemberFiltersForm", () => {
-  const filters: MemberFilters = { q: "lane", status: "expiring", level: "band" };
+  const filters: MemberFilters = { q: "lane", status: "expiring", level: "artist" };
 
   it("is a search form that opens the list with its values in the address", () => {
     render(<MemberFiltersForm filters={filters} />);
@@ -82,7 +81,7 @@ describe("MemberFiltersForm", () => {
     expect(screen.getByRole("searchbox", { name: "Search" })).toHaveValue("lane");
     expect(screen.getByRole("searchbox", { name: "Search" })).toHaveAttribute("name", "q");
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("expiring");
-    expect(screen.getByRole("combobox", { name: "Level" })).toHaveValue("band");
+    expect(screen.getByRole("combobox", { name: "Level" })).toHaveValue("artist");
     expect(
       within(screen.getByRole("combobox", { name: "Status" }))
         .getAllByRole("option")
@@ -130,7 +129,7 @@ describe("MemberTable", () => {
         .map((cell) => cell.textContent),
     ).toEqual(["Name", "Email", "Level", "Status", "Expires", "Joined"]);
     expect(within(marcus).getByRole("rowheader")).toHaveTextContent("Marcus Lane");
-    expect(marcus).toHaveTextContent("BandActiveMay 5, 20272023");
+    expect(marcus).toHaveTextContent("ArtistActiveMay 5, 20272023");
     expect(jesse).toHaveTextContent("IndividualExpiring soonDec 18, 2026Renews by itself");
     // An account that never paid: named by its email, with no membership.
     expect(within(account).getByRole("rowheader")).toHaveTextContent("new.account@example.com");

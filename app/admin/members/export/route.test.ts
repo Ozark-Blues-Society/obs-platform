@@ -12,7 +12,7 @@ const row = (changes: Partial<MemberRow>): MemberRow => ({
   lastName: "Lane",
   email: "marcus.lane@example.com",
   phone: null,
-  level: "band",
+  level: "artist",
   expiresAt: inAYear(),
   autoRenew: false,
   joinedAt: null,
@@ -92,12 +92,12 @@ describe("GET /admin/members/export", () => {
 
   it("downloads the members the list's filters let through, as a CSV file nothing caches", async () => {
     state.members = [
-      row({ id: "1", firstName: "Marcus", level: "band" }),
+      row({ id: "1", firstName: "Marcus", level: "artist" }),
       row({ id: "2", firstName: "Ruth", lastName: "Abbott", email: "ruth@example.com" }),
       row({ id: "3", firstName: "Casey", level: "individual" }),
       row({ id: "4", firstName: "Terry", expiresAt: new Date(Date.now() - YEAR).toISOString() }),
     ];
-    const response = await get("?level=band&status=active");
+    const response = await get("?level=artist&status=active");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
     expect(response.headers.get("content-disposition")).toMatch(

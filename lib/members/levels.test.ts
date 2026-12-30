@@ -3,12 +3,11 @@ import { MEMBERSHIP_LEVELS } from "@/sanity/schemas/options";
 import { formatDues, LEVEL_DUES, LOWEST_DUES } from "./levels";
 
 describe("LEVEL_DUES", () => {
-  it("has the board's four levels and yearly prices, cheapest first", () => {
+  it("has the board's three levels and yearly prices, cheapest first", () => {
     // docs/spec/board-decisions.md §1.
     expect(LEVEL_DUES.map(({ title, pricePerYear }) => [title, pricePerYear])).toEqual([
       ["Individual", 30],
-      ["Band", 50],
-      ["Business", 100],
+      ["Artist", 50],
       ["Sponsor", 500],
     ]);
     expect(LEVEL_DUES.map((dues) => dues.level)).toEqual(

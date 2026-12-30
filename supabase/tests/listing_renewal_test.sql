@@ -28,8 +28,8 @@ set level = m.level::public.membership_level, expires_at = m.expires_at
 from (
   values
     ('01', 'individual', now() + interval '30 days'),
-    ('02', 'band', now() + interval '200 days'),
-    ('03', 'band', now() - interval '1 day'),
+    ('02', 'artist', now() + interval '200 days'),
+    ('03', 'artist', now() - interval '1 day'),
     ('04', null, now() + interval '30 days'),
     ('05', null, null)
 ) as m (n, level, expires_at)

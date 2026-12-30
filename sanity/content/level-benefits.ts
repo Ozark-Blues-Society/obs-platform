@@ -7,9 +7,10 @@ import "server-only";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 import { isConfigured } from "../env";
 import { client } from "../live";
+import { namesLevel } from "./stored-levels";
 
 /** The benefits rows whose levels include $level, in the table's order. */
-export const LEVEL_BENEFITS_QUERY = `*[_id == "siteSettings"][0].membershipBenefits[$level in levels].benefit`;
+export const LEVEL_BENEFITS_QUERY = `*[_id == "siteSettings"][0].membershipBenefits[${namesLevel("$level")}].benefit`;
 
 /** The benefits of `level`; empty when Sanity isn't set up. Throws when Sanity can't be read. */
 export async function levelBenefits(level: MembershipLevel): Promise<string[]> {

@@ -34,7 +34,7 @@ prepare restore_mapping as
   insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
   values
     ('test-membership-form', 'test-rate-individual', 'individual'),
-    ('test-membership-form', 'test-rate-band', 'band')
+    ('test-membership-form', 'test-rate-artist', 'artist')
   on conflict (campaign_id, rate_id) do update set level = excluded.level;
 execute restore_mapping;
 
@@ -71,7 +71,7 @@ select col_is_pk(
 select throws_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values ('test-membership-form', 'test-rate-band', 'sponsor')
+    values ('test-membership-form', 'test-rate-artist', 'sponsor')
   $$,
   '23505', null,
   'a campaign and rate map to one level only'
@@ -89,7 +89,7 @@ select throws_ok(
 select throws_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values ('', 'test-rate-empty', 'band')
+    values ('', 'test-rate-empty', 'artist')
   $$,
   '23514', null,
   'a campaign id can''t be empty'
@@ -98,7 +98,7 @@ select throws_ok(
 select throws_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values ('test-membership-form', repeat('r', 65), 'band')
+    values ('test-membership-form', repeat('r', 65), 'artist')
   $$,
   '23514', null,
   'ids are at most 64 characters'
@@ -109,7 +109,7 @@ select col_not_null('public', 'zeffy_level_mappings', 'level', 'a mapping always
 select throws_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values ('test-membership-form', '', 'band')
+    values ('test-membership-form', '', 'artist')
   $$,
   '23514', null,
   'a rate id can''t be empty'
@@ -118,7 +118,7 @@ select throws_ok(
 select throws_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values (repeat('c', 65), 'test-rate-long-campaign', 'band')
+    values (repeat('c', 65), 'test-rate-long-campaign', 'artist')
   $$,
   '23514', null,
   'campaign ids are at most 64 characters too'
@@ -127,7 +127,7 @@ select throws_ok(
 select lives_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values ('test-other-form', 'test-rate-band', 'business')
+    values ('test-other-form', 'test-rate-artist', 'sponsor')
   $$,
   'the same rate id can map to another level in another campaign'
 );
@@ -276,7 +276,7 @@ reset role;
 
 select results_eq(
   $$ select rate_id, level::text from public.zeffy_level_mappings order by rate_id $$,
-  $$ values ('test-rate-band', 'band'), ('test-rate-individual', 'individual') $$,
+  $$ values ('test-rate-artist', 'artist'), ('test-rate-individual', 'individual') $$,
   'the editor changed nothing either'
 );
 
@@ -289,14 +289,14 @@ set local request.jwt.claims to
 
 select results_eq(
   $$ select rate_id, level::text from public.zeffy_level_mappings order by rate_id $$,
-  $$ values ('test-rate-band', 'band'), ('test-rate-individual', 'individual') $$,
+  $$ values ('test-rate-artist', 'artist'), ('test-rate-individual', 'individual') $$,
   'an administrator reads every mapping'
 );
 
 select lives_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values ('test-membership-form', 'test-rate-business', 'business')
+    values ('test-membership-form', 'test-rate-new', 'artist')
   $$,
   'an administrator adds a mapping'
 );
@@ -305,7 +305,7 @@ select results_eq(
   $$
     update public.zeffy_level_mappings
     set level = 'sponsor'
-    where rate_id = 'test-rate-business'
+    where rate_id = 'test-rate-new'
     returning level::text
   $$,
   $$ values ('sponsor') $$,
@@ -313,7 +313,7 @@ select results_eq(
 );
 
 select results_eq(
-  $$ delete from public.zeffy_level_mappings where rate_id = 'test-rate-business' returning 1 $$,
+  $$ delete from public.zeffy_level_mappings where rate_id = 'test-rate-new' returning 1 $$,
   $$ values (1) $$,
   'an administrator removes a mapping'
 );
@@ -326,7 +326,7 @@ set local role service_role;
 
 select results_eq(
   $$ select rate_id, level::text from public.zeffy_level_mappings order by rate_id $$,
-  $$ values ('test-rate-band', 'band'), ('test-rate-individual', 'individual') $$,
+  $$ values ('test-rate-artist', 'artist'), ('test-rate-individual', 'individual') $$,
   'the service role reads every mapping'
 );
 
@@ -355,7 +355,7 @@ reset role;
 
 select results_eq(
   $$ select rate_id, level::text from public.zeffy_level_mappings order by rate_id $$,
-  $$ values ('test-rate-band', 'band'), ('test-rate-individual', 'individual') $$,
+  $$ values ('test-rate-artist', 'artist'), ('test-rate-individual', 'individual') $$,
   'the mapping is as it was: only the administrator changed it, and back'
 );
 

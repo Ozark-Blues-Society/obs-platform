@@ -25,7 +25,7 @@ import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 const WCAG_A_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 const INDIVIDUAL = "casey.brooks@example.com";
-const BAND = "tasha.moore@example.com";
+const ARTIST = "tasha.moore@example.com";
 const DIRECTOR = DIRECTED_VENUES.seeded.director;
 const LAPSED = "lena.park@example.com";
 const ADMIN = "avery.collins@example.com";
@@ -42,7 +42,7 @@ const VISITOR_PAGES = [
   `/events/${EVENTS.social.slug}`, // members only: locked
   "/blog",
   `/blog/${POSTS.public.slug}`,
-  `/blog/${POSTS.bandUp.slug}`, // locked
+  `/blog/${POSTS.someLevels.slug}`, // locked
   "/sponsors",
   "/join",
   "/join/thanks",
@@ -73,11 +73,11 @@ const MEMBER_PAGES: Record<string, string[]> = {
     "/account/password",
     "/account/listings",
     "/account/listings/new",
-    `/blog/${POSTS.bandUp.slug}`, // locked: for other levels
+    `/blog/${POSTS.someLevels.slug}`, // locked: for other levels
     `/${PAGES.venues.slug}`,
     "/classifieds?category=member-connect",
   ],
-  [BAND]: ["/account/gigs/new"],
+  [ARTIST]: ["/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT], // with the venue's card
   [LAPSED]: ["/account", `/blog/${POSTS.members.slug}`], // locked: renew
 };
@@ -102,7 +102,7 @@ const ADMIN_PAGES = [
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
   [INDIVIDUAL]: ["/account"],
-  [BAND]: ["/account/gigs/new"],
+  [ARTIST]: ["/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
   [ADMIN]: ["/admin/members"],
 };
