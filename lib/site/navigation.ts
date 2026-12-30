@@ -12,6 +12,8 @@ export const PRIVACY_PATH = "/privacy";
 export const TERMS_PATH = "/terms";
 /** Membership Benefits & Join (M-4). */
 export const JOIN_PATH = "/join";
+/** The Join page's Sponsor section, where the Sponsors page sends people. */
+export const JOIN_AS_SPONSOR_PATH = `${JOIN_PATH}#sponsor`;
 export const SIGN_IN_PATH = "/sign-in";
 export const ACCOUNT_PATH = "/account";
 /** The public classified listings (K-3, Launch 2), which the listing emails link to as well. */

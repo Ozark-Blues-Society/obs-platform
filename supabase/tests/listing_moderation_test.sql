@@ -30,7 +30,7 @@ insert into public.listings (
 values
   ('00000000-0000-4000-8970-000000000001', '00000000-0000-4000-8960-000000000001', 'gear',
     'M01 amp', 'Tweed-style amp.', 'pending', null, null),
-  ('00000000-0000-4000-8970-000000000002', '00000000-0000-4000-8960-000000000001', 'merch',
+  ('00000000-0000-4000-8970-000000000002', '00000000-0000-4000-8960-000000000001', 'gear',
     'M02 live', 'Band T-shirts.', 'live', now() - interval '1 day', now() + interval '59 days'),
   ('00000000-0000-4000-8970-000000000003', '00000000-0000-4000-8960-000000000001', 'gear',
     'M03 pending to reject', 'Sunglasses.', 'pending', null, null);
@@ -236,7 +236,7 @@ set local request.jwt.claims to
 
 select results_eq(
   $$
-    update public.listings set category = 'merch', body = 'Society sunglasses.'
+    update public.listings set category = 'member_connect', body = 'Society sunglasses.'
     where id = '00000000-0000-4000-8970-000000000003'
     returning status::text, reject_reason, revision
   $$,

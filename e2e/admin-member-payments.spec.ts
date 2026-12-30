@@ -43,7 +43,7 @@ test.afterAll(async () => {
   await deleteMailerLiteRecords(db, { profileIds: made, addressPrefix: ADDRESS_PREFIX });
 });
 
-/** Makes a member at the Band level whose membership ends in `expiresInDays`. */
+/** Makes a member at the Artist level whose membership ends in `expiresInDays`. */
 async function makeMember(
   testInfo: TestInfo,
   first: string,
@@ -64,7 +64,7 @@ async function makeMember(
   const { error: updateError } = await db
     .from("profiles")
     .update({
-      level: "band",
+      level: "artist",
       expires_at: expiresAt.toISOString(),
       status: "active",
       joined_at: new Date(expiresAt.getTime() - 2 * 365 * DAY).toISOString(),
@@ -168,7 +168,7 @@ test("a membership manager records a cash payment: the year is added at once, an
 
   // A form sent without saying how it was paid is refused, and records nothing.
   const record = page.getByRole("region", { name: "Record a check or cash payment" });
-  await expect(record.getByRole("combobox", { name: "Level it pays for" })).toHaveValue("band");
+  await expect(record.getByRole("combobox", { name: "Level it pays for" })).toHaveValue("artist");
   await record.getByRole("button", { name: "Record payment" }).click();
   await expect(record.getByRole("alert")).toHaveText("Choose check or cash.");
   await expect(record.getByRole("group", { name: "Paid by" })).toHaveAccessibleDescription(
@@ -179,7 +179,7 @@ test("a membership manager records a cash payment: the year is added at once, an
   await record.getByRole("button", { name: "Record payment" }).click();
   const status = record.getByRole("status");
   await expect(status).toContainText(
-    `Recorded: a cash payment of $50.00 (Band) from ${name}, paid`,
+    `Recorded: a cash payment of $50.00 (Artist) from ${name}, paid`,
   );
   await expect(status).toContainText(
     `Their membership now runs until ${formatSocietyLongDate(newExpiry)}. It isn't in Zeffy ` +
@@ -193,7 +193,7 @@ test("a membership manager records a cash payment: the year is added at once, an
   const payments = page.getByRole("table", { name: "Payments, newest first" });
   await expect(payments.getByRole("row")).toHaveCount(2);
   const row = payments.getByRole("row").nth(1);
-  await expect(row).toContainText("Cash$50.00Band");
+  await expect(row).toContainText("Cash$50.00Artist");
   await expect(row).toContainText(
     "Not in Zeffy yetThe website isn't connected to Zeffy yet.Jordan Ellis",
   );
@@ -216,7 +216,7 @@ test("a membership manager records a cash payment: the year is added at once, an
   expect(rows![0]).toMatchObject({
     kind: "cash",
     amount_cents: 5000,
-    level: "band",
+    level: "artist",
     in_zeffy: false,
     zeffy_error: "not_connected",
     recorded_by: manager!.id,
@@ -238,7 +238,7 @@ test("a membership manager records a cash payment: the year is added at once, an
   });
   const waitingRow = waiting.getByRole("row").filter({ hasText: name });
   await expect(waitingRow).toContainText("Cash");
-  await expect(waitingRow).toContainText("BandThe website isn't connected to Zeffy yet.");
+  await expect(waitingRow).toContainText("ArtistThe website isn't connected to Zeffy yet.");
   await expect(waitingRow.getByRole("link", { name })).toHaveAttribute("href", `${LIST}/${ada.id}`);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
@@ -255,7 +255,7 @@ test("a membership manager records a cash payment: the year is added at once, an
     .getByRole("row")
     .filter({ hasText: name });
   await expect(twoRecordsRow).toContainText("Cash");
-  await expect(twoRecordsRow).toContainText("Band");
+  await expect(twoRecordsRow).toContainText("Artist");
   await expect(waiting.getByRole("row").filter({ hasText: name })).toHaveCount(0);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
@@ -281,13 +281,13 @@ test("a payment recorded in Zeffy by hand for a check waiting there, flagged fir
   // level mapping, so it went to the review list, as the webhook flags it; the rate is mapped now.
   const zeffyId = `e2e-by-hand-${randomBytes(6).toString("hex")}`;
   const paid = Math.floor(Date.now() / 1000) - 60;
-  const band = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "band")!;
+  const artist = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "artist")!;
   const parsed = parseMembershipPayment({
     ...offlineMembershipPayment,
     id: zeffyId,
     created: paid,
     amount: 5000,
-    campaign_id: band.campaignId,
+    campaign_id: artist.campaignId,
     buyer: {
       ...offlineMembershipPayment.buyer,
       email: hal.email,
@@ -298,8 +298,8 @@ test("a payment recorded in Zeffy by hand for a check waiting there, flagged fir
       {
         ...offlineMembershipPayment.items[0],
         amount: 5000,
-        rate_id: band.rateId,
-        rate_title: "Band",
+        rate_id: artist.rateId,
+        rate_title: "Artist",
       },
     ],
   });
@@ -343,7 +343,7 @@ test("a payment recorded in Zeffy by hand for a check waiting there, flagged fir
   await page.goto(`${LIST}/${hal.id}`);
   await expect(payments.getByRole("row")).toHaveCount(2);
   await expect(payments.getByRole("row").nth(1)).toContainText(
-    `Check$50.00Band${formatSocietyDate(newExpiry)}In ZeffyJordan Ellis`,
+    `Check$50.00Artist${formatSocietyDate(newExpiry)}In ZeffyJordan Ellis`,
   );
   await expect(page.locator("dt:text-is('Membership until') + dd")).toHaveText(
     formatSocietyDate(newExpiry),

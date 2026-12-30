@@ -31,7 +31,7 @@ set
     when '00000000-0000-4000-8910-000000000002' then 'individual'::public.membership_level
     when '00000000-0000-4000-8910-000000000008' then 'sponsor'
     when '00000000-0000-4000-8910-000000000011' then 'individual'
-    else 'band'
+    else 'artist'
   end,
   expires_at = case id
     when '00000000-0000-4000-8910-000000000003' then now() - interval '1 day'
@@ -60,7 +60,7 @@ values
     '00000000-0000-4000-8920-000000000001/minutes.pdf', 'Minutes.pdf', 'members', '{}'),
   ('00000000-0000-4000-8920-000000000002', 'Venue booking guide',
     '00000000-0000-4000-8920-000000000002/booking-guide.pdf', 'Booking guide.pdf', 'levels',
-    '{band,business,sponsor}'),
+    '{artist,sponsor}'),
   ('00000000-0000-4000-8920-000000000003', 'Sponsor kit',
     '00000000-0000-4000-8920-000000000003/sponsor-kit.zip', 'Sponsor kit.zip', 'levels',
     '{sponsor}');

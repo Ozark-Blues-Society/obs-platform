@@ -98,7 +98,9 @@ describe("ListingForm", () => {
     await submit();
     const category = screen.getByLabelText("Category");
     expect(category).toHaveFocus();
-    expect(category).toHaveAccessibleDescription(LISTING_MESSAGES.categoryMissing);
+    expect(category).toHaveAccessibleDescription(
+      expect.stringContaining(LISTING_MESSAGES.categoryMissing),
+    );
 
     fillIn();
     fireEvent.change(screen.getByLabelText("Price (optional)"), { target: { value: "cheap" } });
@@ -155,6 +157,36 @@ describe("ListingForm", () => {
     await waitFor(() =>
       expect(props.submit).toHaveBeenCalledWith(expect.objectContaining({ contactPref: "phone" })),
     );
+  });
+
+  it("says only members see the number of a listing in Member Connect", async () => {
+    setup({ phone: "(479) 555-0119" });
+    const category = screen.getByLabelText("Category");
+    expect(category).toHaveAccessibleDescription(
+      expect.stringContaining("Member Connect is for members only"),
+    );
+    const shownPublicly = () => screen.queryByLabelText(/Your number will be shown publicly/);
+    expect(shownPublicly()).toBeInTheDocument();
+
+    fireEvent.change(category, { target: { value: "member_connect" } });
+    fireEvent.click(
+      screen.getByLabelText(
+        "By phone, at (479) 555-0119 (the number on your profile). Your number will be shown to members: every member who views the listing sees it.",
+      ),
+    );
+    expect(shownPublicly()).toBeNull();
+
+    // Changing their mind about the category changes who will see it, and the choice says so.
+    fireEvent.change(category, { target: { value: "musicians_wanted" } });
+    expect(shownPublicly()).toBeChecked();
+
+    // A sent listing leaves an empty form, with nothing left of the last one's category.
+    fireEvent.change(category, { target: { value: "member_connect" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Carpool" } });
+    fireEvent.change(screen.getByLabelText("Details"), { target: { value: "Two seats." } });
+    await submit();
+    await waitFor(() => expect(category).toHaveValue(""));
+    expect(shownPublicly()).toBeInTheDocument();
   });
 
   it("shows the server's message on its field, or for the whole form", async () => {

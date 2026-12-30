@@ -544,8 +544,8 @@ describe("recordMembershipPayment", () => {
       profileId: null,
     });
     expect(store.flagged.map(({ reason, level }) => ({ reason, level }))).toEqual([
-      { reason: "refunded", level: "band" },
-      { reason: "dispute_lost", level: "business" },
+      { reason: "refunded", level: "artist" },
+      { reason: "dispute_lost", level: "individual" },
     ]);
     expect(store.calls).not.toContain("apply");
   });

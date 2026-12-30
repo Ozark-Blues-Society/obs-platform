@@ -26,7 +26,7 @@ import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 const WCAG_A_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 const INDIVIDUAL = "casey.brooks@example.com";
-const BAND = "tasha.moore@example.com";
+const ARTIST = "tasha.moore@example.com";
 const DIRECTOR = DIRECTED_VENUES.seeded.director;
 const LAPSED = "lena.park@example.com";
 const ADMIN = "avery.collins@example.com";
@@ -47,6 +47,8 @@ const VISITOR_PAGES = [
   "/donate",
   "/sign-in",
   "/classifieds",
+  "/classifieds?category=member-connect", // members only: locked
+  "/classifieds/no-such-listing", // the 404 page of a listing that isn't there, or is for members
   `/${PAGES.standard.slug}`,
   `/${PAGES.spotlight.slug}`,
   `/${PAGES.members.slug}`, // locked
@@ -70,8 +72,9 @@ const MEMBER_PAGES: Record<string, string[]> = {
     "/account/listings",
     "/account/listings/new",
     `/${PAGES.venues.slug}`,
+    "/classifieds?category=member-connect",
   ],
-  [BAND]: ["/account/gigs/new"],
+  [ARTIST]: ["/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT], // with the venue's card
   [LAPSED]: ["/account"],
 };
@@ -92,9 +95,9 @@ const BLOG_PAGES: Record<string, string[]> = {
     "/", // with the latest posts
     "/blog",
     `/blog/${POSTS.public.slug}`,
-    `/blog/${POSTS.bandUp.slug}`, // locked
+    `/blog/${POSTS.someLevels.slug}`, // locked
   ],
-  [INDIVIDUAL]: [`/blog/${POSTS.bandUp.slug}`], // locked: for other levels
+  [INDIVIDUAL]: [`/blog/${POSTS.someLevels.slug}`], // locked: for other levels
   [LAPSED]: [`/blog/${POSTS.members.slug}`], // locked: renew
   [ADMIN]: ["/admin/digest"],
 };
@@ -109,7 +112,7 @@ const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
   "a visitor": ["/"], // the home page's latest posts, with the blog shown
   [INDIVIDUAL]: ["/account"],
-  [BAND]: ["/account/gigs/new"],
+  [ARTIST]: ["/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
   [ADMIN]: ["/admin/members"],
 };

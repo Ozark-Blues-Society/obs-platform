@@ -109,6 +109,7 @@ describe("approveListing", () => {
     db.decided = {
       id: LISTING_ID,
       profile_id: POSTER_ID,
+      category: "gear",
       title: TITLE,
       revision: 3,
       expires_at: "2027-01-25T18:00:00+00:00",
@@ -143,6 +144,21 @@ describe("approveListing", () => {
     expect(email.text).toContain("January 25, 2027");
     expect(email.text).toContain("Pat");
     expect(email.html).toContain("https://obs.example.org/account/listings");
+  });
+
+  it("tells the poster of a Member Connect listing that members see it (decision 0041)", async () => {
+    db.decided = { ...db.decided, category: "member_connect" };
+
+    await approveListing({ id: LISTING_ID, revision: 3 });
+
+    expect(db.calls).toContainEqual([
+      "member",
+      "listings",
+      "select",
+      "id, profile_id, category, title, revision, expires_at",
+    ]);
+    expect(sent()[0].text).toContain("up for members to see in Member Connect");
+    expect(sent()[0].html).toContain("https://obs.example.org/classifieds?category=member-connect");
   });
 
   it("lets an administrator approve too", async () => {
@@ -255,6 +271,7 @@ describe("rejectListing", () => {
     db.decided = {
       id: LISTING_ID,
       profile_id: POSTER_ID,
+      category: "gear",
       title: TITLE,
       revision: 3,
       expires_at: null,

@@ -19,8 +19,8 @@ import { FIXTURE_PASSWORD } from "./support/member-files";
 const MEMBERS = {
   // an active Individual member;
   individual: "shannon.oneal@example.com",
-  // an active Band member.
-  band: "tasha.moore@example.com",
+  // an active Artist member.
+  artist: "tasha.moore@example.com",
 };
 
 const SITE_TITLE = "Ozark Blues Society";
@@ -235,15 +235,17 @@ test.describe("a visitor", () => {
     page,
     request,
   }) => {
-    const path = `/${PAGES.bandUp.slug}`;
+    const path = `/${PAGES.someLevels.slug}`;
     await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1, name: PAGES.bandUp.title })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "This page is for Band, Business and Sponsor members" }),
+      page.getByRole("heading", { level: 1, name: PAGES.someLevels.title }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "This page is for Artist and Sponsor members" }),
     ).toBeVisible();
     const sent = await everythingSent(request, path);
     expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
-    expect(sent).not.toContain(PAGES.bandUp.hero);
+    expect(sent).not.toContain(PAGES.someLevels.hero);
     expect(sent).not.toContain("e2eBandPhoto1");
   });
 
@@ -292,24 +294,26 @@ test.describe("a member", () => {
 
   test("at another level is told whom a page is for, and gets none of it", async ({ page }) => {
     await signIn(page, MEMBERS.individual);
-    const path = `/${PAGES.bandUp.slug}`;
+    const path = `/${PAGES.someLevels.slug}`;
     await page.goto(path);
     await expect(
-      page.getByRole("heading", { name: "This page is for Band, Business and Sponsor members" }),
+      page.getByRole("heading", { name: "This page is for Artist and Sponsor members" }),
     ).toBeVisible();
     await expect(page.getByText("It isn't part of your membership level.")).toBeVisible();
     const sent = await everythingSent(page.request, path);
     expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
-    expect(sent).not.toContain(PAGES.bandUp.hero);
+    expect(sent).not.toContain(PAGES.someLevels.hero);
   });
 
   test("at a listed level gets the page, opening with its hero marked Members only", async ({
     page,
   }) => {
-    await signIn(page, MEMBERS.band);
-    await page.goto(`/${PAGES.bandUp.slug}`);
+    await signIn(page, MEMBERS.artist);
+    await page.goto(`/${PAGES.someLevels.slug}`);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1, name: PAGES.bandUp.hero })).toBeVisible();
+    await expect(
+      main.getByRole("heading", { level: 1, name: PAGES.someLevels.hero }),
+    ).toBeVisible();
     await expect(main.getByText("Members only", { exact: true })).toBeVisible();
     await expect(main.getByText("Band Spotlight", { exact: true })).toBeVisible();
     await expect(main.getByText(`E2E band quote. ${MEMBERS_ONLY_MARKER}`)).toBeVisible();

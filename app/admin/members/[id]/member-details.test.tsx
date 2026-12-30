@@ -66,7 +66,7 @@ const payment = (changes: Partial<MemberPayment>): MemberPayment => ({
   amountCents: 5000,
   currency: "usd",
   paidAt: at(2026, 11, 27),
-  level: "band",
+  level: "artist",
   periodEnd: at(2027, 11, 27),
   inZeffy: true,
   zeffyError: null,
@@ -111,11 +111,11 @@ describe("PaymentTable", () => {
     ).toEqual(["Paid", "How", "Amount", "Level", "Membership until", "Zeffy", "Recorded by"]);
     expect(within(notInZeffy).getByRole("rowheader")).toHaveTextContent("Nov 27, 2026");
     expect(notInZeffy).toHaveTextContent(
-      "Check$50.00BandNov 27, 2027Not in Zeffy yet" +
+      "Check$50.00ArtistNov 27, 2027Not in Zeffy yet" +
         "Zeffy takes payments from the website only once the Society finishes Zeffy's verification." +
         "Riley Staff",
     );
-    expect(conflict).toHaveTextContent("Cash$50.00BandNov 27, 2027Two records");
+    expect(conflict).toHaveTextContent("Cash$50.00ArtistNov 27, 2027Two records");
     expect(conflict).toHaveTextContent("two records of it");
     expect(zeffy).toHaveTextContent("Zeffy$30.00IndividualNov 27, 2027In Zeffy");
     expect(within(flagged).getByRole("link", { name: "Payment review" })).toHaveAttribute(
@@ -189,7 +189,7 @@ describe("WaitingPayments", () => {
       <WaitingPayments
         payments={[
           waiting({ id: "w1", zeffyError: "not_connected" }),
-          conflict({ id: "c1", memberName: "Ada Lovell", kind: "cash", level: "band" }),
+          conflict({ id: "c1", memberName: "Ada Lovell", kind: "cash", level: "artist" }),
           waiting({ id: "w2", zeffyError: "busy" }),
         ]}
       />,
@@ -219,7 +219,7 @@ describe("WaitingPayments", () => {
       "href",
       "/admin/members/00000000-0000-4000-8100-000000000006",
     );
-    expect(ada).toHaveTextContent("CashNov 27, 2026Band");
+    expect(ada).toHaveTextContent("CashNov 27, 2026Artist");
   });
 
   it("shows only the two-records list when Zeffy has every payment", () => {

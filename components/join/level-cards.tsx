@@ -4,50 +4,37 @@ import { Tag } from "@/components/ui/tag";
 import type { LevelBenefits } from "@/lib/join/benefits";
 import type { ZeffyForm } from "@/lib/join/zeffy-form";
 import { cx } from "@/lib/cx";
-import { formatDues, LEVEL_DUES } from "@/lib/members/levels";
+import { formatDues, LEVEL_DUES, type LevelDues } from "@/lib/members/levels";
 import { levelTitle } from "@/lib/members/membership";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 
 /** Where a card's Join button goes, and the option to choose there. */
 type Join = { url: string; choose: string };
 
+/** The levels on the membership form: every one but Sponsor, which has a form of its own. */
+const FORM_LEVELS = LEVEL_DUES.filter(({ level }) => level !== "sponsor");
+
 /**
- * The membership levels on the Join page (backlog M-4): each level's yearly price, who it's for,
- * its benefits, and a Join button to the Society's membership form on Zeffy (decision 0007), or for
- * Sponsor to its sponsor form: sponsors have their own Zeffy campaign, a rate for each sponsor tier
- * (decision 0026).
+ * The levels new members choose from on the Join page (backlog M-4): Individual and Artist
+ * (decision 0041), each with its yearly price, who it's for, its benefits, and a Join button to the
+ * Society's membership form on Zeffy (decision 0007). Sponsor is apart, below: SponsorCard.
  *
  * The Join buttons are links. Zeffy can't preselect a level from a link or an embed, so each card
- * names the option to choose on the form, whose rates Zeffy names like the levels (Individual, Band,
- * Business). Without a form address in Site settings the cards have no buttons, and a marked
- * placeholder says joining online opens soon. The Sponsor card has a marked placeholder of its own
- * until the sponsor form's address is set.
+ * names the option to choose on the form, whose rates Zeffy names like the levels. Without a form
+ * address in Site settings the cards have no buttons, and a marked placeholder says joining online
+ * opens soon.
  */
 export function LevelCards({
   benefits,
   form,
-  sponsorForm,
   unavailable,
 }: {
   benefits: Record<MembershipLevel, LevelBenefits>;
   /** The membership form: none until an editor adds its address in Site settings. */
   form?: ZeffyForm;
-  /** The sponsor form, for the Sponsor card: none until an editor adds its address. */
-  sponsorForm?: ZeffyForm;
   /** Site settings couldn't be loaded, so the benefits and the forms are missing for now. */
   unavailable?: boolean;
 }) {
-  const joinFor = (level: MembershipLevel, title: string): Join | undefined => {
-    if (level === "sponsor") {
-      return (
-        sponsorForm && {
-          url: sponsorForm.url,
-          choose: "On Zeffy’s sponsor form, choose your tier.",
-        }
-      );
-    }
-    return form && { url: form.url, choose: `On Zeffy’s form, choose ${title}.` };
-  };
   return (
     <>
       {unavailable ? (
@@ -73,45 +60,70 @@ export function LevelCards({
           </p>
         </div>
       )}
-      <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {LEVEL_DUES.map((dues) => (
-          <LevelCard
-            key={dues.level}
-            title={dues.title}
-            price={dues.pricePerYear}
-            forWhom={dues.forWhom}
-            benefits={benefits[dues.level]}
-            join={joinFor(dues.level, dues.title)}
-            soon={dues.level === "sponsor" && !sponsorForm && !unavailable}
-          />
+      <ul className={CARD_GRID}>
+        {FORM_LEVELS.map((dues) => (
+          <li key={dues.level} className="flex">
+            <LevelCard
+              dues={dues}
+              benefits={benefits[dues.level]}
+              join={form && { url: form.url, choose: `On Zeffy’s form, choose ${dues.title}.` }}
+            />
+          </li>
         ))}
       </ul>
     </>
   );
 }
 
+/**
+ * The Sponsor level, in a section of its own on the Join page: its Join button goes to the sponsor
+ * form, because sponsors have their own Zeffy campaign, with a rate for each sponsor tier (decision
+ * 0026). Until that form's address is in Site settings, a marked placeholder takes its place.
+ */
+export function SponsorCard({
+  benefits,
+  form,
+  unavailable,
+}: {
+  benefits: Record<MembershipLevel, LevelBenefits>;
+  /** The sponsor form: none until an editor adds its address in Site settings. */
+  form?: ZeffyForm;
+  /** Site settings couldn't be loaded, so whether there's a form isn't known. */
+  unavailable?: boolean;
+}) {
+  const dues = LEVEL_DUES.find(({ level }) => level === "sponsor")!;
+  return (
+    <div className={CARD_GRID}>
+      <LevelCard
+        dues={dues}
+        benefits={benefits.sponsor}
+        join={form && { url: form.url, choose: "On Zeffy’s sponsor form, choose your tier." }}
+        soon={!form && !unavailable}
+      />
+    </div>
+  );
+}
+
+const CARD_GRID = "mt-6 grid gap-5 sm:grid-cols-2";
+
 function LevelCard({
-  title,
-  price,
-  forWhom,
+  dues: { title, pricePerYear, forWhom },
   benefits,
   join,
   soon,
 }: {
-  title: string;
-  price: number;
-  forWhom: string;
+  dues: LevelDues;
   benefits: LevelBenefits;
   join?: Join;
   /** The Sponsor card while the sponsor form has no address: a marked placeholder, no button. */
   soon?: boolean;
 }) {
   return (
-    <Card as="li" className="flex flex-col p-5.5">
+    <Card className="flex w-full flex-col p-5.5">
       {/* The concept's eyebrow: the level's name in small sans-serif capitals. */}
       <h3 className="font-sans text-eyebrow text-accent-dark uppercase">{title}</h3>
       <p className="mt-2 font-serif text-[2.375rem] leading-none">
-        <span>{formatDues(price)}</span>
+        <span>{formatDues(pricePerYear)}</span>
         <span aria-hidden="true" className="font-sans text-small text-muted">
           /year
         </span>

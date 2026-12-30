@@ -3,12 +3,12 @@ import { LockOverlay } from "@/components/ui/lock-overlay";
 import type { LockReason, Visibility } from "@/lib/members/access";
 import { MEMBERSHIP_LEVELS } from "@/sanity/schemas/options";
 
-type Thing = "page" | "post" | "event";
+type Thing = "page" | "post" | "event" | "category";
 
 /**
- * What someone who can't see a members-only page, post or event gets instead (decision 0001,
- * backlog M-7), worded for why: `access.reason` from sanity/content's loaders. It takes no
- * content: the server never fetched it.
+ * What someone who can't see a members-only page, post or event, or a category of the classifieds,
+ * gets instead (decision 0001, backlog M-7), worded for why: the reason checkAccess() gives. It
+ * takes no content: the server never fetched it.
  * - sign-in: a visitor. Sign in (and come back to `returnTo`), or join.
  * - join: signed in, never a member. Join.
  * - renew: the membership has ended. Renew.
@@ -97,7 +97,7 @@ export function lockWords(
   }
 }
 
-/** "Band, Business and Sponsor" for those levels, in the board's order; empty for none. */
+/** "Artist and Sponsor" for those levels, in the board's order; empty for none. */
 export function levelTitles(levels: readonly string[]): string {
   const names = MEMBERSHIP_LEVELS.filter((level) => levels.includes(level.value)).map(
     (level) => level.title,

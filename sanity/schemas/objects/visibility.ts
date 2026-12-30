@@ -1,6 +1,6 @@
 import { defineField, defineType } from "sanity";
 import { AUDIENCES, MEMBERSHIP_LEVELS, optionList } from "../options";
-import { visibilityLevelsRule } from "../validation";
+import { levelListRules } from "../validation";
 
 /**
  * Who can see a page, post or event (decision 0001, option A: members-only content stays in the
@@ -34,7 +34,8 @@ export const visibility = defineType({
       description: "Tick every level that can see this.",
       options: { list: optionList(MEMBERSHIP_LEVELS), layout: "grid" },
       hidden: ({ parent }) => (parent as { audience?: string } | undefined)?.audience !== "levels",
-      validation: (rule) => rule.unique().custom(visibilityLevelsRule),
+      // At least one, when only some levels can see it: visibilityField() checks that.
+      validation: (rule) => levelListRules(rule),
     }),
   ],
 });

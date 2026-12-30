@@ -12,10 +12,10 @@ import { openSharedPreviewLink } from "./support/sanity";
 // for Sanity (e2e/fixtures/sanity-content.mts), with the synthetic fixture members
 // (scripts/fixtures/members.mts):
 const MEMBERS = {
-  // an active Individual member: may read members' posts, not the one for Band and up;
+  // an active Individual member: may read members' posts, not the one for Artist and Sponsor;
   individual: "shannon.oneal@example.com",
-  // an active Band member;
-  band: "tasha.moore@example.com",
+  // an active Artist member;
+  artist: "tasha.moore@example.com",
   // an Individual member whose membership ended 14 days ago.
   lapsed: "lena.park@example.com",
 };
@@ -145,19 +145,19 @@ test.describe("a member @blog-shown", () => {
 
   test("at another level is told whom a post is for, and gets none of it", async ({ page }) => {
     await signIn(page, MEMBERS.individual);
-    const path = postUrl(POSTS.bandUp.slug);
+    const path = postUrl(POSTS.someLevels.slug);
     await page.goto(path);
     await expect(
-      page.getByRole("heading", { name: "This post is for Band, Business and Sponsor members" }),
+      page.getByRole("heading", { name: "This post is for Artist and Sponsor members" }),
     ).toBeVisible();
     await expect(page.getByText("It isn't part of your membership level.")).toBeVisible();
     expect(await everythingSent(page.request, path)).not.toContain(MEMBERS_ONLY_MARKER);
   });
 
   test("at a listed level reads the post", async ({ page }) => {
-    await signIn(page, MEMBERS.band);
-    await page.goto(postUrl(POSTS.bandUp.slug));
-    await expect(page.getByText(`The post ${POSTS.bandUp.title} in full.`)).toBeVisible();
+    await signIn(page, MEMBERS.artist);
+    await page.goto(postUrl(POSTS.someLevels.slug));
+    await expect(page.getByText(`The post ${POSTS.someLevels.title} in full.`)).toBeVisible();
   });
 
   test("whose membership has ended is asked to renew, and gets none of it", async ({ page }) => {

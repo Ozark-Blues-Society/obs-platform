@@ -53,7 +53,7 @@ export async function addListings(
     .single();
   expect(error, `reading ${poster.email}'s membership`).toBeNull();
   const tomorrow = new Date(Date.now() + DAY).toISOString();
-  await change(admin, "profiles", poster.id, { level: "band", expires_at: tomorrow });
+  await change(admin, "profiles", poster.id, { level: "artist", expires_at: tomorrow });
 
   const asPoster = await clientAs(poster.email, poster.password);
   const ids: string[] = [];

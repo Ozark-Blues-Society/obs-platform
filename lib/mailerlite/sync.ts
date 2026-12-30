@@ -41,8 +41,7 @@ export const MEMBER_GROUPS = {
   expiring: "Website: Expiring members",
   lapsed: "Website: Lapsed members",
   individual: "Website: Individual members",
-  band: "Website: Band members",
-  business: "Website: Business members",
+  artist: "Website: Artist members",
   sponsor: "Website: Sponsor members",
 } as const satisfies Record<MembershipStatus | MembershipLevel, string>;
 

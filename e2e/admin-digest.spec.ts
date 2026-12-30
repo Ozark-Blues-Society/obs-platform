@@ -6,7 +6,7 @@ import { openSharedPreviewLink } from "./support/sanity";
 
 // The Monthly digest screen (backlog E-4), with posts from the e2e stand-in for Sanity
 // (e2e/fixtures/sanity-content.mts: the posts for everyone and for members, the scheduled post and
-// the draft are marked for the digest, the post for Band and up isn't) and the synthetic fixture
+// the draft are marked for the digest, the post for Artist and Sponsor isn't) and the synthetic fixture
 // members (scripts/fixtures/members.mts). The fixture editor is an active Individual member, so on
 // the blog they read the members' post in full; the digest still gives only its headline.
 const MEMBER = "shannon.oneal@example.com"; // an active member without a staff role
@@ -91,7 +91,7 @@ test.describe("an editor @blog-shown", () => {
     expect(html).toContain(`The summary of ${POSTS.public.title}.`);
     expect(html).toContain(`/blog/${POSTS.members.slug}"`);
     expect(html).toContain(">Sign in or join to read it</a>");
-    for (const missing of [MEMBERS_ONLY_MARKER, POSTS.bandUp.title, POSTS.scheduled.title]) {
+    for (const missing of [MEMBERS_ONLY_MARKER, POSTS.someLevels.title, POSTS.scheduled.title]) {
       expect(html).not.toContain(missing);
     }
 

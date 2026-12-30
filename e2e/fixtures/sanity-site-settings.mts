@@ -63,13 +63,13 @@ export const DONATION_FORM_URL = "https://www.zeffy.com/en-US/donation-form/e2e-
 export const DONATION_FORM_EMBED_URL =
   "https://www.zeffy.com/embed/donation-form/e2e-donation-form";
 
-const ALL_LEVELS = ["individual", "band", "business", "sponsor"];
+const ALL_LEVELS = ["individual", "artist", "sponsor"];
 
 /** The benefits in the settings below, each with the levels that get it. */
 export const BENEFITS = [
   { text: "Post in the classifieds", levels: ALL_LEVELS },
   { text: "10% off paid Society events and other paid items", levels: ["sponsor"] },
-  { text: "Venue directory: booking contacts", levels: ["band", "business", "sponsor"] },
+  { text: "Listing in the public Artist Directory", levels: ["artist"] },
 ];
 
 /**

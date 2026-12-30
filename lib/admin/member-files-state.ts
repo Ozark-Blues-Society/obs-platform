@@ -95,7 +95,7 @@ export function idFromObjectPath(path: unknown): string | null {
   return match && isFileId(match[1]) ? match[1] : null;
 }
 
-/** Who can download a file, in words: "Every member" or "Band, Business and Sponsor members". */
+/** Who can download a file, in words: "Every member" or "Artist and Sponsor members". */
 export function audienceLabel(audience: unknown, levels: unknown): string {
   if (audience === "members") return "Every member";
   const names = MEMBERSHIP_LEVELS.filter(

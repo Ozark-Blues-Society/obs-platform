@@ -40,9 +40,9 @@ describe("formatAmount", () => {
 
 describe("levelName", () => {
   it("names each level as the board does", () => {
-    expect(
-      (["individual", "band", "business", "sponsor"] as const).map((level) => levelName(level)),
-    ).toEqual(["Individual", "Band", "Business", "Sponsor"]);
+    expect((["individual", "artist", "sponsor"] as const).map((level) => levelName(level))).toEqual(
+      ["Individual", "Artist", "Sponsor"],
+    );
   });
 });
 

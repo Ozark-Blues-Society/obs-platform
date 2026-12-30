@@ -56,10 +56,10 @@ describe("TableBlock", () => {
         heading="Venues"
         columns={COLUMNS}
         rows={ROWS}
-        notice={<p>Booking contacts are for Band members and up.</p>}
+        notice={<p>Booking contacts are for Artist members and up.</p>}
       />,
     );
-    expect(screen.getByText("Booking contacts are for Band members and up.")).toBeInTheDocument();
+    expect(screen.getByText("Booking contacts are for Artist members and up.")).toBeInTheDocument();
   });
 });
 

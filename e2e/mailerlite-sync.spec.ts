@@ -73,7 +73,7 @@ async function keepsGroupsInStep(admin: SupabaseClient, ids: Record<string, stri
   const run = randomBytes(4).toString("hex");
   const address = (name: string) => `${ADDRESS_PREFIX}${run}.${name}@example.com`;
   const members = {
-    ada: { level: "band", status: "active", expires_at: "2031-07-15T23:00:00Z" },
+    ada: { level: "artist", status: "active", expires_at: "2031-07-15T23:00:00Z" },
     bo: { level: "sponsor", status: "expiring", expires_at: "2031-01-10T23:00:00Z" },
     cy: { level: "individual", status: "lapsed", expires_at: "2030-11-01T23:00:00Z" },
     di: { level: null, status: null, expires_at: null },
@@ -111,7 +111,7 @@ async function keepsGroupsInStep(admin: SupabaseClient, ids: Record<string, stri
   // The first run makes the groups and adds the three members.
   expect(await sync()).toEqual({ ...NOTHING, synced: 3 });
   expect(api.membersOf(MEMBER_GROUPS.active)).toEqual([address("ada")]);
-  expect(api.membersOf(MEMBER_GROUPS.band)).toEqual([address("ada")]);
+  expect(api.membersOf(MEMBER_GROUPS.artist)).toEqual([address("ada")]);
   expect(api.membersOf(MEMBER_GROUPS.expiring)).toEqual([address("bo")]);
   expect(api.membersOf(MEMBER_GROUPS.sponsor)).toEqual([address("bo")]);
   expect(api.membersOf(MEMBER_GROUPS.lapsed)).toEqual([address("cy")]);
@@ -144,10 +144,10 @@ async function keepsGroupsInStep(admin: SupabaseClient, ids: Record<string, stri
     "GET groups",
   ]);
 
-  // Ada's membership lapses, Cy renews at Business, Di pays, and Bo's account is deleted.
+  // Ada's membership lapses, Cy renews at Individual, Di pays, and Bo's account is deleted.
   const changes = {
     ada: { status: "lapsed" },
-    cy: { level: "business", status: "active", expires_at: "2031-11-01T23:00:00Z" },
+    cy: { level: "individual", status: "active", expires_at: "2031-11-01T23:00:00Z" },
     di: { level: "individual", status: "active", expires_at: "2031-12-01T23:00:00Z" },
   };
   for (const [name, change] of Object.entries(changes)) {
@@ -159,9 +159,8 @@ async function keepsGroupsInStep(admin: SupabaseClient, ids: Record<string, stri
   expect(await sync()).toEqual({ ...NOTHING, synced: 3, removed: 1 });
   expect(api.membersOf(MEMBER_GROUPS.active)).toEqual([address("cy"), address("di")]);
   expect(api.membersOf(MEMBER_GROUPS.lapsed)).toEqual([address("ada")]);
-  expect(api.membersOf(MEMBER_GROUPS.band)).toEqual([]);
-  expect(api.membersOf(MEMBER_GROUPS.business)).toEqual([address("cy")]);
-  expect(api.membersOf(MEMBER_GROUPS.individual)).toEqual([address("di")]);
+  expect(api.membersOf(MEMBER_GROUPS.artist)).toEqual([]);
+  expect(api.membersOf(MEMBER_GROUPS.individual)).toEqual([address("cy"), address("di")]);
   expect(api.membersOf(MEMBER_GROUPS.expiring)).toEqual([]);
   expect(api.membersOf(MEMBER_GROUPS.sponsor)).toEqual([]);
   expect((await records()).map((record) => record.profile_id).sort()).toEqual(
@@ -193,6 +192,6 @@ async function keepsGroupsInStep(admin: SupabaseClient, ids: Record<string, stri
     address("cy"),
     address("di"),
   ]);
-  expect(api.membersOf(MEMBER_GROUPS.band)).toEqual([address("ada")]);
+  expect(api.membersOf(MEMBER_GROUPS.artist)).toEqual([address("ada")]);
   expect(api.membersOf(MEMBER_GROUPS.lapsed)).toEqual([]);
 }

@@ -2,17 +2,8 @@
  * Synthetic classifieds listings, posted by fixture members. The seed (seed-sql.mts) loads them
  * into the listings table (supabase/migrations/20261126210923_listings.sql).
  */
+import type { ListingCategory } from "../../lib/listings/listing-state.ts";
 import { fixtureUuid, memberByEmail } from "./members.mts";
-
-/** Classifieds categories (docs/spec/board-decisions.md §7). */
-export const LISTING_CATEGORIES = [
-  "Musicians Wanted",
-  "Gear",
-  "Merch",
-  "Street Team",
-  "Member Connect",
-] as const;
-export type ListingCategory = (typeof LISTING_CATEGORIES)[number];
 
 export const LISTING_STATUSES = ["pending", "live", "rejected", "expired"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
@@ -53,7 +44,7 @@ type Input = Omit<FixtureListing, "id" | "profileId" | "rejectReason" | "expires
 const INPUTS: Input[] = [
   {
     poster: "dale.ramsey@example.com",
-    category: "Musicians Wanted",
+    category: "musicians_wanted",
     status: "live",
     title: "Bass player needed for a Chicago-style blues band",
     body: "Gigging two or three times a month. Rehearsals on Thursdays. Must read a chart.",
@@ -64,7 +55,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "tasha.moore@example.com",
-    category: "Member Connect",
+    category: "musicians_wanted",
     status: "live",
     title: "Vocalist available for weekend gigs",
     body: "Soul and blues vocalist, 15 years on stage. Own PA for small rooms.",
@@ -75,7 +66,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "marcus.lane@example.com",
-    category: "Gear",
+    category: "gear",
     status: "live",
     title: "Tweed-style 1x12 tube amp, 15 W",
     body: "Hand-wired and in great condition. Local pickup only.",
@@ -86,7 +77,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "pat.walsh@example.com",
-    category: "Gear",
+    category: "gear",
     status: "pending",
     title: "Harmonica set (7 keys) with case",
     body: "Lightly used. Keys of C, G, A, D, E, F and B♭.",
@@ -97,7 +88,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "ruth.abbott@example.com",
-    category: "Musicians Wanted",
+    category: "musicians_wanted",
     status: "pending",
     title: "Keys player wanted for a gospel blues group",
     body: "Hammond experience a plus. Two rehearsals a month.",
@@ -108,7 +99,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "terry.mills@example.com",
-    category: "Gear",
+    category: "gear",
     status: "rejected",
     title: "CHEAP SUNGLASSES best prices click here!!!",
     body: "Visit my site for deals.",
@@ -120,7 +111,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "chris.price@example.com",
-    category: "Merch",
+    category: "gear",
     status: "live",
     title: "Band T-shirts, all sizes",
     body: "Screen-printed shirts from our fall tour. Pick one up at the weekly open jam.",
@@ -131,7 +122,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "grace.holloway@example.com",
-    category: "Street Team",
+    category: "member_connect",
     status: "live",
     title: "Poster crew for the Winter Blues Revue",
     body: "Help hang posters around town the two weekends before the show. Free entry for the crew.",
@@ -142,7 +133,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "robin.fields@example.com",
-    category: "Member Connect",
+    category: "member_connect",
     status: "live",
     title: "Carpool to the Blues Challenge auditions",
     body: "Driving from the north side with two seats free. Split the gas?",
@@ -153,7 +144,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "wes.turner@example.com",
-    category: "Gear",
+    category: "gear",
     status: "expired",
     title: "Vintage Silvertone acoustic guitar",
     body: "Plays well. Case included.",
@@ -164,7 +155,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "jesse.carter@example.com",
-    category: "Musicians Wanted",
+    category: "musicians_wanted",
     status: "expired",
     title: "Drummer looking for a working band",
     body: "Shuffle, swing and Texas styles. Has transportation and a cajón for quiet gigs.",
@@ -175,7 +166,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "victor.nash@example.com",
-    category: "Street Team",
+    category: "member_connect",
     status: "pending",
     title: "Merch table helpers for Delta Night",
     body: "Two volunteers to run the Society table. Helpers get in free.",
@@ -186,7 +177,7 @@ const INPUTS: Input[] = [
   },
   {
     poster: "margaret.sloan@example.com",
-    category: "Merch",
+    category: "gear",
     status: "live",
     title: "Posters from past blues festivals",
     body: "Signed and numbered prints.",

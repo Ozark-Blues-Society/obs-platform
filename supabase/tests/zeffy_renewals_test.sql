@@ -26,7 +26,7 @@ values
 -- days, Ben's in 34, Cleo's in 10, Dee's in 40, Fay's in 25 and Gus's in 5; Eve's ended yesterday;
 -- Hal's ends in 2093.
 update public.profiles as p
-set level = 'band', status = 'expiring', auto_renew = m.auto_renew, expires_at = m.expires_at,
+set level = 'artist', status = 'expiring', auto_renew = m.auto_renew, expires_at = m.expires_at,
   joined_at = '2089-06-21 12:00+00'
 from (
   values
@@ -48,37 +48,37 @@ insert into public.payments (
 values
   -- Ada's first year, and her renewal: the latest payment she has.
   ('test-ren-ada-old', '00000000-0000-4000-89e0-000000000001', 'zeffy', 5000,
-    '2089-06-21 12:00+00', 'band', '2090-06-21 12:00+00', null, null, '{"status": "succeeded"}',
+    '2089-06-21 12:00+00', 'artist', '2090-06-21 12:00+00', null, null, '{"status": "succeeded"}',
     null),
   ('test-ren-ada-latest', '00000000-0000-4000-89e0-000000000001', 'zeffy', 5000,
-    '2090-06-21 12:00+00', 'band', '2091-06-21 12:00+00', null, null, '{"status": "succeeded"}',
+    '2090-06-21 12:00+00', 'artist', '2091-06-21 12:00+00', null, null, '{"status": "succeeded"}',
     null),
   -- A newer payment of Ada's on the review list, never applied: it decides nothing.
   ('test-ren-ada-flagged', '00000000-0000-4000-89e0-000000000001', 'zeffy', 3000,
     '2091-01-01 12:00+00', null, null, 'unmapped_rate', '2091-01-01 13:00+00', null, null),
   -- Ben's, read again two days ago.
   ('test-ren-ben', '00000000-0000-4000-89e0-000000000002', 'zeffy', 5000,
-    '2090-07-05 12:00+00', 'band', '2091-07-05 12:00+00', null, null, null,
+    '2090-07-05 12:00+00', 'artist', '2091-07-05 12:00+00', null, null, null,
     '2091-05-30 12:00+00'),
   ('test-ren-cleo', '00000000-0000-4000-89e0-000000000003', 'zeffy', 5000,
-    '2090-06-11 12:00+00', 'band', '2091-06-11 12:00+00', null, null, null, null),
+    '2090-06-11 12:00+00', 'artist', '2091-06-11 12:00+00', null, null, null, null),
   ('test-ren-dee', '00000000-0000-4000-89e0-000000000004', 'zeffy', 5000,
-    '2090-07-11 12:00+00', 'band', '2091-07-11 12:00+00', null, null, null, null),
+    '2090-07-11 12:00+00', 'artist', '2091-07-11 12:00+00', null, null, null, null),
   ('test-ren-eve', '00000000-0000-4000-89e0-000000000005', 'zeffy', 5000,
-    '2090-05-31 12:00+00', 'band', '2091-05-31 12:00+00', null, null, null, null),
+    '2090-05-31 12:00+00', 'artist', '2091-05-31 12:00+00', null, null, null, null),
   -- Fay's Zeffy payment, and a check after it.
   ('test-ren-fay', '00000000-0000-4000-89e0-000000000006', 'zeffy', 5000,
-    '2090-06-26 12:00+00', 'band', '2091-06-26 12:00+00', null, null, null, null),
+    '2090-06-26 12:00+00', 'artist', '2091-06-26 12:00+00', null, null, null, null),
   -- Applied for a member whose profile was deleted since.
   ('test-ren-orphan', null, 'zeffy', 5000,
-    '2090-06-01 12:00+00', 'band', '2091-06-01 12:00+00', null, null, null, null),
+    '2090-06-01 12:00+00', 'artist', '2091-06-01 12:00+00', null, null, null, null),
   -- Hal's Zeffy subscription payment; a check comes after it (below).
   ('test-ren-hal', '00000000-0000-4000-89e0-000000000008', 'zeffy', 5000,
-    '2091-01-15 12:00+00', 'band', '2092-01-15 12:00+00', null, null, null, null);
+    '2091-01-15 12:00+00', 'artist', '2092-01-15 12:00+00', null, null, null, null);
 
 insert into public.payments (profile_id, kind, amount_cents, paid_at, level, period_end)
 values
-  ('00000000-0000-4000-89e0-000000000006', 'check', 5000, '2090-08-01 12:00+00', 'band',
+  ('00000000-0000-4000-89e0-000000000006', 'check', 5000, '2090-08-01 12:00+00', 'artist',
     '2091-06-26 12:00+00');
 
 -- Hal's check, which the website wrote to Zeffy (A-1): it carries the Zeffy id of that payment.
@@ -87,7 +87,7 @@ insert into public.payments (
 )
 values
   ('test-ren-hal-manual', '00000000-0000-4000-89e0-000000000008', 'check', 5000,
-    '2091-03-01 12:00+00', 'band', '2093-01-15 12:00+00', true);
+    '2091-03-01 12:00+00', 'artist', '2093-01-15 12:00+00', true);
 
 -- Who can reach them
 
@@ -247,7 +247,7 @@ select results_eq(
     from public.profiles where id = '00000000-0000-4000-89e0-000000000001'
   $$,
   $$
-    values (false, 'band', 'expiring', '2091-06-21 12:00+00'::timestamptz,
+    values (false, 'artist', 'expiring', '2091-06-21 12:00+00'::timestamptz,
       '2089-06-21 12:00+00'::timestamptz)
   $$,
   'auto_renew is off, and the level, status, expiry and join date stay as they were'
@@ -259,7 +259,7 @@ select results_eq(
     from public.payments where zeffy_payment_id = 'test-ren-ada-latest'
   $$,
   $$
-    values ('{"status": "stopped"}'::jsonb, '2091-06-21 12:00+00'::timestamptz, 'band',
+    values ('{"status": "stopped"}'::jsonb, '2091-06-21 12:00+00'::timestamptz, 'artist',
       null::text, null::timestamptz, false)
   $$,
   'the payment keeps what Zeffy says now, its period and level stand, and it isn''t flagged'

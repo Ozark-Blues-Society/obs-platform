@@ -19,7 +19,7 @@ const inDesktop = (testInfo: TestInfo) => testInfo.project.name === "desktop";
 const DESKTOP_ONLY = "No page: runs once, in the desktop project";
 const YEAR_S = 365 * 24 * 60 * 60;
 
-const BAND_RATE = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "band")!.rateId;
+const ARTIST_RATE = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "artist")!.rateId;
 
 const admin = (): SupabaseClient =>
   createClient(SUPABASE_URL, secretKey(), {
@@ -218,7 +218,7 @@ test("a member's early renewal adds a year to their expiry, with no welcome emai
   await db
     .from("profiles")
     .update({
-      level: "band",
+      level: "artist",
       status: "expiring",
       expires_at: expiresAt.toISOString(),
       joined_at: "2020-05-01T17:00:00Z",
@@ -226,7 +226,7 @@ test("a member's early renewal adds a year to their expiry, with no welcome emai
     .eq("id", data.user!.id);
   const payment = membershipPayment(email, {
     recurring: null,
-    items: [{ ...recurringMembershipPayment.items[0], rate_id: BAND_RATE, rate_title: "Band" }],
+    items: [{ ...recurringMembershipPayment.items[0], rate_id: ARTIST_RATE, rate_title: "Artist" }],
   });
 
   expect((await deliver(request, JSON.stringify(completed(payment)))).status()).toBe(200);

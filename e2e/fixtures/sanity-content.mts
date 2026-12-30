@@ -4,7 +4,7 @@
  * each audience, sponsors for the sponsor logos blocks, venues and their Directory entries for the
  * venue directory, venues for venue directors, and the secret for shared preview links. Each
  * members-only field holds a marker, so a test can check that no response reaches a viewer who may
- * not see it. All but the post for Band and up are marked for the monthly email digest.
+ * not see it. All but the post for Artist and Sponsor are marked for the monthly email digest.
  *
  * Nothing here is in a menu, and Site settings hold only the membership benefits and perk codes
  * (./sanity-site-settings.mts), so the header and footer stay the built-in ones that other tests
@@ -76,7 +76,7 @@ function post(
 export const POSTS = {
   public: { slug: "e2e-open-post", title: "E2E open post" },
   members: { slug: "e2e-members-post", title: "E2E members post" },
-  bandUp: { slug: "e2e-band-post", title: "E2E post for Band and up" },
+  someLevels: { slug: "e2e-artist-sponsor-post", title: "E2E post for Artist and Sponsor" },
   scheduled: { slug: "e2e-scheduled-post", title: "E2E scheduled post" },
   recap: { slug: "e2e-recap-post", title: "E2E recap post" },
   education: { slug: "e2e-education-post", title: "E2E education post" },
@@ -98,7 +98,11 @@ export const PAGES = {
     hero: "E2E spotlight hero",
   },
   members: { slug: "e2e-members-directory", title: "E2E members directory" },
-  bandUp: { slug: "e2e-band-page", title: "E2E page for Band and up", hero: "E2E band hero" },
+  someLevels: {
+    slug: "e2e-artist-sponsor-page",
+    title: "E2E page for Artist and Sponsor",
+    hero: "E2E band hero",
+  },
   // Open to everyone, with the venue directory, whose booking contacts are for active members only.
   venues: { slug: "e2e-venue-directory", title: "E2E venue directory" },
 } as const;
@@ -431,17 +435,18 @@ const PAGE_DOCUMENTS = [
       ],
     },
   ),
-  // Band, Business and Sponsor members: a Band Spotlight whose hero is members-only too.
+  // Artist and Sponsor members: a Band Spotlight whose hero is members-only too.
   page(
-    PAGES.bandUp.slug,
-    PAGES.bandUp.title,
-    { _type: "visibility", audience: "levels", levels: ["band", "business", "sponsor"] },
+    PAGES.someLevels.slug,
+    PAGES.someLevels.title,
+    // As saved before decision 0041: Band counts as Artist, and Business as Sponsor.
+    { _type: "visibility", audience: "levels", levels: ["band", "business"] },
     "spotlight",
     [
       {
         _type: "heroBlock",
         _key: "hero",
-        heading: PAGES.bandUp.hero,
+        heading: PAGES.someLevels.hero,
         text: `E2E band hero text. ${MEMBERS_ONLY_MARKER}`,
         image: photo("e2eBandPhoto1", "E2E band photo"),
       },
@@ -733,9 +738,9 @@ export const DOCUMENTS = [
     ],
   },
   post(
-    POSTS.bandUp.slug,
-    POSTS.bandUp.title,
-    { _type: "visibility", audience: "levels", levels: ["band", "business", "sponsor"] },
+    POSTS.someLevels.slug,
+    POSTS.someLevels.title,
+    { _type: "visibility", audience: "levels", levels: ["artist", "sponsor"] },
     { secret: MEMBERS_ONLY_MARKER, inDigest: false },
   ),
   post(

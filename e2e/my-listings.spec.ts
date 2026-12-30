@@ -91,7 +91,7 @@ async function withMember(
     const id = data.user!.id;
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "band", expires_at: new Date(Date.now() + membershipDays * DAY) })
+      .update({ level: "artist", expires_at: new Date(Date.now() + membershipDays * DAY) })
       .eq("id", id);
     expect(updateError).toBeNull();
 

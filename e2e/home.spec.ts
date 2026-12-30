@@ -25,11 +25,11 @@ test.beforeEach(async ({ page }) => {
 const LATEST_POSTS = "News, recaps & band spotlights";
 
 /**
- * An active Business or Sponsor member (scripts/fixtures/members.mts) that no other test signs in
- * as: they may see the social and both members-only posts.
+ * An active Artist or Sponsor member (scripts/fixtures/members.mts) that no test signs out: they
+ * may see the social and both members-only posts.
  */
 const memberWhoSeesAll = (testInfo: TestInfo) =>
-  onPhone(testInfo) ? "russell.boyd@example.com" : "frank.delaney@example.com";
+  onPhone(testInfo) ? "russell.boyd@example.com" : "tasha.moore@example.com";
 
 /** Everything the server sends for the page: its HTML, and the RSC payload of a client-side visit. */
 async function everythingSent(request: APIRequestContext, path: string): Promise<string> {
@@ -144,7 +144,7 @@ test("a visitor sees the latest posts, and nothing members-only of them @blog-sh
   const posts = page.getByRole("main").getByRole("region", { name: LATEST_POSTS });
   await expect(posts.getByRole("heading", { level: 3 })).toHaveText([
     POSTS.recap.title,
-    POSTS.bandUp.title,
+    POSTS.someLevels.title,
     POSTS.members.title,
   ]);
   await expect(posts.getByText(`The summary of ${POSTS.recap.title}.`)).toBeVisible();
@@ -153,10 +153,10 @@ test("a visitor sees the latest posts, and nothing members-only of them @blog-sh
 
   const sent = await everythingSent(request, "/");
   expect(sent).toContain(POSTS.members.title);
-  expect(sent).toContain(POSTS.bandUp.title);
+  expect(sent).toContain(POSTS.someLevels.title);
   expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
   expect(sent).not.toContain(`The summary of ${POSTS.members.title}`);
-  expect(sent).not.toContain(`The summary of ${POSTS.bandUp.title}`);
+  expect(sent).not.toContain(`The summary of ${POSTS.someLevels.title}`);
 });
 
 test("a signed-in member sees the members-only posts' summaries @blog-shown", async ({
@@ -166,7 +166,7 @@ test("a signed-in member sees the members-only posts' summaries @blog-shown", as
   await page.goto("/");
   const posts = page.getByRole("main").getByRole("region", { name: LATEST_POSTS });
   await expect(posts.getByText(`The summary of ${POSTS.members.title}.`)).toBeVisible();
-  await expect(posts.getByText(`The summary of ${POSTS.bandUp.title}.`)).toBeVisible();
+  await expect(posts.getByText(`The summary of ${POSTS.someLevels.title}.`)).toBeVisible();
 });
 
 test("a signed-in member sees the members-only event's venue", async ({ page }, testInfo) => {

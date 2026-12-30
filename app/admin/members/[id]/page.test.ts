@@ -23,7 +23,7 @@ const MEMBER = {
     lastName: "Zz",
     email: "ada@example.com",
     phone: null,
-    level: "band" as const,
+    level: "artist" as const,
     expiresAt: "2027-06-01T05:00:00.000Z",
     autoRenew: false,
     joinedAt: "2025-06-01T05:00:00.000Z",

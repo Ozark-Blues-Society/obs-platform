@@ -41,8 +41,8 @@ function storesAnswering(...answers: [number, unknown][]) {
 
 describe("createPaymentStore", () => {
   it("looks the level up by campaign and rate", async () => {
-    const { payments, requests } = storesAnswering([200, { level: "band" }], [200, null]);
-    expect(await payments.levelFor("campaign-1", "rate-2")).toBe("band");
+    const { payments, requests } = storesAnswering([200, { level: "artist" }], [200, null]);
+    expect(await payments.levelFor("campaign-1", "rate-2")).toBe("artist");
     expect(await payments.levelFor("campaign-1", "rate-9")).toBeNull();
     const [sent] = requests();
     expect(sent.url.pathname).toBe("/rest/v1/zeffy_level_mappings");
@@ -228,7 +228,7 @@ describe("createPaymentStore", () => {
       profileId: "p1",
       expiresAtWas: "2028-06-01T15:00:00+00:00",
       periodEnd: new Date("2029-06-01T15:00:00Z"),
-      level: "band",
+      level: "artist",
       autoRenew: false,
       amountCents: 5000,
       currency: "usd",

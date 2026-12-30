@@ -1,28 +1,36 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/user";
+import type { LockReason } from "@/lib/members/access";
+import { getViewer } from "@/lib/members/viewer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ContactPreference, ListingCategory } from "./listing-state";
 import { posterName } from "./moderation-state";
 import { posterNames } from "./poster-names";
 import {
+  categoryAccess,
   isListingId,
+  visibleCategories,
   type ContactDefaults,
   type ListingContact,
   type ListingDetail,
   type PublicListing,
 } from "./public-state";
 
-// Reads for the public classifieds (backlog K-3). Not a Server Function file: anyone can call
-// those, so keep this one free of "use server".
+// Reads for the classifieds (backlog K-3). Not a Server Function file: anyone can call those, so
+// keep this one free of "use server".
 //
-// Listings are read as the person viewing them. Row level security shows visitors live listings
-// only, but it also shows members their own and moderators every listing, so each read here asks
-// for live ones itself (supabase/migrations/20261126210923_listings.sql). Nobody may read other
-// members' profiles, so the posters' names, and the phone number of a poster who asked for calls,
-// come through the service role. That number is public: it reaches every viewer's page, signed in
-// or not (decision 0025, which amends 0009). Nothing else on the profile is.
+// Listings are read as the person viewing them, and row level security decides what they see: the
+// live listings in the public categories, and those in Member Connect for active members only
+// (decision 0041; supabase/migrations/20261230021500_classifieds_three_categories.sql). It also
+// shows members their own and moderators every listing, so each read here asks for live ones
+// itself. Never read a listing with the service role here: it sees everything.
+//
+// Nobody may read other members' profiles, so the posters' names, and the phone number of a poster
+// who asked for calls, come through the service role, once the viewer has read the listing. The
+// number reaches everyone who sees the listing, signed in or not (decision 0025, which amends
+// 0009). Nothing else on the profile does.
 // No poster's email address is read here: only the contact form's server code reads one, to send
 // the message (lib/listings/contact.ts).
 
@@ -61,19 +69,43 @@ function publicListing(row: CardRow, poster: string | null): PublicListing {
   };
 }
 
+/** What someone sees of the classifieds, or of one category. */
+export type Classifieds = {
+  /** The live listings, newest first; none when the category is locked. */
+  listings: PublicListing[];
+  /** Why they can't see the category (Member Connect), or null when they can. */
+  locked: LockReason | null;
+  signedIn: boolean;
+};
+
 /**
- * The live listings, newest first: those of one category, or all of them. Throws if they can't be
- * read.
+ * The live listings that whoever is asking sees: those of `category`, or of every category open to
+ * them (null). A category they can't see is locked, and its listings aren't read. Throws if the
+ * viewer or the listings can't be read.
  */
-export async function listLiveListings(category: ListingCategory | null): Promise<PublicListing[]> {
+export async function readClassifieds(category: ListingCategory | null): Promise<Classifieds> {
+  const viewer = await getViewer();
+  const now = new Date();
+  const signedIn = viewer.kind === "member";
+  const access = category && categoryAccess(category, viewer, now);
+  if (access && !access.allowed) return { listings: [], locked: access.reason, signedIn };
+  const categories = category ? [category] : visibleCategories(viewer, now);
+  return { listings: await listLiveListings(categories), locked: null, signedIn };
+}
+
+/**
+ * The live listings in `categories`, newest first. They're named even for "All": the database would
+ * also give a poster their own Member Connect listing after their membership ended, and moderators
+ * everyone's.
+ */
+async function listLiveListings(categories: readonly ListingCategory[]): Promise<PublicListing[]> {
   const supabase = await createClient();
-  let query = supabase
+  const { data, error } = await supabase
     .from("listings")
     .select(CARD_COLUMNS)
     .eq("status", "live")
-    .gt("expires_at", new Date().toISOString());
-  if (category) query = query.eq("category", category);
-  const { data, error } = await query
+    .gt("expires_at", new Date().toISOString())
+    .in("category", categories)
     .order("approved_at", { ascending: false })
     .order("id", { ascending: true });
   if (error) throw new Error(`Reading the live listings failed: ${error.code} ${error.message}`);
@@ -84,7 +116,7 @@ export async function listLiveListings(category: ListingCategory | null): Promis
 
 /**
  * The live listing `id` for its own page, with its photo and how the viewer can reach the poster;
- * null when no live listing has that id. Throws if it can't be read.
+ * null when no live listing that the viewer may see has that id. Throws if it can't be read.
  */
 export async function getLiveListing(id: string): Promise<ListingDetail | null> {
   if (!isListingId(id)) return null;
@@ -101,7 +133,8 @@ export async function getLiveListing(id: string): Promise<ListingDetail | null> 
   const row = data as PageRow;
 
   const own = viewer !== null && viewer.id === row.profile_id;
-  // The poster has no need of their own number; every other viewer gets it (decision 0025).
+  // The poster has no need of their own number; everyone else who sees the listing gets it
+  // (decision 0025).
   const wantsPhone = row.contact_pref === "phone" && !own;
   const [poster, photo, defaults] = await Promise.all([
     readPoster(row.profile_id, wantsPhone),
@@ -123,8 +156,8 @@ export function contactFor(
   defaults: ContactDefaults,
 ): ListingContact {
   if (viewer?.id === row.profile_id) return { kind: "own" };
-  // The number shows to everyone, signed in or not (decision 0025). A poster may take it off their
-  // profile after posting: then the site passes messages on.
+  // The number shows to everyone who sees the listing, signed in or not (decision 0025). A poster
+  // may take it off their profile after posting: then the site passes messages on.
   if (row.contact_pref === "phone" && phone !== null) return { kind: "phone", phone };
   return { kind: "message", defaults };
 }

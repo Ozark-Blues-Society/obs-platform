@@ -15,7 +15,7 @@ administrators can manage members-only files.
 2. Give it a **Name** members will recognize, for example "November board minutes".
 3. Choose **Who can download it**:
    - **Every member, at any level**, or
-   - **Only some membership levels**, then tick the levels (Individual, Band, Business, Sponsor).
+   - **Only some membership levels**, then tick the levels (Individual, Artist, Sponsor).
 4. Select **Upload file**.
 
 The screen confirms it and shows the file's **code**, a long line of letters, numbers and dashes.

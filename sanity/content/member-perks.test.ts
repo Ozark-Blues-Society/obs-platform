@@ -26,7 +26,7 @@ vi.mock("@/lib/members/viewer", () => ({ getViewer: mocks.getViewer }));
 
 const { MEMBER_PERKS_QUERY, getMemberPerks, parseMemberPerks } = await import("./member-perks");
 
-const ALL: MembershipLevel[] = ["individual", "band", "business", "sponsor"];
+const ALL: MembershipLevel[] = ["individual", "artist", "sponsor"];
 
 /** Site settings as editors keep them, with a perk code for everyone and one for sponsors. */
 const SITE_SETTINGS = {
@@ -45,7 +45,7 @@ const SITE_SETTINGS = {
       _type: "benefit",
       _key: "booking-contacts",
       benefit: "Venue directory: booking contacts",
-      levels: ["band", "business", "sponsor"],
+      levels: ["artist", "sponsor"],
     },
   ],
   perkCodes: [
@@ -135,17 +135,17 @@ describe("MEMBER_PERKS_QUERY", () => {
   });
 
   it("copes with Site settings that have no perk codes or benefits yet, or don't exist", async () => {
-    expect(await runQuery("band", [{ _id: "siteSettings", _type: "siteSettings" }])).toEqual({
+    expect(await runQuery("artist", [{ _id: "siteSettings", _type: "siteSettings" }])).toEqual({
       benefits: null,
       perkCodes: null,
     });
-    expect(await runQuery("band", [])).toBeNull();
+    expect(await runQuery("artist", [])).toBeNull();
   });
 });
 
 describe("parseMemberPerks", () => {
   it("keeps the rows for the level in the editors' order", async () => {
-    expect(parseMemberPerks(await runQuery("band"), "band")).toEqual({
+    expect(parseMemberPerks(await runQuery("artist"), "artist")).toEqual({
       benefits: [
         { key: "classifieds", text: "Post in the classifieds" },
         { key: "booking-contacts", text: "Venue directory: booking contacts" },
@@ -184,10 +184,10 @@ describe("parseMemberPerks", () => {
             null,
           ],
         },
-        "band",
+        "artist",
       ),
     ).toEqual({ benefits: [], perkCodes: [] });
-    expect(parseMemberPerks(null, "band")).toEqual({ benefits: [], perkCodes: [] });
+    expect(parseMemberPerks(null, "artist")).toEqual({ benefits: [], perkCodes: [] });
   });
 
   it("cleans a preview's edit markers out of the code, which members copy, and the levels", () => {
@@ -200,13 +200,42 @@ describe("parseMemberPerks", () => {
             _key: "member",
             label,
             code: withEditMarker(" BLUES-MBR-26 "),
-            levels: [withEditMarker("band")],
+            levels: [withEditMarker("artist")],
           },
         ],
       },
-      "band",
+      "artist",
     );
     expect(parsed.perkCodes).toEqual([{ key: "member", label, code: "BLUES-MBR-26" }]);
+  });
+});
+
+describe("perks saved for a level the Society no longer has", () => {
+  // As saved before decision 0041: Band is Artist now, and Business counts as Sponsor.
+  const old = {
+    ...SITE_SETTINGS,
+    membershipBenefits: [
+      { _key: "contacts", benefit: "Booking contacts", levels: ["band", "business", "sponsor"] },
+    ],
+    perkCodes: [
+      { _key: "band", label: "Band code", code: "BLUES-BAND-26", levels: ["band"] },
+      { _key: "business", label: "Business code", code: "BLUES-BIZ-26", levels: ["business"] },
+    ],
+  };
+
+  it("go to the level in its place, and to no one else", async () => {
+    const perks = async (level: MembershipLevel) => {
+      const { benefits, perkCodes } = parseMemberPerks(await runQuery(level, [old]), level);
+      return [benefits.map(({ text }) => text), perkCodes.map(({ code }) => code)];
+    };
+    expect(await perks("individual")).toEqual([[], []]);
+    expect(await perks("artist")).toEqual([["Booking contacts"], ["BLUES-BAND-26"]]);
+    expect(await perks("sponsor")).toEqual([["Booking contacts"], ["BLUES-BIZ-26"]]);
+  });
+
+  it("never leave Sanity for a member at another level, or anyone without a membership", async () => {
+    expect(JSON.stringify(await runQuery("individual", [old]))).not.toContain("BLUES-");
+    expect(await runQuery(null, [old])).toBeNull();
   });
 });
 
@@ -250,16 +279,16 @@ describe("getMemberPerks", () => {
 
   it("has no perks without a Sanity project", async () => {
     mocks.isConfigured = false;
-    mocks.getViewer.mockResolvedValue(member("band", inDays(100)));
-    expect(await getMemberPerks()).toEqual({ level: "band", benefits: [], perkCodes: [] });
+    mocks.getViewer.mockResolvedValue(member("artist", inDays(100)));
+    expect(await getMemberPerks()).toEqual({ level: "artist", benefits: [], perkCodes: [] });
     expect(mocks.sanityFetch).not.toHaveBeenCalled();
   });
 
   it("says the perks are unavailable when Sanity can't be reached, without throwing", async () => {
-    mocks.getViewer.mockResolvedValue(member("band", inDays(100)));
+    mocks.getViewer.mockResolvedValue(member("artist", inDays(100)));
     mocks.sanityFetch.mockRejectedValue(new Error("getaddrinfo ENOTFOUND"));
     expect(await getMemberPerks()).toEqual({
-      level: "band",
+      level: "artist",
       benefits: [],
       perkCodes: [],
       unavailable: true,

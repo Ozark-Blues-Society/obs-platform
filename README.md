@@ -197,12 +197,12 @@ until `supabase stop` removes it. On Linux, `ss -ltn | grep ':543'` should then 
 
 Synthetic data lives in `scripts/fixtures/`. Real member data never goes in the repo.
 
-- `members.mts`: 40 members across the four levels and three statuses (active, expiring,
+- `members.mts`: 40 members across the three levels and three statuses (active, expiring,
   lapsed), including the staff roles below.
 - `listings.mts`: classifieds in every category and status.
 - `events.mts`: events and venues. They live in Sanity: `pnpm fixtures:sanity` loads them into the
   development dataset (see [Loading the fixtures into Sanity](#loading-the-fixtures-into-sanity)).
-- `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Business, active)
+- `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Individual, active)
   directs The Riverside Tap (`fixture-venue-riverside-tap` in `events.mts`), linked by the fixture
   administrator (see [Venue directors](#venue-directors)).
 
@@ -778,6 +778,13 @@ backlog M-7). The rules are in `lib/members/access.ts`:
 - A membership is active while `profiles.expires_at` is in the future. Access ends at expires_at,
   with no grace period (board-decisions §4).
 - Draft mode (Studio previews and shared preview links) never counts as a membership.
+- Content saved for a level the Society no longer has stays members-only and readable: `band` counts
+  as Artist and `business` as Sponsor (`RETIRED_LEVELS` in `sanity/schemas/options.ts`, decision
+  0041). `sanity/content/stored-levels.ts` applies it to everything read from Sanity that holds
+  levels: visibility, the benefits table and the perk codes. The Studio shows editors a warning on
+  each, and changing any tick drops the old names. The rules of a list of levels are
+  `levelListRules()` in `validation.ts`, in place of Sanity's own check, whose error would keep an
+  editor from publishing.
 
 **Reading content.** Pages, posts and events are read only through `sanity/content`:
 
@@ -1060,19 +1067,22 @@ their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs
 
 ## Classifieds listings
 
-Active members, at any level, post listings in the five categories at `/account/listings/new`
+Active members, at any level, post listings in the three categories at `/account/listings/new`
 (backlog K-1, board decisions §7: `app/(site)/account/listings/new/`, with its Server Functions in
-`lib/listings/listing-actions.ts`). The table, the photo bucket and their rules come from
-`supabase/migrations/20261126210923_listings.sql`. `supabase/tests/listings_test.sql` tests who can
+`lib/listings/listing-actions.ts`). Everyone sees Musicians Wanted / Available and Gear. Only active
+members see Member Connect
+([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)). The table, the photo bucket and
+their rules come from `supabase/migrations/20261126210923_listings.sql`, and the categories from
+`20261230021500_classifieds_three_categories.sql`. `supabase/tests/listings_test.sql` tests who can
 do what, and `e2e/listings.spec.ts` tests the form.
 
-| Who                                            | `listings`                                                                                 | Photos (bucket `listing-photos`)                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| A visitor                                      | reads live listings until their `expires_at`                                               | sees live listings' photos                                |
-| An active member                               | reads live listings and all their own; submits; changes what they wrote; deletes their own | uploads into their own folder; sees and removes their own |
-| A member whose membership ended, or never paid | reads live listings and all their own; deletes their own; can't submit or change them      | sees their own                                            |
-| Moderators and administrators                  | read every listing; change its status and `reject_reason`, never what the poster wrote     | see every listing's photo                                 |
-| Server code using the service role             | reads and deletes any listing; changes its status and dates                                | everything                                                |
+| Who                                            | `listings`                                                                                                   | Photos (bucket `listing-photos`)                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| A visitor                                      | reads live listings in the public categories until their `expires_at`                                        | sees those listings' photos                                                           |
+| An active member                               | reads live listings in every category and all their own; submits; changes what they wrote; deletes their own | sees live listings' photos; uploads into their own folder; sees and removes their own |
+| A member whose membership ended, or never paid | reads what a visitor reads and all their own; deletes their own; can't submit or change them                 | sees what a visitor sees and their own                                                |
+| Moderators and administrators                  | read every listing; change its status and `reject_reason`, never what the poster wrote                       | see every listing's photo                                                             |
+| Server code using the service role             | reads and deletes any listing; changes its status and dates                                                  | everything                                                                            |
 
 - **A new listing waits for a moderator.** It starts `pending` whatever the request says: members
   can't insert the status or the dates. Approving it (`status` `live`) sets `approved_at`, and
@@ -1080,6 +1090,13 @@ do what, and `e2e/listings.spec.ts` tests the form.
   reaches the public unreviewed. Nobody sees a live listing after its `expires_at`, even before the
   daily job (K-4) marks it `expired`. The job deletes it 30 days later, with its photo (decision
   0029).
+- **Who sees a category** is set in two places, so change them together: its `audience` in
+  `LISTING_CATEGORIES` (`lib/listings/listing-state.ts`), which the pages, the form and the emails
+  go by, and the table's two SELECT policies, which decide it for every API and for the photos. The
+  migration moved Merch listings to Gear and Street Team listings to Member Connect. The database's
+  category type still has the two old names, and the `listings_category` check refuses them:
+  Postgres can't take a name out of an enum, and a new type in its place breaks the queries that
+  open connections have already prepared.
 - **Who may change which columns** is checked by a trigger, `private.check_listing_change()`:
   posters and moderators are the same database role, so row level security alone can't tell their
   changes apart. Server code with the service role may change only the status and the dates.
@@ -1088,9 +1105,9 @@ do what, and `e2e/listings.spec.ts` tests the form.
   server makes, then the server checks Storage has it and adds the listing. A photo's name is
   `<profile id>/<random id>.<jpg|png|webp>`, and a listing can show only a photo in its poster's
   folder, so no listing can make another member's upload public. A photo is visible to whoever can
-  read a listing that shows it: anyone, visitors included, can sign a link to a live listing's
-  photo, but only the poster and the moderators to a pending one's. A photo stays while a listing
-  shows it.
+  read a listing that shows it: anyone, visitors included, can sign a link to the photo of a live
+  listing in a public category, but only active members to one in Member Connect, and only the
+  poster and the moderators to a pending one's. A photo stays while a listing shows it.
 - **A listing shows only the photo the moderators saw.** A listing can name only a photo already in
   Storage, and it keeps the object's version (`photo_version`, set by the trigger
   `private.pin_listing_photo()`). The Storage policy shows the photo only while the object is still
@@ -1102,9 +1119,9 @@ do what, and `e2e/listings.spec.ts` tests the form.
   keeps serving a replaced photo until it expires.
 - **Contact preference:** `email`, where people write through the website and the poster's address
   stays private (see [Public listings](#public-listings)), or `phone`, the number on the poster's
-  profile, which the live listing shows to everyone, signed in or not (decision 0025). The form
-  offers phone only when the profile has a number, and its phone choice says the number will be
-  shown publicly.
+  profile, which the live listing shows to everyone who sees it, signed in or not (decision 0025).
+  The form offers phone only when the profile has a number, and its phone choice says the number
+  will be shown publicly, or to members when the category is Member Connect.
 - **The fixture listings** (`scripts/fixtures/listings.mts`) are the seed's last section. To load
   them into a database that got the migration with `supabase migration up` (no reset), run
   `awk '/^-- Classifieds listings\./,0' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
@@ -1174,26 +1191,36 @@ only after the moderator's role has been checked.
 
 Everyone, visitors included, browses the live listings at `/classifieds` (backlog K-3, board
 decisions §7: `app/(site)/classifieds/`, with its reads in `lib/listings/public.ts`), newest first,
-filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `street-team`,
-`member-connect`). Each listing has its own page, `/classifieds/<id>`. Anything else at that address
-(a pending, rejected or expired listing, or no listing) is a page not found, for everyone.
+filtered by category with `?category=` (`musicians-wanted`, `gear`, `member-connect`). Each listing
+has its own page, `/classifieds/<id>`. Anything else at that address (a pending, rejected or expired
+listing, one in Member Connect for anyone but an active member, or no listing) is a page not found.
+It's the same page for all of them, so it doesn't say which it is, and it offers to sign in and come
+back.
 
-- **Listings are read as the viewer**, and each read asks for live ones itself: row level security
-  also shows members their own listings and moderators all of them. Visitors and members can't
+- **Member Connect is for active members** (decision 0041). For anyone else, its pill opens the
+  members-only lock, "All" leaves its listings out, and the page never reads them
+  (`readClassifieds()`). That includes staff without a membership of their own; moderators review
+  its listings in the queue. Two people can open one of its listings without an active membership:
+  the poster, for their own, and a moderator.
+- **Listings are read as the viewer**, and each read asks for live ones itself, the list for the
+  viewer's categories too: row level security also shows members their own listings and moderators
+  all of them. Visitors and members can't
   read other members' profiles, so the posters' names ("Dale R.") come through the service role,
   which reads only the name columns, and the phone number of a poster who asked for calls. A
   listing's photo link is signed for its `photo_version`, for an hour; a photo replaced since
   doesn't sign, and the page shows the listing without it.
-- **Anyone can write to a poster** (decision 0009): a name, an email address and a message, on the
-  listing's page. `sendContactMessage` (`lib/listings/contact.ts`) emails it to the poster's
-  address, read with the service role and never returned to the page, with the address the sender
-  gave as the Reply-To, so the poster answers with Reply (`emails/listing-message.tsx`;
-  `getEmailSender()` sends it: Mailpit locally and in the tests). A signed-in member's name and
-  address are filled in. A poster who chose phone shows everyone the number from their profile,
-  signed in or not (decision 0025, which amends 0009), and gets no messages through the site
-  (`sendContactMessage` turns them down). If they take the number off their profile, people write
-  instead. Row level security is unchanged: profiles stay unreadable to visitors and other members,
-  and the number comes through the service role with the poster's name.
+- **Anyone who sees a listing can write to its poster** (decision 0009): a name, an email address
+  and a message, on the listing's page. In Member Connect that's active members, checked again when
+  the message is sent, and the email tells the poster so. `sendContactMessage`
+  (`lib/listings/contact.ts`) emails it to the poster's address, read with the service role and
+  never returned to the page, with the address the sender gave as the Reply-To, so the poster
+  answers with Reply (`emails/listing-message.tsx`; `getEmailSender()` sends it: Mailpit locally and
+  in the tests). A signed-in member's name and address are filled in. A poster who chose phone shows
+  everyone who sees the listing the number from their profile, signed in or not (decision 0025,
+  which amends 0009), and gets no messages through the site (`sendContactMessage` turns them down).
+  If they take the number off their profile, people write instead. Row level security is unchanged:
+  profiles stay unreadable to visitors and other members, and the number comes through the service
+  role with the poster's name.
 - **Decision 0009's checks against spam, with no third party:**
   - a hidden field (`website`) that people never see and scripts fill in: the script is told the
     message went, and nothing goes;
@@ -1285,7 +1312,7 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
   the scope names none.
 - **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
   `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decisions 0029,
-  0033 and 0034). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs
+  0033, 0034 and 0043). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs
   a decision first, and changes the page's "Last updated" date.
   - `<ForClientReview>` (`components/legal/legal-text.tsx`) marks the two parts of the terms that
     wait for the Society's lawyer: the refunds and "No guarantees". The marks go, with whatever the
@@ -1700,7 +1727,7 @@ payments with no member), and checks the route refuses requests without the secr
 
 ## MailerLite member groups
 
-The site keeps seven groups in the Society's MailerLite account in step with the members' profiles
+The site keeps six groups in the Society's MailerLite account in step with the members' profiles
 (backlog E-3, `lib/mailerlite/sync.ts`), so the newsletter writer can send a campaign to the members
 who need it. Steps for volunteers:
 [`docs/volunteer-guide/mailerlite-groups.md`](docs/volunteer-guide/mailerlite-groups.md).
@@ -1711,8 +1738,7 @@ who need it. Steps for volunteers:
 | `Website: Expiring members`   | Members whose membership ends within 30 days (auto-renew ones too) |
 | `Website: Lapsed members`     | Members whose membership has ended                                 |
 | `Website: Individual members` | Individual members whose membership hasn't ended                   |
-| `Website: Band members`       | Band members whose membership hasn't ended                         |
-| `Website: Business members`   | Business members whose membership hasn't ended                     |
+| `Website: Artist members`     | Artist members whose membership hasn't ended                       |
 | `Website: Sponsor members`    | Sponsor members whose membership hasn't ended                      |
 
 A member is in their status's group and, until their membership lapses, their level's group. A
@@ -2029,7 +2055,9 @@ payments become memberships (M-5).
   (`supabase/tests/zeffy_level_mapping_changes_test.sql`). The local seed fills the mapping from
   `lib/zeffy/level-mapping.ts`, which holds the Society's Zeffy forms as built (decision 0026),
   with their real ids, which are public and need no key: the membership form's campaign and its
-  Individual, Band and Business rates. Sponsors pay on a campaign of their own, a rate for each
+  Individual and Artist rates. Artist's is the rate that was built as Band, renamed. The form's
+  Business rate isn't mapped, because Business is no longer offered (decision 0041): a payment at it
+  goes to the review list. Sponsors pay on a campaign of their own, a rate for each
   sponsor tier, and every one of its rates buys Sponsor (`sponsorTierMapping()`). Its ids are
   pending: once they arrive they go into `SPONSOR_CAMPAIGN`, and until then a sponsor's payment
   goes to the review list. To add the mapping to a stack seeded before it existed:
@@ -2191,30 +2219,34 @@ emails come here.
   (board decisions §1). Prices aren't in Sanity. The Society charges them on its Zeffy form, so a
   price changes there first, then in that file. The Zeffy fixtures take their prices from it.
 - **Benefits.** They come from Site settings' benefits table (`siteSettings.membershipBenefits`),
-  read by `sanity/content/join-page.ts`. Each card after the first says "Everything in Individual,
-  plus" (or Band, or Business) when it has all of that level's benefits, and lists only the new ones
-  (`lib/join/benefits.ts`). Until Site settings exists, or without a Sanity project, the board's
-  table shows.
+  read by `sanity/content/join-page.ts`. A card builds on the nearest level before it whose benefits
+  it has all of: it says "Everything in Individual, plus" and lists only the others
+  (`lib/join/benefits.ts`). So Sponsor builds on Individual, because only Artist has the Artist
+  Directory listing. Until Site settings exists, or without a Sanity project, the board's table
+  shows.
+- **Two levels, and Sponsor apart.** **Choose a membership** offers Individual and Artist
+  (decision 0041). Sponsor has a section of its own below it, `/join#sponsor`, which the Sponsors
+  page links to.
 - **Linked, not embedded.** Zeffy can't preselect a level from a link or an embed: its only
   documented link parameter is UTM tracking, which ticketing forms ignore. So every Join button is
   a link to the same form, and each card names the option to choose there ("On Zeffy's form, choose
-  Band"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
+  Artist"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
   is the exception: sponsors have a Zeffy campaign of their own, a rate for each sponsor tier, so
-  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as Band
-  (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
+  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as
+  Artist (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
   embed, and its thank-you redirect loads inside the frame. A same-tab link plus the form's own
   redirect gives the payer Zeffy's whole page and brings them back to the site.
 - **Where the form's address is set.** In the Studio, in **Site settings → Membership → Zeffy
   membership form** (`membershipFormUrl`). That way it changes without a code change.
   `lib/join/zeffy-form.ts` accepts only a Zeffy form's address (the Studio checks it with the same
   rule) and rebuilds the link from its parts. Until it's set, the page shows a marked placeholder
-  instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy
-  account before launch (decision 0020, Q-20261129-222701-863), never an agent. As built, it has
-  one yearly rate for each level but Sponsor, named like the levels (Individual, Band, Business),
-  and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026). Its address is in
-  the development dataset's Site settings. The sponsors' form has its own setting, **Zeffy sponsor
-  form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card shows a marked
-  placeholder instead of its Join button.
+  instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy account
+  before launch (decision 0020, Q-20261129-222701-863), never an agent. It has one yearly rate each
+  for Individual and Artist, named like the levels (it was built with Band and Business rates:
+  runbook, step 8.2), and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026).
+  Its address is in the development dataset's Site settings. The sponsors' form has its own setting,
+  **Zeffy sponsor form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card
+  shows a marked placeholder instead of its Join button.
 - **Sign in first.** The payment webhook (M-5) matches a payment to a member by the email given on
   Zeffy's form. So the page asks visitors to sign in first and pay with the same email. A signed-in
   member sees the address to pay with and where their membership stands (`findMyMembership()` in

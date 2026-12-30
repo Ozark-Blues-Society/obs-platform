@@ -11,7 +11,7 @@ import { MEMBERSHIP_LEVELS, type MembershipLevel } from "../../sanity/schemas/op
 
 export type LevelDues = {
   level: MembershipLevel;
-  /** The level's name as the board writes it: "Band". */
+  /** The level's name as the board writes it: "Artist". */
   title: string;
   /** What a year costs, in whole US dollars. */
   pricePerYear: number;
@@ -21,8 +21,7 @@ export type LevelDues = {
 
 const DUES = {
   individual: { pricePerYear: 30, forWhom: "Fans and individual musicians" },
-  band: { pricePerYear: 50, forWhom: "Bands and working groups" },
-  business: { pricePerYear: 100, forWhom: "Venues and local businesses" },
+  artist: { pricePerYear: 50, forWhom: "Bands and working artists" },
   sponsor: { pricePerYear: 500, forWhom: "Sponsors" },
 } satisfies Record<MembershipLevel, Omit<LevelDues, "level" | "title">>;
 

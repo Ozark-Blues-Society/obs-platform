@@ -17,7 +17,7 @@ const PLACES = [
 
 /**
  * What the 404 page says (backlog P-7), inside the site's header and footer: an address with no
- * page, or a page, post, event or listing that doesn't exist (or no longer does). Links from the
+ * page, or a page, post or event that doesn't exist (or no longer does). Links from the
  * Society's old website land here too until the redirects map sends them on.
  */
 export function NotFoundContent() {

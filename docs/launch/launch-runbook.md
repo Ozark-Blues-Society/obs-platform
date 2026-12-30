@@ -195,6 +195,12 @@ A command that reaches the database asks for its password (Project Settings → 
 and push anything it still lists. Ask the factory first if a migration removes or renames anything:
 the older code runs until the merge's deploy is out.
 
+One does: `20261230023000_individual_and_artist_levels.sql` renames the level Band to Artist, moves
+Business members and their payments to Individual, and takes Business out of the level mapping
+(decision 0041). Push it right before the merge. Until the merge's deploy is out, the older code
+doesn't know Artist, so the site treats Artist members as if they had no membership. Nothing opens
+up to anyone.
+
 **Never** against the production project:
 
 - `--include-seed`: `supabase/seed.sql` is the synthetic fixture members, who share a published
@@ -339,6 +345,14 @@ documents, never by editing one of those.
 - [ ] **Site settings → Social links** (board decisions, "The current site").
 - [ ] **Site settings → Membership:** the benefits table; the **Zeffy membership form** address
       (step 8.2); **Zeffy sends renewal reminders** (step 8.6).
+- [ ] **The levels changed (decision 0041),** and the Studio marks everything saved for Band or
+      Business with a warning. Until it's saved again, the site counts Band as Artist and Business
+      as Sponsor, so nothing members-only opens up.
+  - In **Site settings → Membership**, tick every benefit's levels again. Booking contacts and
+    posting gigs are for every level now, and pre-sales are for Sponsor.
+  - Add the benefit **Listing in the public Artist Directory**, for Artist only.
+  - In **Site settings → Member perks**, tick each code's levels again.
+  - Do the same on each page, post and event that shows **Only some membership levels**.
 - [ ] The sponsor form's **Share** address, in **Site settings → Membership → Zeffy sponsor
       form**, once the sponsor campaign is built (decision 0026). The field takes Zeffy addresses
       only. Until it's set, the Join page's Sponsor card shows a marked placeholder instead of its
@@ -431,9 +445,14 @@ and cash payments recorded on the members screen stay "not in Zeffy yet" (retrie
 
 ### 8.2 The membership form
 
-Built by Parker (decision 0026): rates **Individual**, **Band** and **Business**. Sponsors get their
-own campaign, still to come.
+Built by Parker (decision 0026) with the rates **Individual**, **Band** and **Business**. Sponsors
+get their own campaign, still to come.
 
+- [ ] Rename the **Band** rate to **Artist** (decision 0041). Edit that rate, don't make a new one:
+      the site knows a rate by its ID, whatever its name. The Join page tells members to choose
+      **Artist** on the form.
+- [ ] Take the **Business** rate off the form, so nobody can buy it. The site gives no level for it:
+      a payment for it would wait on the review list, for an administrator to settle with the buyer.
 - [ ] Its **Share** address goes in production **Site settings → Membership → Zeffy membership
       form**. Until then `/join` shows a placeholder instead of the Join buttons.
 - [ ] **Redirect to your own thank-you page** (edit the campaign → **Advanced settings** → **More
@@ -450,15 +469,16 @@ ID, the rate ID and its level ([`payment-review.md`](../volunteer-guide/payment-
 | Campaign | Rate | Level |
 | --- | --- | --- |
 | The membership form | Individual | Individual |
-| | Band | Band |
-| | Business | Business |
+| | Artist (built as Band) | Artist |
 | The sponsor campaign, once built | each sponsor tier | Sponsor |
 
-The membership form's campaign ID and its three rate IDs are in the repository (decision 0026):
+The membership form's campaign ID and its two rate IDs are in the repository (decision 0026):
 `ZEFFY_LEVEL_MAPPING` in `lib/zeffy/level-mapping.ts`, the same rows that the "Zeffy level
 mapping" section of `supabase/seed.sql` loads locally. Copy them from there; this runbook doesn't
 repeat them. The seed is never run on production (step 5.1), so **Add a rate** is how they get
-there. A payment on a rate that isn't mapped waits on the review list.
+there. A payment on a rate that isn't mapped waits on the review list. If the rates were added before
+decision 0041, there's nothing to change: its migration (5.1) turns Band into Artist and removes the
+Business row.
 
 ### 8.4 The keys and the webhook
 
@@ -750,7 +770,7 @@ with another welcome email.
   `/admin/payments`, with no member. If one does, run the SQL again.
 - [ ] **The level mapping.** On `/admin/payments` it holds the rates in step 8.3 and none added for
       a test. Compare every campaign ID, rate ID and level with `ZEFFY_LEVEL_MAPPING` once more: the
-      live check paid for Individual only, so a slip in Band or Business hasn't shown yet.
+      live check paid for Individual only, so a slip in Artist hasn't shown yet.
 - [ ] **The sample content:**
       [Delete the samples before launch](starter-content.md#delete-the-samples-before-launch).
 - [ ] **The board-demo content,** once the board has given its final look-and-feel approval. Parker
@@ -1084,7 +1104,9 @@ member's: step 9.5 keeps the Individual test member for this. Step 11.8 comes af
 - [ ] One volunteer sign-up from the live page reaches the coordinator's inbox, with the volunteer
       as Reply-To.
 - [ ] If the classifieds ship: a listing from a test member reaches the moderation queue, and a
-      message through its contact form reaches the poster.
+      message through its contact form reaches the poster. Signed out, the **Member Connect** filter
+      shows the members-only message and no listings
+      ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)).
 - [ ] Studio sign-in (6.3), live updates and draft mode (6.6). The ticket sale picker on an event
       lists the Society's ticket sales and not the membership form.
 - [ ] In the Studio, on a computer and on a phone, open an event: the "Powered by Netlify" badge in

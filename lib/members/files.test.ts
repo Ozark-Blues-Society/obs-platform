@@ -41,9 +41,9 @@ describe("fileVisibility", () => {
       audience: "members",
       levels: [],
     });
-    expect(fileVisibility({ audience: "levels", levels: ["band", "sponsor"] })).toEqual({
+    expect(fileVisibility({ audience: "levels", levels: ["artist", "sponsor"] })).toEqual({
       audience: "levels",
-      levels: ["band", "sponsor"],
+      levels: ["artist", "sponsor"],
     });
   });
 

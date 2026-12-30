@@ -78,7 +78,7 @@ describe("UploadFileForm", () => {
     chooseFile(pdf());
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Board minutes" } });
     fireEvent.click(screen.getByLabelText("Only some membership levels"));
-    fireEvent.click(screen.getByLabelText("Band"));
+    fireEvent.click(screen.getByLabelText("Artist"));
     fireEvent.click(screen.getByLabelText("Sponsor"));
     await submit();
 
@@ -90,7 +90,7 @@ describe("UploadFileForm", () => {
       fileName: "Board minutes.pdf",
       title: "Board minutes",
       audience: "levels",
-      levels: ["band", "sponsor"],
+      levels: ["artist", "sponsor"],
     });
     const message = await screen.findByText(/Added "Board minutes"/);
     // In the form's live region, so screen readers announce it, with the code to copy.

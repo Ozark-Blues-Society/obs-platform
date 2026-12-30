@@ -52,7 +52,7 @@ const LAPSED: DueMembershipEmail = {
   expiresAt: "2026-11-12T18:00:00+00:00",
   email: "lena.park@example.com",
   firstName: "Lena",
-  level: "band",
+  level: "artist",
   autoRenew: false,
 };
 // The same two reminders' days, for members on yearly auto-renew.
@@ -62,7 +62,7 @@ const AUTO_RENEW_REMINDER: DueMembershipEmail = {
   expiresAt: "2026-12-26T18:00:00+00:00",
   email: "ray.cole@example.com",
   firstName: "Ray",
-  level: "band",
+  level: "artist",
   autoRenew: true,
 };
 const AUTO_RENEW_LAST_REMINDER: DueMembershipEmail = {

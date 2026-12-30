@@ -17,10 +17,9 @@ import { openSharedPreviewLink } from "./support/sanity";
 const MEMBERS = {
   // active members, one at each level;
   individual: "shannon.oneal@example.com",
-  band: "tasha.moore@example.com",
-  business: "grace.holloway@example.com",
+  artist: "tasha.moore@example.com",
   sponsor: "margaret.sloan@example.com",
-  // a Band member whose membership ended 120 days ago.
+  // an Artist member whose membership ended 120 days ago.
   lapsed: "cole.barrett@example.com",
 };
 
@@ -144,7 +143,7 @@ test("a visitor sees the venues and their details, and can sign in for the conta
 });
 
 test("active members, at every level, also get each venue's booking contact", async ({ page }) => {
-  for (const email of [MEMBERS.individual, MEMBERS.band, MEMBERS.business, MEMBERS.sponsor]) {
+  for (const email of [MEMBERS.individual, MEMBERS.artist, MEMBERS.sponsor]) {
     await page.context().clearCookies();
     await signIn(page, email);
     await page.goto(PATH);

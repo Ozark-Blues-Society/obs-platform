@@ -97,7 +97,7 @@ const GRACE = {
   first_name: "Grace",
   last_name: "Holloway",
   email: "grace.holloway@example.com",
-  level: "business",
+  level: "individual",
   expires_at: new Date(Date.now() + 190 * DAY).toISOString(),
 };
 const RIVERSIDE: LinkedVenue = {

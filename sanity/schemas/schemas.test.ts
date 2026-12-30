@@ -160,7 +160,7 @@ const VALID: Record<string, Record<string, unknown>> = {
     _type: "sponsorTier",
     name: "Sponsor",
     pricePerYear: 500,
-    benefits: ["Everything Business members get", "Sponsor Spotlight highlight"],
+    benefits: ["Everything Individual members get", "Sponsor Spotlight highlight"],
     logoPlacement: "large",
     sortOrder: 1,
   },
@@ -225,7 +225,7 @@ const VALID: Record<string, Record<string, unknown>> = {
         label: "Member discount code",
         code: "BLUES-MBR-26",
         details: "15% off Society merchandise at the merch table (not bulk orders).",
-        levels: ["individual", "band", "business", "sponsor"],
+        levels: ["individual", "artist", "sponsor"],
       },
     ],
     menuLinks: [
@@ -560,7 +560,61 @@ describe("Studio validation", () => {
     expect(await errors(limited())).toEqual([
       "visibility.levels: Tick at least one membership level, or choose who can see this above.",
     ]);
-    expect(await errors(limited(["band", "business", "sponsor"]))).toEqual([]);
+    expect(await errors(limited(["artist", "sponsor"]))).toEqual([]);
+    expect(await warnings(limited(["artist", "sponsor"]))).toEqual([]);
+  });
+
+  it("warns about a level the Society no longer has, and still publishes", async () => {
+    const old =
+      "This was saved for a level the Society no longer has: Band (counts as Artist) and Business (counts as Sponsor). Tick the levels again. If the ticks already look right, untick one and tick it again.";
+    const levels = ["band", "business", "sponsor"];
+    const post = (audience: string) => ({
+      ...VALID.post,
+      visibility: { _type: "visibility", audience, levels },
+    });
+    expect(await warnings(post("levels"))).toEqual([`visibility.levels: ${old}`]);
+    expect(await errors(post("levels"))).toEqual([]);
+    // For the other audiences the levels are hidden and mean nothing, so nothing to fix.
+    for (const audience of ["members", "everyone"]) {
+      expect(await warnings(post(audience))).toEqual([]);
+      expect(await errors(post(audience))).toEqual([]);
+    }
+
+    const settings = {
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      membershipBenefits: [{ _type: "benefit", _key: "b1", benefit: "Newsletter", levels }],
+      perkCodes: [{ _type: "perkCode", _key: "p1", label: "Discount", code: "BLUES", levels }],
+    };
+    expect(await warnings(settings)).toEqual([
+      `membershipBenefits.b1.levels: ${old}`,
+      `perkCodes.p1.levels: ${old}`,
+    ]);
+    expect(await errors(settings)).toEqual([]);
+  });
+
+  it("stops anything that isn't a level, and a benefit or perk code for no level", async () => {
+    const wrong =
+      "Not a membership level: family. Tick the levels again. If the ticks already look right, untick one and tick it again.";
+    const post = (levels: string[]) => ({
+      ...VALID.post,
+      visibility: { _type: "visibility", audience: "levels", levels },
+    });
+    expect(await errors(post(["artist", "family"]))).toEqual([`visibility.levels: ${wrong}`]);
+    const settings = (levels?: string[]) => ({
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      membershipBenefits: [{ _type: "benefit", _key: "b1", benefit: "Newsletter", levels }],
+      perkCodes: [{ _type: "perkCode", _key: "p1", label: "Discount", code: "BLUES", levels }],
+    });
+    expect(await errors(settings(["family"]))).toEqual([
+      `membershipBenefits.b1.levels: ${wrong}`,
+      `perkCodes.p1.levels: ${wrong}`,
+    ]);
+    expect(await errors(settings())).toEqual([
+      "membershipBenefits.b1.levels: Required",
+      "perkCodes.p1.levels: Required",
+    ]);
   });
 
   it("checks members-only files: link text, and a code from the website", async () => {
@@ -864,8 +918,11 @@ describe("Studio validation", () => {
       benefit: "10% off paid Society events and other paid items",
       levels: ["sponsor"],
     });
-    // Every level sees booking contacts and posts gigs (decision 0041).
-    for (const key of ["booking-contacts", "gigs"]) {
+    // Every level sees booking contacts and posts gigs; only Artist has the listing (decision 0041).
+    expect(BOARD_BENEFITS.find((row) => row._key === "artist-directory")?.levels).toEqual([
+      "artist",
+    ]);
+    for (const key of ["directory", "gigs"]) {
       expect(BOARD_BENEFITS.find((row) => row._key === key)?.levels, key).toEqual(
         MEMBERSHIP_LEVELS.map((level) => level.value),
       );

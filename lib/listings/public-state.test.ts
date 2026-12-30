@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { VISITOR, type Viewer } from "@/lib/members/access";
 import { LISTING_CATEGORIES } from "./listing-state";
 import {
   CONTACT_MESSAGES,
   MESSAGE_MAX_LENGTH,
+  categoryAccess,
   categoryTone,
   checkContact,
   classifiedsCategory,
@@ -13,6 +15,7 @@ import {
   listingsSummary,
   readContactForm,
   sentMessage,
+  visibleCategories,
 } from "./public-state";
 
 describe("the classifieds' web addresses", () => {
@@ -30,8 +33,11 @@ describe("the classifieds' web addresses", () => {
     expect(classifiedsCategory("")).toBeNull();
     expect(classifiedsCategory("lessons")).toBeNull();
     // The database's own spelling isn't an address the site makes.
-    expect(classifiedsCategory("street_team")).toBeNull();
-    expect(classifiedsCategory(["gear", "merch"])).toBe("gear");
+    expect(classifiedsCategory("member_connect")).toBeNull();
+    // Categories the board retired (decision 0041).
+    expect(classifiedsCategory("merch")).toBeNull();
+    expect(classifiedsCategory("street-team")).toBeNull();
+    expect(classifiedsCategory(["gear", "member-connect"])).toBe("gear");
   });
 
   it("gives each listing its own page", () => {
@@ -50,6 +56,37 @@ describe("the classifieds' web addresses", () => {
   });
 });
 
+describe("who sees a category", () => {
+  const NOW = new Date("2026-12-30T18:00:00Z");
+  const member = (level: "individual" | null, expiresAt: string | null): Viewer => ({
+    kind: "member",
+    userId: "00000000-0000-4000-8100-000000000031",
+    level,
+    expiresAt,
+  });
+
+  it("shows Member Connect to active members, at any level", () => {
+    const active = member("individual", "2027-01-01T00:00:00Z");
+    expect(categoryAccess("member_connect", active, NOW)).toEqual({ allowed: true });
+    expect(visibleCategories(active, NOW)).toEqual(["musicians_wanted", "gear", "member_connect"]);
+  });
+
+  it.each([
+    ["a visitor", VISITOR, "sign-in"],
+    ["someone who never paid", member(null, null), "join"],
+    ["a member whose membership has ended", member("individual", "2026-12-29T00:00:00Z"), "renew"],
+    [
+      "a member whose membership ends this instant",
+      member("individual", NOW.toISOString()),
+      "renew",
+    ],
+  ])("locks it for %s, who sees the other categories", (_who, viewer, reason) => {
+    expect(categoryAccess("member_connect", viewer, NOW)).toEqual({ allowed: false, reason });
+    expect(categoryAccess("gear", viewer, NOW)).toEqual({ allowed: true });
+    expect(visibleCategories(viewer, NOW)).toEqual(["musicians_wanted", "gear"]);
+  });
+});
+
 describe("classifiedsTitle", () => {
   it("names the category in the tab, so screen readers hear which list opened", () => {
     expect(classifiedsTitle(null)).toBe("Classifieds · Ozark Blues Society");
@@ -63,12 +100,12 @@ describe("listingsSummary", () => {
   it("says how many listings the list holds", () => {
     expect(listingsSummary(7, null)).toBe("7 listings.");
     expect(listingsSummary(1, "gear")).toBe("1 Gear listing.");
-    expect(listingsSummary(2, "street_team")).toBe("2 Street Team listings.");
+    expect(listingsSummary(2, "member_connect")).toBe("2 Member Connect listings.");
   });
 
   it("says when there are none", () => {
     expect(listingsSummary(0, null)).toBe("No listings right now. Check back soon.");
-    expect(listingsSummary(0, "merch")).toBe("No Merch listings right now. Check back soon.");
+    expect(listingsSummary(0, "gear")).toBe("No Gear listings right now. Check back soon.");
   });
 });
 

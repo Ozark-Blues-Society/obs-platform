@@ -108,7 +108,7 @@ describe("BlogList", () => {
           // sanity/content never sends content with a lock; even so, none of it shows.
           post("band-notes", {
             title: "Band Notes",
-            visibility: { audience: "levels", levels: ["band"] },
+            visibility: { audience: "levels", levels: ["artist"] },
             access: { allowed: false, reason: "level" },
             content: { excerpt: "Should never show." },
           }),
@@ -128,14 +128,14 @@ describe("BlogList", () => {
     ).toBeInTheDocument();
     expect(
       within(card("Band Notes")).getByText(
-        "This post is for Band members. It isn't part of your membership level.",
+        "This post is for Artist members. It isn't part of your membership level.",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Should never show.")).not.toBeInTheDocument();
   });
 
   it("tells screen readers why a locked post can't be read, as the post's page does", () => {
-    const BAND_UP = { audience: "levels", levels: ["band", "business", "sponsor"] };
+    const BAND_UP = { audience: "levels", levels: ["artist", "sponsor"] };
     render(
       <BlogList
         posts={[
@@ -154,14 +154,14 @@ describe("BlogList", () => {
 
     const said = (slug: string) => card(`Post ${slug}`).querySelector(".sr-only")?.textContent;
     expect(said("visitor")).toBe(
-      "This post is for Band, Business and Sponsor members. Sign in or join to read it.",
+      "This post is for Artist and Sponsor members. Sign in or join to read it.",
     );
     expect(said("never-paid")).toBe("This post is for members. Join the Society to read it.");
     expect(said("lapsed")).toBe(
       "Your membership has ended. Renew it to read it, and everything else for members.",
     );
     expect(said("individual")).toBe(
-      "This post is for Band, Business and Sponsor members. It isn't part of your membership level.",
+      "This post is for Artist and Sponsor members. It isn't part of your membership level.",
     );
   });
 

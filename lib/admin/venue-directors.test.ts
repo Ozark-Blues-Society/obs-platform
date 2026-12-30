@@ -44,7 +44,7 @@ const GRACE: Profile = {
   first_name: "Grace",
   last_name: "Holloway",
   email: "grace.holloway@example.com",
-  level: "business",
+  level: "individual",
   expires_at: at(190 * DAY),
 };
 const ELAINE: Profile = {

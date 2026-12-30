@@ -10,7 +10,7 @@ administrator gives the Membership Manager role on the [Roles](roles.md) screen.
 
 ## Totals
 
-The **Totals** table counts the members of each level, Individual, Band, Business and Sponsor, by
+The **Totals** table counts the members of each level, Individual, Artist and Sponsor, by
 status, and then all levels together. It always counts everyone, whatever you search for below.
 Accounts that never paid, such as a volunteer's, aren't in the table: the line under it says how
 many there are.

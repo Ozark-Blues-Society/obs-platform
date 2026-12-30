@@ -166,7 +166,7 @@ describe("PostView", () => {
     render(
       <PostView
         post={post({
-          visibility: { audience: "levels", levels: ["band", "business", "sponsor"] },
+          visibility: { audience: "levels", levels: ["artist", "sponsor"] },
           access: { allowed: false, reason: "level" },
           // sanity/content never sends content with a lock; even so, none of it shows.
           content: { excerpt: "Should never show.", body: [paragraph("p", "Nor this.")] },
@@ -174,7 +174,7 @@ describe("PostView", () => {
       />,
     );
     expect(
-      screen.getByRole("heading", { name: "This post is for Band, Business and Sponsor members" }),
+      screen.getByRole("heading", { name: "This post is for Artist and Sponsor members" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Should never show.")).not.toBeInTheDocument();
     expect(screen.queryByText("Nor this.")).not.toBeInTheDocument();

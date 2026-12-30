@@ -368,10 +368,10 @@ export const recurringMembershipPayment: ZeffyPayment = (() => {
   };
 })();
 
-/** A Band membership, refunded in full two days later. */
+/** An Artist membership, refunded in full two days later. */
 export const refundedMembershipPayment = membershipPayment(
   2,
-  "band",
+  "artist",
   { first: "Marcus", last: "Lane", email: "marcus.lane@example.com" },
   1794326400,
   {
@@ -380,7 +380,7 @@ export const refundedMembershipPayment = membershipPayment(
       {
         id: id("refund", 1),
         object: "refund",
-        amount: BOARD_PRICES.band,
+        amount: BOARD_PRICES.artist,
         currency: "usd",
         status: "succeeded",
         created: 1794499200,
@@ -389,17 +389,17 @@ export const refundedMembershipPayment = membershipPayment(
   },
 );
 
-/** A Business membership whose card payment was disputed, and the Society lost the dispute. */
+/** An Individual membership whose card payment was disputed, and the Society lost the dispute. */
 export const disputedMembershipPayment = membershipPayment(
   3,
-  "business",
+  "individual",
   { first: "Victor", last: "Nash", email: "victor.nash@example.com" },
   1792072800,
   {
     dispute: {
       id: id("dispute", 1),
       object: "dispute",
-      amount: BOARD_PRICES.business,
+      amount: BOARD_PRICES.individual,
       currency: "usd",
       status: "lost",
       reason: "fraudulent",

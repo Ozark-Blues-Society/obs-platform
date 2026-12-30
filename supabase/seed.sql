@@ -103,24 +103,24 @@ from (
     ('00000000-0000-4000-8100-000000000014'::uuid, '(479) 555-0114', 'individual', 'lapsed', -14, 1, false, null),
     ('00000000-0000-4000-8100-000000000015'::uuid, null, 'individual', 'lapsed', -45, 3, false, null),
     ('00000000-0000-4000-8100-000000000016'::uuid, '(479) 555-0116', 'individual', 'lapsed', -400, 2, false, null),
-    ('00000000-0000-4000-8100-000000000017'::uuid, '(479) 555-0117', 'band', 'active', 150, 4, false, null),
-    ('00000000-0000-4000-8100-000000000018'::uuid, '(479) 555-0118', 'band', 'active', 220, 7, true, 'Books "Night Owls", a trio.'),
-    ('00000000-0000-4000-8100-000000000019'::uuid, '(479) 555-0119', 'band', 'active', 75, 2, false, null),
-    ('00000000-0000-4000-8100-000000000020'::uuid, null, 'band', 'active', 310, 5, false, null),
-    ('00000000-0000-4000-8100-000000000021'::uuid, '(479) 555-0121', 'band', 'active', 45, 3, false, null),
-    ('00000000-0000-4000-8100-000000000022'::uuid, '(479) 555-0122', 'band', 'active', 330, 1, false, null),
-    ('00000000-0000-4000-8100-000000000023'::uuid, '(479) 555-0123', 'band', 'expiring', 21, 6, false, null),
-    ('00000000-0000-4000-8100-000000000024'::uuid, '(479) 555-0124', 'band', 'expiring', 3, 2, false, null),
-    ('00000000-0000-4000-8100-000000000025'::uuid, null, 'band', 'lapsed', -1, 4, false, null),
-    ('00000000-0000-4000-8100-000000000026'::uuid, '(479) 555-0126', 'band', 'lapsed', -120, 2, false, null),
-    ('00000000-0000-4000-8100-000000000027'::uuid, '(479) 555-0127', 'business', 'active', 190, 5, true, null),
-    ('00000000-0000-4000-8100-000000000028'::uuid, '(479) 555-0128', 'business', 'active', 100, 3, false, null),
-    ('00000000-0000-4000-8100-000000000029'::uuid, '(479) 555-0129', 'business', 'active', 255, 2, false, null),
-    ('00000000-0000-4000-8100-000000000030'::uuid, null, 'business', 'active', 40, 6, false, null),
-    ('00000000-0000-4000-8100-000000000031'::uuid, '(479) 555-0131', 'business', 'active', 350, 1, false, null),
-    ('00000000-0000-4000-8100-000000000032'::uuid, '(479) 555-0132', 'business', 'expiring', 29, 4, false, null),
-    ('00000000-0000-4000-8100-000000000033'::uuid, '(479) 555-0133', 'business', 'expiring', 7, 3, true, null),
-    ('00000000-0000-4000-8100-000000000034'::uuid, '(479) 555-0134', 'business', 'lapsed', -15, 5, false, null),
+    ('00000000-0000-4000-8100-000000000017'::uuid, '(479) 555-0117', 'artist', 'active', 150, 4, false, null),
+    ('00000000-0000-4000-8100-000000000018'::uuid, '(479) 555-0118', 'artist', 'active', 220, 7, true, 'Books "Night Owls", a trio.'),
+    ('00000000-0000-4000-8100-000000000019'::uuid, '(479) 555-0119', 'artist', 'active', 75, 2, false, null),
+    ('00000000-0000-4000-8100-000000000020'::uuid, null, 'artist', 'active', 310, 5, false, null),
+    ('00000000-0000-4000-8100-000000000021'::uuid, '(479) 555-0121', 'artist', 'active', 45, 3, false, null),
+    ('00000000-0000-4000-8100-000000000022'::uuid, '(479) 555-0122', 'artist', 'active', 330, 1, false, null),
+    ('00000000-0000-4000-8100-000000000023'::uuid, '(479) 555-0123', 'artist', 'expiring', 21, 6, false, null),
+    ('00000000-0000-4000-8100-000000000024'::uuid, '(479) 555-0124', 'artist', 'expiring', 3, 2, false, null),
+    ('00000000-0000-4000-8100-000000000025'::uuid, null, 'artist', 'lapsed', -1, 4, false, null),
+    ('00000000-0000-4000-8100-000000000026'::uuid, '(479) 555-0126', 'artist', 'lapsed', -120, 2, false, null),
+    ('00000000-0000-4000-8100-000000000027'::uuid, '(479) 555-0127', 'individual', 'active', 190, 5, true, null),
+    ('00000000-0000-4000-8100-000000000028'::uuid, '(479) 555-0128', 'individual', 'active', 100, 3, false, null),
+    ('00000000-0000-4000-8100-000000000029'::uuid, '(479) 555-0129', 'individual', 'active', 255, 2, false, null),
+    ('00000000-0000-4000-8100-000000000030'::uuid, null, 'individual', 'active', 40, 6, false, null),
+    ('00000000-0000-4000-8100-000000000031'::uuid, '(479) 555-0131', 'individual', 'active', 350, 1, false, null),
+    ('00000000-0000-4000-8100-000000000032'::uuid, '(479) 555-0132', 'individual', 'expiring', 29, 4, false, null),
+    ('00000000-0000-4000-8100-000000000033'::uuid, '(479) 555-0133', 'individual', 'expiring', 7, 3, true, null),
+    ('00000000-0000-4000-8100-000000000034'::uuid, '(479) 555-0134', 'individual', 'lapsed', -15, 5, false, null),
     ('00000000-0000-4000-8100-000000000035'::uuid, null, 'sponsor', 'active', 270, 8, true, null),
     ('00000000-0000-4000-8100-000000000036'::uuid, '(479) 555-0136', 'sponsor', 'active', 160, 3, false, null),
     ('00000000-0000-4000-8100-000000000037'::uuid, '(479) 555-0137', 'sponsor', 'active', 85, 2, true, null),
@@ -150,8 +150,7 @@ on conflict (profile_id, venue_id) do nothing;
 insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
 values
   ('902707e5-1b71-4bad-b582-6a6e1f7d9604', 'a0ec29d4-ba56-470f-972c-1ab3b514c19a', 'individual'),
-  ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '174f24de-2cf7-4760-8292-e40f83555c45', 'band'),
-  ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '556b6feb-3c73-42c8-8eba-a30e2180c045', 'business')
+  ('902707e5-1b71-4bad-b582-6a6e1f7d9604', '174f24de-2cf7-4760-8292-e40f83555c45', 'artist')
 on conflict (campaign_id, rate_id) do nothing;
 
 -- Classifieds listings. Dates are days before now; an approved listing runs 60 days.
@@ -169,18 +168,18 @@ select
 from (
   values
     ('00000000-0000-4000-8200-000000000001'::uuid, '00000000-0000-4000-8100-000000000017'::uuid, 'musicians_wanted', 'Bass player needed for a Chicago-style blues band', 'Gigging two or three times a month. Rehearsals on Thursdays. Must read a chart.', null, 'email', 'live', null, 12, 10),
-    ('00000000-0000-4000-8200-000000000002'::uuid, '00000000-0000-4000-8100-000000000018'::uuid, 'member_connect', 'Vocalist available for weekend gigs', 'Soul and blues vocalist, 15 years on stage. Own PA for small rooms.', null, 'phone', 'live', null, 57, 56),
+    ('00000000-0000-4000-8200-000000000002'::uuid, '00000000-0000-4000-8100-000000000018'::uuid, 'musicians_wanted', 'Vocalist available for weekend gigs', 'Soul and blues vocalist, 15 years on stage. Own PA for small rooms.', null, 'phone', 'live', null, 57, 56),
     ('00000000-0000-4000-8200-000000000003'::uuid, '00000000-0000-4000-8100-000000000019'::uuid, 'gear', 'Tweed-style 1x12 tube amp, 15 W', 'Hand-wired and in great condition. Local pickup only.', 650, 'email', 'live', null, 20, 19),
     ('00000000-0000-4000-8200-000000000004'::uuid, '00000000-0000-4000-8100-000000000022'::uuid, 'gear', 'Harmonica set (7 keys) with case', 'Lightly used. Keys of C, G, A, D, E, F and B♭.', 120, 'email', 'pending', null, 1, null),
     ('00000000-0000-4000-8200-000000000005'::uuid, '00000000-0000-4000-8100-000000000020'::uuid, 'musicians_wanted', 'Keys player wanted for a gospel blues group', 'Hammond experience a plus. Two rehearsals a month.', null, 'email', 'pending', null, 2, null),
     ('00000000-0000-4000-8200-000000000006'::uuid, '00000000-0000-4000-8100-000000000007'::uuid, 'gear', 'CHEAP SUNGLASSES best prices click here!!!', 'Visit my site for deals.', 5, 'email', 'rejected', 'Not related to music or the Society.', 3, null),
-    ('00000000-0000-4000-8200-000000000007'::uuid, '00000000-0000-4000-8100-000000000021'::uuid, 'merch', 'Band T-shirts, all sizes', 'Screen-printed shirts from our fall tour. Pick one up at the weekly open jam.', 20, 'email', 'live', null, 30, 29),
-    ('00000000-0000-4000-8200-000000000008'::uuid, '00000000-0000-4000-8100-000000000027'::uuid, 'street_team', 'Poster crew for the Winter Blues Revue', 'Help hang posters around town the two weekends before the show. Free entry for the crew.', null, 'phone', 'live', null, 8, 7),
+    ('00000000-0000-4000-8200-000000000007'::uuid, '00000000-0000-4000-8100-000000000021'::uuid, 'gear', 'Band T-shirts, all sizes', 'Screen-printed shirts from our fall tour. Pick one up at the weekly open jam.', 20, 'email', 'live', null, 30, 29),
+    ('00000000-0000-4000-8200-000000000008'::uuid, '00000000-0000-4000-8100-000000000027'::uuid, 'member_connect', 'Poster crew for the Winter Blues Revue', 'Help hang posters around town the two weekends before the show. Free entry for the crew.', null, 'phone', 'live', null, 8, 7),
     ('00000000-0000-4000-8200-000000000009'::uuid, '00000000-0000-4000-8100-000000000005'::uuid, 'member_connect', 'Carpool to the Blues Challenge auditions', 'Driving from the north side with two seats free. Split the gas?', null, 'email', 'live', null, 5, 4),
     ('00000000-0000-4000-8200-000000000010'::uuid, '00000000-0000-4000-8100-000000000015'::uuid, 'gear', 'Vintage Silvertone acoustic guitar', 'Plays well. Case included.', 400, 'phone', 'expired', null, 80, 75),
     ('00000000-0000-4000-8200-000000000011'::uuid, '00000000-0000-4000-8100-000000000006'::uuid, 'musicians_wanted', 'Drummer looking for a working band', 'Shuffle, swing and Texas styles. Has transportation and a cajón for quiet gigs.', null, 'email', 'expired', null, 70, 68),
-    ('00000000-0000-4000-8200-000000000012'::uuid, '00000000-0000-4000-8100-000000000028'::uuid, 'street_team', 'Merch table helpers for Delta Night', 'Two volunteers to run the Society table. Helpers get in free.', null, 'email', 'pending', null, 0, null),
-    ('00000000-0000-4000-8200-000000000013'::uuid, '00000000-0000-4000-8100-000000000035'::uuid, 'merch', 'Posters from past blues festivals', 'Signed and numbered prints.', 15, 'email', 'live', null, 40, 38)
+    ('00000000-0000-4000-8200-000000000012'::uuid, '00000000-0000-4000-8100-000000000028'::uuid, 'member_connect', 'Merch table helpers for Delta Night', 'Two volunteers to run the Society table. Helpers get in free.', null, 'email', 'pending', null, 0, null),
+    ('00000000-0000-4000-8200-000000000013'::uuid, '00000000-0000-4000-8100-000000000035'::uuid, 'gear', 'Posters from past blues festivals', 'Signed and numbered prints.', 15, 'email', 'live', null, 40, 38)
 ) as f (
   id, profile_id, category, title, body, price, contact_pref, status, reject_reason,
   created_days_ago, approved_days_ago

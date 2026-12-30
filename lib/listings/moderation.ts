@@ -97,7 +97,14 @@ export async function listPendingListings(): Promise<PendingListing[]> {
 
 /** A decision to tell a poster about: the listing as the decision left it. */
 export type PosterNotice =
-  | { decision: "approved"; listingId: string; profileId: string; title: string; expiresAt: string }
+  | {
+      decision: "approved";
+      listingId: string;
+      profileId: string;
+      title: string;
+      category: ListingCategory;
+      expiresAt: string;
+    }
   | {
       decision: "rejected";
       listingId: string;
@@ -132,6 +139,7 @@ export async function emailPoster(notice: PosterNotice): Promise<boolean> {
             siteUrl: siteUrl(),
             firstName,
             listingTitle: notice.title,
+            category: notice.category,
             expiresAt: notice.expiresAt,
           })
         : await renderEmail(ListingRejectedEmail, {
