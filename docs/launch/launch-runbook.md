@@ -396,8 +396,10 @@ documents, never by editing one of those.
 The first deploy with Sanity settings is the first time these run on Netlify (decision
 [0008](../decisions/0008-cache-components.md)). On the test site:
 
-1. Publish a small change in the Studio, then reload the page twice. The first load may still show
-   the old version; the second must show the new one.
+1. Open a page in one browser tab, and publish a small change to it in the Studio in another. The
+   open page shows the change by itself within a few seconds. If it doesn't, check its address in
+   the CORS origins (6.2). Then close the page, publish another change, and open the page again
+   after a minute: it shows that one too.
 2. Open a draft in the Studio's Presentation tool: the page shows the draft.
 
 ## 7. Email: Resend and email authentication

@@ -32,7 +32,7 @@ export const client = createClient({
   stega: { studioUrl: studioBasePath },
 });
 
-export const { sanityFetch, SanityLive } = defineLive({
+const live = defineLive({
   client,
   serverToken: readToken ?? false,
   // Never send a token to the browser: anyone holding a shared preview link would get read access
@@ -42,6 +42,39 @@ export const { sanityFetch, SanityLive } = defineLive({
   browserToken: false,
   strict: true,
 });
+
+export const { SanityLive } = live;
+
+/**
+ * How long a page waits for Sanity, the client's retries included. Everyone who asks for the same
+ * content shares one read, so an answer that never came would hold them all until the client gave
+ * up, after 5 minutes.
+ */
+export const SANITY_TIMEOUT_MS = 10_000;
+
+/**
+ * Reads from Sanity inside a "use cache" function, or fails after SANITY_TIMEOUT_MS. A read that
+ * fails isn't cached, so the next visit asks again.
+ */
+export const sanityFetch = withTimeLimit(live.sanityFetch);
+
+function withTimeLimit<Read extends (...args: never[]) => Promise<unknown>>(read: Read): Read {
+  const limited = async (...args: Parameters<Read>) => {
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`Sanity didn't answer within ${SANITY_TIMEOUT_MS / 1000} seconds`)),
+        SANITY_TIMEOUT_MS,
+      );
+    });
+    try {
+      return await Promise.race([read(...args), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return limited as Read;
+}
 
 export type DynamicFetchOptions = { perspective: LivePerspective; stega: boolean };
 

@@ -697,8 +697,12 @@ project or dataset, so every command has to say which ones it's for (`--project`
   secret. Anyone who has it sees drafts without a Studio login, under a banner with an "Exit
   preview" button. Turning sharing off and on again stops old links working. Draft mode is not a
   membership: members-only content must stay locked for a draft-mode visitor (M-7).
-- **Published changes.** `<SanityLive>` in `app/(site)/layout.tsx` listens for them and refreshes
-  cached content. It needs no token, only the site's address in the CORS origins.
+- **Published changes.** `<SanityLive>` in `app/(site)/layout.tsx` listens for them in every open
+  page, previews included, and clears the cached content they touch (`sanity/refresh-content.ts`),
+  so they're on the site at once. Published while nobody has the site open, a change to a page, post
+  or event is there within a minute; other content, such as the menus and sponsors, waits for the
+  next publish with a page open, or the next deploy (op-3ad.45). `<SanityLive>` needs no token, only
+  the site's address in the CORS origins.
 - **Pages built in the Studio** (backlog C-2) live at `/<slug>`: `app/(site)/[slug]/page.tsx`
   reads one with `getGatedItem("page", slug, PAGE_CONTENT)` and `ContentPage`
   (`components/templates/content-page.tsx`) draws it in its template. `lib/pages/blocks.ts`
@@ -761,6 +765,10 @@ project or dataset, so every command has to say which ones it's for (`--project`
   `sanityFetch` inside a `"use cache"` function and resolve `getDynamicFetchOptions()` outside it,
   as in Sanity's guide
   [Sanity Live with Next.js Cache Components](https://www.sanity.io/docs/nextjs/cache-components).
+  Every argument of that function is part of its cache key, used or not, so pass it nothing that
+  differs from visit to visit, such as the time or the viewer. Everyone who asks for the same
+  content shares one read, so `sanityFetch` gives up on an answer after 10 seconds
+  (`SANITY_TIMEOUT_MS`), and the next visit asks again.
 - **Sponsors** (backlog P-4): `/sponsors` (`app/(site)/sponsors/page.tsx`) shows the featured
   sponsor's spotlight, then every current sponsor grouped by tier (`components/sponsors/`). The
   home page's sponsor band (`components/home/home-sponsors.tsx`) shows the same spotlight and
@@ -827,8 +835,9 @@ const post = await getGatedItem("post", slug, "{ excerpt, body }");
   - `filter` and `order` use public fields only: a filter on a members-only field answers questions
     about it, and an order on one leaks its ranking.
 - Loaders run at request time and read the session, so call them inside `<Suspense>`. Results are
-  cached per query, viewer level and preview mode, never per person, so a visitor never gets an
-  entry a member's visit filled.
+  cached for a minute per query and viewer level, never per person, so a visitor never gets an
+  entry a member's visit filled. Previews always read Sanity. `e2e/shared-content.spec.ts` checks
+  this with the cache filled by each kind of viewer first.
 - ESLint refuses `sanityFetch`, the Sanity `client` and `createClient` anywhere else, and any
   dynamic `import()` of their modules (`eslint.config.mjs`; `sanity/content/lint-guard.test.ts`
   proves the rule works). The menus

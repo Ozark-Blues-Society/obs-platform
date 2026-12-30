@@ -108,7 +108,8 @@ and the CDN.
   settings. When a deploy first gets them, publish a change and reload the page twice: the first
   load may show the old version, the second must show the new one. Then open a draft in the
   Studio's Presentation tool and check the page shows it. The launch runbook (op-rla) has the
-  step.
+  step. (Since op-3ad.44 an open page clears what a published change touches instead of marking it
+  out of date, so the first load must show the new version: `sanity/refresh-content.ts`.)
 - Once Supabase is configured, the header's account links read the session on every page, so every
   page has a streamed part and every page view runs the server function (Netlify bills function
   time). The flags don't cause this: without them, those pages would be fully dynamic.

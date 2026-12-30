@@ -19,9 +19,9 @@ const FOR_EVERYONE = 'visibility.audience == "everyone"';
  * listPublicItems reads as a visitor, from published documents only, and an item a visitor can't
  * open is dropped. So is a post whose publishing time hasn't come, and the whole blog while it's
  * hidden (lib/env/blog.ts). Classified listings are left out: each lasts 60 days, and /classifieds
- * lists them. Read at request time, so a change in the Studio is in the next copy a search engine
- * fetches. On the production deploy it's empty until search engines are welcome
- * (sitemapListsPages()).
+ * lists them. Read at request time, so a page, post or event changed in the Studio is in the
+ * copies search engines fetch from a minute later. On the production deploy it's empty until search
+ * engines are welcome (sitemapListsPages()).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!sitemapListsPages()) return [];

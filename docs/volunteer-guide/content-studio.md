@@ -49,7 +49,8 @@ member sends, and when a venue's director sends events.
 Everything you type is saved straight away as a **draft**. Website visitors don't see drafts, so you
 can stop halfway and come back later.
 
-When it's ready, press **Publish**, and the change goes live on the website.
+When it's ready, press **Publish**, and the change goes live on the website. If a page still shows
+the old version, reload it after a minute.
 
 ## Who can see it
 
