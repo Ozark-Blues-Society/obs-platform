@@ -2,6 +2,8 @@
 
 Status: Accepted (Parker, 2026-12-21, Discord: "Yes to all relayed"; answers relayed from his laptop session, Q-20261211-063200-3522).
 
+**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** who can be a director.
+
 ## Decision
 
 - Build **package A** from `docs/design/venue-director-events.md`: venue pages with the venue's details and upcoming public events, and directors send events through the members' gig form with the venue filled in. **An editor reviews each director's event before it goes live**, like members' gigs today.

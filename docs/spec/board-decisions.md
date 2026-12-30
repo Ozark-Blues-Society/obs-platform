@@ -9,31 +9,32 @@ must be asked through `tools/ask-human.sh` before building the part that depends
 | Level | Price | Who it's for |
 | --- | --- | --- |
 | Individual | $30 / year | Fans and individual musicians |
-| Band | $50 / year | Bands and working groups |
-| Business | $100 / year | Venues and local businesses |
-| Sponsor | $500 / year | Sponsors. Gets everything Business gets, plus a Spotlight highlight. Sponsor tiers are sold through their own Zeffy campaign (see §8, decision 0026). |
+| Artist | $50 / year | Bands and working artists. Replaces Band (decision 0041) |
+| Sponsor | $500 / year | Sponsors. Gets everything Artist gets except the Artist Directory listing, plus ticket pre-sales, early entry and a Spotlight highlight. Sponsor tiers are sold through their own Zeffy campaign (see §8, decision 0026). |
+
+Business ($100) is no longer offered, and existing Business members become Individual (decision 0041).
 
 ### Benefits by level
 
-| Benefit | Individual | Band | Business | Sponsor |
-| --- | :-: | :-: | :-: | :-: |
-| Post in the classifieds | ✓ | ✓ | ✓ | ✓ |
-| Event calendar (view, members-only events) | ✓ | ✓ | ✓ | ✓ |
-| 10% off paid Society events and other paid items | — | — | — | ✓ |
-| Monthly newsletter | ✓ | ✓ | ✓ | ✓ |
-| Eligible for VIP drawings, All Access passes and giveaways | ✓ | ✓ | ✓ | ✓ |
-| 15% off Society merchandise (not bulk) | ✓ | ✓ | ✓ | ✓ |
-| Venue directory: venue names and details | ✓ | ✓ | ✓ | ✓ (also public, decision 0024) |
-| Venue directory: booking contacts | — | ✓ | ✓ | ✓ |
-| Post gigs on the Event Calendar | — | ✓ | ✓ | ✓ |
-| Ticket pre-sales and early entry (General Admission) | — | — | ✓ | ✓ |
-| Sponsor Spotlight highlight | — | — | — | ✓ |
+| Benefit | Individual | Artist | Sponsor |
+| --- | :-: | :-: | :-: |
+| Post in the classifieds | ✓ | ✓ | ✓ |
+| Event calendar (view, members-only events) | ✓ | ✓ | ✓ |
+| 10% off paid Society events and other paid items | — | — | ✓ |
+| Monthly newsletter | ✓ | ✓ | ✓ |
+| Eligible for VIP drawings, All Access passes and giveaways | ✓ | ✓ | ✓ |
+| 15% off Society merchandise (not bulk) | ✓ | ✓ | ✓ |
+| Venue directory, with booking contacts (members only, decision 0041) | ✓ | ✓ | ✓ |
+| Post gigs on the Event Calendar | ✓ | ✓ | ✓ |
+| Listing in the public Artist Directory | — | ✓ | — |
+| Ticket pre-sales and early entry (General Admission) | — | — | ✓ |
+| Sponsor Spotlight highlight | — | — | ✓ |
 
 **How agents build these:**
 - Benefits are shown as text on the Membership Benefits & Join page, driven by this table (keep it data, not hard-coded copy).
-- **Venue directory** is level-gated at the field level: venue names, addresses and details are public (decision 0024); booking contacts are visible only to Band, Business and Sponsor. Contacts must not be readable by Individual members or the public through any API (see `docs/decisions/0001-members-only-storage.md`).
+- **Venue directory** is for active members only, at every level, booking contacts included (decision 0041). It must not be readable by the public through any API (see `docs/decisions/0001-members-only-storage.md`).
 - **Drawings, passes, giveaways, merch discount, pre-sales and early entry** are benefits the Society fulfills offline. The site only lists them and shows a member perk code on My Account. No merch store, raffle system or ticketing is built (out of scope).
-- **"Post gigs on the Event Calendar"** for Band/Business/Sponsor: members submit gigs through a form that creates a draft event for an editor to approve. Complimentary add-on — see `docs/decisions/0003-member-gig-submission.md` (Launch 2).
+- **"Post gigs on the Event Calendar"** for every level: members submit gigs through a form that creates a draft event for an editor to approve. Complimentary add-on — see `docs/decisions/0003-member-gig-submission.md` (Launch 2).
 
 ## 2. Family memberships
 
@@ -54,12 +55,12 @@ Each member renews on their **join anniversary**.
 
 ## 6. Members-only content
 
-Driven by the benefits table above. In short: the event calendar's members-only events, the venue directory (contacts for Band and above only), member perks on My Account, and posting in the classifieds.
+Driven by the benefits table above. In short: the event calendar's members-only events, the venue directory, Member Connect classifieds, member perks on My Account, and posting in the classifieds.
 
 ## 7. Classifieds
 
-- **Viewing is public.** Posting requires an active membership (any level). **Every level can post in all five categories.**
-- **Categories:** Musicians Wanted, Gear, Merch, Street Team, Member Connect.
+- Posting requires an active membership (any level), and every level can post in all three categories.
+- **Categories (decision 0041):** Musicians Wanted / Available and Gear are public. Member Connect is members only. Up to 3 photos per post, 10 MB together.
 - **Moderator:** Kelly.
 - **Listing duration:** 60 days (contract default; the board didn't specify), with a renewal reminder 5 days before. An expired listing is deleted 30 days after it expires (decision 0029).
 
@@ -69,7 +70,7 @@ Sponsors get their own Zeffy membership campaign with a set of sponsor tiers (bo
 
 ## 9. Target launch
 
-The board's target is **December 11, 2026 or earlier**. **Decided: a reduced soft launch ("Launch 1") by Dec 11, the rest ("Launch 2") after** — see `docs/decisions/0002-soft-launch-plan.md` for exactly what is in each and the critical-path dates.
+**Hard deadline: January 7, 2027**, sooner if possible (Parker, decision 0041). The board's first target was December 11, 2026. **Decided: a reduced soft launch ("Launch 1") by Dec 11, the rest ("Launch 2") after** — see `docs/decisions/0002-soft-launch-plan.md` for exactly what is in each and the critical-path dates.
 
 ## Accounts and access (status from the board, 2026-11-25)
 

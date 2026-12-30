@@ -2,6 +2,8 @@
 
 Status: Accepted (Parker, 2026-12-11; relayed from his laptop session and confirmed on Discord: "Yes to all relayed").
 
+**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** §1.
+
 ## Decision
 
 The board's notes on the D-4 design are revision round 1 of the two D-4 allows.

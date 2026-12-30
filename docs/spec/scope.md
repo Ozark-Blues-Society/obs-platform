@@ -28,12 +28,15 @@ Change Order). Launch target: about 10–11 weeks from kickoff.
 
 | Area | Included |
 | --- | --- |
-| Member gig submission | Band/Business/Sponsor members submit gigs from My Account; creates a draft event for an editor to approve. See `docs/decisions/0003-member-gig-submission.md`. Agreed 2026-11-26. |
+| Member gig submission | Active members at every level (decision 0041) submit gigs from My Account; creates a draft event for an editor to approve. See `docs/decisions/0003-member-gig-submission.md`. Agreed 2026-11-26. |
 | Zeffy ticket sales | Link and import Zeffy ticketing campaigns to calendar events, Buy tickets on event pages (decision 0007). See `docs/decisions/0007-zeffy-payments.md`. Agreed 2026-11-27. |
+| Board pre-launch feedback | Individual and Artist levels, a public Artist Directory, the members-only venue directory with new fields, events search and colour code, classifieds categories and 3 photos, a PayPal link on Donate, home page changes, the blog hidden behind a switch, a MailerLite sign-up and the 13+ age rule. See `docs/decisions/0041-board-prelaunch-feedback.md`. Agreed 2026-12-29. |
 
 ## Delivery plan
 
 Soft launch ("Launch 1") by 2026-12-11, then "Launch 2" — see `docs/decisions/0002-soft-launch-plan.md`.
+
+**Launch deadline:** January 7, 2027, sooner if possible (decision 0041).
 
 ## Assumptions
 
@@ -44,7 +47,7 @@ Soft launch ("Launch 1") by 2026-12-11, then "Launch 2" — see `docs/decisions/
 ## Not included (ask before doing any of this)
 
 Online ticket sales (beyond the Zeffy ticket sales add-on above), merchandise store, mobile app,
-public musician directory, paid classifieds or ads, integrations with other systems (e.g. accounting),
+paid classifieds or ads, integrations with other systems (e.g. accounting),
 writing/editing content, photography, migrating old newsletters beyond one archive page of PDFs,
 maintenance after launch support.
 

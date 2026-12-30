@@ -2,6 +2,8 @@
 
 Status: Accepted (Parker, 2026-12-21, Discord: "Yes to all relayed"; answers relayed from his laptop session, Q-20261211-030636-28508).
 
+**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** point 5.
+
 ## Decision
 
 Option A: the template text on `/privacy` and `/terms` (P-7, decision 0027) is the base. Apply these answers to the bracketed items:
