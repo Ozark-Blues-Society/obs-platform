@@ -11,3 +11,11 @@ Complimentary: no charge to the Society. Section 12 of the board pre-launch feed
 - **The board picks one, or a mix,** and Parker relays the choice. This is a human gate. Only then is it built (op-kbou4.17), and the choice is recorded here.
 - **Limits:** the logo doesn't change, WCAG AA contrast and visible focus stay, free fonts only with at most two families, the Society's own photos (decision 0014), and room for the Netlify badge (decision 0038). The Studio isn't restyled.
 - **One merge to `main` for the whole epic,** the new look included, so the site deploys to production once. Each production deploy costs 15 of the 300 monthly Netlify credits. Progress is shown as screenshots. An urgent production fix before then needs Parker's go-ahead first.
+
+## Feedback so far
+
+The choice is still open. No look has been picked.
+
+- **2026-12-30, Parker, Discord:** A and B stay as options. The first C (vintage record label) is dropped. A new C, Spotlight, comes from the board's own render, without sepia, because the board's vice president doesn't like sepia tones (op-kbou4.50).
+- **2026-12-31, the board president, relayed through Parker's laptop session and confirmed by Parker on Discord ("yes"):** of the three she liked B, but not its orange, and its backgrounds (the sky gradient, string lights and hills) look cheesy and computer generated. She gave the Memphis Blues Society's website as a reference.
+- **So B is revised:** solid deep blue and plum surfaces, a gold or amber accent in place of the orange, the Society's own stage photo as a real hero under a dark overlay, and no drawn scenery. The reference is for its qualities, not its design: its colours, layout, wording and logo aren't copied.
