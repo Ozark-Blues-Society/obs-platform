@@ -3,7 +3,7 @@
 **Site settings** is a single document for things that appear across the whole website. It's at
 the bottom of the Studio's list. There is only ever one, so it can't be duplicated or deleted.
 
-![Site settings in the Content Studio, on its Membership tab: the tabs All fields, Home page, Footer, Social links, Membership, Member perks and Menus, and the membership benefits table, one row per benefit with the levels that get it](images/studio-site-settings.png)
+![Site settings in the Content Studio, on its Membership tab: the tabs All fields, Home page, Footer, Social links, Membership, Donate page, Member perks, Menus and Volunteer sign-ups, and the membership benefits table, one row per benefit with the levels that get it](images/studio-site-settings.png)
 
 Its tabs:
 

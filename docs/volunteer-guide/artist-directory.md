@@ -24,7 +24,7 @@ the ways to reach the act, whose it is (select the name to open their page in
 - **Membership ended**: it comes back by itself when the artist renews as an Artist member.
 - **No longer an Artist member**: their membership is at another level now.
 
-![The Artist Directory screen: a list of made-up acts, each with its picture, a tag that says where its listing stands, the member it belongs to, the ways to reach the act, and a Hide button. The hidden one has a Show again button](images/artist-listings.png)
+![The Artist Directory screen: a list of made-up acts, each with a tag that says where its listing stands, the member it belongs to, the ways to reach the act, and a Hide button. None of them has added a photo, so a plain blue box is in its place. The hidden one has a Show again button](images/artist-listings.png)
 
 ## Hiding a listing
 
