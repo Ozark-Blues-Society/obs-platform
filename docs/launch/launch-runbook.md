@@ -765,11 +765,13 @@ merge is one deploy, so let changes collect. What editors publish in the Studio 
 
 **The next update is the board's changes** (decision
 [0041](../decisions/0041-board-prelaunch-feedback.md)), in one merge, the new look included
-(decision [0042](../decisions/0042-new-look.md)). Do these steps in this order. If launch day's
-merge carries them instead, step 5 is 11.3.
+(decision [0042](../decisions/0042-new-look.md)). Do these steps in this order, on the test site,
+before launch day, which needs a deploy of its own anyway (11.3). If launch day's merge carries them
+instead, step 5 is 11.3, and steps 8 and 9 wait until 11.6 is done: from 11.3 on, the test site's
+address leads to the old site, so the new one doesn't hear from Zeffy and its Studio doesn't open.
 
-**Two things can't be undone:** the migrations in step 4, after which the site can't go back to an
-earlier deploy (section 14), and the venue details you remove in step 9.
+**Two things can't be undone:** the three migrations marked **No** in step 4, after which the site
+can't go back to an earlier deploy (section 14), and the venue details you remove in step 9.
 
 Before the merge:
 
@@ -782,7 +784,7 @@ Before the merge:
 3. **Open the pull request** from `develop` to `main`, and wait for CI. Check that Supabase →
    **Database** → **Backups** lists one from the last day: it's the only way back from step 4.
 4. **Run the migrations** (5.1), right before you merge. One `supabase db push` runs them all, in
-   this order. On December 30, 2026 there are seven, or six if the first is in already (step 8.8).
+   this order. On January 2, 2027 there are seven, or six if the first is in already (step 8.8).
    If the dry run lists another, ask the factory first.
 
    | Migration | What it does | Until step 5's deploy is out | Can it be undone? |
@@ -819,8 +821,9 @@ Once the deploy is out:
    - Text that mentions the blog. The site drops links to it by itself, but the words stay.
    - **Home page → Background photo.** The new look (decision
      [0042](../decisions/0042-new-look.md)) shows it in its own colors beside the headline, where the
-     old one showed it faintly behind. Pick one of the Society's stage photos, and drag the circle onto
-     the players' faces.
+     old one showed it faintly behind. Use the photo from the pictures the board's president
+     approved: the factory knows which of the Society's it is. Drag the circle onto the players'
+     faces. Don't name them anywhere: nobody has confirmed who they are.
 10. **Supabase's sign-in emails:** paste the three templates again (the **Authentication → Emails**
     box of 5.2). Only their look changed: the new colors and a larger logo. Until then the old ones
     keep working, with a slightly different blue around the logo.
@@ -1121,6 +1124,8 @@ domain: no `www` name and neither of the other two (decision 0032).
 Once the certificate covers the primary domain, check the webhook's address as in step 9.2, with
 `site=https://primary.example.org`: 400 again. Deliveries that fail while the addresses change are
 sent again, for up to 3 days.
+
+If this launch's merge carried the board's changes, do steps 8 and 9 of section 9.3 now.
 
 ### 11.7 Daily jobs
 
