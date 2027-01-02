@@ -1,10 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Visibility } from "@/lib/members/access";
-import { levelTitles, MembersOnlyLock } from "./members-only-lock";
+import { levelTitles, lockWords, MembersOnlyLock } from "./members-only-lock";
 
 const MEMBERS: Visibility = { audience: "members", levels: [] };
-const BAND_UP: Visibility = { audience: "levels", levels: ["band", "business", "sponsor"] };
+const BAND_UP: Visibility = { audience: "levels", levels: ["artist", "sponsor"] };
 
 function lock(reason: Parameters<typeof MembersOnlyLock>[0]["reason"], visibility = MEMBERS) {
   render(
@@ -32,7 +32,7 @@ describe("MembersOnlyLock", () => {
   it("names the levels an item is for", () => {
     lock("sign-in", BAND_UP);
     expect(
-      screen.getByRole("heading", { name: "This post is for Band, Business and Sponsor members" }),
+      screen.getByRole("heading", { name: "This post is for Artist and Sponsor members" }),
     ).toBeVisible();
   });
 
@@ -53,31 +53,51 @@ describe("MembersOnlyLock", () => {
   it("tells a member at another level whom the item is for", () => {
     lock("level", BAND_UP);
     expect(
-      screen.getByRole("heading", { name: "This post is for Band, Business and Sponsor members" }),
+      screen.getByRole("heading", { name: "This post is for Artist and Sponsor members" }),
     ).toBeVisible();
     expect(screen.getByText("It isn't part of your membership level.")).toBeVisible();
     expect(screen.getByRole("link", { name: "See membership levels" })).toBeVisible();
   });
 
-  it("says see rather than read for pages and events", () => {
+  it("says see rather than read for pages, events and categories", () => {
     render(
       <MembersOnlyLock reason="sign-in" visibility={MEMBERS} thing="event" returnTo="/events/x" />,
     );
     expect(screen.getByRole("heading", { name: "This event is for members" })).toBeVisible();
+    expect(screen.getByText("Sign in or join to see it.")).toBeVisible();
+    expect(lockWords("join", MEMBERS, "category")).toEqual({
+      title: "This category is for members",
+      description: "Join the Society to see it.",
+    });
+  });
+
+  it("locks the venue directory as a part of its page, under its heading", () => {
+    render(
+      <MembersOnlyLock
+        reason="sign-in"
+        visibility={MEMBERS}
+        thing="directory"
+        returnTo="/venues"
+        headingLevel={3}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 3, name: "This directory is for members" }),
+    ).toBeVisible();
     expect(screen.getByText("Sign in or join to see it.")).toBeVisible();
   });
 });
 
 describe("levelTitles", () => {
   it("names the levels in the board's order, joined for a sentence", () => {
-    expect(levelTitles(["sponsor", "band", "business"])).toBe("Band, Business and Sponsor");
-    expect(levelTitles(["business", "band"])).toBe("Band and Business");
+    expect(levelTitles(["sponsor", "artist", "sponsor"])).toBe("Artist and Sponsor");
+    expect(levelTitles(["sponsor", "artist"])).toBe("Artist and Sponsor");
     expect(levelTitles(["individual"])).toBe("Individual");
   });
 
   it("is empty for no level, and skips values that aren't levels", () => {
     expect(levelTitles([])).toBe("");
     expect(levelTitles(["family"])).toBe("");
-    expect(levelTitles(["family", "band"])).toBe("Band");
+    expect(levelTitles(["family", "artist"])).toBe("Artist");
   });
 });

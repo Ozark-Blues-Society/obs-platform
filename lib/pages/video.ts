@@ -53,9 +53,12 @@ export function videoEmbed(link: string): VideoEmbed | null {
     const match = /^\/video\/(\d+)$/.exec(path);
     return match ? vimeo(match[1], url.searchParams.get("h")) : null;
   }
-  // The player's settings are in its path, such as /EmbeddedPlayer/album=123/size=large/.
+  // The player's settings are in its path, such as /EmbeddedPlayer/album=123/size=large/. Bandcamp
+  // adds transparent=true, which takes away the background its style has (bgcol), light or dark.
+  // Without it, the player's words stay readable on any page.
   if (host === "bandcamp.com" && /^\/EmbeddedPlayer\/[\w=/,.-]*$/.test(path)) {
-    return { provider: "bandcamp", src: `https://bandcamp.com${path}` };
+    const player = path.replace(/\/transparent=true(?=\/|$)/, "");
+    return { provider: "bandcamp", src: `https://bandcamp.com${player}` };
   }
   return null;
 }

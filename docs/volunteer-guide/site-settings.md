@@ -3,12 +3,12 @@
 **Site settings** is a single document for things that appear across the whole website. It's at
 the bottom of the Studio's list. There is only ever one, so it can't be duplicated or deleted.
 
-![Site settings in the Content Studio, on its Membership tab: the tabs All fields, Home page, Footer, Social links, Membership, Member perks and Menus, and the membership benefits table, one row per benefit with the levels that get it](images/studio-site-settings.png)
+![Site settings in the Content Studio, on its Membership tab: the tabs All fields, Home page, Footer, Social links, Membership, Donate page, Member perks, Menus and Volunteer sign-ups, and the membership benefits table, one row per benefit with the levels that get it](images/studio-site-settings.png)
 
 Its tabs:
 
-- **Home page**: the words and the photo at the top of the home page, and the sentence in its
-  membership band. See [The home page](#the-home-page) below.
+- **Home page**: the words and the photo at the top of the home page, the page its About section
+  shows, and the sentence in its membership band. See [The home page](#the-home-page) below.
 - **Footer**: a sentence about the Society, the mailing address, and the public email address and
   phone number shown at the bottom of every page and on the Contact page. The privacy policy gives
   the email address too: people write there to ask for their information, or to have it corrected or
@@ -35,8 +35,9 @@ Its tabs:
     on: the website then sends neither email. The note 14 days after a membership ends goes out
     either way. If the switch sits in the middle, it has never been set, which counts as off. See
     [When Zeffy sends the reminders instead](membership-emails.md#when-zeffy-sends-the-reminders-instead).
-- **Donate page**: the words on the Donate page, and the address of the Society's donation form on
-  Zeffy, which the page shows. See [The Donate page](#the-donate-page) below.
+- **Donate page**: the words on the Donate page, the address of the Society's donation form on
+  Zeffy, which the page shows, and a PayPal link for people who prefer it. See
+  [The Donate page](#the-donate-page) below.
 - **Member perks**: the codes members use for their perks, such as the merchandise discount. See
   [Member perk codes](#member-perk-codes) below.
 - **Menus**: menu links to things that aren't pages in the Studio, such as another website. Give
@@ -65,8 +66,10 @@ Donate).
 
 Most of the home page fills itself, so nobody has to update it when something is added: the next
 events come from the calendar (see [Events and venues](events-and-venues.md#the-home-page)), the
-three latest posts from the blog, and the sponsors and the featured sponsor's spotlight from
-**Sponsors** (see [Sponsors](sponsors.md)).
+three latest posts from the blog (hidden for now, see [Blog posts](blog-posts.md)), and the sponsors
+and the featured sponsor's spotlight from **Sponsors** (see [Sponsors](sponsors.md)). The **Get our
+newsletter** box, above the sponsors, has nothing to fill in: it shows once the website is connected
+to MailerLite (see [Member groups in MailerLite](mailerlite-groups.md#the-two-lists-people-choose)).
 
 The **Home page** tab holds the rest:
 
@@ -74,18 +77,30 @@ The **Home page** tab holds the rest:
   started.
 - **Headline**: the big headline at the top of the page, the first thing visitors read.
 - **Introduction**: a sentence or two under the headline.
-- **Background photo** (optional): a wide photo shown faintly behind the headline, darkened so the
-  words stay readable whatever the photo. It's only decoration, so unlike other photos it needs no
-  alt text. Drag the circle onto the important part of the photo so it stays in view on phones.
-- **Membership band**: what members get, in a sentence, for the gold band near the bottom of the
+- **Background photo** (optional): a wide photo of players on stage, shown in its own colors. On a
+  computer it fills the right side, beside the headline, and the **Next up** panel covers its lower
+  right corner. On a phone it's above the headline. The page's blue fades over it where the words
+  are, so they stay readable whatever the photo. It's only decoration, so unlike other photos it
+  needs no alt text. Drag the circle onto the players' faces so they stay in view at every size.
+- **About page**: the page that tells people about the Society. Under the next events, the home page
+  shows that page's **first text** and **first photo**, with the photo's caption and a **More about
+  us** button to the rest. So write about the Society once, on the page itself, and the home page
+  follows. To keep the home page short, put the main points in the page's first text block and the
+  rest in a second one.
+  - Only pages that **Everyone** can see are listed.
+  - While no page is chosen, the home page shows the sentence about the Society from the **Footer**
+    tab. It does the same if the page is limited to members later.
+  - The Studio won't unpublish or delete the page while it's chosen here. Choose another one first,
+    and publish Site settings.
+- **Membership band**: what members get, in a sentence, for the plum band near the bottom of the
   page. It goes under the band's headline, which gives the lowest yearly price ("Membership starts
   at $30 a year."): prices come from the membership levels, not from here (see
   [How members join and renew](joining.md#where-the-settings-are)).
 
 While a field is empty, the Studio shows grey words in it, and the home page shows those words:
-the ones the board approved with the design. Without a photo, the top of the page is plain navy.
-The **Become a Member** and **See Upcoming Shows** buttons always go to the Membership page and the
-calendar.
+the ones the board approved with the design. Without a photo, the top of the page is plain blue.
+The **Become a Member**, **See Upcoming Shows** and **Donate** buttons always go to the Membership
+page, the calendar and the Donate page.
 
 ## The Donate page
 
@@ -110,6 +125,17 @@ The **Donate page** tab holds the rest:
   placeholder where the form goes. The Studio won't take an address that isn't a Zeffy form's, and
   it warns you if the form isn't a donation form: the membership form there would sign donors up as
   members.
+- **PayPal donation link** (optional): the Society's donation link from PayPal. Once it's filled in,
+  the page shows "Prefer PayPal? Give with PayPal" under the form. While it's empty, the page
+  doesn't mention PayPal.
+  - Copy the link PayPal gives you to share, not the address of the page where you made the button.
+    It looks like `https://www.paypal.com/donate/?hosted_button_id=your-button-id`. The Studio takes
+    only PayPal addresses that start with `https://`.
+  - After you publish, select the link on the Donate page once, to check that it opens the Society's
+    own donation page.
+  - The Zeffy form stays the main way to give, because Zeffy charges no fees. Gifts through PayPal
+    aren't in Zeffy's records: see
+    [Where each payment ends up](treasurer.md#where-each-payment-ends-up).
 
 ## Member perk codes
 

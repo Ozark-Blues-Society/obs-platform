@@ -26,13 +26,18 @@ content and the local stack's fixture members.
 - **Members:**
   - My Account, with its email, password, listings and new-listing pages;
   - posts locked for another level, or for renewal;
-  - a Band member's gig submission;
+  - a Band member's gig submission (the level is Artist now);
   - a venue director's account, with their venue's card, and the form to add an event there;
   - a lapsed member's account.
 - **Administrators:** Members, a member's record, Payment review, Roles, Monthly digest, Members-only
   files and the Classifieds queue.
 - **States:** the phone menu open, the classifieds' Post a listing dialog, a wrong password, and
   empty submits on Sign in and on the volunteer form.
+
+Since then the tests also open what the board's changes added (decision
+[0041](decisions/0041-board-prelaunch-feedback.md)): the Artist Directory, an artist's form for their
+listing, Member Connect as a visitor and as a member, and the admin's Artist Directory. The blog and
+the digest are hidden at launch, so their pages are tested on a second build that shows them.
 
 **Not checked:**
 - the Content Studio, which is Sanity's own interface;
@@ -80,8 +85,10 @@ A script tabbed through every page above at both widths and recorded each stop (
   - Date and time fields take four stops each.
   - Monthly digest's preview takes nine.
   - Focus then moves on.
-- **Focus outline:** every stop shows it (`:focus-visible`), and nothing covers it. A card that is a
-  link draws the outline around the whole card.
+- **Focus outline:** every stop has one (`:focus-visible`), and nothing covers it. A card that is a
+  link draws the outline around the whole card. The script read each stop's styles, not its pixels,
+  so it missed three places where the outline was cut off: the blog's cards (finding A11), the
+  tables on pages (finding A12) and the header's logo (finding A13).
 - **Skip link:** it is the first stop and moves focus past the menus to the page's main content.
   The admin screens had none (finding A4); they have it now.
 - **Dialogs:** the classifieds' Post a listing dialog keeps focus inside, closes with Escape, and
@@ -166,13 +173,17 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
     - the members-only lock's text and the blog cards' dates: 5.76:1;
     - the hero buttons: 6.68:1;
     - the page header: 9.18:1.
-- **The home page's stage lights** (section 2, decision 0028): the eyebrow and the heading sit right
-  on the navy stage, under a glow and two beams. `e2e/home.spec.ts` measures them the same way on
-  every run, at both widths, and fails under 4.5:1. The text on the tickets is on their own paper,
-  which axe measures.
+- **The new look** ([decision 0042](decisions/0042-new-look.md), January 2027) changed every color,
+  so the text was measured again the same way, over pure white photos: 8,031 pieces of text on 72
+  pages at 1440 and 390 px, the blog's included, as seven kinds of viewer. All have at least 5:1. The
+  lowest are the home hero's eyebrow on a phone (5.05:1) and the neutral tags (6.00:1). The results
+  above are from the look before it. `e2e/home.spec.ts` measures the home hero's words over a white
+  photo on every run, at eight widths, and fails under 4.5:1. Nothing else has text right on a photo
+  except a hero block, which a page's editor can add.
 - **Forced colours (Windows contrast themes):** the site's rules for them are checked by the e2e
-  tests (Sign in, Roles). A headless browser can't show a theme's colours, so the pages weren't seen
-  in one (see [Limitations](#limitations)).
+  tests (Sign in, Roles and the header's logo). The tests' browser has a plain light theme and a
+  plain dark one, not Windows' own, so the pages weren't seen in a real one (see
+  [Limitations](#limitations)).
 
 ## Motion and the rest
 
@@ -193,13 +204,18 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
 | A8 | The 404 page is Next.js's default | Low | Fixed in P-7: the site's own, in its header and footer; tested |
 | A9 | The footer's email address ran past a phone's edge on every page: from about 30 characters at twice the text size (87 px), and from about 45 at the normal size in a 320 px window (25 px) | Low (1.4.10); beyond WCAG at twice the text size | Fixed in op-3ad.21 (from the P-7 review, op-bas.19); tested in a preview with a 57-character address |
 | A10 | At twice the text size on a phone, in a wide fallback font: Submit a gig scrolled sideways (1 px), because the browser's date field widened its column | Beyond WCAG | Fixed in V-4 (op-zn0r4.4), whose Add an event form is the same form; both tested |
+| A11 | The blog's cards, on `/blog` and the home page, cut off their own focus outline: tabbing to one showed nothing | Medium (2.4.7), once the blog shows again | Fixed in op-3ad.30; tested with photos of each card, with and without the focus |
+| A12 | The tables on pages, the venue directory included, had their focus outline cut off by the card around them: tabbing to one showed nothing | Medium (2.4.7) | Fixed in op-3ad.31; tested with photos of a page's table and of the directory, with and without the focus |
+| A13 | The header's logo showed only the left and right sides of its focus outline, on every page: its link is as high as the header, so the top of the page cut the outline off and the content below covered it | Low (2.4.7 was met by the two sides) | Fixed in op-3ad.40; tested with photos on the home page and on Events, with and without the focus |
+| A14 | In a light Windows contrast theme, the header's logo didn't show, on every page: the theme's background replaced the header's color, and the logo is a white picture | Beyond WCAG | Fixed in op-3ad.42; tested with photos in a light and in a dark theme |
 
 ## Repeating the checks
 
 - **Automated:** `pnpm test:e2e` runs axe and the text-size checks (`e2e/accessibility.spec.ts`) at
   both widths. A new page goes in one of its lists.
 - **Keyboard:** from the address bar, press Tab through the page. The skip link comes first, every
-  stop is visible, and nothing traps focus.
+  stop is visible, and nothing traps focus. In a test, `expectFocusOutline`
+  (`e2e/support/focus-outline.ts`) checks that a stop's outline shows on all four sides.
 - **Screen reader:** use VoiceOver (Safari on a Mac or iPhone) or NVDA (Windows, free). Read the
   headings and landmarks lists, and submit a form empty.
 - **Zoom:**
@@ -208,7 +224,10 @@ is what screen readers are given (1.3.1, 2.4.2, 2.4.6, 3.3.1, 3.3.2, 4.1.2 and 4
   - Chrome's font size at "Very large", or Firefox's Zoom Text Only.
 - **Contrast:**
   - a new colour pair goes in `docs/design/tokens.md` and its test;
-  - for a new hero photo, check the hero's text over the photo's brightest part.
+  - for a new hero photo, check the hero's text over the photo's brightest part;
+  - for a contrast theme, use Chrome's developer tools: Rendering, "Emulate CSS media feature
+    forced-colors", with a light and then a dark colour scheme. A picture keeps its own colours
+    there, but the colour behind it goes.
 
 ## Limitations
 

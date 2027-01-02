@@ -25,7 +25,7 @@ describe("renewal reminder", () => {
     expect(subject).toBe("Time to renew your Ozark Blues Society membership");
     expect(html).toContain("Time to renew, Jordan");
     expect(text).toContain("Your membership ends on December 26, 2026.");
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Member until +December 26, 2026\n/);
     expect(text).toContain("Pay for another year, or choose yearly auto-renew");
     expect(text).toContain("isn't set to renew automatically");
@@ -58,6 +58,32 @@ describe("last renewal reminder", () => {
   });
 });
 
+describe("the Artist Directory in the renewal reminders", () => {
+  const LINE =
+    "If you have a listing in our Artist Directory, it's removed when your membership ends. It comes back when you renew as an Artist member.";
+  const reminders = {
+    "the first reminder": (props: Partial<RenewalReminderProps>) =>
+      renderEmail(RenewalReminderEmail, { ...RenewalReminderEmail.PreviewProps, ...props }),
+    "the last reminder": (props: Partial<RenewalReminderProps>) =>
+      renderEmail(RenewalLastReminderEmail, { ...RenewalLastReminderEmail.PreviewProps, ...props }),
+  };
+
+  it.each(Object.entries(reminders))("is in %s to Artists only", async (_, render) => {
+    expect((await render({ level: "artist" })).text).toContain(LINE);
+    for (const level of ["individual", "sponsor"] as const) {
+      expect((await render({ level })).text).not.toContain("Artist Directory");
+    }
+  });
+
+  it("isn't in the notices to members whose membership renews by itself", async () => {
+    for (const Notice of [RenewalNoticeEmail, RenewalLastNoticeEmail]) {
+      const props = { ...Notice.PreviewProps, level: "artist" as const };
+      const { text } = await renderEmail(Notice, props);
+      expect(text).not.toContain("Artist Directory");
+    }
+  });
+});
+
 describe("renewal notice, for members on auto-renew", () => {
   it("says the membership renews by itself on its renewal date, with nothing to do", async () => {
     const { subject, html, text } = await renderEmail(
@@ -69,7 +95,7 @@ describe("renewal notice, for members on auto-renew", () => {
     expect(html).toContain("Your renewal is coming up, Jordan");
     expect(text).toContain("so it renews by itself on December 26, 2026.");
     expect(text).toContain("there's nothing you need to do");
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Renewal date +December 26, 2026\n/);
     expect(text).toContain("is set to renew automatically. We let you know 30 days and 7 days");
   });
@@ -172,7 +198,7 @@ describe("lapsed note", () => {
     expect(subject).toBe("Your Ozark Blues Society membership has ended");
     expect(html).toContain("Jordan, your membership has ended");
     expect(text).toContain("ended on November 12, 2026, so members-only events and pages");
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Ended on +November 12, 2026\n/);
     expect(text).toContain("We send this note once, two weeks after a membership ends.");
   });
@@ -244,7 +270,7 @@ describe("lapsed note, for members on auto-renew", () => {
     expect(text).toMatch(
       /set to renew by itself, but Zeffy, .+ couldn't take the renewal payment\./,
     );
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Ended on +November 12, 2026\n/);
     expect(text).toContain("We send this note once, two weeks after a membership ends.");
   });

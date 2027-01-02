@@ -7,7 +7,7 @@ and select **+** (Create) to add one.
 ## The basics
 
 - **Page title**: the main heading. Browser tabs and search results show it too.
-- **Intro** (optional): a sentence under the title, in the blue band at the top of the page.
+- **Intro** (optional): a sentence under the title, in the plum band at the top of the page.
   Search engines and link previews show it too, as the page's description. Everyone sees it, like
   the title, even on a members-only page, so keep anything private out of it. A page that starts
   with a **Hero photo and headline** block opens with the hero instead, so the intro doesn't show
@@ -39,10 +39,11 @@ and select **+** (Create) to add one.
 
 ### How the menus work
 
-The top menu always has **Events**, **Blog**, **Sponsors** and **Donate**. Pages on **Main menu**
-appear after Sponsors. **About** and **Member Resources** appear only once a page is in them: on a
-computer they open a short list when clicked, and on a phone the **Menu** button shows everything.
-Putting a page under **Events** adds it to a list that also links to the events calendar.
+The top menu always has **Events**, **Artist Directory**, **Classifieds**, **Sponsors** and
+**Donate**. (**Blog** comes back after Events when the blog does: it's hidden for now, see
+[Blog posts](blog-posts.md).) Pages on **Main menu** appear after Sponsors. **About** and **Member Resources** appear only once a page is
+in them: on a computer they open a short list when clicked, and on a phone the **Menu** button shows
+everything. Putting a page under **Events** adds it to a list that also links to the events calendar.
 
 Members-only pages show in the menu for everyone, as in the approved design: a visitor who opens
 one sees its title, its intro and a prompt to sign in or join, not its content.
@@ -59,8 +60,8 @@ photos and the layout looks after itself.
 ![The Page blocks list of a page: a Text block, a Pull quote, a Table and an Upcoming events block, each with a handle to drag it and a menu, and Add item below](images/studio-page-blocks.png)
 
 The first block decides how the page opens. A **Hero photo and headline** block there takes the
-place of the blue band, and its headline becomes the page's main heading. With any other block
-first, the page opens with the blue band holding the title and intro.
+place of the plum band, and its headline becomes the page's main heading. With any other block
+first, the page opens with the plum band holding the title and intro.
 
 A block that isn't finished, such as a photo block without its photo, doesn't show on the website
 until it is, and neither does a button whose page, post or event isn't published.
@@ -90,6 +91,10 @@ every column, in the same order as the headings.
 on the About & Volunteer page, and give it a heading, such as _Board of directors_. It lists
 everyone in [People](people.md) who is **On the board**, by their **Order on the board list**, then
 by name. While nobody is on the board, the block doesn't show.
+
+**The About page:** the home page shows the first **Text** block and the first **Photo** block of the
+page that's chosen as the **About page** in [Site settings](site-settings.md#the-home-page). A change
+to either one shows on the home page too.
 
 ### The volunteer form
 
@@ -136,4 +141,4 @@ the first three.
   to the Contact page instead.
 - **Page not found**: what visitors see at an address with no page, such as a mistyped address,
   a page that was unpublished or a link to the Society's old website. It offers links to the home
-  page, the calendar, the blog, Membership and Contact.
+  page, the calendar, Membership and Contact, and to the blog once it's back.

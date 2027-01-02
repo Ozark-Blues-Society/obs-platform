@@ -5,11 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   sanityFetch: vi.fn(),
   getDynamicFetchOptions: vi.fn(async () => ({ perspective: "published", stega: false })),
-  cacheLife: vi.fn(),
   connection: vi.fn(async () => {}),
   isConfigured: true,
 }));
-vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 // next-sanity/live only runs in React Server Components (see ../live.test.ts).
 vi.mock("../live", () => ({
@@ -353,7 +351,6 @@ describe("groupSponsorsByTier", () => {
 describe("listCurrentSponsors", () => {
   beforeEach(() => {
     mocks.sanityFetch.mockReset();
-    mocks.cacheLife.mockReset();
     mocks.isConfigured = true;
     vi.useRealTimers();
   });
@@ -441,7 +438,6 @@ describe("listCurrentSponsors", () => {
     await expect(
       getCurrentSponsors([], "2026-11-27", { perspective: "published", stega: false }),
     ).resolves.toEqual([]);
-    expect(mocks.cacheLife).toHaveBeenCalledWith("minutes");
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });

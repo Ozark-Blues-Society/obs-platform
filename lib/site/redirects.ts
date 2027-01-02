@@ -36,11 +36,15 @@ export const OLD_ADDRESS_SLUGS: readonly string[] = [
   ...new Set(OLD_ADDRESSES.map(({ source }) => source.split("/")[1]?.toLowerCase() ?? "")),
 ].filter(Boolean);
 
-/** The map as next.config.ts's `redirects()` returns it. */
-export function oldAddressRedirects() {
-  return OLD_ADDRESSES.map(({ source, destination }) => ({
-    source,
-    destination,
-    permanent: true,
-  }));
+/**
+ * The map as next.config.ts's `redirects()` returns it. While the blog is hidden (decision 0041), an
+ * old address that leads to it goes to the home page instead. That redirect is temporary (307):
+ * browsers remember a permanent one, and would skip the blog once it's back.
+ */
+export function oldAddressRedirects(blogIsShown: boolean) {
+  return OLD_ADDRESSES.map(({ source, destination }) =>
+    blogIsShown || !/^\/blog(?:\/|$)/.test(destination)
+      ? { source, destination, permanent: true }
+      : { source, destination: "/", permanent: false },
+  );
 }

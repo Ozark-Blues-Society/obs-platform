@@ -242,9 +242,10 @@ async function processAgain(
     return failed(recorded ? REVIEW_MESSAGES.deletedInZeffy : REVIEW_MESSAGES.gone);
   }
   // A payment Zeffy marked Stopped since it went through is applied as it was then, without
-  // auto-renew.
+  // auto-renew. The answers given with it come from Zeffy: the site doesn't keep them.
   const renewalStopped = copy !== undefined && onlyRenewalStopped(copy);
-  const payment = copy === undefined || renewalStopped ? stored : copy;
+  const { items, buyer_questions } = copy ?? stored;
+  const payment = renewalStopped ? { ...stored, items, buyer_questions } : (copy ?? stored);
   const changed = new Set<string>();
   const created: NewMember[] = [];
   /** The address of a welcome email that didn't go out. */

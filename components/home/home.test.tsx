@@ -15,25 +15,30 @@ const NEXT = {
 };
 
 describe("HomeHero", () => {
-  it("has the page's level-1 heading and both calls to action", () => {
+  it("has the page's level-1 heading and its calls to action, in order", () => {
     render(
       <HomeHero
         heading="Live music, local players."
         eyebrow="A community nonprofit"
         intro="Concerts and jams."
         primaryAction={{ label: "Become a Member", href: "/join" }}
-        secondaryAction={{ label: "See Upcoming Shows", href: "/events" }}
+        otherActions={[
+          { label: "See Upcoming Shows", href: "/events" },
+          { label: "Donate", href: "/donate" },
+        ]}
       />,
     );
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Live music, local players.",
     );
-    expect(screen.getByRole("link", { name: "Become a Member" })).toHaveAttribute("href", "/join");
-    expect(screen.getByRole("link", { name: "See Upcoming Shows" })).toHaveAttribute(
-      "href",
-      "/events",
-    );
+    expect(
+      screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Become a Member", "/join"],
+      ["See Upcoming Shows", "/events"],
+      ["Donate", "/donate"],
+    ]);
     expect(screen.queryByRole("region", { name: "Next up" })).not.toBeInTheDocument();
   });
 

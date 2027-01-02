@@ -11,16 +11,18 @@ type PageHeaderProps = {
   children?: ReactNode;
 };
 
-/** The blue band at the top of a page, holding its title (the concept's page header). */
+/** The plum band at the top of a page, holding its title (the concept's page header). */
 export function PageHeader({ title, intro, eyebrow, children }: PageHeaderProps) {
   return (
     <div className="bg-primary text-white">
-      <div className="mx-auto w-full max-w-site px-gutter pt-10 pb-8.5">
+      <div className="mx-auto w-full max-w-site px-gutter pt-13 pb-12">
         {eyebrow && <p className="mb-2 text-eyebrow text-accent-light uppercase">{eyebrow}</p>}
         {/* A word too long for the line breaks instead of running past the screen's edge, as a long
             title can at a large text size on a phone, or a web address in an intro editors wrote. */}
         <h1 className="wrap-break-word">{title}</h1>
-        {intro && <p className="mt-2 max-w-prose wrap-break-word text-muted-on-dark">{intro}</p>}
+        {intro && (
+          <p className="mt-3 max-w-prose text-lead wrap-break-word text-muted-on-dark">{intro}</p>
+        )}
         {children}
       </div>
     </div>

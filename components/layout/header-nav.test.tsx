@@ -46,7 +46,7 @@ describe("the phone menu", () => {
   it("closes on Escape and gives focus back to its button", () => {
     const { menuButton, panel } = renderNav();
     fireEvent.click(menuButton);
-    within(panel()).getByRole("link", { name: "Blog" }).focus();
+    within(panel()).getByRole("link", { name: "Classifieds" }).focus();
 
     fireEvent.keyDown(document, { key: "Escape" });
 
@@ -75,12 +75,12 @@ describe("the phone menu", () => {
     const stayHere = (event: Event) => event.preventDefault();
     document.addEventListener("click", stayHere);
     fireEvent.click(menuButton);
-    fireEvent.click(within(panel()).getByRole("link", { name: "Blog" }));
+    fireEvent.click(within(panel()).getByRole("link", { name: "Classifieds" }));
     document.removeEventListener("click", stayHere);
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.click(menuButton);
-    goTo("/blog");
+    goTo("/classifieds");
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -168,8 +168,8 @@ describe("the bar's menu", () => {
   });
 
   it("marks the current page for screen readers", () => {
-    renderNav("/blog");
-    expect(within(barMenu()).getByRole("link", { name: "Blog" })).toHaveAttribute(
+    renderNav("/classifieds");
+    expect(within(barMenu()).getByRole("link", { name: "Classifieds" })).toHaveAttribute(
       "aria-current",
       "page",
     );

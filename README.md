@@ -86,6 +86,7 @@ passes `process.env` to `lib/env/schema.ts`).
 | `SANITY_API_HOST_STAND_IN`             | Server-only | End-to-end tests only: the stand-in for Sanity's API  |
 | `SITE_URL`                             | Server-only | The site's address: emails, sitemap, share previews   |
 | `ALLOW_SEARCH_ENGINES`                 | Server-only | `true` from launch day: production lets them in       |
+| `SHOW_BLOG`                            | Server-only | `true` shows the blog; it's hidden otherwise (0041)   |
 | `EMAIL_FROM`                           | Server-only | The address every email is sent from (decision 0005)  |
 | `RESEND_API_KEY`                       | Secret      | Sends email through Resend; without it, Mailpit       |
 | `MAILPIT_URL`                          | Server-only | The local stack's mail catcher (local addresses only) |
@@ -165,15 +166,29 @@ until `supabase stop` removes it. On Linux, `ss -ltn | grep ':543'` should then 
   `/rest/v1/rpc/<name>`, and it would skip row level security.
 - Every new table needs row level security, policies and pgTAP tests (see `CLAUDE.md`). Tests go in
   `supabase/tests/` as `<name>_test.sql`; `supabase test new <name>` writes a template.
+- **Grant every right in the migration that makes the table or function.** Supabase used to let the
+  API's roles (`anon`, `authenticated`, and `service_role` for server code) use every new one in
+  `public`. In a project made since May 30, 2026 it doesn't. `service_role` skips row level
+  security, but not grants, and the functions it calls in `public` need them too, for every table
+  they touch. A missing grant fails with `permission denied for table …`. The local stack and CI
+  work the same way, so a test meets it before production does (op-nbj21):
+  `auto_expose_new_tables` is off in `supabase/config.jsonc`, and
+  `supabase/migrations/20261226190000_service_role_grants.sql` does the same for a database made
+  before that. Grant only what the code uses, by column where that's enough, and add it to the
+  lists in `rls_baseline_test.sql`, which pin what each role may do.
+- **A new function starts open, so revoke it first.** Postgres lets everyone run a new function,
+  visitors included, whatever Supabase's defaults are. So its migration runs
+  `revoke all on function … from public, anon, authenticated` (`public` there means everyone, not
+  the schema) before it grants the role that calls it. `rls_baseline_test.sql` fails if a function
+  in the `public` schema is left open.
 - `supabase/tests/rls_baseline_test.sql` fails if any table in `public` has row level security
   off, any view there bypasses it (no `security_invoker`), or `public` holds a materialized view,
   a foreign table, or a function other than a trigger function (the API can't call those) that is
   SECURITY DEFINER or switches role in its SET clause (`set role = 'service_role'`). Materialized
   views and foreign tables can't have row level security, so keep them in a schema the API doesn't
   expose. Put a SECURITY DEFINER function in `private`, or make it SECURITY INVOKER: revoking
-  EXECUTE doesn't count, because a later grant can undo it, and revoking it from PUBLIC leaves the
-  grants Supabase's default privileges give anon and authenticated by name. A role switch runs the
-  call as that role, and `service_role` skips row level security: drop the setting, or move the
+  EXECUTE doesn't count, because a later grant can undo it. A role switch runs the call as that
+  role, and `service_role` skips row level security: drop the setting, or move the
   function to `private`. Don't switch role in a function body either (`set local role` or
   `set_config('role', ...)`): the test reads only the SET clause, and no check could catch every
   such switch (dynamic SQL gets past a source search), so reviewers read function bodies by hand.
@@ -182,20 +197,22 @@ until `supabase stop` removes it. On Linux, `ss -ltn | grep ':543'` should then 
 
 Synthetic data lives in `scripts/fixtures/`. Real member data never goes in the repo.
 
-- `members.mts`: 40 members across the four levels and three statuses (active, expiring,
+- `members.mts`: 40 members across the three levels and three statuses (active, expiring,
   lapsed), including the staff roles below.
 - `listings.mts`: classifieds in every category and status.
+- `artist-listings.mts`: Artist members' listings for the [Artist Directory](#artist-listings):
+  three that are in it, and three kept out, by an opt-out, an administrator and an ended membership.
 - `events.mts`: events and venues. They live in Sanity: `pnpm fixtures:sanity` loads them into the
   development dataset (see [Loading the fixtures into Sanity](#loading-the-fixtures-into-sanity)).
-- `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Business, active)
+- `venue-directors.mts`: the venue directors. `grace.holloway@example.com` (Individual, active)
   directs The Riverside Tap (`fixture-venue-riverside-tap` in `events.mts`), linked by the fixture
   administrator (see [Venue directors](#venue-directors)).
 
 `supabase/seed.sql` is generated from the fixtures by `pnpm fixtures:generate`, and `pnpm test`
 fails if it's out of date. The seed loads only tables that exist: the members' sign-ins, their
 profiles, the staff roles, the venue directors, the Zeffy level mapping (from
-`lib/zeffy/level-mapping.ts`, see [Zeffy (payments)](#zeffy-payments)) and the classifieds
-listings.
+`lib/zeffy/level-mapping.ts`, see [Zeffy (payments)](#zeffy-payments)), the artist listings and the
+classifieds listings.
 
 Every fixture member can sign in locally with their address (for example
 `avery.collins@example.com`) and the password `obs-local-dev`. These four have staff roles (see
@@ -427,22 +444,22 @@ auto-renew. Staff roles are rows in `user_roles`: `admin`, `membership_manager`,
 `supabase/tests/profiles_test.sql` tests who can read and change what. There are no households:
 the board created no family memberships (board decisions §2).
 
-| Who                                  | `profiles`                                     | `user_roles`                        |
-| ------------------------------------ | ---------------------------------------------- | ----------------------------------- |
-| A visitor                            | nothing                                        | nothing                             |
-| A member, moderators and editors too | reads their own; changes their name and phone  | reads their own                     |
-| An administrator                     | reads every profile; changes their name, phone | reads, gives and removes every role |
-| A membership manager                 | reads every profile; changes their name, phone | reads their own                     |
-| Server code using the service role   | everything                                     | everything                          |
+| Who                                  | `profiles`                                                  | `user_roles`                        |
+| ------------------------------------ | ----------------------------------------------------------- | ----------------------------------- |
+| A visitor                            | nothing                                                     | nothing                             |
+| A member, moderators and editors too | reads their own; changes their name and phone               | reads their own                     |
+| An administrator                     | reads every profile; changes their name, phone              | reads, gives and removes every role |
+| A membership manager                 | reads every profile; changes their name, phone              | reads their own                     |
+| Server code using the service role   | reads every profile; changes the name, phone and membership | reads every role                    |
 
 - **Signing up creates the profile.** A trigger on `auth.users` copies the address, plus
   `first_name` and `last_name` from the sign-up's user metadata (`options.data` in
   `supabase.auth.signUp`). Level, status and the dates stay empty until the first payment. When a
   member changes their address through Supabase Auth, the profile follows.
-- **Members can't change their membership.** Level, status, `expires_at`, auto-renew, `joined_at`
-  and the staff notes are written by server code with the service role (the Zeffy webhook,
-  scheduled jobs, the importer). Column privileges block a member's own update of
-  them, whatever the policies say. Members can read their own staff notes.
+- **Members can't change their membership.** Level, status, `expires_at`, auto-renew and
+  `joined_at` are written by server code with the service role (the Zeffy webhook, scheduled jobs,
+  the importer). Nothing on the site writes the staff notes yet. Column privileges block a member's
+  own update of all of these, whatever the policies say. Members can read their own staff notes.
 - **Role checks** in policies call `private.has_role(...)`, in the `private` schema (see
   [Migrations and database tests](#migrations-and-database-tests)).
 - **Giving and removing roles:** administrators do it on the Roles screen, `/admin/roles`
@@ -514,7 +531,7 @@ the board created no family memberships (board decisions §2).
   and the webhook storing one Zeffy payment at once) and `e2e/admin-member-payments.spec.ts`.
 
 - **There's always an administrator.** A trigger refuses to remove the last one, whoever tries: an
-  administrator, server code with the service role, or deleting their account (deleting that user
+  administrator, someone in Supabase's SQL Editor, or deleting their account (deleting that user
   in Supabase Auth fails). Its error code, `OB001`, is what the Roles screen explains. Removals take
   turns (an advisory lock), so two administrators can't remove each other at the same moment.
 - **A new project's first administrator** gets the role in SQL, because only an administrator can
@@ -547,14 +564,14 @@ a staff role: no `app_role` value, no admin screen and no Content Studio account
   the how-to is [`docs/volunteer-guide/roles.md`](docs/volunteer-guide/roles.md#venue-directors)):
   an administrator adds a link by the member's address and a venue from the published ones, and
   removes links. The page and each Server Function check the Administrator role, and an add checks
-  that the venue is still published. The list says when a director's membership isn't an active
-  Business or Sponsor one, and when a venue isn't published any more (only a draft, or nothing, is
-  left in Sanity), so the link does nothing. The venues come from Sanity's API, not its CDN
+  that the venue is still published. The list says when a director's membership isn't active, and
+  when a venue isn't published any more (only a draft, or nothing, is left in Sanity), so the link
+  does nothing. The venues come from Sanity's API, not its CDN
   (`sanity/content/venues.ts`), so the section waits for Sanity and the roles above it don't.
 - **Who directs a venue right now:** `getDirectedVenues()` in `lib/venues/directors.ts` (server
   only) gives the venues a member's links point to that are still published, while their
-  membership is active at one of `VENUE_DIRECTOR_LEVELS` (`lib/members/access.ts`: Business and
-  Sponsor). It reads as the signed-in member, so row level security gives only their own links.
+  membership is active, at any level (decision 0041). It reads as the signed-in member, so row
+  level security gives only their own links.
   My Account and the event form ask it on every request, so a removed link, an ended membership or
   an unpublished venue counts at once.
 - **Adding events (V-4):** My Account shows a card for each venue the member directs
@@ -656,10 +673,10 @@ project or dataset, so every command has to say which ones it's for (`--project`
     without one.
   - Pages, posts and events carry `visibility`: `audience` is `everyone`, `members` or `levels`,
     with `levels` holding membership levels. M-7 gates on it on the server (decision 0001).
-  - Venues are public: event pages, the ICS feed, the venue directory and each venue's own page
-    show them. Directory details (public too, decision 0024) and the `bookingContact` object live
-    on `directoryEntry`. Select `bookingContact` only for Band, Business and Sponsor members (M-9),
-    and never fetch directory entries with `...`.
+  - Venues are public: event pages, the ICS feed and each venue's own page show them. The venue
+    directory is for active members only (M-9, decision 0041), so its booking contacts and notes
+    live on `directoryEntry`. Read those entries only through `sanity/content/directory.ts`, and
+    never with `...`.
   - Site settings is a singleton (document ID `siteSettings`, registered under
     `document.singletons` in `sanity.config.ts`). Its benefits table starts as board-decisions §1,
     and its **Zeffy sends renewal reminders** switch starts off (the daily job reads it).
@@ -680,8 +697,16 @@ project or dataset, so every command has to say which ones it's for (`--project`
   secret. Anyone who has it sees drafts without a Studio login, under a banner with an "Exit
   preview" button. Turning sharing off and on again stops old links working. Draft mode is not a
   membership: members-only content must stay locked for a draft-mode visitor (M-7).
-- **Published changes.** `<SanityLive>` in `app/(site)/layout.tsx` listens for them and refreshes
-  cached content. It needs no token, only the site's address in the CORS origins.
+- **Published changes** are on the site within a minute, whether or not anyone has it open. The
+  menus, the footer, the Contact page's details and the privacy policy's email address usually take
+  15 minutes, and half an hour at most; the next visit to a page after that can still show the old
+  ones once. `sanityFetch()` and
+  `sanityFetchForMenus()` in `sanity/live.ts` set the two limits, and
+  [`docs/performance.md`](docs/performance.md#published-changes) says why there are two. A page that
+  is open shows a change at once: `<SanityLive>` in `app/(site)/layout.tsx` listens for changes in
+  every open page, previews included, and clears the cached content they touch
+  (`sanity/refresh-content.ts`). That works only in a page opened since the last deploy.
+  `<SanityLive>` needs no token, only the site's address in the CORS origins.
 - **Pages built in the Studio** (backlog C-2) live at `/<slug>`: `app/(site)/[slug]/page.tsx`
   reads one with `getGatedItem("page", slug, PAGE_CONTENT)` and `ContentPage`
   (`components/templates/content-page.tsx`) draws it in its template. `lib/pages/blocks.ts`
@@ -698,7 +723,7 @@ project or dataset, so every command has to say which ones it's for (`--project`
   - The blocks that fill themselves load their content with their own calls, never through the
     page's query. Sponsor logos: `listCurrentSponsors` (`sanity/content/sponsors.ts`; sponsors
     are public) gives the editor's picks or every current sponsor, never one past its last day
-    (`endsAt`, a Central Time date), cached per day like the menus, and
+    (`endsAt`, a Central Time date), cached per day, and
     `components/blocks/current-sponsors.tsx` draws them with the Sponsors page's `sponsorLogo()`.
     Upcoming events: `components/blocks/upcoming-events.tsx` asks the events calendar's
     `loadUpcomingEvents` (`lib/events/load.ts`, P-2) for the next ones, each event once at its
@@ -722,18 +747,32 @@ project or dataset, so every command has to say which ones it's for (`--project`
   cached GROQ answer, so a scheduled post shows the minute it's due without anyone publishing
   again. The category pills are links (`PillLinks`), so each filter has its own address and the
   tab title names it.
+  - **It's hidden for now, behind one switch** ([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)).
+    A build shows the blog only with `SHOW_BLOG=true`, which `next.config.ts` writes into it
+    (`env.BLOG_SHOWN`). Without it, every address under `/blog`, and the Monthly digest screen made
+    from its posts, answers with the 404 page (`rewrites()` in `next.config.ts`; the pages also
+    refuse on their own). Code that shows or links to the blog asks `blogIsShown()` first, and
+    `safeHref()` drops an editor's link to it (`lib/env/blog.ts`). The posts, the Studio's Blog
+    posts list and the code stay. To bring it back, set the variable on Netlify and deploy again.
   - The post page (`app/(site)/blog/[slug]/page.tsx`, drawn by `components/blog/post-view.tsx`)
     shows the cover photo, the post's text (`RichText`), its files and its author from People
     (`POST_CONTENT`). A locked post shows only its headline, category, date and cover photo, as its
     card does, then `<MembersOnlyLock>`.
-  - `e2e/blog.spec.ts` covers the list, the category filter, a post, scheduled posts and the locks
-    (`e2e/members-only-items.spec.ts` has the post page's locks in depth).
+  - `e2e/blog.spec.ts` covers the list, the category filter, the cards' focus outline, a post,
+    scheduled posts and the locks (`e2e/members-only-items.spec.ts` has the post page's locks in
+    depth).
+    `e2e/blog-hidden.spec.ts` checks the hidden blog's addresses, and follows every link a visitor
+    can reach to see that none leads there.
 - **Pages that show Sanity content** go under `app/(site)/`, the route group that holds the
   draft-mode tools; the Studio stays outside it. They read pages, posts and events through
   `sanity/content` (see [Members-only content](#members-only-content)). Inside `sanity/`, call
   `sanityFetch` inside a `"use cache"` function and resolve `getDynamicFetchOptions()` outside it,
   as in Sanity's guide
   [Sanity Live with Next.js Cache Components](https://www.sanity.io/docs/nextjs/cache-components).
+  Every argument of that function is part of its cache key, used or not, so pass it nothing that
+  differs from visit to visit, such as the time or the viewer. Everyone who asks for the same
+  content shares one read, so `sanityFetch` gives up on an answer after 10 seconds
+  (`SANITY_TIMEOUT_MS`), and the next visit asks again.
 - **Sponsors** (backlog P-4): `/sponsors` (`app/(site)/sponsors/page.tsx`) shows the featured
   sponsor's spotlight, then every current sponsor grouped by tier (`components/sponsors/`). The
   home page's sponsor band (`components/home/home-sponsors.tsx`) shows the same spotlight and
@@ -754,6 +793,13 @@ backlog M-7). The rules are in `lib/members/access.ts`:
 - A membership is active while `profiles.expires_at` is in the future. Access ends at expires_at,
   with no grace period (board-decisions §4).
 - Draft mode (Studio previews and shared preview links) never counts as a membership.
+- Content saved for a level the Society no longer has stays members-only and readable: `band` counts
+  as Artist and `business` as Sponsor (`RETIRED_LEVELS` in `sanity/schemas/options.ts`, decision
+  0041). `sanity/content/stored-levels.ts` applies it to everything read from Sanity that holds
+  levels: visibility, the benefits table and the perk codes. The Studio shows editors a warning on
+  each, and changing any tick drops the old names. The rules of a list of levels are
+  `levelListRules()` in `validation.ts`, in place of Sanity's own check, whose error would keep an
+  editor from publishing.
 
 **Reading content.** Pages, posts and events are read only through `sanity/content`:
 
@@ -770,8 +816,8 @@ const post = await getGatedItem("post", slug, "{ excerpt, body }");
   The loader then checks again with `checkAccess`.
 - Each type's public fields are fixed in `PUBLIC_FIELDS`, after the approved concept. A locked post
   shows its headline, category, date and cover photo, a locked event its title, date, time, prices
-  and photo (not the venue), and a locked page its title and intro. Everything else goes in
-  `content`.
+  and photo and whether a member posted it (not the venue), and a locked page its title and intro.
+  Everything else goes in `content`.
 - `listGatedItems(type, content, { filter, params, order, limit })` does the same for lists, feeds
   and sitemaps. `listPublicItems` takes the same arguments but always asks as a visitor, for
   published content only, whoever is signed in and even in a preview: for what goes out to
@@ -793,8 +839,9 @@ const post = await getGatedItem("post", slug, "{ excerpt, body }");
   - `filter` and `order` use public fields only: a filter on a members-only field answers questions
     about it, and an order on one leaks its ranking.
 - Loaders run at request time and read the session, so call them inside `<Suspense>`. Results are
-  cached per query, viewer level and preview mode, never per person, so a visitor never gets an
-  entry a member's visit filled.
+  cached for a minute per query and viewer level, never per person, so a visitor never gets an
+  entry a member's visit filled. Previews always read Sanity. `e2e/shared-content.spec.ts` checks
+  this with the cache filled by each kind of viewer first.
 - ESLint refuses `sanityFetch`, the Sanity `client` and `createClient` anywhere else, and any
   dynamic `import()` of their modules (`eslint.config.mjs`; `sanity/content/lint-guard.test.ts`
   proves the rule works). The menus
@@ -804,21 +851,22 @@ const post = await getGatedItem("post", slug, "{ excerpt, body }");
 **The venue directory** (backlog M-9) is read with `listDirectory()` in `sanity/content/directory.ts`,
 whatever page shows it (`components/blocks/venue-directory.tsx`):
 
-- Its rows, the Directory entries, go to everyone: each venue's name and address, and the entry's
-  capacity, pay and notes (decision 0024). `$memberLevel` is the viewer's active membership level,
-  or null for anyone without one.
-- The query selects an entry's booking contact only when `$memberLevel` is in
-  `BOOKING_CONTACT_LEVELS` (`lib/members/access.ts`: Band, Business and Sponsor, board-decisions §1),
-  and the loader drops contacts again for every other level and for null. Everyone without
-  contacts gets a note saying who sees them, with a Sign in link for visitors.
+- It's for active members only, at every level (decision 0041), on a page for everyone too. Anyone
+  else gets a lock that asks them to sign in, join or renew: no search box and no rows.
+- The loader asks Sanity only for someone with an active membership, and the query itself returns
+  nothing when `$memberLevel`, the viewer's active level, is null.
+- A venue's own page shows active members the entry's notes, through `getVenueNotes()` in the same
+  file, and nobody a booking contact. Everyone else sees what the venue itself holds.
 - A venue holds only public fields (name, address, map link), so an event that dereferences
-  `venue->` can't reach a contact. Read Directory entries only through `listDirectory()`: never with
-  `...`, and never from another document's query.
+  `venue->` can't reach a contact. Read Directory entries only through that file: never with `...`,
+  and never from another document's query.
+- A list of venues is the directory too. The sitemap lists only the venues that events for everyone
+  are at, and the gig form offers its list to active members only.
 
 **Checking the dataset is private.** `pnpm check:dataset` asks Sanity, without a token, for anything
 in the dataset named in `.env.local`, and fails (exit 1) if it gets any of it back, naming
-members-only pages, posts and events and Directory entries with a booking contact, and counting
-booking contacts. Sanity answers an anonymous query on a private dataset with 200 and an empty
+members-only pages, posts and events and the venue directory's entries, and counting booking
+contacts. Sanity answers an anonymous query on a private dataset with 200 and an empty
 result, so the check reads the result, not the status. With `SANITY_API_READ_TOKEN` set, it also
 confirms there is published content to find; it exits 2 when it can't tell. It counts only documents
 whose IDs have no dot: Sanity never shows the others (its own system documents, drafts) to anyone
@@ -905,14 +953,17 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
   announcements, read from MailerLite and saved there (decision 0016; see
   [Newsletter signup and email switches](#newsletter-signup-and-email-switches)). Shown only while
   MailerLite is connected, with their own loading boundary.
+- **Your artist listing:** for an active Artist member, and for a former one who filled one in: where
+  their listing stands in the public Artist Directory and why, with the links to change it and the
+  button to opt out or back in (see [Artist listings](#artist-listings)). It has its own loading
+  boundary, and nobody else sees anything of it.
 - **Your venue:** a card for each venue the member directs, with the way in to add an event there
   (see [Venue directors](#venue-directors)). Nobody else sees it. It has its own loading boundary,
   and like My gigs it stays off until the website can write to Sanity.
 - **My gigs:** the gigs the member sent and where each one stands, with the way in to submit a gig
-  for Band, Business and Sponsor members whose membership is active (see
-  [Member gig submissions](#member-gig-submissions)). Anyone else sees it only for gigs they sent
-  before, without the way in. It has its own loading boundary, and it stays off until the website
-  can write to Sanity.
+  while their membership is active (see [Member gig submissions](#member-gig-submissions)). Anyone
+  else sees it only for gigs they sent before, without the way in. It has its own loading boundary,
+  and it stays off until the website can write to Sanity.
 - **My listings:** the member's classifieds listings and where each one stands, with a link to My
   listings, where they renew and remove them (see [My listings](#my-listings)). It has its own
   loading boundary, so the rest of the page doesn't wait for the listings or fail with them.
@@ -922,16 +973,19 @@ dataset (decision 0001). The migration is `supabase/migrations/20261126083600_me
 
 ## Member gig submissions
 
-Band, Business and Sponsor members send their gigs to the events calendar from My Account
-(decision 0003, backlog N-1): the form at `/account/gigs/new`
+Members send their gigs to the events calendar from My Account (decisions 0003 and 0041, backlog
+N-1): the form at `/account/gigs/new`
 (`app/(site)/account/gigs/new/`). A gig never goes on the site by itself. It becomes a Sanity
 draft event, `drafts.<id>`, with `submittedBy` (the member's profile ID and name) and
 `submissionStatus: "pending"`, which an editor reviews and publishes in the Studio
 ([`docs/volunteer-guide/events-and-venues.md`](docs/volunteer-guide/events-and-venues.md)).
 `submittedBy` stays on the event until the daily job deletes the member's account, 5 years after
-their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs)).
+their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs)). The Events page
+marks each event that has a `submissionStatus` as posted by a member, and every other one as posted
+by the Society (decision 0041). It never says which member. With an Artist member's gig it shows the
+photo from their directory listing, while that's public ([Artist listings](#artist-listings)).
 
-- **Who:** an active membership at the Band, Business or Sponsor level (`GIG_SUBMITTERS` in
+- **Who:** every member whose membership is active, at any level (`checkMembership()` in
   `lib/members/access.ts`). My Account shows the link only to them, the page shows everyone else
   why there's no form, and the Server Function, `submitGig` in `lib/gigs/gig-actions.ts`, checks
   the session and the membership again before anything else. The member is whoever is signed in:
@@ -958,14 +1012,14 @@ their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs
   uploaded under a plain file name (`gig-photo.<ext>`), not the one on the member's device. Like
   every Sanity image, an uploaded photo can be opened by anyone with its address, even before the
   gig is published.
-- **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing
-  Individual members, members whose membership ended and people who never paid, with nothing
-  written), `sanity/content/gig-submissions.test.ts`, the form's tests, and
+- **Tests:** `lib/gigs/*.test.ts` (the checks, the drafts, and the Server Function refusing members
+  whose membership ended and people who never paid, with nothing written),
+  `sanity/content/gig-submissions.test.ts`, the form's tests, and
   `sanity/schemas/schemas.test.ts`, which runs the Studio's own validation on the drafts.
   `e2e/gig-submission.spec.ts` sends gigs through the e2e stand-in for Sanity, which takes writes
-  with its made-up write token: the drafts stay unpublished, an Individual member's and a
-  non-member's copy of a Band member's request is refused, and the write token never reaches the
-  browser.
+  with its made-up write token: the drafts stay unpublished, a member's request sent again by
+  someone whose membership ended, or who never paid, is refused, and the write token never reaches
+  the browser.
 - **The editors' review (N-2):** the Studio's **Member submissions** list, under Events
   (`sanity/structure.ts`): events whose `submissionStatus` is `pending`, as the Studio sees them
   (drafts in place of their published copies). `sanity/gig-review.tsx` changes an event's actions
@@ -1038,51 +1092,70 @@ their membership ends, and takes it off (decision 0034, [Daily jobs](#daily-jobs
 
 ## Classifieds listings
 
-Active members, at any level, post listings in the five categories at `/account/listings/new`
+Active members, at any level, post listings in the three categories at `/account/listings/new`
 (backlog K-1, board decisions §7: `app/(site)/account/listings/new/`, with its Server Functions in
-`lib/listings/listing-actions.ts`). The table, the photo bucket and their rules come from
-`supabase/migrations/20261126210923_listings.sql`. `supabase/tests/listings_test.sql` tests who can
-do what, and `e2e/listings.spec.ts` tests the form.
+`lib/listings/listing-actions.ts`). Everyone sees Musicians Wanted / Available and Gear. Only active
+members see Member Connect
+([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)). The table, the photo bucket and
+their rules come from `supabase/migrations/20261126210923_listings.sql`, the categories from
+`20261230021500_classifieds_three_categories.sql` and the rules for up to three photos from
+`20261230080000_three_listing_photos.sql`. `supabase/tests/listings_test.sql` tests who can do what,
+and `e2e/listings.spec.ts` tests the form.
 
-| Who                                            | `listings`                                                                                 | Photos (bucket `listing-photos`)                          |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| A visitor                                      | reads live listings until their `expires_at`                                               | sees live listings' photos                                |
-| An active member                               | reads live listings and all their own; submits; changes what they wrote; deletes their own | uploads into their own folder; sees and removes their own |
-| A member whose membership ended, or never paid | reads live listings and all their own; deletes their own; can't submit or change them      | sees their own                                            |
-| Moderators and administrators                  | read every listing; change its status and `reject_reason`, never what the poster wrote     | see every listing's photo                                 |
-| Server code using the service role             | everything                                                                                 | everything                                                |
+| Who                                            | `listings`                                                                                                   | Photos (bucket `listing-photos`)                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| A visitor                                      | reads live listings in the public categories until their `expires_at`                                        | sees those listings' photos                                                           |
+| An active member                               | reads live listings in every category and all their own; submits; changes what they wrote; deletes their own | sees live listings' photos; uploads into their own folder; sees and removes their own |
+| A member whose membership ended, or never paid | reads what a visitor reads and all their own; deletes their own; can't submit or change them                 | sees what a visitor sees and their own                                                |
+| Moderators and administrators                  | read every listing; change its status and `reject_reason`, never what the poster wrote                       | see every listing's photo                                                             |
+| Server code using the service role             | reads and deletes any listing; changes its status and dates                                                  | everything                                                                            |
 
 - **A new listing waits for a moderator.** It starts `pending` whatever the request says: members
   can't insert the status or the dates. Approving it (`status` `live`) sets `approved_at`, and
   `expires_at` 60 days later. A poster's change sends a listing back to `pending`, so nothing
   reaches the public unreviewed. Nobody sees a live listing after its `expires_at`, even before the
-  daily job (K-4) marks it `expired`. The job deletes it 30 days later, with its photo (decision
+  daily job (K-4) marks it `expired`. The job deletes it 30 days later, with its photos (decision
   0029).
+- **Who sees a category** is set in two places, so change them together: its `audience` in
+  `LISTING_CATEGORIES` (`lib/listings/listing-state.ts`), which the pages, the form and the emails
+  go by, and the table's two SELECT policies, which decide it for every API and for the photos. The
+  migration moved Merch listings to Gear and Street Team listings to Member Connect. The database's
+  category type still has the two old names, and the `listings_category` check refuses them:
+  Postgres can't take a name out of an enum, and a new type in its place breaks the queries that
+  open connections have already prepared.
 - **Who may change which columns** is checked by a trigger, `private.check_listing_change()`:
   posters and moderators are the same database role, so row level security alone can't tell their
-  changes apart. Server code with the service role isn't limited by it.
-- **Photos** go in the private bucket `listing-photos`: JPEG, PNG or WebP, up to 10 MB. As with
-  members-only files, the browser uploads the photo straight to Storage through a one-time link the
-  server makes, then the server checks Storage has it and adds the listing. A photo's name is
-  `<profile id>/<random id>.<jpg|png|webp>`, and a listing can show only a photo in its poster's
-  folder, so no listing can make another member's upload public. A photo is visible to whoever can
-  read a listing that shows it: anyone, visitors included, can sign a link to a live listing's
-  photo, but only the poster and the moderators to a pending one's. A photo stays while a listing
+  changes apart. Server code with the service role may change only the status and the dates.
+- **Up to 3 photos, 10 MB together** (decision 0041). They go in the private bucket
+  `listing-photos` as JPEG, PNG or WebP, and the listing keeps their names in the poster's order
+  (`photo_paths`). The browser makes each one smaller first (`lib/photos/shrink-photo.ts`, as for an
+  artist's listing): 1,600 pixels on its longest side, as a JPEG, without what the camera saved with
+  it. As with members-only files, it uploads them straight to Storage through one-time links the
+  server makes, and then the server adds the listing. The database holds the limits, whatever a
+  request says: the `listings_photo_paths` check for the number, and the trigger
+  `private.pin_listing_photos()` for the size Storage recorded for each.
+- **Whose photos, and who sees them.** A photo's name is
+  `<profile id>/<random id>.<jpg|png|webp>`, and a listing can show only photos in its poster's
+  folder, so no listing can make another member's upload public. A photo belongs to one listing, and
+  is visible to whoever can read that listing: anyone, visitors included, can sign a link to each
+  photo of a live listing in a public category, but only active members to those of one in Member
+  Connect, and only the poster and the moderators to a pending one's. A photo stays while a listing
   shows it.
-- **A listing shows only the photo the moderators saw.** A listing can name only a photo already in
-  Storage, and it keeps the object's version (`photo_version`, set by the trigger
-  `private.pin_listing_photo()`). The Storage policy shows the photo only while the object is still
+- **A listing shows only the photos the moderators saw.** A listing can name only photos already in
+  Storage, and it keeps each object's version (`photo_versions`, in the same order, set by
+  `private.pin_listing_photos()`). The Storage policy shows a photo only while the object is still
   that version. Storage's API won't overwrite a photo, but an upload link made with `x-upsert` can
   replace its object for two hours, past the policies. A replaced photo stops showing, to visitors
-  and moderators alike, until the poster submits a new one, which goes back to the moderators. A
-  signed link checks the policies only when it's made, so sign photo links for the listing's
-  version, `createSignedUrl(path, expiresIn, { versionId: photo_version })`: a link without it
-  keeps serving a replaced photo until it expires.
+  and moderators alike, until the poster submits a new one, which goes back to the moderators. The
+  listing's other photos still show. A signed link checks the policies only when it's made, so make
+  links with `signListingPhotos()` (`lib/listings/photo-links.ts`), which signs each photo for the
+  version the listing keeps: a link without the version keeps serving a replaced photo until it
+  expires.
 - **Contact preference:** `email`, where people write through the website and the poster's address
   stays private (see [Public listings](#public-listings)), or `phone`, the number on the poster's
-  profile, which the live listing shows to everyone, signed in or not (decision 0025). The form
-  offers phone only when the profile has a number, and its phone choice says the number will be
-  shown publicly.
+  profile, which the live listing shows to everyone who sees it, signed in or not (decision 0025).
+  The form offers phone only when the profile has a number, and its phone choice says the number
+  will be shown publicly, or to members when the category is Member Connect.
 - **The fixture listings** (`scripts/fixtures/listings.mts`) are the seed's last section. To load
   them into a database that got the migration with `supabase migration up` (no reset), run
   `awk '/^-- Classifieds listings\./,0' supabase/seed.sql | docker exec -i supabase_db_obs-platform psql -U postgres -v ON_ERROR_STOP=1`.
@@ -1111,7 +1184,7 @@ its `expires_at` as come down even before the job runs.
   window itself, and changes nothing when a check fails; the page then says why. The page's rule
   (`lib/listings/my-listings-state.ts`) is the same one, so what it offers, the database allows.
 - **Remove** deletes the listing as the member (row level security lets posters delete their own),
-  after a confirmation, then its photo from Storage.
+  after a confirmation, then its photos from Storage.
 - **The reminder email links to `/account/listings?renew=<listing id>`**: that listing comes first,
   marked. The query string survives the sign-in redirect; a fragment wouldn't.
 - My Account shows the same listings in a short list, with a link here.
@@ -1141,8 +1214,9 @@ only after the moderator's role has been checked.
   poster makes while the moderator looks (the listing stays pending) is never approved unseen: the
   moderator is told, and the queue shows the new version. The same check keeps two moderators from
   deciding on one listing twice.
-- Photo links are signed for the listing's `photo_version`, so the moderator sees the photo that
-  would go live. A photo replaced in Storage since doesn't sign, and the queue says so.
+- The queue shows every photo, each through a link signed for the version the listing keeps, so the
+  moderator sees the photos that would go live. A photo replaced in Storage since doesn't sign, and
+  the queue says so.
 - `supabase/tests/listing_moderation_test.sql` tests the revision and the reason rule,
   `lib/listings/moderation*.test.ts` the Server Functions and the queue's reads, and
   `e2e/admin-classifieds.spec.ts` the queue against the local stack and Mailpit. The guide for
@@ -1152,26 +1226,41 @@ only after the moderator's role has been checked.
 
 Everyone, visitors included, browses the live listings at `/classifieds` (backlog K-3, board
 decisions §7: `app/(site)/classifieds/`, with its reads in `lib/listings/public.ts`), newest first,
-filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `street-team`,
-`member-connect`). Each listing has its own page, `/classifieds/<id>`. Anything else at that address
-(a pending, rejected or expired listing, or no listing) is a page not found, for everyone.
+filtered by category with `?category=` (`musicians-wanted`, `gear`, `member-connect`). Each listing
+has its own page, `/classifieds/<id>`. Anything else at that address (a pending, rejected or expired
+listing, one in Member Connect for anyone but an active member, or no listing) is a page not found.
+It's the same page for all of them, so it doesn't say which it is, and it offers to sign in and come
+back.
 
-- **Listings are read as the viewer**, and each read asks for live ones itself: row level security
-  also shows members their own listings and moderators all of them. Visitors and members can't
+- **Member Connect is for active members** (decision 0041). For anyone else, its pill opens the
+  members-only lock, "All" leaves its listings out, and the page never reads them
+  (`readClassifieds()`). That includes staff without a membership of their own; moderators review
+  its listings in the queue. Two people can open one of its listings without an active membership:
+  the poster, for their own, and a moderator.
+- **Listings are read as the viewer**, and each read asks for live ones itself, the list for the
+  viewer's categories too: row level security also shows members their own listings and moderators
+  all of them. Visitors and members can't
   read other members' profiles, so the posters' names ("Dale R.") come through the service role,
-  which reads only the name columns, and the phone number of a poster who asked for calls. A
-  listing's photo link is signed for its `photo_version`, for an hour; a photo replaced since
+  which reads only the name columns, and the phone number of a poster who asked for calls. The links
+  to a listing's photos are signed for the versions it keeps, for an hour; a photo replaced since
   doesn't sign, and the page shows the listing without it.
-- **Anyone can write to a poster** (decision 0009): a name, an email address and a message, on the
-  listing's page. `sendContactMessage` (`lib/listings/contact.ts`) emails it to the poster's
-  address, read with the service role and never returned to the page, with the address the sender
-  gave as the Reply-To, so the poster answers with Reply (`emails/listing-message.tsx`;
-  `getEmailSender()` sends it: Mailpit locally and in the tests). A signed-in member's name and
-  address are filled in. A poster who chose phone shows everyone the number from their profile,
-  signed in or not (decision 0025, which amends 0009), and gets no messages through the site
-  (`sendContactMessage` turns them down). If they take the number off their profile, people write
-  instead. Row level security is unchanged: profiles stay unreadable to visitors and other members,
-  and the number comes through the service role with the poster's name.
+- **Anyone who sees a listing can write to its poster** (decision 0009): a name, an email address
+  and a message, on the listing's page. In Member Connect that's active members, checked again when
+  the message is sent, and the email tells the poster so. `sendContactMessage`
+  (`lib/listings/contact.ts`) emails it to the poster's address, read with the service role and
+  never returned to the page, with the address the sender gave as the Reply-To, so the poster
+  answers with Reply (`emails/listing-message.tsx`; `getEmailSender()` sends it: Mailpit locally and
+  in the tests). A signed-in member's name and address are filled in. A poster who chose phone shows
+  everyone who sees the listing the number from their profile, signed in or not (decision 0025,
+  which amends 0009), and gets no messages through the site (`sendContactMessage` turns them down).
+  If they take the number off their profile, people write instead. Row level security is unchanged:
+  profiles stay unreadable to visitors and other members, and the number comes through the service
+  role with the poster's name.
+- **A card's Contact button** goes to the form on the listing's page, `/classifieds/<id>#contact`. The
+  listing streams in, and its photos have no height until they load, so on a phone both push the
+  form down. `ArriveAt` (`components/layout/arrive-at.tsx`) goes to the form once the listing is
+  there, and again as the photos load, until the visitor scrolls. On a computer the form is beside
+  the listing, and its large scroll margin keeps the title in view.
 - **Decision 0009's checks against spam, with no third party:**
   - a hidden field (`website`) that people never see and scripts fill in: the script is told the
     message went, and nothing goes;
@@ -1197,6 +1286,98 @@ filtered by category with `?category=` (`musicians-wanted`, `gear`, `merch`, `st
   `lib/listings/public*.test.ts` and `lib/listings/contact.test.ts` the reads and the sending,
   `components/classifieds/classifieds.test.tsx` the pages' parts, and `e2e/classifieds.spec.ts` the
   pages against the local stack and Mailpit.
+
+## Artist listings
+
+An Artist member's listing for the public Artist Directory
+([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md), item 5): their act's name, a
+photo, contact details, a website and up to five social links. The table and its rules come from
+`supabase/migrations/20261230050000_artist_listings.sql`, and who sees the photos from
+`20261230060000_artist_photos_by_link_only.sql`. `supabase/tests/artist_listings_test.sql` tests who
+can do what.
+
+A listing is in the directory only while:
+
+- its member has an active membership at the Artist level;
+- it's filled in: an act name, and at least one way to reach the act (an email address, a phone
+  number, a website or a social link);
+- its member hasn't opted out;
+- no administrator has hidden it.
+
+Nothing copies the membership: the policies ask `private.is_active_artist()` each time someone
+reads, so a membership that ends takes the listing down by itself, and a renewal brings it back. The
+other three are the table's generated column `ready`.
+
+| Who                                  | `artist_listings`                                                                                            | Photos (bucket `listing-photos`)                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| A visitor, or another member         | reads the listings in the directory: what the artist wrote, and nothing else about them                      | nothing: the site sends them each listing's photo         |
+| An active Artist member              | adds their one listing; reads and changes it; opts out and back in                                           | uploads into their own folder; sees and removes their own |
+| An artist whose membership has ended | still reads, changes and opts out their own, which the public doesn't see                                    | sees and removes their own                                |
+| Administrators                       | read every listing; hide it or show it again (`hidden_at`), never change what it says or the artist's choice | nothing: the site sends them the photos                   |
+| Server code using the service role   | records the answer an Artist gives when they pay: whether they opt out, and as of when                       | everything                                                |
+
+- **Administrators hide a listing**, or show it again, at `/admin/artists` (`app/admin/artists/`,
+  with its Server Function in `lib/admin/artist-listing-actions.ts`; their how-to is
+  [`docs/volunteer-guide/artist-directory.md`](docs/volunteer-guide/artist-directory.md)). It lists
+  every listing that's filled in, with whose it is and where it stands. It reads and changes them as
+  the administrator, so row level security and the trigger below enforce the rule too.
+  `lib/admin/artist-listing*.test.ts` tests it, and `e2e/artist-listing.spec.ts` in a browser.
+- **Who may change which columns** is checked by a trigger, `private.check_artist_listing_change()`,
+  as for the classifieds: artists and administrators are the same database role. It also records
+  when a listing was hidden and by whom.
+- **An artist's latest choice about being listed counts.** They make it on My Account, or in their
+  answer to a question on Zeffy's membership form, which can reach the site late, or again. So
+  `opted_out_as_of` says when they made the choice that stands: the trigger dates one made on My
+  Account, and `record_artist_directory_answer()` dates an answer from its payment
+  ([Zeffy](#zeffy-payments)).
+- **The Artist Directory page** is `/artists` (`app/(site)/artists/`): each act's photo, name and
+  ways to reach it, in the order of their names. `listArtists()` (`lib/artists/directory.ts`) reads
+  it **as a visitor, whoever is asking**, with a client that has no session
+  (`createVisitorClient()`, `lib/supabase/visitor.ts`): row level security also shows a signed-in
+  artist their own listing, and an administrator all of them, whether or not they're in the
+  directory. It reads the listings for each request, so one that's hidden or opted out is gone the
+  next time someone looks.
+- **On My Account**, an active Artist member gets a card: where the listing stands (in the
+  directory, not filled in, opted out, hidden, or why it isn't shown), what it says, and a link to
+  its form, `/account/artist-listing`. The form tells them it's public, and that members under 18
+  need a parent's or guardian's permission to publish their contact details. The rules and wording
+  are in `lib/artists/artist-listing-state.ts`, the Server Functions in
+  `lib/artists/artist-listing-actions.ts`. Saving needs an active Artist membership; opting out
+  doesn't, so an artist whose membership ended can make sure the listing doesn't come back when they
+  renew.
+- **The browser makes the photo smaller before it sends it** (`lib/photos/shrink-photo.ts`): 1,200
+  pixels on its longest side, as a JPEG, the right way up. It draws the picture afresh, so what the
+  camera saved with it, such as where it was taken, never leaves the member's device. Once the
+  listing is saved, the photo it replaced is removed.
+- **A small copy goes with it**, for thumbnails: 320 pixels, about 20 kB in place of 200. The browser
+  makes it too, and the server keeps it beside the photo, as `<the photo's name>-small.jpg`, with the
+  service role, because the bucket takes only photos' own names from members. It's removed with its
+  photo. The photo's address with `&size=small` gives it, or the photo itself when it has none.
+- **The site sends the photos itself**, from `/artists/<listing id>/photo` (`artistPhotoPath()`).
+  The route reads the listing as the person asking, then fetches its photo with the service role
+  (`SUPABASE_SECRET_KEY`), so a photo leaves with its listing, and the artist and administrators
+  still see it. The address names the listing, never the member's account, which the photo's path in
+  Storage does. Nobody but the artist sees a photo in Storage: whoever sees an object can sign a
+  link to it for as long as they like, and that link would go on working after the artist opts out,
+  the membership ends or an administrator hides the listing.
+- **Photos count against Netlify's monthly allowance**, because the site sends them. So they load
+  only as they come near the screen, and a browser that already has one asks whether it may still
+  show it, and gets a short answer without the photo.
+- **A photo that isn't there** (nothing checks that a listing's photo is still in Storage) shows as
+  a plain blue surface, as it does for a listing without one.
+- **The Events page shows the photo too**, under the date of each gig the artist sent in, in the list
+  and in Coming up (decision 0041, item 6). `lib/events/load.ts` gets the sender's account with the
+  event, if the viewer may open the event, and looks for its photo in `directoryPhotos()`
+  (`lib/artists/directory.ts`). That reads the listings **as a visitor** too, so one that isn't in
+  the directory has no photo there, whoever is looking. The account stays on the server. An event a
+  venue's director sent has no photo: it would be of the director's own act, not of who's playing.
+  When the listings can't be read within 3 seconds, the calendar shows without the photos.
+- **Photos share the classifieds' bucket**, so its upload rules cover them, and so does the deletion
+  of a former member's folder ([Daily jobs](#daily-jobs)). Nobody reviews an artist's photo before
+  it shows: an administrator can hide the listing.
+- `lib/artists/*.test.ts` tests the rules, the reads and the Server Functions,
+  `app/(site)/artists/[id]/photo/route.test.ts` who gets a photo, and `e2e/artist-listing.spec.ts`
+  the form, My Account and the directory against the local stack.
 
 ## About & Volunteer
 
@@ -1257,14 +1438,14 @@ Backlog P-7. The footer of every page links to the three pages along its bottom
 - **Contact** (`app/(site)/contact/page.tsx`, `components/contact/contact-details.tsx`) shows the
   Society's email address, phone number, mailing address and social links. They're the footer's
   Site settings, read with the menus (`getSiteChrome()` through `<WithSiteChrome>`), so editors enter
-  them once, the page is prerendered, and Sanity Live refreshes it. Until one of the three ways to
-  reach the Society is filled in, a box marked Placeholder holds their place (the e2e stand-in's
-  settings have none). Every email's footer links here (decision 0005). There's no contact form:
-  the scope names none.
+  them once, and the page is prerendered. A change to them can take half an hour to show, as in the
+  footer. Until one of the three ways to reach the Society is filled in, a box marked Placeholder
+  holds their place (the e2e stand-in's settings have none). Every email's footer links here
+  (decision 0005). There's no contact form: the scope names none.
 - **The privacy policy and the terms of use** (`app/(site)/privacy/page.tsx`,
   `app/(site)/terms/page.tsx`) are kept in the code, with the Society's answers (decisions 0029,
-  0033 and 0034). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a wording change needs
-  a decision first, and changes the page's "Last updated" date.
+  0033, 0034, 0041, 0043 and 0044). Approving legal text is Parker's (docs/HUMAN_GATES.md), so a
+  wording change needs a decision first, and changes the page's "Last updated" date.
   - `<ForClientReview>` (`components/legal/legal-text.tsx`) marks the two parts of the terms that
     wait for the Society's lawyer: the refunds and "No guarantees". The marks go, with whatever the
     lawyer changes, once Parker reports the answer.
@@ -1315,7 +1496,8 @@ website's addresses.
   `develop`) only while it builds, not in the functions that render pages, so `next.config.ts`
   writes it into the build (`env.DEPLOY_CONTEXT`; Vercel's `VERCEL_ENV` on the fallback host),
   with `SITE_URL`'s origin (`env.SITE_ORIGIN`) and `ALLOW_SEARCH_ENGINES`
-  (`env.SEARCH_ENGINES_ALLOWED`). `buildInfo()` in `lib/env/server.ts` reads all three,
+  (`env.SEARCH_ENGINES_ALLOWED`). (The blog's switch is written in the same way, as
+  `env.BLOG_SHOWN`.) `buildInfo()` in `lib/env/server.ts` reads these three,
   and `publicOrigin()` (`lib/site/site-url.ts`) gives the site's address from them, or
   `http://localhost:3000`. So a prerendered page and a request-time render agree: with two
   addresses, a page carried two share images. Changing `SITE_URL` on Netlify needs a new deploy
@@ -1327,11 +1509,11 @@ website's addresses.
   everyone. `listPublicItems` reads as a visitor, from published documents only, with
   `visibility.audience == "everyone"`; each item's `access` is checked again, and a scheduled
   post waits for its time (`isPublished`). Members-only items and drafts are left out entirely,
-  not just their text. Classified listings are left out too: each lasts 60 days, and
-  `/classifieds` lists them. On the production deploy it's empty until search engines are welcome
+  not just their text. So is the whole blog while it's hidden. Classified listings are left out
+  too: each lasts 60 days, and `/classifieds` lists them. On the production deploy it's empty until search engines are welcome
   (`sitemapListsPages()`); any other copy lists its pages, so the end-to-end tests can check them.
 - **Link previews.** `app/layout.tsx` sets the defaults: the description, the site's name, and the
-  logo on navy as the share image (`app/opengraph-image.jpg`, 1200 x 630, made with sharp from the
+  white logo on the site's blue as the share image (`app/opengraph-image.jpg`, 1200 x 630, made with sharp from the
   brand intake's white logo, decision 0014; its alt text in `opengraph-image.alt.txt`), as a large
   card. Each built-in page has its own description, and Next.js gives each page's title and
   description to the preview too. An event's photo and a post's cover photo replace the logo
@@ -1347,7 +1529,9 @@ website's addresses.
   before any page, on Netlify and on Vercel alike. Letter case doesn't matter. Until the Society
   sends the old site's list (decision 0027), it holds placeholders: addresses a site like the old
   one often has (`/home`, `/contact-us`, `/membership`, `/calendar`, `/news`), sent to the built-in
-  pages. Replace them with the real list. The file imports nothing, because `next.config.ts` loads
+  pages. Replace them with the real list. While the blog is hidden, an address that leads to it
+  (`/news`) goes to the home page instead, with a temporary redirect (307), because browsers
+  remember a permanent one. The file imports nothing, because `next.config.ts` loads
   it before the build. Each old address's first part is added to `RESERVED_PAGE_SLUGS`, so no
   Studio page can take an address that would only redirect. Addresses on another host, such as
   the old membership service's, can't be redirected from here. The map lists paths, never a domain,
@@ -1438,12 +1622,14 @@ lands in Mailpit (see "Sending" below).
   the token values. A unit test fails when a copy no longer matches `app/globals.css`, or when a
   color pair the emails use falls below WCAG AA. Most email clients don't load web fonts (and
   loading them from Google would tell Google who opened an email), so headings fall back to
-  Georgia and text to Arial.
+  Georgia and text to Arial. Like the site, the emails are dark (decision 0042), and they say so to
+  the email app (`color-scheme`). The Supabase Auth emails use the same colors, which a unit test
+  checks too.
 - **Logo.** The header shows the Society's logo (decision 0014), `public/email/obs-logo.png`, which
   the site serves at `/email/obs-logo.png`. Emails load it from `SITE_URL`, so it shows only once
   the site runs at that address (locally and in tests, that's the local one), and emails already
   sent keep loading it from there: never move or rename the file. It's the site header's white
-  logo with the header's navy filled in behind it, because email apps that invert colors in dark
+  logo with the header's blue filled in behind it, because email apps that invert colors in dark
   mode, dark backgrounds included (Gmail on iPhone, for one), would make a transparent white logo
   vanish ("Changing the brand" in `docs/design/tokens.md` says how to remake it). The Society's
   name is set in text beside it, since many email apps hold back images until the reader allows
@@ -1468,6 +1654,10 @@ lands in Mailpit (see "Sending" below).
 
 ### The monthly newsletter
 
+The digest is made of blog posts, so its screen is hidden with the blog
+([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)): meanwhile the Society writes its
+newsletters in MailerLite's own editor. This is how it works while the blog is shown.
+
 Once a month the newsletter writer (an editor or administrator) makes the newsletter on the
 **Monthly digest** screen, `/admin/digest` (backlog E-4; steps for volunteers in
 [`docs/volunteer-guide/monthly-digest.md`](docs/volunteer-guide/monthly-digest.md)). The site
@@ -1484,7 +1674,7 @@ MailerLite sends it to the mailing list, which has people who aren't members.
   MailerLite's terms ask for. Until the address is there, the footer shows a placeholder and the
   screen warns. The screen reads the address on every visit, uncached, from Sanity's API
   (`sanity/content/mailing-address.ts`), so it shows as soon as it's published; the site's footer
-  reads it through `getSiteChrome`'s cache, which can take up to 15 minutes. The preheader is in
+  reads it through `getSiteChrome`'s cache, which can take half an hour. The preheader is in
   the HTML, where MailerLite's custom HTML editor expects it. A
   busy month stays far below the 102 KB at which Gmail clips an email (a test checks 20 posts).
 - **The screen** checks the role, lists the month's posts, shows the newsletter in a sandboxed
@@ -1671,7 +1861,7 @@ payments with no member), and checks the route refuses requests without the secr
 
 ## MailerLite member groups
 
-The site keeps seven groups in the Society's MailerLite account in step with the members' profiles
+The site keeps six groups in the Society's MailerLite account in step with the members' profiles
 (backlog E-3, `lib/mailerlite/sync.ts`), so the newsletter writer can send a campaign to the members
 who need it. Steps for volunteers:
 [`docs/volunteer-guide/mailerlite-groups.md`](docs/volunteer-guide/mailerlite-groups.md).
@@ -1682,8 +1872,7 @@ who need it. Steps for volunteers:
 | `Website: Expiring members`   | Members whose membership ends within 30 days (auto-renew ones too) |
 | `Website: Lapsed members`     | Members whose membership has ended                                 |
 | `Website: Individual members` | Individual members whose membership hasn't ended                   |
-| `Website: Band members`       | Band members whose membership hasn't ended                         |
-| `Website: Business members`   | Business members whose membership hasn't ended                     |
+| `Website: Artist members`     | Artist members whose membership hasn't ended                       |
 | `Website: Sponsor members`    | Sponsor members whose membership hasn't ended                      |
 
 A member is in their status's group and, until their membership lapses, their level's group. A
@@ -1708,17 +1897,17 @@ a member, it also puts them in the two lists people choose for themselves, `News
   (`finish_mailerlite_member`). That statement reads the profile again, so a change made meanwhile
   is synced by the same run, which goes round again, or by whoever made it, once the member is
   free.
-- **The seven groups are the site's; the rest is MailerLite's.** The sync adds and removes members
+- **The six groups are the site's; the rest is MailerLite's.** The sync adds and removes members
   of these groups and sets the subscriber's address and name (MailerLite's `name` and `last_name`
   fields). Apart from a member's first upsert, which also holds the two lists, it never touches
-  another group. Someone who stops being a member (a refund, a deleted account) leaves the seven
+  another group. Someone who stops being a member (a refund, a deleted account) leaves the six
   groups and stays in MailerLite.
 - **Members are added as active subscribers, with no confirmation email**
   ([decision 0019](docs/decisions/0019-members-skip-mailerlite-confirmation.md)): they gave the
   Society their address when they joined. To add a member, the sync looks their address up first.
-  A new subscriber, or one who hasn't confirmed their address yet (a blog sign-up, say), is upserted
-  with `status: "active"`, which MailerLite applies at once: the account's double opt-in, which the
-  blog's signup box needs, only covers requests without a status. Someone who unsubscribed, bounced
+  A new subscriber, or one who hasn't confirmed their address yet (after using the signup box, say),
+  is upserted with `status: "active"`, which MailerLite applies at once: the account's double opt-in,
+  which the signup box needs, only covers requests without a status. Someone who unsubscribed, bounced
   or marked a campaign as spam stays that way: the sync sends them no status and adds them to the
   groups one at a time, never to the lists. It sends no other status.
 - **A new address** is set on the same MailerLite subscriber, who keeps their status. If MailerLite
@@ -1729,7 +1918,7 @@ a member, it also puts them in the two lists people choose for themselves, `News
   and then nothing records which member groups the subscriber is in: the member's record has no
   subscriber. The next run to reach them looks them up as usual and, if MailerLite has them, takes
   them out of every member group they don't belong in now (MailerLite answers 404 for a group
-  they aren't in), or out of all seven if they're no longer a member. It does the same for a
+  they aren't in), or out of all six if they're no longer a member. It does the same for a
   subscriber it falls back to: one that has the new address MailerLite wouldn't move, or one under
   the address of a subscriber deleted in MailerLite. A first sync that wasn't interrupted takes
   no extra request.
@@ -1769,10 +1958,10 @@ database with the stand-in API, for the members it creates only.
 People choose two kinds of email from the Society, each a group in its MailerLite account
 (decisions 0015 and 0016, `lib/mailerlite/topics.ts`):
 
-| Group                 | What goes to it                                 | Who's in it                               |
-| --------------------- | ----------------------------------------------- | ----------------------------------------- |
-| `Newsletter`          | The monthly newsletter (the digest of the blog) | People who signed up on the blog; members |
-| `Event announcements` | Shows and events, as they're announced          | Members                                   |
+| Group                 | What goes to it                        | Who's in it                                    |
+| --------------------- | -------------------------------------- | ---------------------------------------------- |
+| `Newsletter`          | The monthly newsletter                 | People who signed up on the home page; members |
+| `Event announcements` | Shows and events, as they're announced | Members                                        |
 
 **MailerLite is the only record.** The site stores no choice of its own: My Account reads the
 member's state from MailerLite each time and changes it there, so the switches, MailerLite's
@@ -1782,8 +1971,9 @@ its list's group, which the newsletter writer's guide says
 [`docs/volunteer-guide/mailerlite-groups.md`](docs/volunteer-guide/mailerlite-groups.md)). The site
 finds both groups by name and makes one that's missing when it has someone to put in it.
 
-- **The signup box** ("Get the blog in your inbox", `components/blog/newsletter-signup.tsx`) ends
-  the blog list. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
+- **The signup box** ("Get our newsletter", `components/newsletter/`) is on the home page, below About
+  ([decision 0041](docs/decisions/0041-board-prelaunch-feedback.md)), and ends the blog's list while
+  the blog is shown. Its Server Function (`lib/newsletter/signup.ts`) adds the address to `Newsletter`
   through the site's server: no MailerLite script on the page. A new address gets MailerLite's
   double opt-in: MailerLite emails a link to confirm, and the newsletter reaches them once they do.
   An address MailerLite has already joins the group as it is, as with MailerLite's own forms.
@@ -1834,7 +2024,19 @@ finds both groups by name and makes one that's missing when it has someone to pu
   because nobody can make an account through Supabase Auth's API: see **No sign-ups** under
   [Sign-in](#sign-in-supabase-auth), which also gives the production setting.
 - **Hidden until `MAILERLITE_API_KEY` is set.** Both read the key at request time, never when the
-  site is built.
+  site is built. Without it the home page has no box, and no gap where it goes.
+
+**To try them on your own machine**, with the local database running and `SUPABASE_SECRET_KEY` in
+`.env.local`, start the tests' stand-in for MailerLite, then the site with the stand-in's made-up key.
+Nothing leaves your machine:
+
+```bash
+node e2e/support/mailerlite-stand-in.mts   # leave it running, and start the site in a second terminal
+MAILERLITE_API_KEY=fake-mailerlite-api-key MAILERLITE_API_URL_STAND_IN=http://127.0.0.1:3500 pnpm dev
+```
+
+Then `curl 'http://127.0.0.1:3500/stand-in/subscriber?email=you@example.org'` shows what MailerLite
+would have for an address you signed up.
 
 **Before setting the key in production** (a human gate, with the group sync above):
 
@@ -1844,7 +2046,9 @@ finds both groups by name and makes one that's missing when it has someone to pu
    aren't asked either way: the member group sync adds them as active (decision 0019). Edit the
    confirmation email there, so it comes from the Society.
 2. When the old mailing list is imported into MailerLite (data migration), import it into the
-   `Newsletter` group. People on it stay on the newsletter that way.
+   `Newsletter` group, and the people who unsubscribed from it as unsubscribed. People on it stay on
+   the newsletter that way, and the member group sync leaves alone those who left. It has to be there
+   before the ClubExpress import ([launch runbook](docs/launch/launch-runbook.md), section 15.1).
 3. Before the key is set, check that MailerLite adds a subscriber sent as active without asking
    them to confirm, despite step 1, as its API documentation says. Otherwise the first runs would
    email every member a confirmation link. With the new token in `TOKEN`, and an address of your
@@ -1859,11 +2063,12 @@ finds both groups by name and makes one that's missing when it has someone to pu
    The answer should say `"status":"active"`, and no confirmation email should arrive. Then delete
    that subscriber in MailerLite. If it says `unconfirmed`, don't set the key.
 
-4. Once the key is set, check the rest of the live API once: sign up from the blog with another
-   address of your own and confirm it, then switch Monthly newsletter off and on in My Account (as
-   a member) and watch the subscriber's groups in MailerLite. The site reads a subscriber's groups
-   from MailerLite's "fetch a subscriber" answer (asked with `include=groups`), which the
-   documentation shows only in examples.
+4. Once the key is set, check the rest of the live API once: sign up in the home page's newsletter box
+   with another address of your own and confirm it, then switch Monthly newsletter off and on in My
+   Account (as a member) and watch the subscriber's groups in MailerLite. Use an address MailerLite
+   has never had: it sends no confirmation email to an active subscriber, or to an address deleted
+   there. The site reads a subscriber's groups from MailerLite's "fetch a subscriber" answer (asked
+   with `include=groups`), which the documentation shows only in examples.
 
 **Tests.** `lib/mailerlite/topics.test.ts` runs the box and the switches against the stand-in API
 (statuses, groups made, the subscriber id first, resubscribes only for members). The Server
@@ -2000,7 +2205,9 @@ payments become memberships (M-5).
   (`supabase/tests/zeffy_level_mapping_changes_test.sql`). The local seed fills the mapping from
   `lib/zeffy/level-mapping.ts`, which holds the Society's Zeffy forms as built (decision 0026),
   with their real ids, which are public and need no key: the membership form's campaign and its
-  Individual, Band and Business rates. Sponsors pay on a campaign of their own, a rate for each
+  Individual and Artist rates. Artist's is the rate that was built as Band, renamed. The form's
+  Business rate isn't mapped, because Business is no longer offered (decision 0041): a payment at it
+  goes to the review list. Sponsors pay on a campaign of their own, a rate for each
   sponsor tier, and every one of its rates buys Sponsor (`sponsorTierMapping()`). Its ids are
   pending: once they arrive they go into `SPONSOR_CAMPAIGN`, and until then a sponsor's payment
   goes to the review list. To add the mapping to a stack seeded before it existed:
@@ -2073,6 +2280,24 @@ payments become memberships (M-5).
   `lib/zeffy/payments.test.ts`, `lib/zeffy/payment-store.test.ts`, `lib/zeffy/welcome.test.ts` and
   `e2e/zeffy-webhook.spec.ts`, which posts signed fixtures to the running app. The end-to-end server
   gets the made-up secret they're signed with from `lib/zeffy/webhook-fixtures.ts`.
+- **An Artist's answer about the Artist Directory** (decision 0041). The membership form asks
+  Artists whether they want a listing in the public directory: the exact words are in the launch
+  runbook's step 8.2. A payment carries a question as its words, with no id, so
+  `lib/zeffy/directory-question.ts` knows this one by "Artist Directory", and reads the answer by
+  its words, as a yes or a no, or as a ticked box. No answer is kept with the payment
+  (`withoutAnswers()`): the privacy policy says that answers on Zeffy's form are kept for 30 days,
+  with the webhook's events. Once the payment is applied at the Artist level,
+  `record_artist_directory_answer`
+  (`supabase/migrations/20261230093000_artist_directory_answers.sql`) puts the choice in the
+  member's [artist listing](#artist-listings), dated when they paid, unless they've chosen later on
+  My Account. So the same payment read again, night after night, never undoes what they chose since.
+  Nor does a renewal of the same subscription: Zeffy doesn't say whether it repeats the answers
+  given at the first checkout. An answer that's missing changes nothing, and one that says neither
+  yes nor no is logged with the payment's id: neither stops the payment. The welcome email tells the
+  Artist where they stand. The question has to stay optional in Zeffy, because the check and cash
+  payments the site writes there don't answer it. Tests: `lib/zeffy/directory-question.test.ts`,
+  `lib/zeffy/payments.test.ts`, `supabase/tests/artist_directory_answers_test.sql` and
+  `e2e/zeffy-webhook.spec.ts`.
 - **The nightly reconciliation** (M-5, `lib/zeffy/reconcile.ts`): the daily job's first step, off
   until `ZEFFY_API_KEY` is set (its summary then says `"zeffy": "off"`, and `"failed"` if the step
   itself threw). It processes the webhook's events still waiting, then lists the payments created
@@ -2162,30 +2387,41 @@ emails come here.
   (board decisions §1). Prices aren't in Sanity. The Society charges them on its Zeffy form, so a
   price changes there first, then in that file. The Zeffy fixtures take their prices from it.
 - **Benefits.** They come from Site settings' benefits table (`siteSettings.membershipBenefits`),
-  read by `sanity/content/join-page.ts`. Each card after the first says "Everything in Individual,
-  plus" (or Band, or Business) when it has all of that level's benefits, and lists only the new ones
-  (`lib/join/benefits.ts`). Until Site settings exists, or without a Sanity project, the board's
-  table shows.
+  read by `sanity/content/join-page.ts`. A card builds on the nearest level before it whose benefits
+  it has all of: it says "Everything in Individual, plus" and lists only the others
+  (`lib/join/benefits.ts`). So Sponsor builds on Individual, because only Artist has the Artist
+  Directory listing. Until Site settings exists, or without a Sanity project, the board's table
+  shows.
+- **Two levels, and Sponsor apart.** **Choose a membership** offers Individual and Artist
+  (decision 0041). Sponsor has a section of its own below it, `/join#sponsor`, which the Sponsors
+  page links to. What streams in above it pushes it down, so `ArriveAt`
+  (`components/layout/arrive-at.tsx`) goes to it again after each part.
+- **Artist's listing is public.** Artist's card says so before the Join button, and that Zeffy's form
+  asks whether they want one (decision 0041; [Zeffy](#zeffy-payments)).
+- **Age.** `AGE_RULE` in `lib/members/levels.ts` says how old members have to be (decision 0041). It
+  stands above the cards, and the privacy policy and the terms of use say it in the same words, so
+  it's legal text: see [the legal pages](#contact-privacy-terms-and-the-404-page) before you change
+  it. The website doesn't ask anyone's age.
 - **Linked, not embedded.** Zeffy can't preselect a level from a link or an embed: its only
   documented link parameter is UTM tracking, which ticketing forms ignore. So every Join button is
   a link to the same form, and each card names the option to choose there ("On Zeffy's form, choose
-  Band"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
+  Artist"): Zeffy names the form's rates like the levels, without prices (decision 0026). Sponsor's
   is the exception: sponsors have a Zeffy campaign of their own, a rate for each sponsor tier, so
-  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as Band
-  (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
+  the Sponsor card links to that form and says to choose a tier there. The link reads "Join as
+  Artist (opens Zeffy)" to screen readers. Zeffy documents no event for a finished payment inside its
   embed, and its thank-you redirect loads inside the frame. A same-tab link plus the form's own
   redirect gives the payer Zeffy's whole page and brings them back to the site.
 - **Where the form's address is set.** In the Studio, in **Site settings → Membership → Zeffy
   membership form** (`membershipFormUrl`). That way it changes without a code change.
   `lib/join/zeffy-form.ts` accepts only a Zeffy form's address (the Studio checks it with the same
   rule) and rebuilds the link from its parts. Until it's set, the page shows a marked placeholder
-  instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy
-  account before launch (decision 0020, Q-20261129-222701-863), never an agent. As built, it has
-  one yearly rate for each level but Sponsor, named like the levels (Individual, Band, Business),
-  and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026). Its address is in
-  the development dataset's Site settings. The sponsors' form has its own setting, **Zeffy sponsor
-  form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card shows a marked
-  placeholder instead of its Join button.
+  instead of the Join buttons. Parker or the Society creates the form in the Society's Zeffy account
+  before launch (decision 0020, Q-20261129-222701-863), never an agent. It has one yearly rate each
+  for Individual and Artist, named like the levels (it was built with Band and Business rates:
+  runbook, step 8.2), and its "custom thank-you page" set to `<site>/join/thanks` (decision 0026).
+  Its address is in the development dataset's Site settings. The sponsors' form has its own setting,
+  **Zeffy sponsor form** (`sponsorFormUrl`), with the same rule: until it's set, the Sponsor card
+  shows a marked placeholder instead of its Join button.
 - **Sign in first.** The payment webhook (M-5) matches a payment to a member by the email given on
   Zeffy's form. So the page asks visitors to sign in first and pay with the same email. A signed-in
   member sees the address to pay with and where their membership stands (`findMyMembership()` in
@@ -2235,10 +2471,17 @@ reconciliation runs once `CRON_SECRET` and `ZEFFY_API_KEY` are both set).
   place. The Studio refuses an address that isn't a Zeffy form's, and warns about one that isn't a
   donation form's: the membership form there would make each donor a member. Decision 0027 let the
   page go ahead with placeholders. The development dataset has the Society's real donation form
-  (Q-20261211-021023-26386, answered on 2026-12-11), and production's Site settings gets it at
-  launch (Q-5).
-- **Tests.** `e2e/donate.spec.ts` keeps Zeffy offline and answers the embed's address with a
-  stand-in page. The placeholders are unit tests (`components/donate/donate-content.test.tsx`).
+  (Q-20261211-021023-26386, answered on 2026-12-11), and production's Site settings has had it since
+  2026-12-26.
+- **PayPal, for people who prefer it** (decision 0041). Under the form, "Prefer PayPal? Give with
+  PayPal" links to the Society's donation page on PayPal, from **Site settings → Donate page →
+  PayPal donation link** (`paypalDonationUrl`). While that's empty, the page doesn't mention PayPal.
+  The Studio and the page take only an https address on paypal.com or paypal.me
+  (`lib/donate/paypal-link.ts`). It's a plain link: nothing loads from PayPal, and gifts made there
+  reach neither the site nor Zeffy.
+- **Tests.** `e2e/donate.spec.ts` keeps Zeffy and PayPal offline, and answers the embed's address
+  with a stand-in page. The placeholders, and the page without a PayPal link, are unit tests
+  (`components/donate/donate-content.test.tsx`).
 
 ## ClubExpress import
 
@@ -2299,6 +2542,11 @@ command against the local stack and signs an imported member in.
   width (390px). Locally, Playwright starts `pnpm dev`, or reuses a dev server already running on
   port 3000. With `CI=1` it serves the production build instead, so run `pnpm build` first. Set
   `E2E_PORT` to use another port.
+- **The end-to-end tests run twice in CI**, because the blog is hidden unless the site is built with
+  `SHOW_BLOG=true` (decision 0041). `pnpm test:e2e` checks the site as it launches, without the
+  blog. A test that needs the blog has `@blog-shown` in its title (`e2e/support/blog.ts`), and
+  `SHOW_BLOG=true pnpm test:e2e` runs only those. With `CI=1`, build with the same value first. A
+  dev server that's already running keeps the value it started with.
 - **Content in end-to-end tests** comes from a stand-in for Sanity, never from Sanity itself:
   `e2e/support/sanity-stand-in.mts`, a small server that answers the app's GROQ queries with groq-js
   over the documents in `e2e/fixtures/sanity-content.mts`. It acts like a private dataset (no
@@ -2327,6 +2575,12 @@ command against the local stack and signs an imported member in.
   gives the app server `EMAIL_FROM`, `MAILPIT_URL` and an empty `RESEND_API_KEY`, which wins over
   `.env.local`. It also gives it the local service role key (`SUPABASE_SECRET_KEY`, or what
   `supabase status` prints), which the classifieds queue needs to email posters.
+- **Roles, listings and files in end-to-end tests:** the tests' admin client is the service role, so
+  it may do only what the site's server code does (see
+  [Migrations and database tests](#migrations-and-database-tests)). What the site does as whoever is
+  signed in, a test does as them too: `addListings()` (`e2e/support/listings.ts`), `giveRole()`
+  (`e2e/support/supabase-roles.ts`), or `clientAs()` (`e2e/support/supabase-auth.ts`) for the rest.
+  Don't grant the service role more for a test: that would hide a grant production is missing.
 - **Zeffy in end-to-end tests:** the app server runs with an empty `ZEFFY_API_KEY`, so the site's
   Zeffy features stay off, except what it reads from Zeffy to show people
   (`lib/zeffy/read-client.ts`): the event pages' ticket prices and My tickets. They ask a stand-in
@@ -2447,6 +2701,15 @@ every page is a 404, and the build's manifest files are public.
   domain but `SITE_URL`'s goes there, except the site's `netlify.app` addresses. The Host header
   decides under `next start`, so a build made with `CONTEXT=production` and a made-up `SITE_URL`
   shows it locally: `curl -sI -H 'Host: alias-one.example.org' http://localhost:3000/sign-in`.
+- **Image services don't get people's photos.** Netlify's gives anyone a copy of any picture on the
+  site, at any size, and keeps it: one of an artist's photo would outlive a hidden listing. So
+  `lib/site/resized-copies.ts`, called in `proxy.ts`, lets it copy only the pictures built into the
+  site, such as the header's logo. `next/image` works for those. Any other picture at an address of the
+  site's own shows as a broken image through it, under `pnpm dev` too. A rule in `netlify.toml`
+  switches off an address left from an older version of Netlify's adapter, which `proxy.ts` can't
+  guard. On a deploy, both of these answer 404:
+  `curl -sI '<site>/.netlify/images?url=/apple-icon.png&w=64'` and
+  `curl -sI '<site>/_ipx/x.png?url=/apple-icon.png&w=64&q=75'`.
 - Cache Components and Partial Prefetching work on Netlify
   ([decision 0008](docs/decisions/0008-cache-components.md)).
 - A working deploy answers 200 for `/sign-in` and 404 for `/server/app/index.html`, a build file
@@ -2478,7 +2741,9 @@ every page is a 404, and the build's manifest files are public.
   ([decision 0038](docs/decisions/0038-netlify-badge-stays.md)).
 - `curl -H 'x-nf-debug-logging: 1'` shows the cache headers Netlify's CDN otherwise keeps to
   itself: `debug-netlify-cdn-cache-control`, `debug-netlify-cache-tag`, and
-  `debug-x-nf-edge-functions` when the proxy ran.
+  `debug-x-nf-edge-functions` when the proxy ran. Netlify prints the tags in lower case. Its own
+  cache tags ignore case, but the names a publish sends don't, so a publish simulated with names
+  copied from there clears nothing (op-3ad.47).
 - The security headers (HSTS, `nosniff`, the referrer policy, `frame-ancestors`) come from
   `headers()` in `next.config.ts`, not from `netlify.toml`: Netlify adds none of them itself, and
   its own header rules skip server-rendered pages. `curl -sI <site>/sign-in` shows them on a deploy
@@ -2494,11 +2759,11 @@ every page is a 404, and the build's manifest files are public.
 ```
 .github/        CI workflow (GitHub Actions)
 app/            Next.js App Router: pages, layouts, route handlers
-components/     Shared UI: components/ui/ (buttons, cards, form fields, modal…), the layout shell (components/layout/), home page sections (components/home/), page blocks (components/blocks/), page templates (components/templates/) and form classes
+components/     Shared UI: components/ui/ (buttons, cards, form fields, modal…), the layout shell (components/layout/), home page sections (components/home/), the newsletter signup box (components/newsletter/), page blocks (components/blocks/), page templates (components/templates/) and form classes
 lib/            Server and shared code: Supabase clients, sign-in helpers, sending email, the daily jobs, the MailerLite sync, the Zeffy client
 netlify/        Netlify Functions: the daily jobs' schedule (netlify/functions/)
 netlify.toml    How Netlify builds the site (see Hosting (Netlify))
-proxy.ts        Runs before every request: sends other domains to the primary one, refreshes Supabase sessions
+proxy.ts        Runs before every request: sends other domains to the primary one, keeps image services from copying people's photos, refreshes Supabase sessions
 e2e/            Playwright end-to-end tests
 emails/         Email templates (React Email)
 scripts/        Synthetic fixtures (scripts/fixtures/), the seed generator, the ClubExpress importer (scripts/import/)
@@ -2532,12 +2797,13 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 
 - **Pages** render their content without a `<main>` of their own: the layout's carries the id the
   "Skip to main content" link targets. Most start with `<PageHeader title="…" intro="…" />`
-  (`components/layout/page-header.tsx`), the blue band that holds the page's one `<h1>`.
-- **Menus** (`lib/site/navigation.ts`): Events, Blog, Sponsors and Donate are always in the header,
-  plus the pages and links editors put in a menu (a page's Show in menu; Other menu links in Site
-  settings), which `sanity/site-chrome.ts` loads in a `"use cache"` function. With no Sanity
-  project, or if Sanity fails, the built-in links still show. Below the `lg` breakpoint (1024px) a
-  Menu button opens the menu; Escape closes it and puts focus back on the button.
+  (`components/layout/page-header.tsx`), the plum band that holds the page's one `<h1>`.
+- **Menus** (`lib/site/navigation.ts`): Events, Artist Directory, Classifieds, Sponsors and Donate
+  are always in the header, with Blog after Events while the blog is shown, plus the pages and links
+  editors put in a menu (a page's Show in menu; Other menu links in Site settings), which
+  `sanity/site-chrome.ts` loads in a `"use cache"` function. With no Sanity project, or if Sanity
+  fails, the built-in links still show. Below the `lg` breakpoint (1024px) a Menu button opens the
+  menu; Escape closes it and puts focus back on the button.
 - **Account links**: Sign in and Join, or My Account, from `getCurrentUser()` inside `<Suspense>`,
   so the rest of the header is prerendered. Without Supabase settings, everyone is a visitor.
 - **The footer** shows Site settings' footer fields and the editors' footer links.

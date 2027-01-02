@@ -9,6 +9,7 @@ import {
   UNKNOWN_BLOCK_MARKER,
 } from "./fixtures/sanity-content.mts";
 import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
+import { expectFocusOutline } from "./support/focus-outline";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 
 // Pages built in the Studio (backlog C-2), from the e2e stand-in for Sanity
@@ -19,8 +20,8 @@ import { FIXTURE_PASSWORD } from "./support/member-files";
 const MEMBERS = {
   // an active Individual member;
   individual: "shannon.oneal@example.com",
-  // an active Band member.
-  band: "tasha.moore@example.com",
+  // an active Artist member.
+  artist: "tasha.moore@example.com",
 };
 
 const SITE_TITLE = "Ozark Blues Society";
@@ -94,18 +95,20 @@ test.describe("a visitor", () => {
       /^https:\/\/cdn\.sanity\.io\/images\/e2estandin\/[\w-]+\/e2eStagePhoto1-1600x900\.jpg\?/,
     );
     await expect(main.getByText("E2E photo caption")).toBeVisible();
-    await expect(main.locator('iframe[title="E2E video"]')).toHaveAttribute(
+    const video = main.locator('iframe[title="E2E video"]');
+    await expect(video).toHaveAttribute(
       "src",
       "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
     );
+    // The page is dark. A player's own page doesn't say it is, so without this the browser puts
+    // white behind it (components/blocks/video-player.tsx).
+    await expect(video).toHaveCSS("color-scheme", "light");
     await expect(main.getByText("E2E video caption")).toBeVisible();
     await expect(main.getByRole("table", { name: "E2E venues" })).toBeVisible();
     // Only a Directory page's tables have a search box.
     await expect(main.getByRole("searchbox")).toHaveCount(0);
-    await expect(main.getByRole("link", { name: "E2E read the open post" })).toHaveAttribute(
-      "href",
-      `/blog/${POSTS.public.slug}`,
-    );
+    // Its button leads to a post, so it isn't there while the blog is hidden (decision 0041).
+    await expect(main.getByText("E2E read the open post")).toHaveCount(0);
     await expect(main.getByText("E2E pull quote")).toBeVisible();
     // Every current sponsor: a logo linking to the website, or the name. Never one that ended.
     await expect(main.getByRole("heading", { name: "E2E sponsors" })).toBeVisible();
@@ -127,6 +130,19 @@ test.describe("a visitor", () => {
     );
     await expect(page.getByText(UNKNOWN_BLOCK_MARKER)).toHaveCount(0);
     await expectNoSidewaysScroll(page);
+  });
+
+  test("sees when a page's table has the keyboard focus", async ({ page }) => {
+    await page.goto(`/${PAGES.standard.slug}`);
+    await expectFocusOutline(page, page.getByRole("region", { name: "E2E venues" }));
+  });
+
+  test("gets a page's button to a post @blog-shown", async ({ page }) => {
+    await page.goto(`/${PAGES.standard.slug}`);
+    await expect(page.getByRole("link", { name: "E2E read the open post" })).toHaveAttribute(
+      "href",
+      `/blog/${POSTS.public.slug}`,
+    );
   });
 
   test("gets a Band Spotlight page that opens with its hero", async ({ page }) => {
@@ -229,15 +245,17 @@ test.describe("a visitor", () => {
     page,
     request,
   }) => {
-    const path = `/${PAGES.bandUp.slug}`;
+    const path = `/${PAGES.someLevels.slug}`;
     await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1, name: PAGES.bandUp.title })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "This page is for Band, Business and Sponsor members" }),
+      page.getByRole("heading", { level: 1, name: PAGES.someLevels.title }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "This page is for Artist and Sponsor members" }),
     ).toBeVisible();
     const sent = await everythingSent(request, path);
     expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
-    expect(sent).not.toContain(PAGES.bandUp.hero);
+    expect(sent).not.toContain(PAGES.someLevels.hero);
     expect(sent).not.toContain("e2eBandPhoto1");
   });
 
@@ -286,24 +304,26 @@ test.describe("a member", () => {
 
   test("at another level is told whom a page is for, and gets none of it", async ({ page }) => {
     await signIn(page, MEMBERS.individual);
-    const path = `/${PAGES.bandUp.slug}`;
+    const path = `/${PAGES.someLevels.slug}`;
     await page.goto(path);
     await expect(
-      page.getByRole("heading", { name: "This page is for Band, Business and Sponsor members" }),
+      page.getByRole("heading", { name: "This page is for Artist and Sponsor members" }),
     ).toBeVisible();
     await expect(page.getByText("It isn't part of your membership level.")).toBeVisible();
     const sent = await everythingSent(page.request, path);
     expect(sent).not.toContain(MEMBERS_ONLY_MARKER);
-    expect(sent).not.toContain(PAGES.bandUp.hero);
+    expect(sent).not.toContain(PAGES.someLevels.hero);
   });
 
   test("at a listed level gets the page, opening with its hero marked Members only", async ({
     page,
   }) => {
-    await signIn(page, MEMBERS.band);
-    await page.goto(`/${PAGES.bandUp.slug}`);
+    await signIn(page, MEMBERS.artist);
+    await page.goto(`/${PAGES.someLevels.slug}`);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 1, name: PAGES.bandUp.hero })).toBeVisible();
+    await expect(
+      main.getByRole("heading", { level: 1, name: PAGES.someLevels.hero }),
+    ).toBeVisible();
     await expect(main.getByText("Members only", { exact: true })).toBeVisible();
     await expect(main.getByText("Band Spotlight", { exact: true })).toBeVisible();
     await expect(main.getByText(`E2E band quote. ${MEMBERS_ONLY_MARKER}`)).toBeVisible();

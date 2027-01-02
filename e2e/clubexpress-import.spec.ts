@@ -51,7 +51,7 @@ function writeExport(dir: string, rows: Row[]): string[] {
   );
   Object.assign(mapping.levels, {
     Member: "individual",
-    "Musician Member": "band",
+    "Musician Member": "artist",
     Family: "individual",
     "Friend of OBS": "sponsor",
   });
@@ -252,7 +252,7 @@ test("the import makes each member's account with the export's membership, once,
     ).toEqual([
       [avis.email, "Avis", "Testrow", "(479) 555-0171", "individual", "active", false, null],
       // Seven digits aren't a phone number My Account accepts.
-      [bram.email, "Bram", "Testrow", null, "band", "lapsed", false, null],
+      [bram.email, "Bram", "Testrow", null, "artist", "lapsed", false, null],
       [cass.email, "Cass", "Testrow", null, "sponsor", "active", false, null],
       [gail.email, "Gail", "Testrow", null, "individual", "active", false, null],
       [iris.email, "Iris", "Testrow", null, "individual", "active", false, null],
@@ -356,7 +356,7 @@ test("an imported member signs in with an emailed link and finds their membershi
     expect(written.output).toContain("\nWritten\n  1 new accounts");
 
     await signInByEmail(page, request, email);
-    const card = page.getByRole("region", { name: "Band member" });
+    const card = page.getByRole("region", { name: "Artist member" });
     const { data } = await adminClient()
       .from("profiles")
       .select("expires_at, joined_at")
@@ -370,7 +370,7 @@ test("an imported member signs in with an emailed link and finds their membershi
       ),
     );
     expect(await facts(card)).toEqual([
-      ["Level", "Band"],
+      ["Level", "Artist"],
       ["Status", "Active"],
       ["Renewal date", longDate(data?.expires_at)],
       ["Auto-renew", "Off"],

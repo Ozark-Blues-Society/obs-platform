@@ -5,6 +5,8 @@
 the Change Order in writing. [Decision 0030](../decisions/0030-venue-director-events.md) chose
 **package A**, for Business and Sponsor members, and it's built (V-2 to V-4). The note is kept as
 written, as the record of the design; how it works is in the [README](../../README.md#venue-directors).
+Since then, [decision 0041](../decisions/0041-board-prelaunch-feedback.md) opened it to every active
+member and made the venue directory members-only, without capacity and pay.
 
 ## What is new
 

@@ -47,11 +47,10 @@ export function ToastProvider({ children, duration = 5000 }: ToastProviderProps)
         className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
       >
         {toast && (
-          // The transparent border outlines the toast in forced-colors mode, which drops its
-          // background.
+          // The border tells the toast from the page, which is as dark.
           <p
             key={toast.id}
-            className="max-w-[90vw] rounded-card border border-transparent bg-primary-dark px-4.5 py-3 text-sm text-white shadow-card transition duration-250 motion-reduce:transition-none starting:translate-y-5 starting:opacity-0"
+            className="max-w-[90vw] rounded-card border border-line-strong bg-primary-dark px-4.5 py-3 text-sm text-white transition duration-250 motion-reduce:transition-none starting:translate-y-5 starting:opacity-0"
           >
             {toast.message}
           </p>

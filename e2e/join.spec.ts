@@ -23,14 +23,13 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 const ADDRESS_PREFIX = "join.";
 const PASSWORD = "join-e2e-only";
 const DAY = 24 * 60 * 60 * 1000;
+/** The levels to choose from (decision 0041). Sponsor has a section of its own. */
 const LEVELS = [
   { title: "Individual", price: "$30" },
-  { title: "Band", price: "$50" },
-  { title: "Business", price: "$100" },
-  { title: "Sponsor", price: "$500" },
+  { title: "Artist", price: "$50" },
 ] as const;
 
-type Level = "individual" | "band" | "business" | "sponsor";
+type Level = "individual" | "artist" | "sponsor";
 /** `autoRenew`: it renews by itself each year. Off unless a test says so. */
 type Membership = { level: Level | null; expiresAt: string | null; autoRenew?: boolean };
 type TestMember = { id: string; email: string };
@@ -143,11 +142,14 @@ function levelCard(page: Page, title: string): Locator {
     .filter({ has: page.getByRole("heading", { level: 3, name: title, exact: true }) });
 }
 
+/** The section with the Sponsor card, below the levels to choose from. */
+const sponsorSection = (page: Page) => page.getByRole("region", { name: "Sponsor the Society" });
+
 const STATUS_PATH = "/api/membership/status";
 const inAYear = () => new Date(Date.now() + 365 * DAY).toISOString();
 
 test.describe("the Join page", () => {
-  test("lists the four levels with their prices and benefits, and asks visitors to sign in first", async ({
+  test("lists the two levels, and Sponsor apart, with their prices and benefits, and asks visitors to sign in first", async ({
     page,
   }) => {
     const toZeffy = await keepOffline(page);
@@ -156,7 +158,7 @@ test.describe("the Join page", () => {
     // Search results show the cheapest level's price, from the same list as the cards.
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
-      /: four levels from \$30 a year,/,
+      /: two levels from \$30 a year,/,
     );
 
     const signInFirst = page.getByRole("region", { name: "Sign in first" });
@@ -166,20 +168,33 @@ test.describe("the Join page", () => {
       "/sign-in?next=%2Fjoin",
     );
 
+    // Said before anyone pays, as in the privacy policy and the terms (decision 0041).
+    await expect(
+      page
+        .getByRole("region", { name: "Choose a membership" })
+        .getByText(
+          "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.",
+        ),
+    ).toBeVisible();
     for (const { title, price } of LEVELS) {
       const card = levelCard(page, title);
       await expect(card).toHaveCount(1);
       await expect(card.getByText(price, { exact: true })).toBeVisible();
     }
-    // The benefits from Site settings, each card building on the one before.
+    await expect(
+      page.getByRole("region", { name: "Choose a membership" }).getByRole("heading", { level: 3 }),
+    ).toHaveText(LEVELS.map(({ title }) => title));
+    // The benefits from Site settings, each card building on one before it.
     const benefits = (title: string) => levelCard(page, title).getByRole("listitem");
     await expect(benefits("Individual")).toHaveText(["Post in the classifieds"]);
-    await expect(levelCard(page, "Band")).toContainText("Everything in Individual, plus:");
-    await expect(benefits("Band")).toHaveText(["Venue directory: booking contacts"]);
-    await expect(levelCard(page, "Business")).toContainText("Everything in Band");
-    await expect(benefits("Business")).toHaveCount(0);
-    await expect(levelCard(page, "Sponsor")).toContainText("Everything in Business, plus:");
-    await expect(benefits("Sponsor")).toHaveText([
+    await expect(levelCard(page, "Artist")).toContainText("Everything in Individual, plus:");
+    await expect(benefits("Artist")).toHaveText(["Listing in the public Artist Directory"]);
+    // A Sponsor isn't in the Artist Directory, so their card doesn't say they get what Artist does.
+    const sponsor = sponsorSection(page);
+    await expect(sponsor.getByRole("heading", { level: 3 })).toHaveText(["Sponsor"]);
+    await expect(sponsor.getByText("$500", { exact: true })).toBeVisible();
+    await expect(sponsor).toContainText("Everything in Individual, plus:");
+    await expect(sponsor.getByRole("listitem")).toHaveText([
       "10% off paid Society events and other paid items",
     ]);
 
@@ -190,7 +205,7 @@ test.describe("the Join page", () => {
   test("each Join opens the Zeffy form and names the level to choose there", async ({ page }) => {
     const toZeffy = await keepOffline(page);
     await page.goto("/join");
-    for (const { title } of LEVELS.filter((level) => level.title !== "Sponsor")) {
+    for (const { title } of LEVELS) {
       const card = levelCard(page, title);
       // Zeffy can't preselect a level, so every Join goes to the same form, and the card says
       // which option to choose on it: Zeffy names its rates like the levels (decision 0026).
@@ -200,7 +215,7 @@ test.describe("the Join page", () => {
       await expect(card).toContainText(`On Zeffy’s form, choose ${title}.`);
     }
     // Sponsors have their own form, with a rate for each sponsor tier.
-    const sponsor = levelCard(page, "Sponsor");
+    const sponsor = sponsorSection(page);
     await expect(
       sponsor.getByRole("link", { name: "Join as Sponsor (opens Zeffy)" }),
     ).toHaveAttribute("href", SPONSOR_FORM_URL);
@@ -208,13 +223,49 @@ test.describe("the Join page", () => {
     await expect(page.getByText("Placeholder")).toHaveCount(0);
     expect(toZeffy).toEqual([]);
 
-    await levelCard(page, "Band")
-      .getByRole("link", { name: /^Join as Band/ })
+    await levelCard(page, "Artist")
+      .getByRole("link", { name: /^Join as Artist/ })
       .click();
     await expect(page).toHaveURL(MEMBERSHIP_FORM_URL);
     await expect(page.getByRole("heading", { name: "Zeffy stand-in" })).toBeVisible();
     // The one request on its way to Zeffy was the form, answered here.
     expect(toZeffy).toEqual([MEMBERSHIP_FORM_URL]);
+  });
+
+  test("a link to the Sponsor section goes there, however late the levels come in", async ({
+    page,
+  }) => {
+    await keepOffline(page);
+    const sponsor = sponsorSection(page);
+    const heading = sponsor.getByRole("heading", { level: 2 });
+    /** The section starts near the top of the window, not at the bottom edge or below it. */
+    const expectToBeThere = async () => {
+      await expect(page).toHaveURL("/join#sponsor");
+      await expect(sponsor.getByRole("heading", { level: 3 })).toBeVisible();
+      await expect
+        .poll(() => heading.evaluate((it) => it.getBoundingClientRect().top / window.innerHeight))
+        .toBeLessThan(0.25);
+      await expect(heading).toBeInViewport();
+    };
+    await page.goto("/join#sponsor");
+    await expectToBeThere();
+
+    // By the Sponsors page's button: the static part of the page shows at once, and the levels above
+    // the section come half a second later.
+    await page.route(/\/join(\?|$)/, async (route) => {
+      const headers = route.request().headers();
+      const isPrefetch = "next-router-prefetch" in headers;
+      if (headers.rsc && !isPrefetch) await new Promise((done) => setTimeout(done, 500));
+      await route.continue();
+    });
+    await page.goto("/sponsors");
+    const button = page.getByRole("link", { name: "Join as a sponsor" });
+    await button.click();
+    await expectToBeThere();
+    // The second time, Next.js shows the page it kept, first without its levels.
+    await page.goBack();
+    await button.click();
+    await expectToBeThere();
   });
 
   test("shows a placeholder on the Sponsor card until there's a sponsor form, at any text size", async ({
@@ -226,16 +277,16 @@ test.describe("the Join page", () => {
     // before the Society's sponsor campaign is on Zeffy (decision 0026).
     const toZeffy = await keepOffline(page);
     await openSharedPreviewLink(page, "/join");
-    const sponsor = levelCard(page, "Sponsor");
+    const sponsor = sponsorSection(page);
     await expect(sponsor.getByText("Placeholder", { exact: true })).toBeVisible();
     await expect(sponsor.getByRole("link")).toHaveCount(0);
     await expect(
-      levelCard(page, "Band").getByRole("link", { name: "Join as Band (opens Zeffy)" }),
+      levelCard(page, "Artist").getByRole("link", { name: "Join as Artist (opens Zeffy)" }),
     ).toHaveAttribute("href", MEMBERSHIP_FORM_URL);
-    // At twice the text size, the placeholder still fits the card: in Inter, and in the fallback
+    // At twice the text size, the placeholder still fits the card: in Figtree, and in the fallback
     // font, which can be wider (e2e/accessibility.spec.ts).
-    for (const font of ["Inter", "the fallback font"]) {
-      if (font !== "Inter") {
+    for (const font of ["Figtree", "the fallback font"]) {
+      if (font !== "Figtree") {
         await page.route(/\/_next\/static\/media\/[^/]+\.woff2$/, (route) => route.abort());
         await page.reload();
         await expect(sponsor.getByText("Placeholder", { exact: true })).toBeVisible();
@@ -274,16 +325,16 @@ test.describe("the Join page", () => {
   }, testInfo) => {
     const toZeffy = await keepOffline(page);
     const expiresAt = new Date(Date.now() - 3 * DAY).toISOString();
-    const membership = { level: "band", expiresAt, autoRenew: true } as const;
+    const membership = { level: "artist", expiresAt, autoRenew: true } as const;
     await withMember(testInfo, "renewal-not-paid", membership, async ({ email }) => {
       await signIn(page, email, "/join");
       const note = page.getByRole("region", { name: "You’re signed in" });
       await expect(note).toContainText(
-        `Your Band membership ended on ${longDate(expiresAt)}. It was set to renew by itself, but the renewal payment hasn’t come through. Update your card on Zeffy first, with the link on My Account, and Zeffy tries the payment again. Choose a level below only if Zeffy has already cancelled the renewal.`,
+        `Your Artist membership ended on ${longDate(expiresAt)}. It was set to renew by itself, but the renewal payment hasn’t come through. Update your card on Zeffy first, with the link on My Account, and Zeffy tries the payment again. Choose a level below only if Zeffy has already cancelled the renewal.`,
       );
       // The website can't tell whether Zeffy has cancelled it, so they can still choose a level.
       await expect(
-        levelCard(page, "Band").getByRole("link", { name: /^Join as Band/ }),
+        levelCard(page, "Artist").getByRole("link", { name: /^Join as Artist/ }),
       ).toHaveAttribute("href", MEMBERSHIP_FORM_URL);
       expect(
         await page.evaluate(
@@ -319,14 +370,14 @@ test.describe("the thank-you page", () => {
         await expect(page.getByRole("region", { name: "You’re signed in" })).toContainText(
           "Choose a level below to join.",
         );
-        await levelCard(page, "Business")
-          .getByRole("link", { name: /^Join as Business/ })
+        await levelCard(page, "Individual")
+          .getByRole("link", { name: /^Join as Individual/ })
           .click();
         await expect(page).toHaveURL(MEMBERSHIP_FORM_URL);
 
         // The member pays, and the webhook records it before Zeffy sends them back.
         const expiresAt = inAYear();
-        await recordMembership(admin, id, { level: "business", expiresAt });
+        await recordMembership(admin, id, { level: "individual", expiresAt });
         await page.goto("/join/thanks");
 
         const status = page.getByRole("status");
@@ -334,7 +385,7 @@ test.describe("the thank-you page", () => {
           status.getByRole("heading", { name: "Your membership is confirmed" }),
         ).toBeVisible();
         await expect(status).toContainText(
-          `Your Business membership runs until ${longDate(expiresAt)}.`,
+          `Your Individual membership runs until ${longDate(expiresAt)}.`,
         );
         expect(toZeffy).toEqual([MEMBERSHIP_FORM_URL]);
       },
@@ -349,7 +400,7 @@ test.describe("the thank-you page", () => {
     await withMember(
       testInfo,
       "renewed",
-      { level: "band", expiresAt: ended },
+      { level: "artist", expiresAt: ended },
       async ({ id, email }, admin) => {
         await signIn(page, email, "/join/thanks");
         const status = page.getByRole("status");
@@ -359,15 +410,15 @@ test.describe("the thank-you page", () => {
           response.url().endsWith(STATUS_PATH),
         );
         expect(first.status()).toBe(200);
-        expect(await first.json()).toEqual({ level: "band", expiresAt: expect.any(String) });
+        expect(await first.json()).toEqual({ level: "artist", expiresAt: expect.any(String) });
 
         const expiresAt = inAYear();
-        await recordMembership(admin, id, { level: "band", expiresAt });
+        await recordMembership(admin, id, { level: "artist", expiresAt });
         await expect(
           status.getByRole("heading", { name: "Your membership is confirmed" }),
         ).toBeVisible({ timeout: 15_000 });
         await expect(status).toContainText(
-          `Your Band membership runs until ${longDate(expiresAt)}.`,
+          `Your Artist membership runs until ${longDate(expiresAt)}.`,
         );
       },
     );
@@ -413,12 +464,12 @@ test.describe("the thank-you page", () => {
         await expect
           .poll(() => page.evaluate((key) => sessionStorage.getItem(key), BASELINE_KEY))
           .not.toBeNull();
-        await levelCard(page, "Band")
-          .getByRole("link", { name: /^Join as Band/ })
+        await levelCard(page, "Artist")
+          .getByRole("link", { name: /^Join as Artist/ })
           .click();
         await expect(page).toHaveURL(MEMBERSHIP_FORM_URL);
         const expiresAt = inAYear();
-        await recordMembership(admin, id, { level: "band", expiresAt });
+        await recordMembership(admin, id, { level: "artist", expiresAt });
 
         // The page's Sanity Live connection (the stand-in's event stream) is held until the test
         // answers it with a "restart", on which <SanityLive> refreshes the page, as it does when
@@ -471,7 +522,7 @@ test.describe("the thank-you page", () => {
         }
         await expect(confirmed).toBeVisible();
         await expect(status).toContainText(
-          `Your Band membership runs until ${longDate(expiresAt)}.`,
+          `Your Artist membership runs until ${longDate(expiresAt)}.`,
         );
         // The payment was recorded before the page opened, so it never had to ask.
         expect(asked).toEqual([]);

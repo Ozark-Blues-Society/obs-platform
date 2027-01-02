@@ -18,6 +18,7 @@ import { createPaymentStore } from "../lib/zeffy/payment-store";
 import { recordMembershipPayment } from "../lib/zeffy/payments";
 import { createGigSenderStore } from "../sanity/content/gig-senders";
 import { VENUES } from "./fixtures/sanity-events.mts";
+import { addListings } from "./support/listings";
 import { clearInbox, emailsTo, MAILPIT_URL } from "./support/mailpit";
 import {
   deleteFromStandIn,
@@ -50,6 +51,8 @@ const DESKTOP_ONLY = "No page: runs once, in the desktop project";
 
 const NOW = new Date("2001-06-15T13:00:00Z");
 const ADDRESS_PREFIX = "daily-jobs.";
+/** For the members who post listings, which they do signed in. */
+const PASSWORD = "daily-jobs-e2e-only";
 
 /**
  * Deletes a test's members (their addresses start with `prefix`), with their listings and claims,
@@ -154,7 +157,7 @@ async function sendsEachEmailOnce(request: APIRequestContext, admin: SupabaseCli
     // As the Zeffy webhook will: the sign-up trigger has made the profile.
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "band", expires_at: member.expiresAt, auto_renew: member.autoRenew })
+      .update({ level: "artist", expires_at: member.expiresAt, auto_renew: member.autoRenew })
       .eq("id", id);
     expect(updateError).toBeNull();
   }
@@ -303,7 +306,7 @@ async function sendsNoRemindersWhileZeffyDoes(request: APIRequestContext, admin:
     expect(error).toBeNull();
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "band", expires_at: member.expiresAt, auto_renew: member.autoRenew })
+      .update({ level: "artist", expires_at: member.expiresAt, auto_renew: member.autoRenew })
       .eq("id", data.user!.id);
     expect(updateError).toBeNull();
   }
@@ -599,6 +602,7 @@ async function remindsAndTakesDown(request: APIRequestContext, admin: SupabaseCl
   await clearInbox(request, address);
   const { data, error } = await admin.auth.admin.createUser({
     email: address,
+    password: PASSWORD,
     email_confirm: true,
     user_metadata: { first_name: "Sam" },
   });
@@ -607,25 +611,15 @@ async function remindsAndTakesDown(request: APIRequestContext, admin: SupabaseCl
 
   // Live listings, as a moderator's approval leaves them: one whose 60 days ended yesterday, one
   // that ends in 3 days (inside the 5-day reminder) and one that ends next month.
-  const listing = (title: string, expiresAt: string) => ({
-    profile_id: posterId,
-    category: "gear",
-    title,
-    body: "Details.",
-    status: "live",
-    approved_at: new Date(Date.parse(expiresAt) - 60 * 24 * 60 * 60 * 1000).toISOString(),
-    expires_at: expiresAt,
-  });
-  const { data: rows, error: insertError } = await admin
-    .from("listings")
-    .insert([
-      listing("Ended yesterday", "2002-03-14T18:00:00Z"),
-      listing("Ends in 3 days", "2002-03-18T18:00:00Z"),
-      listing("Ends next month", "2002-04-20T17:00:00Z"),
-    ])
-    .select("id, title");
-  expect(insertError).toBeNull();
-  const idOf = (title: string) => rows!.find((row) => row.title === title)!.id as string;
+  const listing = (title: string, expiresAt: string) =>
+    ({ category: "gear", title, body: "Details.", status: "live", expiresAt }) as const;
+  const poster = { id: posterId, email: address, password: PASSWORD };
+  const listingIds = await addListings(admin, poster, [
+    listing("Ended yesterday", "2002-03-14T18:00:00Z"),
+    listing("Ends in 3 days", "2002-03-18T18:00:00Z"),
+    listing("Ends next month", "2002-04-20T17:00:00Z"),
+  ]);
+  const endsIn3Days = listingIds[1];
   const statuses = async () => {
     const { data: now, error: readError } = await admin
       .from("listings")
@@ -660,20 +654,17 @@ async function remindsAndTakesDown(request: APIRequestContext, admin: SupabaseCl
   expect(message.Text).toMatch(/Listing +Ends in 3 days\r?\n/);
   expect(message.Text).toMatch(/Expires on +March 18, 2002\r?\n/);
   expect(message.HTML).toContain(
-    `href="http://localhost:3000/account/listings?renew=${idOf("Ends in 3 days")}"`,
+    `href="http://localhost:3000/account/listings?renew=${endsIn3Days}"`,
   );
 
   // Its claim records Mailpit's id for it.
   const { data: claims, error: claimError } = await admin
     .from("listing_reminders")
     .select("listing_id, expires_at, sent_at, provider_id")
-    .in(
-      "listing_id",
-      rows!.map((row) => row.id),
-    );
+    .in("listing_id", listingIds);
   expect(claimError).toBeNull();
   expect(claims).toHaveLength(1);
-  expect(claims![0].listing_id).toBe(idOf("Ends in 3 days"));
+  expect(claims![0].listing_id).toBe(endsIn3Days);
   expect(new Date(claims![0].expires_at).toISOString()).toBe("2002-03-18T18:00:00.000Z");
   expect(claims![0].provider_id).toBe(emails[0].ID);
   expect(claims![0].sent_at).not.toBeNull();
@@ -697,7 +688,7 @@ async function remindsAndTakesDown(request: APIRequestContext, admin: SupabaseCl
 const DELETION_NOW = new Date("2002-09-15T13:00:00Z");
 const DELETION_PREFIX = "daily-jobs-deletion.";
 
-test("deletes a listing 30 days after it came down, with its photo, or the photo a run later", async ({}, testInfo) => {
+test("deletes a listing 30 days after it came down, with its photos, or the photos a run later", async ({}, testInfo) => {
   test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
   const admin = createClient(SUPABASE_URL, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -716,35 +707,39 @@ test("deletes a listing 30 days after it came down, with its photo, or the photo
 
 /** Adds the photos it uploads to `photos`, for the caller to clean up. */
 async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
+  const email = `${DELETION_PREFIX}${randomBytes(4).toString("hex")}.poster@example.com`;
   const { data, error } = await admin.auth.admin.createUser({
-    email: `${DELETION_PREFIX}${randomBytes(4).toString("hex")}.poster@example.com`,
+    email,
+    password: PASSWORD,
     email_confirm: true,
   });
   expect(error).toBeNull();
   const posterId = data.user!.id;
   const bucket = admin.storage.from("listing-photos");
 
-  // Two listings that have come down, each with a photo: one 30 days ago, one 29.
-  for (const [title, expiresAt] of [
-    ["Down for 30 days", "2002-08-16T17:00:00Z"],
-    ["Down for 29 days", "2002-08-17T17:00:00Z"],
-  ]) {
-    const photo = `${posterId}/${randomUUID()}.png`;
-    const { error: uploadError } = await bucket.upload(photo, Buffer.from("A photo"), {
-      contentType: "image/png",
-    });
-    expect(uploadError).toBeNull();
-    photos.push(photo);
-    const { error: insertError } = await admin.from("listings").insert({
-      profile_id: posterId,
-      category: "gear",
-      title,
-      body: "Details.",
-      photo_path: photo,
-      status: "expired",
-      expires_at: expiresAt,
-    });
-    expect(insertError).toBeNull();
+  // Two listings that have come down: one 30 days ago, with three photos, and one 29, with one.
+  for (const [title, expiresAt, count] of [
+    ["Down for 30 days", "2002-08-16T17:00:00Z", 3],
+    ["Down for 29 days", "2002-08-17T17:00:00Z", 1],
+  ] as const) {
+    const itsPhotos = Array.from({ length: count }, () => `${posterId}/${randomUUID()}.png`);
+    for (const photo of itsPhotos) {
+      const { error: uploadError } = await bucket.upload(photo, Buffer.from("A photo"), {
+        contentType: "image/png",
+      });
+      expect(uploadError).toBeNull();
+      photos.push(photo);
+    }
+    await addListings(admin, { id: posterId, email, password: PASSWORD }, [
+      {
+        category: "gear",
+        title,
+        body: "Details.",
+        photo_paths: itsPhotos,
+        status: "expired",
+        expiresAt,
+      },
+    ]);
   }
 
   /** The listings and photos the poster still has, and the photos still noted for deletion. */
@@ -759,15 +754,16 @@ async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
     return {
       listings: listings.data!.map((row) => row.title),
       photos: files.data!.map((file) => `${posterId}/${file.name}`).sort(),
-      noted: noted.data!.map((row) => row.photo_path),
+      noted: noted.data!.map((row) => row.photo_path).sort(),
     };
   };
-  const [oldPhoto, newerPhoto] = photos;
+  const oldPhotos = photos.slice(0, 3).sort();
+  const newerPhoto = photos[3];
   const send: SendEmail = async () => {
     throw new Error("No email is due");
   };
 
-  // While Storage can't be reached, the listing goes and its photo is noted.
+  // While Storage can't be reached, the listing goes and its photos are noted.
   const withoutStorage = createClient(SUPABASE_URL, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -786,14 +782,14 @@ async function deletesOldListings(admin: SupabaseClient, photos: string[]) {
   expect(await left()).toEqual({
     listings: ["Down for 29 days"],
     photos: [...photos].sort(),
-    noted: [oldPhoto],
+    noted: oldPhotos,
   });
 
-  // The next run, with Storage back, deletes that photo and no other.
+  // The next run, with Storage back, deletes those photos and no other.
   const second = await runJobsAt(admin, send, DELETION_NOW);
 
   expect(second.errors).toEqual([]);
-  expect(second.listings).toMatchObject({ expired: 0, deleted: 0, photosDeleted: 1 });
+  expect(second.listings).toMatchObject({ expired: 0, deleted: 0, photosDeleted: 3 });
   expect(await left()).toEqual({
     listings: ["Down for 29 days"],
     photos: [newerPhoto],
@@ -851,8 +847,10 @@ async function deletesFormerMembers(
     [over, "1997-10-14T17:00:00Z"],
     [lastDay, "1997-10-15T17:00:00Z"],
   ]) {
+    const email = `${name}@example.com`;
     const { data, error } = await admin.auth.admin.createUser({
-      email: `${name}@example.com`,
+      email,
+      password: PASSWORD,
       email_confirm: true,
     });
     expect(error).toBeNull();
@@ -860,7 +858,7 @@ async function deletesFormerMembers(
     ids.push(id);
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ level: "band", status: "lapsed", expires_at: expiresAt })
+      .update({ level: "artist", status: "lapsed", expires_at: expiresAt })
       .eq("id", id);
     expect(updateError).toBeNull();
     const { error: paymentError } = await admin.from("payments").insert({
@@ -868,10 +866,10 @@ async function deletesFormerMembers(
       kind: "zeffy",
       amount_cents: 5000,
       paid_at: "1996-10-14T17:00:00Z",
-      level: "band",
+      level: "artist",
       period_end: expiresAt,
       zeffy_payment_id: name,
-      zeffy_details: { buyer: { email: `${name}@example.com` } },
+      zeffy_details: { buyer: { email } },
     });
     expect(paymentError).toBeNull();
     // A listing a moderator took down stays until its poster deletes it, and so does its photo.
@@ -881,16 +879,16 @@ async function deletesFormerMembers(
     });
     expect(uploadError).toBeNull();
     photos.push(photo);
-    const { error: insertError } = await admin.from("listings").insert({
-      profile_id: id,
-      category: "gear",
-      title: "Taken down",
-      body: "Details.",
-      photo_path: photo,
-      status: "rejected",
-      reject_reason: "Not music gear.",
-    });
-    expect(insertError).toBeNull();
+    await addListings(admin, { id, email, password: PASSWORD }, [
+      {
+        category: "gear",
+        title: "Taken down",
+        body: "Details.",
+        photo_paths: [photo],
+        status: "rejected",
+        rejectReason: "Not music gear.",
+      },
+    ]);
   }
 
   // Payments with no member: one closed as unmatched on Payment review, paid 5 years and a day ago;

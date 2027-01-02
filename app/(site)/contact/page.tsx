@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 // Contact (backlog P-7): how to reach the Society, where the footer of every email the website
 // sends points people, since those come from an address nobody reads (decision 0005). The details
 // are the footer's Site settings, read with the menus (sanity/site-chrome.ts), so the page is
-// prerendered and Sanity Live refreshes it when an editor publishes. There's no contact form: the
-// scope names none.
+// prerendered, and a change to them can take half an hour to show (sanity/live.ts). There's no
+// contact form: the scope names none.
 export default async function ContactPage() {
   const { isEnabled: isDraftMode } = await draftMode();
   return (

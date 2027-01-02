@@ -7,7 +7,6 @@
 import { MEMBERSHIP_LEVELS, type MembershipLevel } from "./options.ts";
 
 const ALL_LEVELS: MembershipLevel[] = MEMBERSHIP_LEVELS.map((level) => level.value);
-const BAND_AND_UP: MembershipLevel[] = ["band", "business", "sponsor"];
 
 export const BOARD_BENEFITS = (
   [
@@ -29,13 +28,17 @@ export const BOARD_BENEFITS = (
       levels: ALL_LEVELS,
     },
     { _key: "merch", benefit: "15% off Society merchandise (not bulk)", levels: ALL_LEVELS },
-    { _key: "directory", benefit: "Venue directory: venue names and details", levels: ALL_LEVELS },
-    { _key: "booking-contacts", benefit: "Venue directory: booking contacts", levels: BAND_AND_UP },
-    { _key: "gigs", benefit: "Post gigs on the Event Calendar", levels: BAND_AND_UP },
+    { _key: "directory", benefit: "Venue directory, with booking contacts", levels: ALL_LEVELS },
+    { _key: "gigs", benefit: "Post gigs on the Event Calendar", levels: ALL_LEVELS },
+    {
+      _key: "artist-directory",
+      benefit: "Listing in the public Artist Directory",
+      levels: ["artist"],
+    },
     {
       _key: "presales",
       benefit: "Ticket pre-sales and early entry (General Admission)",
-      levels: ["business", "sponsor"],
+      levels: ["sponsor"],
     },
     { _key: "spotlight", benefit: "Sponsor Spotlight highlight", levels: ["sponsor"] },
   ] satisfies { _key: string; benefit: string; levels: MembershipLevel[] }[]

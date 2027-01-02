@@ -75,7 +75,7 @@ select is(
 
 update public.profiles
 set
-  level = 'band',
+  level = 'artist',
   status = 'active',
   expires_at = now() + interval '200 days',
   joined_at = now() - interval '165 days'

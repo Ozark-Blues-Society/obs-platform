@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { expect, test, type APIRequestContext, type TestInfo } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { recurringMembershipPayment } from "../lib/zeffy/fixtures";
 import { ZEFFY_LEVEL_MAPPING } from "../lib/zeffy/level-mapping";
 import { oneYearAfter } from "../lib/zeffy/membership";
-import { zeffyEvent, ZEFFY_TEST_WEBHOOK_SECRET } from "../lib/zeffy/webhook-fixtures";
+import {
+  artistAnswering,
+  zeffyEvent,
+  ZEFFY_TEST_WEBHOOK_SECRET,
+} from "../lib/zeffy/webhook-fixtures";
 import { zeffySignatureHeader } from "../lib/zeffy/webhook-signature";
 import { deleteMailerLiteRecords } from "./support/mailerlite";
 import { clearInbox, emailsTo, MAILPIT_URL } from "./support/mailpit";
@@ -19,7 +23,7 @@ const inDesktop = (testInfo: TestInfo) => testInfo.project.name === "desktop";
 const DESKTOP_ONLY = "No page: runs once, in the desktop project";
 const YEAR_S = 365 * 24 * 60 * 60;
 
-const BAND_RATE = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "band")!.rateId;
+const ARTIST_RATE = ZEFFY_LEVEL_MAPPING.find((mapping) => mapping.level === "artist")!.rateId;
 
 const admin = (): SupabaseClient =>
   createClient(SUPABASE_URL, secretKey(), {
@@ -117,6 +121,32 @@ async function profileWithLevel(db: SupabaseClient, email: string) {
   return profile as unknown as Record<string, string | boolean | null>;
 }
 
+/** Waits until the site has processed these events, without an error. */
+async function processed(db: SupabaseClient, events: { id: string }[]) {
+  const ids = events.map((event) => event.id);
+  await expect
+    .poll(
+      async () => {
+        const { data } = await db
+          .from("zeffy_events")
+          .select("id, processed_at, last_error")
+          .in("id", ids);
+        return (data ?? []).filter((row) => row.processed_at !== null && row.last_error === null)
+          .length;
+      },
+      { message: "the events processed without an error", timeout: 15_000 },
+    )
+    .toBe(ids.length);
+}
+
+/**
+ * An Artist's payment for `email`, which answers the question about the Artist Directory with
+ * `answer`, or without one, leaves it blank.
+ */
+function artistPayment(email: string, answer?: string) {
+  return membershipPayment(email, { recurring: null, items: artistAnswering(answer).items });
+}
+
 /** The welcome email to `address`, once it has arrived: its HTML. */
 async function welcomeEmail(request: APIRequestContext, address: string): Promise<string> {
   let id = "";
@@ -134,6 +164,17 @@ async function welcomeEmail(request: APIRequestContext, address: string): Promis
     .not.toBe("");
   const response = await request.get(`${MAILPIT_URL}/api/v1/message/${id}`);
   return ((await response.json()) as { HTML: string }).HTML;
+}
+
+/** Opens My Account from the welcome email's button, which signs the new member in. */
+async function signInFrom(page: Page, html: string) {
+  const href = /href="([^"]*\/auth\/confirm\?[^"]*)"/.exec(html)?.[1];
+  expect(href, "the welcome email has a sign-in link").toBeTruthy();
+  const link = new URL(href!.replaceAll("&amp;", "&"));
+  expect(link.searchParams.get("next")).toBe("/account");
+  await page.goto(`${link.pathname}${link.search}`);
+  await page.getByRole("button", { name: "Finish signing in" }).click();
+  await expect(page).toHaveURL(/\/account$/);
 }
 
 test("a new member's payment makes their account and membership, and the welcome email signs them in", async ({
@@ -177,14 +218,7 @@ test("a new member's payment makes their account and membership, and the welcome
   ]);
 
   // The welcome email's button signs the new member in.
-  const html = await welcomeEmail(request, email);
-  const href = /href="([^"]*\/auth\/confirm\?[^"]*)"/.exec(html)?.[1];
-  expect(href, "the welcome email has a sign-in link").toBeTruthy();
-  const link = new URL(href!.replaceAll("&amp;", "&"));
-  expect(link.searchParams.get("next")).toBe("/account");
-  await page.goto(`${link.pathname}${link.search}`);
-  await page.getByRole("button", { name: "Finish signing in" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await signInFrom(page, await welcomeEmail(request, email));
   const card = page.locator("dl").filter({ hasText: "Renewal date" });
   await expect(card.getByText("Individual", { exact: true })).toBeVisible();
   await expect(card.getByText("On", { exact: true })).toBeVisible();
@@ -218,7 +252,7 @@ test("a member's early renewal adds a year to their expiry, with no welcome emai
   await db
     .from("profiles")
     .update({
-      level: "band",
+      level: "artist",
       status: "expiring",
       expires_at: expiresAt.toISOString(),
       joined_at: "2020-05-01T17:00:00Z",
@@ -226,7 +260,7 @@ test("a member's early renewal adds a year to their expiry, with no welcome emai
     .eq("id", data.user!.id);
   const payment = membershipPayment(email, {
     recurring: null,
-    items: [{ ...recurringMembershipPayment.items[0], rate_id: BAND_RATE, rate_title: "Band" }],
+    items: [{ ...recurringMembershipPayment.items[0], rate_id: ARTIST_RATE, rate_title: "Artist" }],
   });
 
   expect((await deliver(request, JSON.stringify(completed(payment)))).status()).toBe(200);
@@ -256,6 +290,78 @@ test("a member's early renewal adds a year to their expiry, with no welcome emai
   });
   expect(await emailsTo(request, email)).toEqual([]);
 });
+
+test("an Artist who says no to the Artist Directory when they pay is opted out, until they choose otherwise on My Account", async ({
+  page,
+  request,
+}, testInfo) => {
+  const db = admin();
+  const email = addressFor(testInfo, "artist-no");
+  await clearInbox(request, email);
+  const payment = artistPayment(email, "No, leave me out");
+
+  expect((await deliver(request, JSON.stringify(completed(payment)))).status()).toBe(200);
+
+  expect(await profileWithLevel(db, email)).toMatchObject({ level: "artist", status: "active" });
+  const html = await welcomeEmail(request, email);
+  expect(html).toContain("You asked us to leave you out of our public Artist Directory");
+  await signInFrom(page, html);
+  const listing = page.getByRole("region", { name: "Your artist listing" });
+  await expect(listing.getByText("Opted out", { exact: true })).toBeVisible();
+  // The answer itself isn't kept with the payment.
+  const { data: kept } = await db
+    .from("payments")
+    .select("zeffy_details")
+    .eq("zeffy_payment_id", payment.id)
+    .single();
+  expect(kept?.zeffy_details).toMatchObject({ id: payment.id });
+  expect(JSON.stringify(kept)).not.toMatch(/question|leave me out/i);
+
+  // They change their mind. Zeffy then sends the payment again, as it does in payment.created, and
+  // the reconciliation reads it again for the next nights: what they chose since stands.
+  await listing.getByRole("button", { name: "Opt back in" }).click();
+  await expect(listing.getByText("Not filled in", { exact: true })).toBeVisible();
+  const again = { ...zeffyEvent("payment.created", payment), id: randomUUID() };
+  made.events.push(again.id);
+  expect((await deliver(request, JSON.stringify(again))).status()).toBe(200);
+  await processed(db, [again]);
+  await page.reload();
+  await expect(listing.getByText("Not filled in", { exact: true })).toBeVisible();
+
+  // Their listing goes in the directory once they've filled it in.
+  await listing.getByRole("link", { name: "Fill in your listing" }).click();
+  const actName = `Webb and the Answers (${testInfo.project.name})`;
+  await page.getByLabel("Act name").fill(actName);
+  await page.getByLabel("Website (optional)").fill("www.webbhooker.example");
+  await page.getByRole("button", { name: "Save your listing" }).click();
+  await expect(page.getByText("Saved. Your listing is in the Artist Directory")).toBeVisible();
+  await page.goto("/artists");
+  await expect(page.getByRole("heading", { name: actName })).toBeVisible();
+});
+
+for (const { answers, answer, recorded } of [
+  { answers: "says yes", answer: "Yes, list my act", recorded: [{ opted_out: false }] },
+  { answers: "leaves the question blank", answer: undefined, recorded: [] },
+]) {
+  test(`an Artist who ${answers} when they pay is a member all the same, and isn't opted out`, async ({
+    request,
+  }, testInfo) => {
+    test.skip(!inDesktop(testInfo), DESKTOP_ONLY);
+    const db = admin();
+    const email = addressFor(testInfo, "artist-yes-or-blank");
+    await clearInbox(request, email);
+    const event = completed(artistPayment(email, answer));
+
+    expect((await deliver(request, JSON.stringify(event))).status()).toBe(200);
+
+    const { id, level } = await profileWithLevel(db, email);
+    expect(level).toBe("artist");
+    expect(await welcomeEmail(request, email)).toContain("Our Artist Directory is public");
+    await processed(db, [event]);
+    const { data } = await db.from("artist_listings").select("opted_out").eq("profile_id", id);
+    expect(data).toEqual(recorded);
+  });
+}
 
 test("a payment under the address a member changed from makes no second account: it goes to the review list for them", async ({
   request,
@@ -299,19 +405,7 @@ test("a payment under the address a member changed from makes no second account:
   for (const event of [again, renewal]) {
     expect((await deliver(request, JSON.stringify(event))).status()).toBe(200);
   }
-  await expect
-    .poll(
-      async () => {
-        const { data } = await db
-          .from("zeffy_events")
-          .select("id, processed_at, last_error")
-          .in("id", [again.id, renewal.id]);
-        return (data ?? []).filter((row) => row.processed_at !== null && row.last_error === null)
-          .length;
-      },
-      { message: "both events processed without an error", timeout: 15_000 },
-    )
-    .toBe(2);
+  await processed(db, [again, renewal]);
 
   // The renewal waits for a person, recorded for the member; the first payment is as it was.
   const { data: recorded } = await db

@@ -9,7 +9,7 @@ import prettier from "eslint-config-prettier/flat";
 // lint-guard.test.ts).
 const SANITY_CLIENT_MESSAGE =
   "Read content through sanity/content: it leaves members-only content out for viewers who can't see it (decision 0001).";
-const SANITY_CLIENT_NAMES = ["sanityFetch", "client"];
+const SANITY_CLIENT_NAMES = ["sanityFetch", "sanityFetchForMenus", "client"];
 // Every way to write the path to sanity/live: "@/sanity/live", with or without an extension
 // (tsconfig.json allows importing ".ts"), and any relative path ("./live", "../../live",
 // "../sanity/live.ts").

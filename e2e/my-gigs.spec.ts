@@ -123,7 +123,7 @@ async function deleteMembers(admin: SupabaseClient, prefix: string) {
 }
 
 /**
- * Runs `body` with a new Band member whose membership ends `expiresInDays` from now (in the past
+ * Runs `body` with a new Artist member whose membership ends `expiresInDays` from now (in the past
  * when negative), and deletes them and their gigs afterwards, with any an earlier run of the same
  * test left behind.
  */
@@ -152,7 +152,7 @@ async function withMember(
     const { error: updateError } = await admin
       .from("profiles")
       .update({
-        level: "band",
+        level: "artist",
         expires_at: new Date(Date.now() + expiresInDays * DAY).toISOString(),
       })
       .eq("id", member.id);
@@ -352,7 +352,7 @@ test("a member whose membership has ended still sees the gigs they sent, without
     const card = myGigs(page);
     await expect(entry(card, waiting.title)).toContainText("Waiting for an editor");
     await expect(card).toContainText(
-      "Posting gigs is a benefit of Band, Business and Sponsor memberships while they’re current.",
+      "Posting gigs is a benefit of membership. Join or renew to send more.",
     );
     await expect(card.getByRole("link", { name: "Submit a gig" })).toHaveCount(0);
     await expect(card).not.toContainText("Playing a show?");

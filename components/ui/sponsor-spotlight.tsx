@@ -33,7 +33,7 @@ export function SponsorSpotlight({
     // On a phone, one column as wide as the card: an auto-sized one would grow with a large text
     // size, past the card's edge, where the card cuts the text off.
     <Card className={cx("grid grid-cols-1 overflow-hidden sm:grid-cols-2", className)}>
-      <div className="flex min-h-45 items-center justify-center bg-linear-135 from-primary-dark to-primary-light p-5 text-center font-serif text-[1.875rem] leading-tight text-accent-light">
+      <div className="flex min-h-45 items-center justify-center bg-primary p-5 text-center font-serif text-[1.875rem] leading-tight text-accent-light">
         {logo ?? name}
       </div>
       <div className="p-6">

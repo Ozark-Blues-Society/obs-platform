@@ -112,7 +112,7 @@ const SAVE = {
   fileName: "Board minutes.pdf",
   title: " Board minutes ",
   audience: "levels",
-  levels: ["sponsor", "band"],
+  levels: ["sponsor", "artist"],
 };
 
 describe("prepareUpload", () => {
@@ -192,7 +192,7 @@ describe("saveUploadedFile", () => {
         content_type: "application/pdf",
         size_bytes: 1234,
         audience: "levels",
-        levels: ["band", "sponsor"],
+        levels: ["artist", "sponsor"],
       },
     ]);
     expect(refresh).toHaveBeenCalled();

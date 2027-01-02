@@ -10,17 +10,19 @@ opens it is told that only administrators can give and remove roles.
 
 ## What each role is for
 
-- **Administrator**: gives and removes roles, this one included, and keeps the
+- **Administrator**: gives and removes roles, this one included, hides
+  [artist listings](artist-directory.md) or shows them again, and keeps the
   [level mapping](payment-review.md#the-level-mapping) for membership payments.
 - **Membership Manager**: looks after member records: the member list, exports, check or cash
   payments, and the [payment review list](payment-review.md).
 - **Moderator**: reviews [classified listings](classifieds-moderation.md) before they go live.
 - **Editor**: edits the website's content in the Content Studio, manages
   [members-only files](members-only-files.md) and makes the
-  [monthly email digest](monthly-digest.md).
+  [monthly email digest](monthly-digest.md) (hidden for now, with the blog).
 
 Someone can have more than one role. The admin screens are [Members](members.md), Roles,
-Members-only files, Monthly digest, the Classifieds queue and Payment review.
+Members-only files, Monthly digest (hidden for now, with the blog), the Classifieds queue, the
+[Artist Directory](artist-directory.md) (for administrators) and Payment review.
 
 **Editors also need a Content Studio sign-in.** The Studio has its own sign-in, set up in Sanity
 (see [Content Studio](content-studio.md#signing-in)). Giving someone the Editor role on the website
@@ -66,9 +68,8 @@ and an **Add an event** button. The form has the venue filled in, and takes the 
 time, price, description and a photo. For a show somewhere else, they use **Submit a gig**, as other
 members do. Nobody else sees the card.
 
-- A director needs an **active Business or Sponsor membership**. If theirs lapses or is at another
-  level, their link stays, but they can't add events until it's active at one of those levels
-  again. The list says so under their name.
+- A director needs an **active membership**, at any level. If theirs lapses, their link stays, but
+  they can't add events until it's active again. The list says so under their name.
 - The venue must be published in the Content Studio (see [Venues](events-and-venues.md#venues)). If
   an editor unpublishes or deletes it, the link does nothing, and the list says the venue isn't
   published any more. Remove the link, or ask an editor to publish the venue again.
@@ -85,9 +86,9 @@ Ask the member which email address they sign in with.
 3. Select **Add director**.
 
 The screen confirms it, for example "Grace Holloway now directs The Riverside Tap", and they appear
-under **Current venue directors**. If their membership isn't an active Business or Sponsor one, the
-confirmation says they can add events once it is. If no account uses that address, the screen says
-so: check the spelling, or ask which address they use.
+under **Current venue directors**. If their membership isn't active, the confirmation says they can
+add events once it is. If no account uses that address, the screen says so: check the spelling, or
+ask which address they use.
 
 ### Removing a director
 

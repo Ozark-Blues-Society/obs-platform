@@ -41,7 +41,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Decision 0028: the home page's section 2, each event as a ticket on a navy stage.
+// Decision 0028: the home page's section 2, right under the hero.
 describe("HomeUpcomingEvents", () => {
   it("is a region named by its heading, with the eyebrow and a link to the full calendar", () => {
     render(<HomeUpcomingEvents {...HEADING} events={[CONCERT]} />);
@@ -127,13 +127,27 @@ describe("HomeUpcomingEvents", () => {
     expect(within(section).getByRole("link", { name: /^Full calendar/ })).toBeInTheDocument();
   });
 
-  it("keeps the stage lights, which are decoration, from screen readers", () => {
-    render(<HomeUpcomingEvents {...HEADING} events={[CONCERT]} />);
-    const section = screen.getByRole("region", { name: "Upcoming events" });
-    const lights = section.firstElementChild!;
+  it("marks who posted each event, with the key to the marks", () => {
+    const { container } = render(
+      <HomeUpcomingEvents
+        {...HEADING}
+        events={[
+          { ...CONCERT, postedBy: "member" },
+          { ...JAM, postedBy: "society" },
+        ]}
+      />,
+    );
+    const key = screen.getByRole("list", { name: "Key" });
 
-    expect(lights).toHaveAttribute("aria-hidden", "true");
-    expect(lights).toHaveTextContent(/^$/);
-    expect(lights).not.toContainElement(screen.getByRole("heading", { level: 2 }));
+    expect(within(key).getByText("Posted by the Blues Society")).toBeVisible();
+    expect(within(key).getByText("Posted by a member")).toBeVisible();
+    expect([...container.querySelectorAll("time")].map((date) => date.className)).toEqual([
+      expect.stringContaining("bg-member"),
+      expect.stringContaining("bg-society"),
+    ]);
+    // In words too, for screen readers: the mark and the color are for the eye.
+    const [concert, jam] = screen.getAllByRole("article");
+    expect(within(concert).getByText("Posted by a member")).toBeInTheDocument();
+    expect(within(jam).getByText("Posted by the Blues Society")).toBeInTheDocument();
   });
 });

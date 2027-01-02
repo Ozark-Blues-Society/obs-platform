@@ -13,6 +13,8 @@ import { richTextLink } from "../objects/rich-text";
 import {
   donationFormTypeRule,
   hrefRule,
+  levelListRules,
+  payPalLinkRule,
   zeffyDonationFormRule,
   zeffyFormRule,
 } from "../validation";
@@ -34,7 +36,8 @@ export const siteSettings = defineType({
   ],
   fields: [
     // The home page (backlog P-1) reads these through sanity/content/home-page.ts. Everything else
-    // on it fills itself: the next events, the latest posts and the sponsors.
+    // on it fills itself: the next events, the latest posts (while the blog is shown) and the
+    // sponsors.
     defineField({
       name: "homeEyebrow",
       title: "Line above the headline",
@@ -70,7 +73,17 @@ export const siteSettings = defineType({
       group: "home",
       options: { hotspot: true },
       description:
-        "Optional. A wide photo shown faintly behind the headline, darkened so the words stay readable. It's only decoration, so it needs no description. Set its focal point so the main part stays in view on phones.",
+        "Optional. A wide photo of players on stage, in its own colors: beside the headline on a computer, above it on a phone. The page's blue fades over it where the words are, so they stay readable. It's only decoration, so it needs no description. Drag the circle onto the players' faces so they stay in view at every size.",
+    }),
+    defineField({
+      name: "homeAboutPage",
+      title: "About page",
+      type: "reference",
+      to: [{ type: "page" }],
+      group: "home",
+      options: { filter: 'visibility.audience == "everyone"' },
+      description:
+        "The page that tells people about the Society. The home page shows its first text and its first photo under the next events, with a button to the rest. Only pages that everyone can see are listed. While none is chosen, the home page shows the sentence about the Society from the Footer tab.",
     }),
     defineField({
       name: "homeMembershipText",
@@ -80,7 +93,7 @@ export const siteSettings = defineType({
       group: "home",
       placeholder: HOME_PAGE_TEXT.membership,
       description:
-        "What members get, in a sentence, for the gold band near the bottom of the home page. It goes under the band's headline, which gives the lowest yearly price: prices come from the membership levels, not from here. While it's empty, the home page shows the words in grey.",
+        "What members get, in a sentence, for the plum band near the bottom of the home page. It goes under the band's headline, which gives the lowest yearly price: prices come from the membership levels, not from here. While it's empty, the home page shows the words in grey.",
     }),
     defineField({
       name: "footerText",
@@ -179,7 +192,7 @@ export const siteSettings = defineType({
               of: [defineArrayMember({ type: "string" })],
               description: "Tick every membership level that gets this benefit.",
               options: { list: optionList(MEMBERSHIP_LEVELS), layout: "grid" },
-              validation: (rule) => rule.required().min(1).unique(),
+              validation: (rule) => levelListRules(rule, { required: true }),
             }),
           ],
           preview: {
@@ -268,6 +281,16 @@ export const siteSettings = defineType({
         rule.custom(donationFormTypeRule).warning(),
       ],
     }),
+    // Decision 0041, item 8: only a link. The Zeffy form stays the main way to give.
+    defineField({
+      name: "paypalDonationUrl",
+      title: "PayPal donation link",
+      type: "url",
+      group: "donate",
+      description:
+        "Optional. The Society's donation link from PayPal, like https://www.paypal.com/donate/?hosted_button_id=your-button-id. The Donate page shows it under the Zeffy form, as Prefer PayPal? Give with PayPal. The Zeffy form stays the main way to give, because Zeffy charges no fees. While this is empty, the page doesn't mention PayPal.",
+      validation: (rule) => rule.uri({ scheme: ["https"] }).custom(payPalLinkRule),
+    }),
     // Members-only (board-decisions §1, §5 and §6): sanity/content/member-perks.ts reads these for
     // My Account, for members with an active membership at the levels ticked, and nothing else
     // reads them. Other queries of Site settings list the fields they read.
@@ -314,7 +337,7 @@ export const siteSettings = defineType({
               of: [defineArrayMember({ type: "string" })],
               description: "Tick every membership level that gets this code.",
               options: { list: optionList(MEMBERSHIP_LEVELS), layout: "grid" },
-              validation: (rule) => rule.required().min(1).unique(),
+              validation: (rule) => levelListRules(rule, { required: true }),
             }),
           ],
           preview: {

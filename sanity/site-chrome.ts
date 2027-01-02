@@ -1,6 +1,6 @@
 // What the header and footer (components/layout/) show from the Studio: the pages and links editors
-// put in a menu, and the footer's Site settings. Every page renders them, so this is cached, and
-// Sanity Live (app/(site)/layout.tsx) refreshes the cache when an editor publishes.
+// put in a menu, and the footer's Site settings. Every page renders them, so this is cached,
+// for 15 minutes (sanityFetchForMenus in ./live.ts says why longer than the rest).
 import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { defineQuery, stegaClean } from "next-sanity";
@@ -13,7 +13,7 @@ import {
   type NavLink,
 } from "@/lib/site/navigation";
 import { isConfigured } from "./env";
-import { sanityFetch, type DynamicFetchOptions } from "./live";
+import { sanityFetchForMenus, type DynamicFetchOptions } from "./live";
 import { pagePath } from "./paths";
 import { SOCIAL_PLATFORMS } from "./schemas/options";
 
@@ -51,7 +51,7 @@ export async function getSiteChrome({ perspective, stega }: DynamicFetchOptions)
   "use cache";
   if (!isConfigured) return EMPTY_SITE_CHROME;
   try {
-    const { data } = await sanityFetch({
+    const { data } = await sanityFetchForMenus({
       query: SITE_CHROME_QUERY,
       params: { placements: [...MENU_PLACEMENTS] },
       perspective,

@@ -75,7 +75,7 @@ const linksTo = (...venues: LinkedVenue[]) => venues.map((venue) => ({ venue_id:
 
 beforeEach(() => {
   Object.assign(db, {
-    profile: { level: "business", expires_at: at(30 * DAY) },
+    profile: { level: "individual", expires_at: at(30 * DAY) },
     profileError: null,
     links: linksTo(RIVERSIDE),
     linksError: null,
@@ -89,7 +89,7 @@ beforeEach(() => {
 });
 
 describe("getDirectedVenues", () => {
-  it("gives an active Business member the published venue they're linked to", async () => {
+  it("gives an active Individual member the published venue they're linked to", async () => {
     expect(await getDirectedVenues(GRACE_ID, NOW)).toEqual([
       { id: "venue-riverside", name: "The Riverside Tap", slug: "riverside-tap" },
     ]);
@@ -103,15 +103,18 @@ describe("getDirectedVenues", () => {
     expect(sanity.lookUpVenues).toHaveBeenCalledExactlyOnceWith(["venue-riverside"]);
   });
 
-  it("gives an active Sponsor member each of their published venues, by name", async () => {
-    db.profile = { level: "sponsor", expires_at: at(DAY) };
-    db.links = linksTo(RIVERSIDE, ATTIC);
+  it.each(["individual", "artist", "sponsor"])(
+    "gives an active member at the %s level each of their published venues, by name",
+    async (level) => {
+      db.profile = { level, expires_at: at(DAY) };
+      db.links = linksTo(RIVERSIDE, ATTIC);
 
-    expect(await getDirectedVenues(GRACE_ID, NOW)).toEqual([
-      { id: "venue-attic", name: "Attic Room", slug: null },
-      { id: "venue-riverside", name: "The Riverside Tap", slug: "riverside-tap" },
-    ]);
-  });
+      expect(await getDirectedVenues(GRACE_ID, NOW)).toEqual([
+        { id: "venue-attic", name: "Attic Room", slug: null },
+        { id: "venue-riverside", name: "The Riverside Tap", slug: "riverside-tap" },
+      ]);
+    },
+  );
 
   it("leaves out a venue an editor has unpublished or deleted", async () => {
     db.links = linksTo(MILL, RIVERSIDE, GONE);
@@ -135,10 +138,8 @@ describe("getDirectedVenues", () => {
   });
 
   it.each([
-    ["whose membership has lapsed", { level: "business", expires_at: at(-DAY) }],
+    ["whose membership has lapsed", { level: "individual", expires_at: at(-DAY) }],
     ["whose membership ends this instant", { level: "sponsor", expires_at: at(0) }],
-    ["at the Band level", { level: "band", expires_at: at(30 * DAY) }],
-    ["at the Individual level", { level: "individual", expires_at: at(30 * DAY) }],
     ["who never paid", { level: null, expires_at: null }],
     ["with a level the website doesn't know", { level: "patron", expires_at: at(30 * DAY) }],
     ["without a profile", null],
@@ -150,7 +151,7 @@ describe("getDirectedVenues", () => {
   });
 
   it("goes by the time it's given", async () => {
-    db.profile = { level: "business", expires_at: "2026-12-31T06:00:00.000Z" };
+    db.profile = { level: "individual", expires_at: "2026-12-31T06:00:00.000Z" };
 
     expect(await getDirectedVenues(GRACE_ID, new Date("2026-12-31T05:59:59.999Z"))).toHaveLength(1);
     expect(await getDirectedVenues(GRACE_ID, new Date("2026-12-31T06:00:00.000Z"))).toEqual([]);
@@ -187,7 +188,7 @@ describe("getDirectedVenueIds and getPublishedVenues", () => {
   });
 
   it("give nothing for a membership that has ended", async () => {
-    db.profile = { level: "business", expires_at: at(-DAY) };
+    db.profile = { level: "individual", expires_at: at(-DAY) };
 
     expect(await getDirectedVenueIds(GRACE_ID, NOW)).toEqual([]);
     expect(sanity.lookUpVenues).not.toHaveBeenCalled();

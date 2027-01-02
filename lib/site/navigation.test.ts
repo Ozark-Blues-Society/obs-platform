@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildFooterNav,
   buildMainNav,
@@ -19,11 +19,15 @@ const MENU: MenuEntry[] = [
   { label: "Festival site", href: "https://festival.example.org/", placement: "main" },
 ];
 
+/** As a build with SHOW_BLOG=true has it. Without this, the blog is hidden (decision 0041). */
+const showBlog = () => vi.stubEnv("BLOG_SHOWN", "true");
+afterEach(() => vi.unstubAllEnvs());
+
 describe("buildMainNav", () => {
-  it("always has the concept's sections, in its order", () => {
+  it("always has the site's main sections, in this order", () => {
     expect(buildMainNav([])).toEqual([
       { kind: "link", label: "Events", href: "/events" },
-      { kind: "link", label: "Blog", href: "/blog" },
+      { kind: "link", label: "Artist Directory", href: "/artists" },
       { kind: "link", label: "Classifieds", href: "/classifieds" },
       { kind: "link", label: "Sponsors", href: "/sponsors" },
       { kind: "link", label: "Donate", href: "/donate" },
@@ -40,7 +44,7 @@ describe("buildMainNav", () => {
           { label: "Blues Challenge 2027", href: "/blues-challenge" },
         ],
       },
-      { kind: "link", label: "Blog", href: "/blog" },
+      { kind: "link", label: "Artist Directory", href: "/artists" },
       { kind: "link", label: "Classifieds", href: "/classifieds" },
       { kind: "link", label: "Sponsors", href: "/sponsors" },
       { kind: "link", label: "About & Volunteer", href: "/about-and-volunteer" },
@@ -54,16 +58,24 @@ describe("buildMainNav", () => {
       { kind: "link", label: "Donate", href: "/donate" },
     ]);
   });
+
+  it("has the blog after Events while it's shown", () => {
+    showBlog();
+    expect(buildMainNav([]).slice(0, 3)).toEqual([
+      { kind: "link", label: "Events", href: "/events" },
+      { kind: "link", label: "Blog", href: "/blog" },
+      { kind: "link", label: "Artist Directory", href: "/artists" },
+    ]);
+  });
 });
 
 describe("buildFooterNav", () => {
-  it("puts editors' footer entries under Explore, after Events, Blog and Classifieds", () => {
+  it("puts editors' footer entries under Explore, after Events and Classifieds", () => {
     expect(buildFooterNav(MENU)).toEqual([
       {
         heading: "Explore",
         links: [
           { label: "Events", href: "/events" },
-          { label: "Blog", href: "/blog" },
           { label: "Classifieds", href: "/classifieds" },
           { label: "Newsletter archive", href: "/newsletter-archive" },
         ],
@@ -76,6 +88,15 @@ describe("buildFooterNav", () => {
           { label: "Sponsor", href: "/sponsors" },
         ],
       },
+    ]);
+  });
+
+  it("has the blog after Events while it's shown", () => {
+    showBlog();
+    expect(buildFooterNav([])[0]?.links).toEqual([
+      { label: "Events", href: "/events" },
+      { label: "Blog", href: "/blog" },
+      { label: "Classifieds", href: "/classifieds" },
     ]);
   });
 });
@@ -124,6 +145,12 @@ describe("safeHref", () => {
     "tel:555",
   ])("refuses %j", (value) => {
     expect(safeHref(value)).toBeNull();
+  });
+
+  it("refuses the blog while it's hidden, so no link an editor made leads there", () => {
+    expect(safeHref(" /blog/fall-fest-recap ")).toBeNull();
+    showBlog();
+    expect(safeHref(" /blog/fall-fest-recap ")).toBe("/blog/fall-fest-recap");
   });
 });
 

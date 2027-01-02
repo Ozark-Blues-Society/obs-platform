@@ -17,11 +17,11 @@ and the **Editor** role on the website (see [Content Studio](content-studio.md#s
 | [Content Studio](content-studio.md)         | Signing in, drafts, who can see what, photos, previews and preview links                                                                                                                                                     |
 | [Pages](pages.md)                           | Templates, page blocks (the board list, the volunteer form) and menus                                                                                                                                                        |
 | [Events and venues](events-and-venues.md)   | Events, repeats, Zeffy ticket sales, venues, members' gigs, the venue directory                                                                                                                                              |
-| [Blog posts](blog-posts.md)                 | Writing, scheduling and the email digest                                                                                                                                                                                     |
-| [Monthly email digest](monthly-digest.md)   | The month's blog posts as a newsletter for MailerLite                                                                                                                                                                        |
+| [Blog posts](blog-posts.md)                 | Writing, scheduling and the email digest (the blog is hidden for now)                                                                                                                                                        |
+| [Monthly email digest](monthly-digest.md)   | The month's blog posts as a newsletter for MailerLite (hidden for now, with the blog)                                                                                                                                        |
 | [Sponsors](sponsors.md)                     | Sponsors, the featured sponsor and sponsor tiers                                                                                                                                                                             |
 | [People](people.md)                         | Authors and the board list                                                                                                                                                                                                   |
-| [Site settings](site-settings.md)           | The home page's words and photo, footer, social links, membership benefits, the Zeffy membership form, the **Zeffy sends renewal reminders** switch, the Donate page's words and form, perk codes, menus, volunteer sign-ups |
+| [Site settings](site-settings.md)           | The home page's words and photo, footer, social links, membership benefits, the Zeffy membership form, the **Zeffy sends renewal reminders** switch, the Donate page, perk codes, menus, volunteer sign-ups                  |
 | [Members-only files](members-only-files.md) | Files only members can download, and adding them to pages                                                                                                                                                                    |
 
 ## For administrators, the membership manager and moderators
@@ -38,6 +38,7 @@ the Roles screen.
 | [Member groups in MailerLite](mailerlite-groups.md)              | The groups the website keeps up to date, and which group gets each campaign                        | Newsletter writer, membership manager |
 | [Member contacts in Zeffy](zeffy-contacts.md)                    | What the website keeps up to date in Zeffy's contacts, and what it leaves alone                    | Membership manager, administrators    |
 | [Moderating classified listings](classifieds-moderation.md)      | Approving and rejecting members' listings, and the emails posters get                              | Moderators, administrators            |
+| [The Artist Directory](artist-directory.md)                      | Where each artist's listing stands, and hiding one that shouldn't be there                         | Administrators                        |
 
 ## For the treasurer
 

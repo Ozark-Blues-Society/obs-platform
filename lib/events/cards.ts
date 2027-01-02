@@ -8,7 +8,8 @@ export type EventCardProps = Omit<ComponentProps<typeof EventCard>, "headingLeve
 
 /**
  * EventCard's props for one date of an event. The venue comes only if the viewer may see it: for
- * a locked event the card says the place is for members, as the event page does.
+ * a locked event the card says the place is for members, as the event page does. Who posted it
+ * always comes, because the date's color says so: gold for the Society, lilac for a member.
  */
 export function eventCardProps(occurrence: EventOccurrence): EventCardProps {
   return {
@@ -21,5 +22,6 @@ export function eventCardProps(occurrence: EventOccurrence): EventCardProps {
     venue: occurrence.locked ? "Location visible to members" : (occurrence.venue ?? undefined),
     price: occurrence.priceText ?? undefined,
     memberPrice: occurrence.memberPrice ?? undefined,
+    postedBy: occurrence.postedBy,
   };
 }

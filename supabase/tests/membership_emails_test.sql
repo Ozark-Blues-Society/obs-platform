@@ -54,38 +54,38 @@ set
 from (
   values
     -- July 15, 6 PM: 30 days.
-    ('01', 'band', '2031-07-15 23:00+00', false, null),
+    ('01', 'artist', '2031-07-15 23:00+00', false, null),
     -- July 15, 11:30 PM: still 30 days in the Ozarks, though it's July 16 in UTC.
     ('02', 'individual', '2031-07-16 04:30+00', false, null),
     -- July 16, 12:30 AM: 31 days. Its status starts wrong.
-    ('03', 'business', '2031-07-16 05:30+00', false, 'expiring'),
+    ('03', 'sponsor', '2031-07-16 05:30+00', false, 'expiring'),
     -- June 23: 8 days. The first reminder wasn't sent on its day.
-    ('04', 'band', '2031-06-23 17:00+00', false, null),
+    ('04', 'artist', '2031-06-23 17:00+00', false, null),
     -- June 22: 7 days.
     ('05', 'sponsor', '2031-06-22 17:00+00', false, null),
     -- Today, 10 AM: two hours after the job runs.
-    ('06', 'band', '2031-06-15 15:00+00', false, null),
+    ('06', 'artist', '2031-06-15 15:00+00', false, null),
     -- 30 and 7 days, on yearly auto-renew.
-    ('07', 'band', '2031-07-15 23:00+00', true, null),
-    ('08', 'band', '2031-06-22 17:00+00', true, null),
+    ('07', 'artist', '2031-07-15 23:00+00', true, null),
+    ('08', 'artist', '2031-06-22 17:00+00', true, null),
     -- Ended June 1: 14 days ago. Its status starts wrong.
-    ('09', 'band', '2031-06-01 17:00+00', false, 'active'),
+    ('09', 'artist', '2031-06-01 17:00+00', false, 'active'),
     -- Ended May 26 and May 25: 20 and 21 days ago.
-    ('10', 'band', '2031-05-26 17:00+00', false, null),
-    ('11', 'band', '2031-05-25 17:00+00', false, null),
+    ('10', 'artist', '2031-05-26 17:00+00', false, null),
+    ('11', 'artist', '2031-05-25 17:00+00', false, null),
     -- Ended June 2: 13 days ago.
-    ('12', 'band', '2031-06-02 17:00+00', false, null),
+    ('12', 'artist', '2031-06-02 17:00+00', false, null),
     -- Ended 14 days ago, still on auto-renew (its renewal payment failed).
     ('13', 'individual', '2031-06-01 17:00+00', true, null),
     -- Ended at the very moment the job runs.
-    ('14', 'band', '2031-06-15 13:00+00', false, null),
+    ('14', 'artist', '2031-06-15 13:00+00', false, null),
     -- 15 never paid: no level, no expires_at, no status.
     ('15', null, null, false, null),
     -- An expiry without a level.
     ('16', null, '2031-07-15 23:00+00', false, null),
     -- January 1, 2032, and January 1, 2030. Their statuses start wrong.
-    ('17', 'band', '2032-01-01 18:00+00', false, 'lapsed'),
-    ('18', 'band', '2030-01-01 18:00+00', false, 'active')
+    ('17', 'artist', '2032-01-01 18:00+00', false, 'lapsed'),
+    ('18', 'artist', '2030-01-01 18:00+00', false, 'active')
 ) as m (n, level, expires_at, auto_renew, status)
 where p.id = ('00000000-0000-4000-8930-0000000000' || m.n)::uuid;
 
@@ -245,7 +245,7 @@ select results_eq(
   $$,
   $$
     values (
-      'test.reminder-30@example.com', 'Jordan', 'band', '2031-07-15 23:00+00'::timestamptz, false
+      'test.reminder-30@example.com', 'Jordan', 'artist', '2031-07-15 23:00+00'::timestamptz, false
     )
   $$,
   'each due email comes with what its template needs: the address, first name, level, expiry and '
@@ -455,7 +455,7 @@ values ('00000000-0000-4000-8931-000000000030', 'membership_manager');
 -- auto-renew.
 update public.profiles as p
 set
-  level = 'band',
+  level = 'artist',
   joined_at = '2029-06-01 17:00+00',
   expires_at = case
     when right(p.id::text, 2) = '04' then '2031-05-26 17:00+00'
@@ -496,16 +496,16 @@ select is(
     select array_agg(distinct flagged.outcome)
     from (
       values
-        ('01', 'unmatched', 'band', '2031-06-01 17:05+00'),
+        ('01', 'unmatched', 'artist', '2031-06-01 17:05+00'),
         ('02', 'unmapped_rate', null, '2031-06-01 17:05+00'),
-        ('03', 'unmatched', 'band', '2031-05-25 17:00+00'),
+        ('03', 'unmatched', 'artist', '2031-05-25 17:00+00'),
         ('04', 'unmapped_rate', null, '2031-06-10 17:00+00'),
-        ('05', 'unmatched', 'band', '2030-12-01 17:00+00'),
-        ('21', 'unmatched', 'band', '2031-06-10 17:00+00'),
+        ('05', 'unmatched', 'artist', '2030-12-01 17:00+00'),
+        ('21', 'unmatched', 'artist', '2031-06-10 17:00+00'),
         ('22', 'unmapped_rate', null, '2031-06-10 17:00+00'),
-        ('23', 'unmatched', 'band', '2031-06-10 17:00+00'),
+        ('23', 'unmatched', 'artist', '2031-06-10 17:00+00'),
         ('24', 'unmapped_rate', null, '2031-06-10 17:00+00'),
-        ('25', 'unmatched', 'band', '2031-06-10 17:00+00')
+        ('25', 'unmatched', 'artist', '2031-06-10 17:00+00')
     ) as paid (n, reason, level, paid_at)
     cross join lateral public.flag_zeffy_payment(
       'test-waiting-' || paid.n,
@@ -558,7 +558,7 @@ insert into public.payments (
 )
 select
   'test-waiting-' || paid.n, member.id, paid.kind::public.payment_kind, 5000,
-  paid.paid_at::timestamptz, 'band', paid.period_end::timestamptz,
+  paid.paid_at::timestamptz, 'artist', paid.period_end::timestamptz,
   paid.reason::public.payment_review_reason, '2031-06-02 09:00+00',
   case when paid.closed is not null then '2031-06-03 09:00+00'::timestamptz end,
   case
@@ -653,7 +653,7 @@ select is(
       ('00000000-0000-4000-8931-0000000000' || paid.n)::uuid,
       paid.expires_at_was::timestamptz,
       paid.period_end::timestamptz,
-      'band',
+      'artist',
       paid.auto_renew,
       5000,
       'usd',

@@ -17,21 +17,21 @@ import { colors, fonts } from "../_lib/theme";
 
 /**
  * The Society's logo as the emails show it (decision 0014): the site header's white logo with the
- * header's navy (`primaryDark`) filled in behind it. Some email apps invert colors in dark mode,
+ * header's blue (`primaryDark`) filled in behind it. Some email apps invert colors in dark mode,
  * dark backgrounds included (Gmail on iPhone, for one), and a transparent white logo would vanish
- * on the lightened header; with its own navy the logo always shows. Emails load it from the site,
+ * on the lightened header; with its own blue the logo always shows. Emails load it from the site,
  * and emails already sent keep loading it from there, so the file must never move. `width` and
  * `height` are the file's size in pixels.
  */
 export const EMAIL_LOGO = {
   path: "/email/obs-logo.png",
-  width: 234,
-  height: 192,
+  width: 293,
+  height: 240,
   alt: "Ozark Blues Society of Northwest Arkansas",
 } as const;
 
-/** The logo's height in the header, in pixels: the site header's on a phone. */
-export const EMAIL_LOGO_HEIGHT = 56;
+/** The logo's height in the header, in pixels. The file has three pixels for each. */
+export const EMAIL_LOGO_HEIGHT = 80;
 
 export type EmailLayoutProps = {
   /** The subject line. It's also the document's title. */
@@ -80,9 +80,9 @@ export function EmailLayout({
       <Head>
         <title>{title}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* Light only, like the site: the color pairs are checked for contrast on light. */}
-        <meta name="color-scheme" content="light only" />
-        <meta name="supported-color-schemes" content="light only" />
+        {/* Dark only, like the site (decision 0042): every color here is for a dark background. */}
+        <meta name="color-scheme" content="dark only" />
+        <meta name="supported-color-schemes" content="dark only" />
       </Head>
       <Body
         style={{
@@ -101,9 +101,7 @@ export function EmailLayout({
             style={{
               padding: "32px 28px",
               backgroundColor: colors.surface,
-              border: `1px solid ${colors.line}`,
-              borderTop: "none",
-              borderRadius: "0 0 10px 10px",
+              borderRadius: "10px",
               wordBreak: "break-word",
             }}
           >
@@ -127,9 +125,8 @@ function Header({ siteUrl }: { siteUrl: string }) {
   return (
     <Section
       style={{
-        padding: "16px 28px",
+        padding: "0 28px 20px",
         backgroundColor: colors.primaryDark,
-        borderRadius: "10px 10px 0 0",
       }}
       data-skip-in-text
     >
@@ -154,6 +151,7 @@ function Header({ siteUrl }: { siteUrl: string }) {
             color: colors.white,
             fontFamily: fonts.serif,
             fontSize: "22px",
+            fontWeight: 600,
             lineHeight: "1.2",
           }}
         >
@@ -173,7 +171,7 @@ export const footerText = {
 } as const;
 
 /** A link in a footer. */
-export const footerLink = { color: colors.primaryLight, textDecoration: "underline" } as const;
+export const footerLink = { color: colors.link, textDecoration: "underline" } as const;
 
 /** A footer's frame, under the card. */
 export const footerSection = { padding: "24px 28px 0" } as const;

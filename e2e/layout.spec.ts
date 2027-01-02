@@ -1,12 +1,16 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { blogTag } from "./support/blog";
+import { expectFocusOutline } from "./support/focus-outline";
 import { blockSanity } from "./support/sanity";
 
 // The layout shell (backlog D-2): landmarks, the skip link, the header's menu at both widths, and
-// the account links. The menu has only its built-in links here: CI has no Sanity project.
+// the account links. The menu has only its built-in links here: CI has no Sanity project. The blog's
+// link is there only while the blog is shown (decision 0041; the last test, and
+// e2e/blog-hidden.spec.ts).
 
 const BUILT_IN_LINKS = [
   ["Events", "/events"],
-  ["Blog", "/blog"],
+  ["Artist Directory", "/artists"],
   ["Classifieds", "/classifieds"],
   ["Sponsors", "/sponsors"],
   ["Donate", "/donate"],
@@ -28,7 +32,7 @@ test.beforeEach(async ({ page }) => {
 
 test("every page has a header, a main area and a footer", async ({ page }) => {
   // The footer shows once a page's content has replaced its placeholder (see the last tests).
-  for (const path of ["/", "/events", "/blog", "/sign-in"]) {
+  for (const path of ["/", "/events", "/sign-in"]) {
     await page.goto(path);
     await expect(page.getByRole("banner")).toBeVisible();
     await expect(page.getByRole("main")).toHaveCount(1);
@@ -37,6 +41,94 @@ test("every page has a header, a main area and a footer", async ({ page }) => {
     await expect(
       page.getByRole("contentinfo").getByRole("navigation", { name: "Footer" }),
     ).toBeVisible();
+  }
+});
+
+test("the header keeps its size while the logo loads, and from page to page", async ({
+  page,
+}, testInfo) => {
+  // The logo's file waits until the header has been measured without it.
+  let sendLogo = () => {};
+  const measured = new Promise<void>((resolve) => (sendLogo = resolve));
+  await page.route(/obs-logo-white/, async (route) => {
+    await measured;
+    await route.continue();
+  });
+  // The page isn't "loaded" until the logo is.
+  await page.goto("/", { waitUntil: "commit" });
+  const header = page.getByRole("banner");
+  const logo = header.getByRole("img", { name: /^Ozark Blues Society/ });
+  const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  const boxes = async () => ({
+    header: await header.boundingBox(),
+    logo: await logo.boundingBox(),
+    heading: await heading.boundingBox(),
+  });
+  const logoWidth = () => logo.evaluate((image: HTMLImageElement) => image.naturalWidth);
+
+  const before = await boxes();
+  expect(await logoWidth()).toBe(0);
+  expect(before.logo?.height).toBe(onPhone(testInfo) ? 104 : 128);
+  sendLogo();
+  await expect.poll(logoWidth).toBeGreaterThan(0);
+  expect(await boxes()).toEqual(before);
+
+  for (const path of ["/events", "/donate", "/sign-in"]) {
+    await page.goto(path);
+    await expect(heading).toBeVisible();
+    expect(await header.boundingBox(), path).toEqual(before.header);
+  }
+});
+
+// The logo's link is as high as the header, with the top of the page above it and the page's hero or
+// plum band right below it.
+for (const [where, path] of [
+  ["the home page", "/"],
+  ["a page with a page header", "/events"],
+]) {
+  test(`the logo shows all of its focus outline on ${where}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    const header = page.getByRole("banner");
+    await expectFocusOutline(page, header.getByRole("link", { name: /^Ozark Blues Society/ }));
+  });
+}
+
+test("the logo keeps its blue background in a contrast theme, light or dark", async ({ page }) => {
+  // Browsers replace the site's background colors with a contrast theme's (Windows) and leave
+  // pictures alone. The logo is a white picture: without its blue, a light theme hides it.
+  await page.goto("/events");
+  const logo = page.getByRole("banner").getByRole("img", { name: /^Ozark Blues Society/ });
+  // Before its file has loaded, every photo would show plain blue.
+  await logo.evaluate((image: HTMLImageElement) => image.decode());
+  const withoutTheme = await logo.screenshot();
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ forcedColors: "active", colorScheme });
+    const looksTheSame = (await logo.screenshot()).equals(withoutTheme);
+    expect(looksTheSame, `the logo looks the same in a ${colorScheme} theme`).toBe(true);
+    // The alt text, which shows if the file doesn't load.
+    await expect(logo).toHaveCSS("color", "rgb(255, 255, 255)");
+  }
+});
+
+test("a page prints in dark words on white", async ({ page }) => {
+  // Browsers print no backgrounds unless asked, so the look's light words would be pale gray.
+  await page.goto("/privacy");
+  const main = page.getByRole("main");
+  const words = [
+    main.getByRole("heading", { level: 1 }),
+    main.getByText(/^This policy explains/),
+    main.getByRole("link").first(),
+    page.getByRole("contentinfo").getByRole("link").first(),
+  ];
+  await expect(words[0]).toHaveCSS("color", "rgb(255, 255, 255)");
+
+  await page.emulateMedia({ media: "print" });
+  for (const each of words) {
+    await expect(each).toHaveCSS("color", "rgb(17, 23, 67)");
+    await expect(each).toHaveCSS("background-color", "rgb(255, 255, 255)");
   }
 });
 
@@ -186,10 +278,10 @@ test("after a move to another page, the footer comes back with the content", asy
   if (onPhone(testInfo)) {
     await header.getByRole("button", { name: "Menu" }).click();
   }
-  await header.getByRole("link", { name: "Blog", exact: true }).click();
+  await header.getByRole("link", { name: "Events", exact: true }).click();
 
-  // The list's categories come with the content, after the placeholder (see the next tests).
-  await expect(page.getByRole("navigation", { name: "Blog categories" })).toBeVisible();
+  // The month's name comes with the content, after the placeholder (see the next tests).
+  await expect(page.getByRole("heading", { level: 2, name: "Coming up" })).toBeVisible();
   await expect(page.getByRole("main").getByText(/^Loading/)).toHaveCount(0);
   await expect(page.getByRole("contentinfo")).toBeVisible();
 });
@@ -203,11 +295,29 @@ test.describe("while a page's content loads", () => {
   test.use({ javaScriptEnabled: false });
 
   for (const path of ["/", "/events", "/blog"]) {
-    test(`the footer waits for the content on ${path}`, async ({ page }) => {
+    test(`the footer waits for the content on ${path}${blogTag(path)}`, async ({ page }) => {
       await page.goto(path);
 
       await expect(page.getByRole("main").getByText(/^Loading/)).toBeVisible();
       await expect(page.getByRole("contentinfo")).toBeHidden();
     });
   }
+});
+
+test("the header and the footer link to the blog, after Events @blog-shown", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  if (onPhone(testInfo)) {
+    await header.getByRole("button", { name: "Menu" }).click();
+  }
+  const menu = header.getByRole("navigation", { name: "Main" });
+  await expect(menu.getByRole("link").nth(1)).toHaveText("Blog");
+  const footer = page.getByRole("contentinfo").getByRole("navigation", { name: "Footer" });
+  await expect(footer.getByRole("link").nth(1)).toHaveText("Blog");
+
+  await menu.getByRole("link", { name: "Blog", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The Blog" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
 });

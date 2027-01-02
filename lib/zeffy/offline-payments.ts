@@ -26,6 +26,7 @@ import { LEVEL_DUES } from "@/lib/members/levels";
 import { societyInstant } from "@/lib/society-time";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 import { isZeffyError, type ZeffyClient } from "./client";
+import { withoutAnswers } from "./directory-question";
 import { membershipPeriodEnd, parseMembershipPayment, type MembershipPayment } from "./membership";
 import { readZeffyProblem, type OfflineKind, type ZeffyWriteProblem } from "./offline-problems";
 import type {
@@ -310,7 +311,8 @@ export async function writeOfflinePaymentToZeffy(
     return { status: "waiting", problem, detail };
   };
   const linked = async (zeffyPaymentId: string, details: MembershipPayment | null) => {
-    const outcome = await store.inZeffy(paymentId, zeffyPaymentId, details);
+    const kept = details && withoutAnswers(details);
+    const outcome = await store.inZeffy(paymentId, zeffyPaymentId, kept);
     return outcome === "conflict"
       ? ({ status: "conflict", zeffyPaymentId } as const)
       : ({ status: "written", zeffyPaymentId } as const);

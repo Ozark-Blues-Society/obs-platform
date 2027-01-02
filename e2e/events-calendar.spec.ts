@@ -8,12 +8,13 @@ import {
   societyWallClock,
 } from "../lib/society-time";
 import { MEMBERS_ONLY_MARKER } from "./fixtures/sanity-content.mts";
-import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
+import { EVENTS, SENDER, VENUES } from "./fixtures/sanity-events.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 
-// The events calendar (backlog P-2): the month grid and the list, category filters, "Coming up"
-// and the subscribable feed, on events from the e2e stand-in for Sanity
-// (e2e/fixtures/sanity-events.mts). Every test runs on a desktop and on a 390px phone.
+// The events calendar (backlog P-2): the month grid and the list, category filters, the search and
+// who posted each event (decision 0041), "Coming up" and the subscribable feed, on events from the
+// e2e stand-in for Sanity (e2e/fixtures/sanity-events.mts). Every test runs on a desktop and on a
+// 390px phone.
 
 /** The month an event date falls in on the Society's calendar. */
 const monthOf = (instant: string) => societyMonth(new Date(instant));
@@ -27,6 +28,18 @@ const cell = (page: Page, month: string, day: string) =>
     .getByRole("cell")
     .filter({ has: page.getByText(day, { exact: true }) });
 const comingUp = (page: Page) => page.getByRole("complementary", { name: "Coming up" });
+const searchBox = (page: Page) =>
+  page.getByRole("searchbox", { name: "Search events by name, venue or town" });
+
+/** Signs in as an active member. */
+async function signIn(page: Page) {
+  await page.goto("/sign-in?next=%2Faccount");
+  const form = page.getByRole("region", { name: "Sign in with a password" });
+  await form.getByLabel("Email address").fill("shannon.oneal@example.com");
+  await form.getByLabel("Password").fill(FIXTURE_PASSWORD);
+  await form.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+}
 
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(
@@ -220,6 +233,108 @@ test("the list view shows the month's dates as cards, and moves between months",
   await expect(page.getByRole("table")).toHaveCount(0);
 });
 
+test("a search by town, venue or name narrows both views, and the address keeps it", async ({
+  page,
+}) => {
+  const month = monthOf(EVENTS.concert.start);
+  const inGrid = (title: string) => grid(page, month).getByRole("link", { name: title }).first();
+  await page.goto(`/events?month=${month}`);
+
+  // By town, from the venue's address: a visitor isn't told where the members' social is.
+  await searchBox(page).fill("riverbend");
+  await expect(page).toHaveURL(`/events?month=${month}&q=riverbend`);
+  await expect(comingUp(page).getByText(EVENTS.social.title)).toHaveCount(0);
+  await expect(comingUp(page).getByText(EVENTS.jam.title)).toBeVisible();
+  await expect(inGrid(EVENTS.concert.title)).toBeVisible();
+
+  // By venue and name, in the grid and in the list.
+  await searchBox(page).fill("old mill open concert");
+  await expect(comingUp(page).getByText(EVENTS.jam.title)).toHaveCount(0);
+  await expect(inGrid(EVENTS.concert.title)).toBeVisible();
+  await expect(inGrid(EVENTS.jam.title)).toHaveCount(0);
+  await page.getByRole("button", { name: "List" }).click();
+  const list = page.getByRole("region", { name: monthName(month) });
+  await expect(list.getByText(EVENTS.concert.title)).toBeVisible();
+  await expect(list.getByText(EVENTS.jam.title)).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+
+  // The next month keeps the search. One that finds nothing says so, and Back brings the first back.
+  const next = addMonths(month, 1);
+  await page.getByRole("link", { name: `Next month, ${monthName(next)}` }).click();
+  await expect(page).toHaveURL(`/events?month=${next}&view=list&q=old+mill+open+concert`);
+  await searchBox(page).fill("nowhere");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    `0 dates in ${monthName(next)} and 0 events coming up match “nowhere”`,
+  );
+  await expect(
+    page.getByText(`Nothing on the calendar in ${monthName(next)} matches “nowhere”.`),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(searchBox(page)).toHaveValue("old mill open concert");
+  await expect(list.getByText(EVENTS.concert.title)).toBeVisible();
+});
+
+test("the Events link shows every event again after a search and an event's page", async ({
+  page,
+}) => {
+  await page.goto("/events");
+  await searchBox(page).fill("weekly jam");
+  await expect(page).toHaveURL("/events?q=weekly+jam");
+  await comingUp(page).getByRole("link", { name: EVENTS.jam.title }).click();
+  await expect(page.getByRole("heading", { level: 1, name: EVENTS.jam.title })).toBeVisible();
+  // The footer's link, which is there at any width.
+  await page.getByRole("contentinfo").getByRole("link", { name: "Events", exact: true }).click();
+  await expect(comingUp(page).getByText(EVENTS.concert.title)).toBeVisible();
+  await expect(searchBox(page)).toHaveValue("");
+  await expect(page).toHaveURL("/events");
+});
+
+test("a search by place finds a members-only event only for a member who may see it", async ({
+  page,
+}) => {
+  const month = monthOf(EVENTS.social.start);
+  const social = grid(page, month).getByRole("link", { name: EVENTS.social.title });
+  const byPlace = `/events?month=${month}&q=hidden+lane`; // from VENUES.secret.address
+  await page.goto(byPlace);
+  await expect(page.getByRole("main").getByRole("status")).toContainText("0 dates in");
+  await expect(social).toHaveCount(0);
+  await searchBox(page).fill(EVENTS.social.title);
+  await expect(social).toBeVisible();
+
+  await signIn(page);
+  await page.goto(byPlace);
+  await expect(social).toBeVisible();
+});
+
+test("every event says who posted it in words, and a key explains the marks", async ({
+  page,
+  request,
+}) => {
+  const month = monthOf(EVENTS.concert.start);
+  await page.goto(`/events?month=${month}`);
+  await expect(page.getByRole("list", { name: "Key" }).getByRole("listitem")).toHaveText([
+    "Posted by the Blues Society",
+    "Posted by a member",
+  ]);
+  const bySociety = `${EVENTS.concert.title}, posted by the Blues Society`;
+  await expect(grid(page, month).getByRole("link", { name: bySociety })).toBeVisible();
+  const card = (title: string) => comingUp(page).getByRole("article").filter({ hasText: title });
+  await expect(card(EVENTS.concert.title)).toContainText("Posted by the Blues Society");
+  await expect(card(EVENTS.jam.title)).toContainText("Posted by a member");
+
+  // A member's gig, a venue director's event, and a gig whose member's account is deleted.
+  for (const { start, title } of [EVENTS.jam, EVENTS.jukeJoint, EVENTS.past]) {
+    const address = `/events?month=${monthOf(start)}`;
+    await page.goto(address);
+    const byMember = { name: `${title}, posted by a member` };
+    await expect(grid(page, monthOf(start)).getByRole("link", byMember).first()).toBeVisible();
+    // Never which member.
+    const html = await (await request.get(address)).text();
+    expect(html).not.toContain(SENDER.name);
+    expect(html).not.toContain(SENDER.profileId);
+  }
+});
+
 test("Coming up lists each event once, at its next date, with the calendar feed's links", async ({
   page,
   baseURL,
@@ -249,12 +364,7 @@ test("the feed holds every event, members-only ones without their details, whoev
   page,
 }) => {
   // Signed in as an active member: the feed is the same as a visitor's.
-  await page.goto("/sign-in?next=%2Faccount");
-  const form = page.getByRole("region", { name: "Sign in with a password" });
-  await form.getByLabel("Email address").fill("shannon.oneal@example.com");
-  await form.getByLabel("Password").fill(FIXTURE_PASSWORD);
-  await form.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await signIn(page);
 
   const response = await page.request.get("/events/feed.ics");
   expect(response.headers()["content-type"]).toBe("text/calendar; charset=utf-8");

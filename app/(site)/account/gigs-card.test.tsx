@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GIG_MESSAGES } from "@/lib/gigs/gig-state";
 import type { MyGig } from "@/lib/gigs/my-gigs-state";
 import type { MembershipStanding } from "@/lib/members/membership";
-import { GIGS_CANT_SHOW, GigsCard, postsGigs } from "./gigs-card";
+import { GIGS_CANT_SHOW, GigsCard } from "./gigs-card";
 
 // Noon on December 1, 2026 in Central Time.
 const NOW = new Date("2026-12-01T18:00:00Z");
@@ -11,7 +11,7 @@ const NOW = new Date("2026-12-01T18:00:00Z");
 const active = (changes: Partial<Extract<MembershipStanding, { kind: "active" }>> = {}) =>
   ({
     kind: "active",
-    level: "band",
+    level: "artist",
     expiresAt: "2027-03-15T00:00:00Z",
     autoRenew: false,
     endsSoon: false,
@@ -19,7 +19,7 @@ const active = (changes: Partial<Extract<MembershipStanding, { kind: "active" }>
   }) as const;
 const LAPSED: MembershipStanding = {
   kind: "lapsed",
-  level: "band",
+  level: "artist",
   expiresAt: "2026-11-01T00:00:00Z",
   autoRenew: false,
 };
@@ -64,7 +64,7 @@ function listed(): [string, string][] {
 }
 
 describe("GigsCard", () => {
-  it.each(["band", "business", "sponsor"] as const)(
+  it.each(["artist", "sponsor"] as const)(
     "offers an active %s member the gig form, before they've sent any gigs",
     (level) => {
       render(<GigsCard membership={active({ level })} gigs={[]} now={NOW} />);
@@ -165,7 +165,7 @@ describe("GigsCard", () => {
   it("lists the events a venue's director sent among their gigs, with where each stands", () => {
     render(
       <GigsCard
-        membership={active({ level: "business" })}
+        membership={active({ level: "individual" })}
         gigs={[
           venueEvent("c", JAN_8, "declined"),
           venueEvent("a", DEC_4, "pending"),
@@ -190,7 +190,7 @@ describe("GigsCard", () => {
     const events = Array.from({ length: 20 }, (_, n) => venueEvent(`${n}`, DEC_4, "pending"));
     render(
       <GigsCard
-        membership={active({ level: "business" })}
+        membership={active({ level: "individual" })}
         gigs={[...events, gig("own", DEC_4, "pending")]}
         now={NOW}
       />,
@@ -207,8 +207,7 @@ describe("GigsCard", () => {
   });
 
   it.each([
-    ["an active Individual member", active({ level: "individual" })],
-    ["a Band member whose membership ended", LAPSED],
+    ["a member whose membership ended", LAPSED],
     ["someone who isn't a member", NONE],
   ])("shows %s nothing, when they have no gigs to show", (_who, membership) => {
     for (const gigs of [[], null, [gig("x", LAST_NIGHT, "published")]]) {
@@ -220,29 +219,24 @@ describe("GigsCard", () => {
     }
   });
 
-  it.each([
-    ["a Band member whose membership ended", LAPSED],
-    ["a member now at the Individual level", active({ level: "individual" })],
-  ])("shows %s the gigs they sent, without the form", (_who, membership) => {
-    render(<GigsCard membership={membership} gigs={[gig("a", DEC_4, "pending")]} now={NOW} />);
+  it.each(["individual", "artist", "sponsor"] as const)(
+    "offers the form to an active member at the %s level",
+    (level) => {
+      render(<GigsCard membership={active({ level, endsSoon: true })} gigs={[]} now={NOW} />);
+      expect(within(card()).getByRole("link", { name: "Submit a gig" })).toHaveAttribute(
+        "href",
+        "/account/gigs/new",
+      );
+    },
+  );
+
+  it("shows a member whose membership ended the gigs they sent, without the form", () => {
+    render(<GigsCard membership={LAPSED} gigs={[gig("a", DEC_4, "pending")]} now={NOW} />);
     expect(listed()).toEqual([["Gig a", "Waiting for an editor"]]);
     expect(within(card()).queryByRole("link", { name: "Submit a gig" })).toBeNull();
     expect(card()).toHaveTextContent(
-      "Posting gigs is a benefit of Band, Business and Sponsor memberships while they’re current.",
+      "Posting gigs is a benefit of membership. Join or renew to send more.",
     );
     expect(card()).not.toHaveTextContent("Playing a show?");
-  });
-});
-
-describe("postsGigs", () => {
-  it("is true for an active Band, Business or Sponsor membership only", () => {
-    expect(
-      (["band", "business", "sponsor", "individual"] as const).map((level) =>
-        postsGigs(active({ level })),
-      ),
-    ).toEqual([true, true, true, false]);
-    expect(postsGigs(active({ endsSoon: true }))).toBe(true);
-    expect(postsGigs(LAPSED)).toBe(false);
-    expect(postsGigs(NONE)).toBe(false);
   });
 });

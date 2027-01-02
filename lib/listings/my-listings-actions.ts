@@ -25,7 +25,7 @@ import { getPoster, postingAccess } from "./poster";
 // changes nothing when a check fails (supabase/migrations/20261127223233_listing_renewal.sql).
 //
 // Removing runs as the member: row level security lets posters delete their own listings at any
-// time, and the Storage policies let them remove a photo once no listing shows it.
+// time, and the Storage policies let them remove its photos once no listing shows them.
 
 const BUCKET = "listing-photos";
 
@@ -75,7 +75,7 @@ async function whyNotRenewed(userId: string, id: string): Promise<string> {
   return notRenewedMessage(listing, membership, now);
 }
 
-/** Deletes the member's listing, and its photo. */
+/** Deletes the member's listing, and its photos. */
 export async function removeListing(input: { id?: unknown }): Promise<MyListingResult> {
   const user = await requireUser(MY_LISTINGS_PATH);
   const id = parseId(input);
@@ -87,7 +87,7 @@ export async function removeListing(input: { id?: unknown }): Promise<MyListingR
       .delete()
       .eq("id", id)
       .eq("profile_id", user.id)
-      .select("title, photo_path")
+      .select("title, photo_paths")
       .maybeSingle();
     refresh();
     if (error) {
@@ -95,14 +95,12 @@ export async function removeListing(input: { id?: unknown }): Promise<MyListingR
       return failed(MY_LISTINGS_MESSAGES.unavailable);
     }
     if (!data) return failed(MY_LISTINGS_MESSAGES.gone);
-    const removed = data as { title: string; photo_path: string | null };
-    if (removed.photo_path) {
-      // No listing shows the photo now, so its uploader may remove it. If that fails, the photo
-      // stays in the bucket, seen by nobody but them.
-      const { error: photoError } = await supabase.storage
-        .from(BUCKET)
-        .remove([removed.photo_path]);
-      if (photoError) console.error("Removing a listing's photo failed:", photoError.message);
+    const removed = data as { title: string; photo_paths: string[] };
+    if (removed.photo_paths.length > 0) {
+      // No listing shows the photos now, so their uploader may remove them. If that fails, they
+      // stay in the bucket, seen by nobody but them.
+      const { error: photoError } = await supabase.storage.from(BUCKET).remove(removed.photo_paths);
+      if (photoError) console.error("Removing a listing's photos failed:", photoError.message);
     }
     return { status: "removed", message: removedMessage(removed.title) };
   } catch (cause) {

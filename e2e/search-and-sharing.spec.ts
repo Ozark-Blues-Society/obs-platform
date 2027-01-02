@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
-import { OLD_ADDRESSES } from "../lib/site/redirects";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { oldAddressRedirects } from "../lib/site/redirects";
 import {
+  DIRECTORY,
   DRAFT_MARKER,
   JUKE_JOINT,
   MEMBERS_ONLY_MARKER,
@@ -47,9 +48,8 @@ test("no page names a canonical address on a copy that keeps search engines out"
   }
 });
 
-test("sitemap.xml lists what everyone can see, and nothing members-only or unpublished", async ({
-  request,
-}) => {
+/** sitemap.xml, and the paths it lists. */
+async function readSitemap(request: APIRequestContext) {
   const response = await request.get("/sitemap.xml");
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("xml");
@@ -59,17 +59,23 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
   expect(new Set(locations.map(({ origin }) => origin))).toEqual(
     new Set(["http://localhost:3000"]),
   );
-  const paths = locations.map(({ pathname }) => pathname);
+  return { xml, paths: locations.map(({ pathname }) => pathname) };
+}
+
+test("sitemap.xml lists what everyone can see, and nothing members-only or unpublished", async ({
+  request,
+}) => {
+  const { xml, paths } = await readSitemap(request);
   for (const path of [
     "/",
     "/events",
+    "/artists",
     "/contact",
     "/privacy",
     "/terms",
     `/${PAGES.standard.slug}`,
-    `/blog/${POSTS.public.slug}`,
     `/events/${EVENTS.concert.slug}`,
-    // Venues are public: each has a page (backlog V-3).
+    // The venues that events for everyone are at: each has a page (backlog V-3).
     `/venues/${VENUES.open.slug}`,
     `/venues/${JUKE_JOINT.slug}`,
   ]) {
@@ -77,25 +83,53 @@ test("sitemap.xml lists what everyone can see, and nothing members-only or unpub
   }
   for (const path of [
     `/${PAGES.members.slug}`,
-    `/${PAGES.bandUp.slug}`,
-    `/blog/${POSTS.members.slug}`,
-    `/blog/${POSTS.bandUp.slug}`,
-    `/blog/${POSTS.scheduled.slug}`,
+    `/${PAGES.someLevels.slug}`,
     `/events/${EVENTS.social.slug}`,
     `/venues/${DRAFT_VENUE.slug}`,
+    // A venue only a members-only event names, and two only the members' directory does.
+    `/venues/${VENUES.secret.slug}`,
+    `/venues/${DIRECTORY.slugs.riverbend}`,
+    `/venues/${DIRECTORY.slugs.courthouse}`,
   ]) {
     expect(paths, path).not.toContain(path);
   }
   expect(xml).not.toContain(MEMBERS_ONLY_MARKER);
   expect(xml).not.toContain(DRAFT_MARKER);
+  // The blog is hidden (decision 0041).
+  expect(paths.filter((path) => path.startsWith("/blog"))).toEqual([]);
 });
 
-test("the old site's addresses lead to their new pages", async ({ request }) => {
-  for (const { source, destination } of OLD_ADDRESSES) {
+test("sitemap.xml lists the blog and the posts everyone can see @blog-shown", async ({
+  request,
+}) => {
+  const { xml, paths } = await readSitemap(request);
+  expect(paths.filter((path) => path.startsWith("/blog")).sort()).toEqual([
+    "/blog",
+    ...[POSTS.education, POSTS.public, POSTS.recap].map(({ slug }) => `/blog/${slug}`),
+  ]);
+  expect(xml).not.toContain(MEMBERS_ONLY_MARKER);
+  expect(xml).not.toContain(DRAFT_MARKER);
+});
+
+/** Checks where each of the old site's addresses leads: 308 for good, 307 for now. */
+async function checkOldAddresses(request: APIRequestContext, blogIsShown: boolean) {
+  for (const { source, destination, permanent } of oldAddressRedirects(blogIsShown)) {
     const response = await request.get(source, { maxRedirects: 0 });
-    expect(response.status(), source).toBe(308);
+    expect(response.status(), source).toBe(permanent ? 308 : 307);
     expect(response.headers().location, source).toBe(destination);
   }
+}
+
+test("the old site's addresses lead to their new pages, the blog's home for now", async ({
+  request,
+}) => {
+  await checkOldAddresses(request, false);
+});
+
+test("the old site's addresses lead to their new pages, the blog's too @blog-shown", async ({
+  request,
+}) => {
+  await checkOldAddresses(request, true);
 });
 
 test("the site has its own icons, not the not-found page", async ({ request }) => {
@@ -120,10 +154,10 @@ test("each built-in page describes itself, unlike the site's default", async ({ 
   const seen = new Set([fallback]);
   for (const path of [
     "/events",
-    "/blog",
     "/sponsors",
     "/join",
     "/donate",
+    "/artists",
     "/classifieds",
     "/contact",
     "/privacy",

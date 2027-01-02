@@ -6,12 +6,14 @@ import { Card } from "@/components/ui/card";
 import { FormError, SuccessBox } from "@/components/ui/form-fields";
 import { SIGNUP_MESSAGES, TRAP_FIELD, type SignupState } from "@/lib/newsletter/signup-state";
 
-// The Server Function arrives as a prop (from the blog page), so the form can be tested on its own.
+// The Server Function arrives as a prop (from ./newsletter-box.tsx), so the form can be tested on its
+// own.
 type SignUpAction = (state: SignupState, formData: FormData) => Promise<SignupState>;
 
 /**
- * "Get the blog in your inbox", at the end of the blog as in the approved concept (decision 0015):
- * an address and a Subscribe button. The blog page shows it only while MailerLite is connected.
+ * "Get our newsletter", on the home page (decision 0041) and at the end of the blog (decision 0015):
+ * an address and a Subscribe button. It shows only while MailerLite is connected
+ * (./newsletter-box.tsx).
  */
 export function NewsletterSignup({ action }: { action: SignUpAction }) {
   const [state, formAction, pending] = useActionState(action, { status: "idle" });
@@ -25,20 +27,22 @@ export function NewsletterSignup({ action }: { action: SignUpAction }) {
     <Card
       as="section"
       aria-labelledby={`${id}-heading`}
-      className="mt-7 flex flex-wrap items-center justify-between gap-4 p-6"
+      className="flex flex-wrap items-center justify-between gap-4 p-6"
     >
       <div className="min-w-0 md:max-w-md">
         <h2 id={`${id}-heading`} className="text-h3">
-          Get the blog in your inbox
+          Get our newsletter
         </h2>
         <p className="mt-1 text-muted">
-          A monthly digest of new posts and upcoming shows. Members get it automatically.
+          Society news and upcoming shows, once a month. Members get it automatically.
         </p>
       </div>
       <form action={formAction} noValidate className="w-full md:w-auto">
         <label htmlFor={`${id}-email`} className="block text-small font-semibold text-ink">
           Email address
         </label>
+        {/* On a phone, the button goes under the field when a larger text size leaves the field too
+            little room beside it. */}
         <div className="mt-1 flex flex-wrap gap-2">
           <input
             id={`${id}-email`}
@@ -51,7 +55,7 @@ export function NewsletterSignup({ action }: { action: SignUpAction }) {
             defaultValue={state.status === "error" ? state.email : ""}
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={fieldError ? errorId : undefined}
-            className="min-w-0 flex-1 rounded-lg border border-line-strong bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted aria-invalid:border-danger md:w-60 md:flex-none"
+            className="min-w-0 flex-[1_1_10rem] rounded-lg border border-line-strong bg-deep px-3 py-2.5 text-base text-ink placeholder:text-muted aria-invalid:border-danger md:w-60 md:flex-none"
           />
           <Button type="submit" variant="dark" pending={pending}>
             {pending ? "Subscribing…" : "Subscribe"}

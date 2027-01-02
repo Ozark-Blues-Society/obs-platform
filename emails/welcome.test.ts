@@ -9,10 +9,10 @@ const renderWelcome = (overrides: Partial<WelcomeEmailProps> = {}) =>
   renderEmail(WelcomeEmail, { ...props, ...overrides });
 
 describe("welcome email", () => {
-  it("previews with the benefits a Band member gets from the board's table", () => {
+  it("previews with the benefits an Artist member gets from the board's table", () => {
     // The sender passes the rows of the site settings' benefits table for the member's level.
-    const bandRows = BOARD_BENEFITS.filter((row) => row.levels.includes("band"));
-    expect(props.level).toBe("band");
+    const bandRows = BOARD_BENEFITS.filter((row) => row.levels.includes("artist"));
+    expect(props.level).toBe("artist");
     expect(props.benefits).toEqual(bandRows.map((row) => row.benefit));
   });
 
@@ -24,7 +24,7 @@ describe("welcome email", () => {
       expect(version).toContain("Welcome to the Society, Jordan!");
       expect(version).toContain("Your membership is active.");
     }
-    expect(text).toMatch(/Membership +Band\n/);
+    expect(text).toMatch(/Membership +Artist\n/);
     expect(text).toMatch(/Member until +November 26, 2027\n/);
     expect(text).not.toContain("Renews automatically");
   });
@@ -34,6 +34,31 @@ describe("welcome email", () => {
 
     expect(text).toContain("What your membership includes");
     for (const benefit of props.benefits) expect(text).toContain(` * ${benefit}\n`);
+  });
+
+  it("tells an Artist that their listing is public, and where to fill it in or opt out", async () => {
+    const { text } = await renderWelcome();
+
+    expect(text).toContain(
+      "Our Artist Directory is public: anyone can see your listing, members or not, with the contact details you put in it. It shows once you've filled it in on My Account, where you can also change it or opt out at any time.",
+    );
+    expect(text).not.toContain("leave you out");
+  });
+
+  it("tells an Artist who said no when they paid that they're not in the directory", async () => {
+    const { text } = await renderWelcome({ optedOut: true });
+
+    expect(text).toContain(
+      "You asked us to leave you out of our public Artist Directory, so you're not in it. If you change your mind, opt back in on My Account, and fill in your listing there.",
+    );
+    expect(text).not.toContain("anyone can see your listing");
+  });
+
+  it("says nothing about the Artist Directory at the other levels", async () => {
+    for (const level of ["individual", "sponsor"] as const) {
+      const { text } = await renderWelcome({ level, benefits: [] });
+      expect(text).not.toContain("Artist Directory");
+    }
   });
 
   it("leaves the list out when there are no benefits to show", async () => {

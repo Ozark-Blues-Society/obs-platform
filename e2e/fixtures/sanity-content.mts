@@ -4,7 +4,7 @@
  * each audience, sponsors for the sponsor logos blocks, venues and their Directory entries for the
  * venue directory, venues for venue directors, and the secret for shared preview links. Each
  * members-only field holds a marker, so a test can check that no response reaches a viewer who may
- * not see it. All but the post for Band and up are marked for the monthly email digest.
+ * not see it. All but the post for Artist and Sponsor are marked for the monthly email digest.
  *
  * Nothing here is in a menu, and Site settings hold only the membership benefits and perk codes
  * (./sanity-site-settings.mts), so the header and footer stay the built-in ones that other tests
@@ -27,10 +27,12 @@ export const PAGE_FILE_CODE = "00000000-0000-4000-8930-000000000002";
 export const UNKNOWN_BLOCK_MARKER = "E2E-UNKNOWN-BLOCK-5e1b";
 /** The secret in the Studio's shared preview links (made-up, like everything here). */
 export const SHARED_PREVIEW_SECRET = "e2e-shared-preview-secret-4d8b";
-/** In the venue directory's details (capacity, pay, notes), which only the directory shows. */
+/** In the venue directory's notes: for active members only, there and on the venue's page. */
 export const DIRECTORY_MARKER = "E2E-DIRECTORY-ONLY-8d2f";
-/** In the venue directory's booking contacts: for Band, Business and Sponsor members only. */
+/** In the venue directory's booking contacts: for active members only, and only there. */
 export const BOOKING_CONTACT_MARKER = "E2E-BOOKING-CONTACT-3b6e";
+/** In what the board dropped from the directory (decision 0041), still stored: for nobody. */
+export const DROPPED_FIELD_MARKER = "E2E-DROPPED-FIELD-1f7c";
 
 function body(text: string) {
   return [
@@ -76,11 +78,15 @@ function post(
 export const POSTS = {
   public: { slug: "e2e-open-post", title: "E2E open post" },
   members: { slug: "e2e-members-post", title: "E2E members post" },
-  bandUp: { slug: "e2e-band-post", title: "E2E post for Band and up" },
+  someLevels: { slug: "e2e-artist-sponsor-post", title: "E2E post for Artist and Sponsor" },
   scheduled: { slug: "e2e-scheduled-post", title: "E2E scheduled post" },
   recap: { slug: "e2e-recap-post", title: "E2E recap post" },
   education: { slug: "e2e-education-post", title: "E2E education post" },
 } as const;
+
+/** In the scheduled post's summary: a web address that can't break in its last 68 characters. */
+export const LONG_ADDRESS =
+  "https://example.com/files/E2E_Fall_Festival_2026_lineup_and_schedule_for_the_whole_weekend.pdf";
 
 /** The author of the recap post, from People. */
 export const AUTHOR = {
@@ -98,8 +104,12 @@ export const PAGES = {
     hero: "E2E spotlight hero",
   },
   members: { slug: "e2e-members-directory", title: "E2E members directory" },
-  bandUp: { slug: "e2e-band-page", title: "E2E page for Band and up", hero: "E2E band hero" },
-  // Open to everyone, with the venue directory, whose booking contacts are for Band and up only.
+  someLevels: {
+    slug: "e2e-artist-sponsor-page",
+    title: "E2E page for Artist and Sponsor",
+    hero: "E2E band hero",
+  },
+  // Open to everyone, with the venue directory, which is for active members only.
   venues: { slug: "e2e-venue-directory", title: "E2E venue directory" },
 } as const;
 
@@ -110,7 +120,10 @@ export const PAGES = {
 export const ABOUT_PAGE = {
   slug: "e2e-about-and-volunteer",
   title: "E2E About & Volunteer",
+  /** Its first text, under a heading, and its photo: the home page's About section shows them too. */
+  textHeading: "E2E our mission",
   text: "E2E the Society has kept the blues alive in the Ozarks since 1990.",
+  photo: { alt: "E2E crowd at the festival", caption: "E2E photo by a member" },
   boardHeading: "E2E board of directors",
   formHeading: "E2E volunteer with us",
   formIntro: "E2E sign-ups go to the volunteer coordinator.",
@@ -147,7 +160,7 @@ export const DIRECTORY = {
     riverbend: "E2E Riverbend Hall",
     courthouse: "E2E Courthouse Stage",
   },
-  /** The venues' addresses, which the directory shows everyone, as event pages do. */
+  /** The venues' addresses, which events there and the venues' own pages show everyone. */
   addresses: {
     jukeJoint: "1 E2E Street, Springdale",
     riverbend: "2 E2E Avenue, Rogers",
@@ -160,18 +173,19 @@ export const DIRECTORY = {
     courthouse: "e2e-courthouse-stage",
   },
   /** The Juke Joint's booking contact. */
-  contact: {
-    name: `E2E booker ${BOOKING_CONTACT_MARKER}`,
-    email: "e2e.booker@example.com",
-    phone: "(479) 555-0142",
+  contact: { phone: "(479) 555-0142", name: `E2E booker ${BOOKING_CONTACT_MARKER}` },
+  /** Riverbend Hall's booking contact: a desk, with no phone number yet. */
+  desk: { name: "E2E events desk" },
+  /** The venues' notes as members see them: what's ticked, in the board's order, then Other's text. */
+  notes: {
+    jukeJoint: `House PA · Smoking venue · E2E backline drum kit ${DIRECTORY_MARKER}`,
+    riverbend: "Seasonal · Outdoor · All ages",
+    // Other alone: a web address with nowhere to break, and a second line.
+    courthouse:
+      "https://example.com/E2ECourthouseStageBookingRequestFormNorthwestArkansas\nE2E load in at 5",
   },
-  /** Riverbend Hall's booking contact: a desk with an email address only. */
-  desk: { name: "E2E events desk", email: "e2e.events@example.com" },
   /** In the entry that has no venue yet, which must never show. */
   unfinished: "E2E-UNFINISHED-ENTRY-6a1c",
-  /** The Courthouse Stage's notes: a web address with nowhere to break, and a second line. */
-  longNotes:
-    "https://example.com/E2ECourthouseStageBookingRequestFormNorthwestArkansas\nE2E load in at 5",
 } as const;
 
 /** The Juke Joint's venue (its name is DIRECTORY.venues.jukeJoint), which an event is at too. */
@@ -431,17 +445,18 @@ const PAGE_DOCUMENTS = [
       ],
     },
   ),
-  // Band, Business and Sponsor members: a Band Spotlight whose hero is members-only too.
+  // Artist and Sponsor members: a Band Spotlight whose hero is members-only too.
   page(
-    PAGES.bandUp.slug,
-    PAGES.bandUp.title,
-    { _type: "visibility", audience: "levels", levels: ["band", "business", "sponsor"] },
+    PAGES.someLevels.slug,
+    PAGES.someLevels.title,
+    // As saved before decision 0041: Band counts as Artist, and Business as Sponsor.
+    { _type: "visibility", audience: "levels", levels: ["band", "business"] },
     "spotlight",
     [
       {
         _type: "heroBlock",
         _key: "hero",
-        heading: PAGES.bandUp.hero,
+        heading: PAGES.someLevels.hero,
         text: `E2E band hero text. ${MEMBERS_ONLY_MARKER}`,
         image: photo("e2eBandPhoto1", "E2E band photo"),
       },
@@ -455,7 +470,26 @@ const PAGE_DOCUMENTS = [
     { _type: "visibility", audience: "everyone" },
     "standard",
     [
-      { _type: "textBlock", _key: "text", body: body(ABOUT_PAGE.text) },
+      {
+        _type: "textBlock",
+        _key: "text",
+        body: [
+          {
+            _type: "block",
+            _key: "h",
+            style: "h2",
+            markDefs: [],
+            children: [{ _type: "span", _key: "h1", text: ABOUT_PAGE.textHeading, marks: [] }],
+          },
+          ...body(ABOUT_PAGE.text),
+        ],
+      },
+      {
+        _type: "imageBlock",
+        _key: "photo",
+        image: photo("e2eAboutPhoto1", ABOUT_PAGE.photo.alt),
+        caption: ABOUT_PAGE.photo.caption,
+      },
       { _type: "boardListBlock", _key: "board", heading: ABOUT_PAGE.boardHeading },
       {
         _type: "formBlock",
@@ -502,7 +536,7 @@ function venue(id: string, name: string, address: string, slug?: string) {
   };
 }
 
-/** A row of the venue directory: public details, and the booking contact for Band and up. */
+/** A row of the venue directory, for active members only. */
 function directoryEntry(id: string, venueId: string | null, fields: object) {
   return {
     _id: id,
@@ -530,26 +564,33 @@ const DIRECTORY_DOCUMENTS = [
     DIRECTORY.slugs.courthouse,
   ),
   directoryEntry("directory-entry-e2e-juke-joint", JUKE_JOINT.id, {
-    capacity: "150",
-    pay: `E2E door split ${DIRECTORY_MARKER}`,
-    notes: "E2E backline drum kit",
     bookingContact: { _type: "object", ...DIRECTORY.contact },
+    features: ["other", "smoking", "house-pa"],
+    notes: `E2E backline drum kit ${DIRECTORY_MARKER}`,
   }),
+  // From before decision 0041: it still holds what the board dropped, and notes text that no tick
+  // of Other shows.
   directoryEntry("directory-entry-e2e-riverbend", "venue-e2e-riverbend", {
-    capacity: "300",
-    notes: `E2E patio stage ${DIRECTORY_MARKER}`,
-    bookingContact: { _type: "object", ...DIRECTORY.desk },
+    bookingContact: {
+      _type: "object",
+      ...DIRECTORY.desk,
+      email: `${DROPPED_FIELD_MARKER}@example.com`,
+    },
+    features: ["outdoor", "seasonal", "all-ages"],
+    notes: `E2E patio stage ${DROPPED_FIELD_MARKER}`,
+    capacity: `300 ${DROPPED_FIELD_MARKER}`,
+    pay: `E2E door split ${DROPPED_FIELD_MARKER}`,
   }),
   // No booking contact yet.
   directoryEntry("directory-entry-e2e-courthouse", "venue-e2e-courthouse", {
-    capacity: "Open air",
-    pay: "E2E grant-funded",
-    notes: DIRECTORY.longNotes,
+    features: ["other"],
+    notes: DIRECTORY.notes.courthouse,
   }),
   // An editor hasn't picked the venue yet.
   directoryEntry("directory-entry-e2e-unfinished", null, {
-    notes: DIRECTORY.unfinished,
     bookingContact: { _type: "object", name: `${DIRECTORY.unfinished} ${BOOKING_CONTACT_MARKER}` },
+    features: ["other"],
+    notes: DIRECTORY.unfinished,
   }),
   // Everyone: a Directory page with the venue directory, and a draft of it for previews.
   page(
@@ -733,17 +774,21 @@ export const DOCUMENTS = [
     ],
   },
   post(
-    POSTS.bandUp.slug,
-    POSTS.bandUp.title,
-    { _type: "visibility", audience: "levels", levels: ["band", "business", "sponsor"] },
+    POSTS.someLevels.slug,
+    POSTS.someLevels.title,
+    { _type: "visibility", audience: "levels", levels: ["artist", "sponsor"] },
     { secret: MEMBERS_ONLY_MARKER, inDigest: false },
   ),
-  post(
-    POSTS.scheduled.slug,
-    POSTS.scheduled.title,
-    { _type: "visibility", audience: "everyone" },
-    { publishedInDays: 5 },
-  ),
+  // Its summary ends in a file's web address, longer than a line of its card.
+  {
+    ...post(
+      POSTS.scheduled.slug,
+      POSTS.scheduled.title,
+      { _type: "visibility", audience: "everyone" },
+      { publishedInDays: 5 },
+    ),
+    excerpt: `The summary of ${POSTS.scheduled.title}. ${LONG_ADDRESS}`,
+  },
   // An editor's unpublished changes to the members' post: a preview shows them, to members only.
   {
     ...post(

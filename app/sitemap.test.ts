@@ -36,7 +36,7 @@ const ITEMS: Record<string, object[]> = {
   event: [item("event", "fall-fest", true), item("event", "members-social", false)],
 };
 
-/** Venues are public: every one with a web address has a page (backlog V-3). */
+/** The pages of the venues that events for everyone are at (backlog V-3, decision 0041). */
 const VENUE_PAGES = [
   { slug: "old-mill-music-hall", updatedAt: UPDATED },
   { slug: "the-bluebird-lounge" },
@@ -55,6 +55,7 @@ afterEach(() => {
 
 describe("sitemap.xml", () => {
   it("lists the built-in pages, then the pages, posts and events everyone can see, then the venues", async () => {
+    vi.stubEnv("BLOG_SHOWN", "true");
     expect((await sitemap()).map((entry) => entry.url)).toEqual([
       ...BUILT_IN_PAGES.map((path) => `${ORIGIN}${path}`),
       `${ORIGIN}/about-and-volunteer`,
@@ -64,6 +65,15 @@ describe("sitemap.xml", () => {
       `${ORIGIN}/venues/the-bluebird-lounge`,
     ]);
     expect(mocks.listVenuePages).toHaveBeenCalledWith();
+  });
+
+  it("leaves the blog out while it's hidden, and doesn't read its posts", async () => {
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls.filter((url) => url.includes("/blog"))).toEqual([]);
+    expect(urls).toContain(`${ORIGIN}/events/fall-fest`);
+    expect(urls).toContain(`${ORIGIN}/artists`);
+    expect(urls).toHaveLength(BUILT_IN_PAGES.length - 1 + 4);
+    expect(mocks.listPublicItems.mock.calls.map(([type]) => type)).toEqual(["page", "event"]);
   });
 
   it("gives each Studio item the time it last changed", async () => {
@@ -81,6 +91,7 @@ describe("sitemap.xml", () => {
   });
 
   it("reads as a visitor, asking for items for everyone", async () => {
+    vi.stubEnv("BLOG_SHOWN", "true");
     await sitemap();
     const filter = 'visibility.audience == "everyone"';
     expect(mocks.listPublicItems.mock.calls).toEqual([
@@ -93,7 +104,7 @@ describe("sitemap.xml", () => {
       _id: `page-${audience}`,
       _type: "page",
       slug: { _type: "slug", current: audience },
-      visibility: { _type: "visibility", audience, levels: ["band"] },
+      visibility: { _type: "visibility", audience, levels: ["artist"] },
     }));
     const query = listQuery("page", "{ _id }", { filter });
     const found = await (

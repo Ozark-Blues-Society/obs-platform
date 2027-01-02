@@ -1,7 +1,7 @@
 /**
  * Checks that a Sanity dataset is private (decision 0001): that someone without a token can read
- * none of it, members-only pages, posts and events and the venue directory's booking contacts
- * included. `pnpm check:dataset` runs it (./check-private-dataset.mts).
+ * none of it, members-only pages, posts and events and the venue directory included. `pnpm
+ * check:dataset` runs it (./check-private-dataset.mts).
  *
  * Sanity answers an anonymous query on a private dataset with 200 and an empty result, as if the
  * dataset were empty, never with an error. So the check reads the result, not the status, and uses
@@ -13,14 +13,13 @@
  */
 
 /**
- * Members-only documents: pages, posts and events that aren't for everyone, and Directory entries
- * with a booking contact (the rest of the venue directory is public, decision 0024). An anonymous
- * query must find none.
+ * Members-only documents: pages, posts and events that aren't for everyone, and the venue
+ * directory's entries (decision 0041). An anonymous query must find none.
  */
 export const MEMBERS_ONLY_QUERY =
-  '*[(_type in ["page", "post", "event"] && visibility.audience != "everyone") || (_type == "directoryEntry" && defined(bookingContact))]{ _id, _type }';
+  '*[(_type in ["page", "post", "event"] && visibility.audience != "everyone") || _type == "directoryEntry"]{ _id, _type }';
 
-/** Directory entries with a booking contact, which only Band, Business and Sponsor members see. */
+/** Directory entries with a booking contact: someone's name and phone number. */
 export const BOOKING_CONTACTS_QUERY = '*[_type == "directoryEntry" && defined(bookingContact)]';
 
 /** What an anonymous query can see: nothing at all, if the dataset is private. */

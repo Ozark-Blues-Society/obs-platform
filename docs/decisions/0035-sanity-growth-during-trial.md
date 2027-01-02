@@ -11,3 +11,7 @@ Status: Accepted (Parker, 2026-12-22, Discord, Q-20261222-001940-1588: "It is st
 ## Consequences
 
 - The launch runbook's Sanity section records the plan state; the trial's end date is still to come from Parker.
+
+Update 2026-12-27 (Parker, Discord): Sanity approved the non-profit plan for the Society's project. Its coupon is active as of 2026-12-27, so the project is now on the non-profit plan and Growth is no longer paid for. The trial had already become paid Growth by 2026-12-24, so its end date is no longer needed.
+
+Update 2026-12-30 (Parker, Discord: "yes to both", Q-20261227-185011-12230): the project is fully set up on the non-profit plan, and the `production` dataset is still private. The coupon's end date is not known.

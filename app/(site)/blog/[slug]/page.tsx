@@ -7,6 +7,7 @@ import { PostView } from "@/components/blog/post-view";
 import { NOT_FOUND_TITLE } from "@/components/layout/not-found-content";
 import { PageLoading } from "@/components/layout/page-loading";
 import { isPublished, POST_CONTENT, type PostContent } from "@/lib/blog/posts";
+import { blogIsShown } from "@/lib/env/blog";
 import { sharePhoto } from "@/lib/site/share";
 import { getGatedItem } from "@/sanity/content";
 
@@ -35,6 +36,7 @@ const loadPost = cache(async (slug: string) => {
 });
 
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
+  if (!blogIsShown()) return { title: NOT_FOUND_TITLE };
   const post = await loadPost((await params).slug);
   if (!post) return { title: NOT_FOUND_TITLE };
   // The headline is public, like the page header that shows it. In a preview it carries edit
@@ -48,6 +50,7 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
 }
 
 export default function PostPage({ params }: PageProps<"/blog/[slug]">) {
+  if (!blogIsShown()) notFound();
   return (
     <Suspense fallback={<PageLoading />}>
       <Post params={params} />

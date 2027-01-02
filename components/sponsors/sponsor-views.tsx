@@ -38,7 +38,7 @@ export function featuredSponsorProps(sponsor: CurrentSponsor): FeaturedSponsor {
     href: sponsor.website,
     blurb: sponsor.blurb,
     logo: sponsor.logo && (
-      <span className="inline-flex max-w-full rounded-lg bg-white p-4 text-muted">
+      <span className="inline-flex max-w-full rounded-lg bg-white p-4 text-primary-dark">
         <SanityImage
           photo={sponsor.logo}
           sizes="16rem"

@@ -25,7 +25,7 @@ describe("EventCard", () => {
     // 02:00 UTC on Dec 5 is 8 PM on Dec 4 in Central Time.
     const badge = card.querySelector("time");
     expect(badge).toHaveAttribute("dateTime", "2026-12-05T02:00:00.000Z");
-    expect(badge).toHaveTextContent("Dec4");
+    expect(badge).toHaveTextContent(/^Fri\s*Dec\s*4$/);
     expect(card).toHaveTextContent("Old Mill Music Hall · 8:00 PM");
     expect(card).toHaveTextContent("$15 · Members $10");
     expect(within(card).getByText("Members only")).toBeInTheDocument();
@@ -48,6 +48,34 @@ describe("EventCard", () => {
     const card = screen.getByRole("article");
     expect(card).not.toHaveTextContent("·");
     expect(card).not.toHaveTextContent("Members");
+    expect(card).not.toHaveTextContent("Posted by");
+  });
+
+  it("says who posted the event, in words, with the mark's color on the date too", () => {
+    const event = { title: "Blues Jam", href: "/events/jam", startsAt: "2026-07-01T23:00:00Z" };
+    const { rerender } = render(<EventCard {...event} postedBy="member" />);
+    const card = screen.getByRole("article");
+    expect(within(card).getByText("Posted by a member")).toBeVisible();
+    expect(card.querySelector("time")).toHaveClass("bg-member");
+
+    rerender(<EventCard {...event} postedBy="society" />);
+    expect(within(card).getByText("Posted by the Blues Society")).toBeVisible();
+    expect(card.querySelector("time")).toHaveClass("bg-society");
+  });
+
+  it("shows a photo with the date, and keeps no room for one without it", () => {
+    const event = { title: "Blues Jam", href: "/events/jam", startsAt: "2026-07-01T23:00:00Z" };
+    // eslint-disable-next-line @next/next/no-img-element
+    const photo = <img src="/night-owls.jpg" alt="Photo of Night Owls" />;
+    const { rerender } = render(<EventCard {...event} photo={photo} />);
+    const besideTheText = () => screen.getByRole("article").firstElementChild!;
+    expect(
+      within(besideTheText() as HTMLElement).getByRole("img", { name: "Photo of Night Owls" }),
+    ).toBeVisible();
+
+    rerender(<EventCard {...event} />);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(besideTheText().children).toHaveLength(1);
   });
 });
 

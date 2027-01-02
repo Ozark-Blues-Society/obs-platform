@@ -16,7 +16,7 @@ import { PUBLISHABLE_KEY, secretKey, SUPABASE_URL } from "./support/supabase-aut
 // list too, so each finds its payments by their buyer's name.
 const ADMIN = "avery.collins@example.com";
 const MANAGER = "jordan.ellis@example.com";
-const MEMBER = "marcus.lane@example.com"; // Band, active, no staff role
+const MEMBER = "marcus.lane@example.com"; // Artist, active, no staff role
 const LIST = "/admin/payments";
 const ADDRESS_PREFIX = "admin-payments.";
 
@@ -81,7 +81,7 @@ type Flag = { zeffyId: string; buyer: string; email: string; rateId: string };
 
 /**
  * Flags a membership payment for review with `reason`, as the webhook does when it can't apply it.
- * The unmapped one is for a rate of its own, named "Band" like a real one.
+ * The unmapped one is for a rate of its own, named "Artist" like a real one.
  */
 async function flagPayment(
   testInfo: TestInfo,
@@ -100,7 +100,7 @@ async function flagPayment(
     id: zeffyId,
     created,
     buyer: { ...fixture.buyer, email, first_name: "Payment", last_name: `Tester ${run}` },
-    items: [{ ...fixture.items[0], rate_id: rateId, rate_title: "Band" }],
+    items: [{ ...fixture.items[0], rate_id: rateId, rate_title: "Artist" }],
     recurring: fixture.recurring && {
       ...fixture.recurring,
       current_period_start: created,
@@ -212,17 +212,17 @@ test("an administrator maps an unmapped rate from its payment, which then applie
 
   const card = cardOf(page, flag.buyer);
   await expect(card).toContainText("Rate not in the level mapping");
-  await expect(card).toContainText("Its rate (“Band”) isn't in the level mapping");
+  await expect(card).toContainText("Its rate (“Artist”) isn't in the level mapping");
   await expect(card).toContainText(flag.email);
   // The rate is named after a level, so that level is suggested.
-  const level = card.getByLabel("Level for the “Band” rate");
-  await expect(level).toHaveValue("band");
+  const level = card.getByLabel("Level for the “Artist” rate");
+  await expect(level).toHaveValue("artist");
   await level.selectOption("individual");
   await card.getByRole("button", { name: "Add the rate and apply the payment" }).click();
 
   const status = page.getByRole("status").filter({ hasText: "Added" });
   await expect(status).toContainText(
-    "Added the “Band” rate to the level mapping as Individual. Applied Payment Tester",
+    "Added the “Artist” rate to the level mapping as Individual. Applied Payment Tester",
   );
   await expect(status).toContainText(
     "The website made an account for their email address and emailed them a welcome with a sign-in link.",
@@ -258,7 +258,7 @@ test("an administrator maps an unmapped rate from its payment, which then applie
   // The other payment for the rate can be processed now.
   const secondCard = cardOf(page, second.buyer);
   await expect(secondCard).toContainText(
-    "The “Band” rate is in the level mapping now, as Individual. Select Process again to apply the payment.",
+    "The “Artist” rate is in the level mapping now, as Individual. Select Process again to apply the payment.",
   );
   await expect(secondCard.getByLabel(/Level for/)).toHaveCount(0);
   await secondCard.getByRole("button", { name: "Process again" }).click();
@@ -296,7 +296,7 @@ async function flagFormerAddressPayment(testInfo: TestInfo) {
     .update({
       first_name: "Former",
       last_name: `Member ${run}`,
-      level: "band",
+      level: "artist",
       status: "expiring",
       expires_at: expiresAt.toISOString(),
       joined_at: "2021-06-01T17:00:00Z",
@@ -459,7 +459,7 @@ test("a membership manager resolves a refund but can't map a rate", async ({ pag
   // An unmapped rate: the manager can only process it again, which can't work yet.
   const unmappedCard = cardOf(page, unmapped.buyer);
   await expect(unmappedCard).toContainText(
-    "An administrator adds the “Band” rate to the level mapping first.",
+    "An administrator adds the “Artist” rate to the level mapping first.",
   );
   await expect(unmappedCard.getByRole("button", { name: /Add the rate/ })).toHaveCount(0);
   await unmappedCard.getByRole("button", { name: "Process again" }).click();
@@ -505,15 +505,15 @@ test("an administrator adds a rate to the mapping, changes its level and removes
 
   await form.getByLabel("Campaign id").fill(MEMBERSHIP_CAMPAIGN_ID);
   await form.getByLabel("Rate id").fill(rateId);
-  await form.getByLabel("Level").selectOption("business");
+  await form.getByLabel("Level").selectOption("individual");
   await form.getByRole("button", { name: "Add rate" }).click();
-  await expect(form.getByRole("status")).toHaveText(`Added rate ${rateId} as Business.`);
+  await expect(form.getByRole("status")).toHaveText(`Added rate ${rateId} as Individual.`);
 
   const row = page
     .getByRole("list", { name: "Mapped rates" })
     .getByRole("listitem")
     .filter({ hasText: `Rate ${rateId}` });
-  await expect(row.getByLabel("Level")).toHaveValue("business");
+  await expect(row.getByLabel("Level")).toHaveValue("individual");
   await row.getByLabel("Level").selectOption("sponsor");
   await row.getByRole("button", { name: "Save level" }).click();
   await expect(page.getByRole("status").filter({ hasText: "now buys" })).toHaveText(
@@ -535,8 +535,8 @@ test("an administrator adds a rate to the mapping, changes its level and removes
   // Each change is recorded, in the administrator's name, with the level before and after.
   const by = await profileId(ADMIN);
   expect(await mappingChanges(rateId)).toEqual([
-    { change: "added", old_level: null, new_level: "business", changed_by: by },
-    { change: "changed", old_level: "business", new_level: "sponsor", changed_by: by },
+    { change: "added", old_level: null, new_level: "individual", changed_by: by },
+    { change: "changed", old_level: "individual", new_level: "sponsor", changed_by: by },
     { change: "removed", old_level: "sponsor", new_level: null, changed_by: by },
   ]);
 });

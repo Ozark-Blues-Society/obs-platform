@@ -3,11 +3,13 @@
 -- a foreign table) lets anyone with the public API key read every row. A SECURITY DEFINER
 -- function there can do the same, and so can a function whose SET clause switches role: anyone
 -- with that key can call it, and it skips row level security. These cover future tables and
--- functions automatically; each table's own policies still need their own tests. The last two
+-- functions automatically; each table's own policies still need their own tests. The next two
 -- pin what the security review (docs/security-review.md) checked: the tables in public, and every
--- privilege visitors (anon) and signed-in members (authenticated) hold there.
+-- privilege visitors (anon) and signed-in members (authenticated) hold there. The last two are
+-- about the website's server code (service_role): what it can do with each table, and that a new
+-- table is out of its reach until a migration grants it, here as in production.
 begin;
-select plan(7);
+select plan(9);
 
 select is_empty(
   $$
@@ -37,9 +39,8 @@ select is_empty(
 );
 
 -- Postgres can't put row level security or security_invoker on materialized views or foreign
--- tables, and Supabase's default privileges let anon and authenticated select from new objects in
--- public. Supabase's database linter flags them as materialized_view_in_api and
--- foreign_table_in_api.
+-- tables, so a grant to anon or authenticated shows every row. Supabase's database linter flags
+-- them as materialized_view_in_api and foreign_table_in_api.
 select is_empty(
   $$
     select c.oid::regclass::text
@@ -54,12 +55,12 @@ select is_empty(
 
 -- PostgREST serves every function in public at /rest/v1/rpc/<name>. A SECURITY DEFINER function
 -- runs as its owner, postgres for anything a migration creates, and row level security doesn't
--- apply to postgres (it owns the tables and has BYPASSRLS). Supabase's default privileges let anon
--- and authenticated execute new functions in public, and revoking execute from public leaves those
--- grants in place. So this checks the schema, not the grants: a later grant can undo a revoke, but
--- it can't expose a schema the API doesn't serve. Trigger functions are left out: Postgres runs
--- them only as triggers, so the API can't call them. Supabase's database linter has a version
--- that goes by the grants: anon_ and authenticated_security_definer_function_executable.
+-- apply to postgres (it owns the tables and has BYPASSRLS). Postgres lets everyone execute a new
+-- function until a migration revokes that. This checks the schema, not the grants: a later grant
+-- can undo a revoke, but it can't expose a schema the API doesn't serve. Trigger functions are left
+-- out: Postgres runs them only as triggers, so the API can't call them. Supabase's database linter
+-- has a version that goes by the grants: anon_ and
+-- authenticated_security_definer_function_executable.
 select is_empty(
   $$
     select p.oid::regprocedure::text
@@ -114,6 +115,7 @@ select set_eq(
     where n.nspname = 'public' and c.relkind in ('r', 'p')
   $$,
   array[
+    'artist_listings', -- artist_listings_test.sql
     'email_address_changes', -- email_address_changes_test.sql
     'gig_sender_removals', -- former_member_deletion_test.sql
     'gig_submissions', -- gig_submissions_test.sql
@@ -140,10 +142,10 @@ select set_eq(
 
 -- Everything visitors and signed-in members can do with the Data API before row level security
 -- has its say: privileges on whole tables, on single columns, and functions they can call.
--- has_table_privilege() and its kin count grants to PUBLIC and inherited ones too. Supabase's
--- default privileges give anon and authenticated everything on a new table (and EXECUTE on a new
--- function) until a migration revokes it, so a missed revoke fails here. A grant a new feature
--- needs goes in this list in the same change, where a reviewer sees it.
+-- has_table_privilege() and its kin count grants to PUBLIC and inherited ones too. A new table
+-- still gives anon and authenticated TRUNCATE, REFERENCES, TRIGGER and MAINTAIN, and a new function
+-- gives everyone EXECUTE, until a migration revokes them, so a missed revoke fails here. A grant a
+-- new feature needs goes in this list in the same change, where a reviewer sees it.
 select set_eq(
   $$
     with roles(role) as (values ('anon'), ('authenticated')),
@@ -181,10 +183,18 @@ select set_eq(
     where n.nspname = 'public' and has_function_privilege(r.role, f.oid, 'EXECUTE')
   $$,
   array[
+    'anon SELECT artist_listings (act_name, contact_email, contact_phone, id, photo_path, '
+      || 'social_links, website)',
+    'authenticated SELECT artist_listings (act_name, contact_email, contact_phone, hidden_at, id, '
+      || 'opted_out, photo_path, profile_id, social_links, website)',
+    'authenticated INSERT artist_listings (act_name, contact_email, contact_phone, opted_out, '
+      || 'photo_path, social_links, website)',
+    'authenticated UPDATE artist_listings (act_name, contact_email, contact_phone, hidden_at, '
+      || 'opted_out, photo_path, social_links, website)',
     'anon SELECT listings',
     'authenticated SELECT listings',
-    'authenticated INSERT listings (body, category, contact_pref, photo_path, price, title)',
-    'authenticated UPDATE listings (body, category, contact_pref, photo_path, price, '
+    'authenticated INSERT listings (body, category, contact_pref, photo_paths, price, title)',
+    'authenticated UPDATE listings (body, category, contact_pref, photo_paths, price, '
       || 'reject_reason, status, title)',
     'authenticated DELETE listings',
     'authenticated SELECT member_files',
@@ -208,6 +218,84 @@ select set_eq(
   ],
   'visitors and signed-in members hold exactly the privileges in public that the security '
     || 'review checked: list a new grant here, beside the tests of the policies that limit it'
+);
+
+-- What the website's server code can do with each table. It reaches the database as service_role,
+-- which skips row level security, so these grants are all that limits it, and without one a table
+-- is out of its reach ("permission denied for table"). The functions it calls in public need them
+-- too: they run with its rights. Grant what the code uses, and list it here in the same change.
+-- TRUNCATE and the other privileges the Data API can't use are left out.
+select set_eq(
+  $$
+    with tables as (
+      select c.oid, c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f')
+    )
+    select format('%s: %s', t.relname, string_agg(p.privilege, ', ' order by p.position))
+    from tables t
+    cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE'])
+      with ordinality as p(privilege, position)
+    where has_table_privilege('service_role', t.oid, p.privilege)
+    group by t.relname
+    union all
+    select format('%s: %s (%s)', t.relname, p.privilege,
+      string_agg(a.attname, ', ' order by a.attname))
+    from tables t
+    cross join unnest(array['SELECT', 'INSERT', 'UPDATE']) as p(privilege)
+    join pg_attribute a on a.attrelid = t.oid and a.attnum > 0 and not a.attisdropped
+    where not has_table_privilege('service_role', t.oid, p.privilege)
+      and has_column_privilege('service_role', t.oid, a.attnum, p.privilege)
+    group by t.relname, p.privilege
+  $$,
+  array[
+    'artist_listings: SELECT (opted_out, opted_out_as_of, profile_id)',
+    'artist_listings: INSERT (opted_out, opted_out_as_of, profile_id)',
+    'artist_listings: UPDATE (opted_out, opted_out_as_of)',
+    'email_address_changes: SELECT',
+    'gig_sender_removals: SELECT, INSERT, DELETE',
+    'gig_submissions: SELECT, INSERT, DELETE',
+    'listing_messages: SELECT, INSERT, DELETE',
+    'listing_photo_deletions: SELECT, INSERT, UPDATE, DELETE',
+    'listing_reminders: SELECT, INSERT, UPDATE, DELETE',
+    'listings: SELECT, DELETE',
+    'listings: UPDATE (approved_at, expires_at, status)',
+    'mailerlite_subscribers: SELECT, INSERT, UPDATE, DELETE',
+    'membership_emails: SELECT, INSERT, UPDATE, DELETE',
+    'newsletter_signups: SELECT, INSERT, DELETE',
+    'payments: SELECT, INSERT, UPDATE, DELETE',
+    'profiles: SELECT',
+    'profiles: UPDATE (auto_renew, expires_at, first_name, joined_at, last_name, level, phone, '
+      || 'status)',
+    'user_roles: SELECT',
+    'volunteer_signups: SELECT, INSERT, DELETE',
+    'zeffy_events: SELECT, INSERT, UPDATE, DELETE',
+    'zeffy_level_mappings: SELECT',
+    'zeffy_reconciliations: SELECT, INSERT, UPDATE, DELETE'
+  ],
+  'the website''s server code holds exactly the privileges on tables in public that it uses'
+);
+
+-- In a Supabase project made since May 30, 2026 the API's roles can't use a new table, sequence or
+-- function in public until it's granted, so in production a migration that forgets a grant breaks
+-- the feature. A database that lets them, as local ones used to, hides that from every other test
+-- (op-nbj21). auto_expose_new_tables in supabase/config.jsonc keeps it off. EXECUTE for everyone is
+-- Postgres's own default, so revoke that first, as the migrations do.
+create table public.new_table (id bigint generated always as identity);
+create function public.new_function() returns integer language sql as 'select 1';
+revoke all on function public.new_function() from public;
+
+select is_empty(
+  $$
+    select r.role
+    from unnest(array['anon', 'authenticated', 'service_role']) as r(role)
+    where has_table_privilege(r.role, 'public.new_table', 'SELECT, INSERT, UPDATE, DELETE')
+      or has_sequence_privilege(r.role, 'public.new_table_id_seq', 'USAGE, SELECT')
+      or has_function_privilege(r.role, 'public.new_function()', 'EXECUTE')
+  $$,
+  'a new table, sequence or function in public is out of the API roles'' reach until it is granted, '
+    || 'as in production: if this fails, run supabase db reset'
 );
 
 select * from finish();

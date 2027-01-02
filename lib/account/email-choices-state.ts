@@ -15,7 +15,7 @@ export type EmailChoicesFormState =
     };
 
 export const EMAIL_CHOICES_MESSAGES = {
-  newsletterHint: "New blog posts and upcoming shows, once a month.",
+  newsletterHint: "Society news and upcoming shows, once a month.",
   eventsHint: "Shows and events, as they're announced.",
   paused:
     "The Society's newsletter and announcements aren't reaching you right now. Choose what you'd like and select Save to get them again.",

@@ -80,3 +80,49 @@ export async function writeToStandIn(
   });
   expect(response.status(), await response.text()).toBe(200);
 }
+
+/** How many queries the site has sent with this text in their parameters, such as a page's slug. */
+export async function countQueries(request: APIRequestContext, about: string): Promise<number> {
+  const response = await request.get(`${SANITY_STAND_IN_URL}/stand-in/queries`, {
+    params: { about },
+  });
+  return ((await response.json()) as { count: number }).count;
+}
+
+/** Leaves queries with this text in their parameters without an answer, until the returned function is called. */
+export async function holdAnswers(request: APIRequestContext, about: string) {
+  const held = `${SANITY_STAND_IN_URL}/stand-in/held?${new URLSearchParams({ about })}`;
+  expect((await request.post(held)).status()).toBe(200);
+  return async () => {
+    expect((await request.delete(held)).status()).toBe(200);
+  };
+}
+
+/**
+ * Holds the page's Sanity Live connection open until the returned function is called, which tells
+ * the page that an editor has published something. Later connections go to the stand-in. Call it
+ * before opening the page.
+ */
+export async function announcePublishTo(page: Page): Promise<() => void> {
+  let announce!: () => void;
+  const announced = new Promise<void>((resolve) => {
+    announce = resolve;
+  });
+  await page.route(
+    /\/data\/live\/events\//,
+    async (route) => {
+      await announced;
+      await route.fulfill({
+        headers: {
+          "content-type": "text/event-stream",
+          "access-control-allow-origin": new URL(page.url()).origin,
+          "access-control-allow-credentials": "true",
+        },
+        // The tag is the one the stand-in gives every answer.
+        body: 'retry: 600000\n\nevent: welcome\ndata: {}\n\nid: 1\nevent: message\ndata: {"tags":["s1:e2e"]}\n\n',
+      });
+    },
+    { times: 1 },
+  );
+  return announce;
+}

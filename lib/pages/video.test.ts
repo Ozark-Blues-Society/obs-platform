@@ -38,10 +38,13 @@ describe("videoEmbed", () => {
     );
   });
 
-  it("plays a Bandcamp player link as Bandcamp gives it", () => {
-    const link =
-      "https://bandcamp.com/EmbeddedPlayer/album=1234567890/size=large/bgcol=ffffff/linkcol=0687f5/tracklist=false/artwork=small/transparent=true/";
-    expect(videoEmbed(link)).toEqual({ provider: "bandcamp", src: link });
+  it("plays a Bandcamp player link, with the background of the style the editor picked", () => {
+    const player =
+      "https://bandcamp.com/EmbeddedPlayer/album=1234567890/size=large/bgcol=333333/linkcol=ffffff/tracklist=false/artwork=small/";
+    expect(videoEmbed(player)).toEqual({ provider: "bandcamp", src: player });
+    // As Bandcamp gives it: see-through, so white words could be on white.
+    expect(videoEmbed(`${player}transparent=true/`)?.src).toBe(player);
+    expect(videoEmbed(`${player}transparent=true/track=987/`)?.src).toBe(`${player}track=987/`);
   });
 
   it("refuses links it can't embed, so an <iframe> only ever shows these three players", () => {

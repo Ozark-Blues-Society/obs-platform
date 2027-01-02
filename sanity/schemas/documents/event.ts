@@ -32,10 +32,11 @@ export const event = defineType({
   title: "Event",
   type: "document",
   fields: [
-    // A gig a Band, Business or Sponsor member sent from My Account (decision 0003, backlog N-1), or
-    // a venue's director an event at their venue (decision 0030, backlog V-4), arrives as a draft
-    // with these two set. The website writes them, so editors can't change them here, and the site
-    // never shows them. They stay hidden on every other event.
+    // A gig a member sent from My Account (decision 0003, backlog N-1), or a venue's director an
+    // event at their venue (decision 0030, backlog V-4), arrives as a draft with these two set. The
+    // website writes them, so editors can't change them here. The site never says who sent an event,
+    // but an Artist member's gig shows the photo from their directory listing (lib/events/load.ts).
+    // They stay hidden on every other event.
     defineField({
       name: "submittedBy",
       title: "Submitted by",
@@ -71,6 +72,8 @@ export const event = defineType({
         }),
       ],
     }),
+    // The calendar marks every event that has one as posted by a member (decision 0041). That's all
+    // the site shows of it.
     defineField({
       name: "submissionStatus",
       title: "Submission status",

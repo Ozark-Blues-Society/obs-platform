@@ -31,9 +31,11 @@ const PLACEMENTS: Record<LogoPlacement, string> = {
 export function SponsorLogo({ name, href, logo, placement = "logo", className }: SponsorLogoProps) {
   const showLogo = Boolean(logo) && placement !== "name";
   const classes = cx(
-    "inline-flex max-w-full items-center justify-center rounded-lg border bg-white text-center font-serif wrap-anywhere text-muted no-underline",
-    showLogo ? "border-transparent" : "border-dashed border-line",
-    href && "hover:border-line-strong",
+    "inline-flex max-w-full items-center justify-center rounded-lg border text-center font-serif wrap-anywhere no-underline",
+    showLogo
+      ? "border-transparent bg-white text-primary-dark"
+      : "border-dashed border-line-strong bg-surface text-muted",
+    href && "hover:border-white",
     PLACEMENTS[placement],
     className,
   );

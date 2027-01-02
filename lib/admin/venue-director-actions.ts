@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { looksLikeEmail, normalizeEmail } from "@/lib/auth/sign-in-state";
 import { getRoles, requireUser } from "@/lib/auth/user";
-import { activeLevel, directsVenues, isMembershipLevel } from "@/lib/members/access";
+import { activeLevel, isMembershipLevel } from "@/lib/members/access";
 import { createClient } from "@/lib/supabase/server";
 import { lookUpVenues } from "@/sanity/content/venues";
 import { personName } from "./roles-state";
@@ -124,7 +124,7 @@ export async function addVenueDirector(
       },
       new Date(),
     );
-    return { status: "added", message: addedMessage(name, venue.name, directsVenues(level)) };
+    return { status: "added", message: addedMessage(name, venue.name, level !== null) };
   } catch (cause) {
     console.error("Adding a venue director failed:", cause);
     return problem(null, VENUE_DIRECTOR_MESSAGES.unavailable);

@@ -7,17 +7,20 @@ and where the settings are, so you can answer their questions.
 
 ## What members see
 
-1. **The Membership page** lists the four levels with their yearly price, who each is for and its
-   benefits.
+1. **The Membership page** lists the two levels to choose from, Individual and Artist, with their
+   yearly price, who each is for and its benefits, and says how old members have to be. **Sponsor
+   the Society**, below them, has the Sponsor level.
 2. **Sign in first.** The page asks people to sign in first and to pay with the same email address
    they sign in with. That address is how the website matches a payment to a member. Someone who
    isn't a member yet can't sign in. They pay with the address they'd like to use, and the website
    emails them a link to sign in once the payment comes through.
 3. **Join.** Each level has a **Join** button. It opens the Society's membership form on Zeffy.
    Zeffy can't be told which level was pressed, so the page says which option to choose on the form
-   ("On Zeffy's form, choose Band"). On the form, members can choose whether their membership renews
+   ("On Zeffy's form, choose Artist"). On the form, members can choose whether their membership renews
    by itself each year. Sponsors have a form of their own on Zeffy, with a rate for each sponsor
-   tier: the Sponsor card's **Join** button opens it, and they choose their tier there.
+   tier: the Sponsor card's **Join** button opens it, and they choose their tier there. The Artist
+   card says that the Artist Directory is public, and the form asks Artists whether they want a
+   listing in it.
 4. **After paying,** Zeffy sends them back to the website's thank-you page. If they're signed in,
    it shows their membership as soon as the payment has been recorded, usually within seconds.
    Otherwise it says the website will email them once it's confirmed. Their membership then shows on
@@ -51,10 +54,15 @@ Zeffy** link.
   [Site settings](site-settings.md)).
 - **The prices** are set on Zeffy's form, one option per level. The website shows them too, so when
   the board changes a price, change it on the Zeffy form and ask the website's developers to change
-  it on the website. Keep the form's options named like the levels (Individual, Band and Business),
+  it on the website. Keep the form's options named like the levels (Individual and Artist),
   because the Membership page tells members which one to choose. The sponsor tiers' names, prices
   and benefits are in the Studio too (see [Sponsor tiers](sponsors.md#sponsor-tiers)): keep them the
   same as on the sponsor form.
+- **The question about the Artist Directory** is on the membership form in Zeffy, under
+  **Questions**, for the Artist option only. The website knows it by the words "Artist Directory",
+  and reads the answer by its words, so keep the question and its two answers as they are. Keep it
+  optional too: if it's required, Zeffy refuses the check and cash payments that the website records
+  there for Artists.
 - **The thank-you page:** in Zeffy's campaign editor, the setting to send payers to a custom
   thank-you page should point to the website's `/join/thanks` page, on the membership form and on
   the sponsor form.
@@ -69,7 +77,14 @@ Zeffy** link.
   Membership page tell them that we have their payment and are checking it, so they don't need to pay
   again.
 - **"Which option do I choose?"** The one named on the card they pressed **Join** on, for example
-  **Band** for a band. Sponsors choose their sponsor tier on the sponsor form.
+  **Artist** for a band. Sponsors choose their sponsor tier on the sponsor form.
+- **"I said no to the Artist Directory. Can I still be in it?"** Yes. On **My Account**, under
+  **Your artist listing**, they press **Opt back in** and fill in their listing. An Artist who said
+  yes, or skipped the question, only has to fill it in. Anyone in the directory can opt out in the
+  same place.
+- **"Can my child join?"** Yes, from the age of 13. Members under 18 need a parent's or guardian's
+  permission. The Membership page, the privacy policy and the terms of use all say so; the website
+  doesn't ask anyone's age.
 - **"Can I pay by check or cash?"** Yes: the membership manager records those payments on the
   [member list](members.md#recording-a-check-or-cash-payment), and Zeffy emails them its
   confirmation.

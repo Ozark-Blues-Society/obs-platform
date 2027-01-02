@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  artistMembershipPayment,
   disputedMembershipPayment,
   donationPayment,
   offlineMembershipPayment,
@@ -53,11 +54,33 @@ describe("parseMembershipPayment", () => {
       recurring: {
         is_recurring: true,
         status: "active",
+        subscription_id: recurringMembershipPayment.recurring?.subscription_id,
         current_period_end: recurringMembershipPayment.recurring?.current_period_end,
       },
     });
     // The buyer's address and the per-ticket answers aren't kept.
     expect(JSON.stringify(membership)).not.toContain("Example Street");
+  });
+
+  it("keeps an Artist's answer about the Artist Directory, and no other answer", () => {
+    const asked = artistMembershipPayment.items[0].questions;
+    const payment = {
+      ...artistMembershipPayment,
+      buyer_questions: [{ question: "How did you hear about us?", type: "text", answer: "Radio" }],
+    };
+    expect(asked.map((each) => each.question).slice(0, 2)).toEqual(["Member name", "Member email"]);
+    expect(read(payment).items[0].questions).toEqual([
+      { question: asked[2].question, answer: "No, leave me out" },
+    ]);
+    expect(JSON.stringify(read(payment))).not.toMatch(/Member name|Radio/);
+  });
+
+  it("reads a subscription without a usable id: that's only for telling its renewals apart", () => {
+    for (const subscription_id of [undefined, null, 42]) {
+      const recurring = { ...recurringMembershipPayment.recurring!, subscription_id };
+      const payment = read({ ...recurringMembershipPayment, recurring });
+      expect(payment.recurring?.subscription_id ?? null).toBeNull();
+    }
   });
 
   it("reads values the snapshot doesn't list, which Zeffy may add later", () => {

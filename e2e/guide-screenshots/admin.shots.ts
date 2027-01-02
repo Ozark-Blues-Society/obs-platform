@@ -5,7 +5,7 @@ import { recurringMembershipPayment } from "../../lib/zeffy/fixtures";
 import { parseMembershipPayment } from "../../lib/zeffy/membership";
 import { FIXTURE_PASSWORD } from "../support/member-files";
 import { deleteFromStandIn, SANITY_STAND_IN_URL } from "../support/sanity";
-import { SUPABASE_URL, secretKey } from "../support/supabase-auth";
+import { SUPABASE_URL, clientAs, secretKey } from "../support/supabase-auth";
 import { savePng } from "./save";
 
 // Screenshots of the admin screens for the volunteer guide (docs/volunteer-guide/), from the local
@@ -18,7 +18,7 @@ const MANAGER = "jordan.ellis@example.com"; // Membership Manager, the role the 
 const MODERATOR = "dale.ramsey@example.com";
 const EDITOR = "morgan.hale@example.com";
 
-// A member of the screenshots' own (Band, ends in 12 days), and the buyer of a payment for a rate
+// A member of the screenshots' own (Artist, ends in 12 days), and the buyer of a payment for a rate
 // the level mapping doesn't have yet.
 const MEMBER = { email: "lou.hartley@example.com", first: "Lou", last: "Hartley" };
 const BUYER = { email: "sam.ortega@example.com", first: "Sam", last: "Ortega" };
@@ -91,13 +91,16 @@ async function deleteMade() {
   // Recording the check syncs the member to the MailerLite stand-in. That record outlives its
   // profile (it isn't a foreign key), so delete it by address, as the e2e tests do.
   await db.from("mailerlite_subscribers").delete().in("email", [MEMBER.email, BUYER.email]);
-  const { data: files } = await db
+  // Files are the editor's to delete: the site's server code can't reach their table.
+  const editor = await clientAs(EDITOR, FIXTURE_PASSWORD);
+  const { data: files, error } = await editor
     .from("member_files")
     .select("id, object_path")
     .eq("title", FILE_TITLE);
+  expect(error, error?.message).toBeNull();
   for (const file of files ?? []) {
-    await db.storage.from(FILE_BUCKET).remove([file.object_path]);
-    await db.from("member_files").delete().eq("id", file.id);
+    await editor.storage.from(FILE_BUCKET).remove([file.object_path]);
+    await editor.from("member_files").delete().eq("id", file.id);
   }
 }
 
@@ -118,7 +121,7 @@ test("the member list and recording a check payment", async ({ page }) => {
   const { error: profileError } = await db
     .from("profiles")
     .update({
-      level: "band",
+      level: "artist",
       status: "expiring",
       expires_at: expiresAt.toISOString(),
       joined_at: new Date(expiresAt.getTime() - 3 * 365 * DAY).toISOString(),
@@ -132,7 +135,7 @@ test("the member list and recording a check payment", async ({ page }) => {
     kind: "zeffy",
     amount_cents: 5000,
     paid_at: new Date(expiresAt.getTime() - 365 * DAY).toISOString(),
-    level: "band",
+    level: "artist",
     period_end: expiresAt.toISOString(),
     zeffy_payment_id: randomUUID(),
   });
@@ -162,7 +165,7 @@ test("the member list and recording a check payment", async ({ page }) => {
 
 test("a payment to review and the level mapping", async ({ page }) => {
   // As the webhook flags a payment for a rate the level mapping doesn't have: here the Society
-  // made a new Band rate on the Zeffy form, at the board's Band price.
+  // made a new Artist rate on the Zeffy form, at the board's Artist price.
   const created = Math.floor(Date.now() / 1000) - 2 * 60 * 60;
   const amount = 5000;
   const payment = {
@@ -177,7 +180,12 @@ test("a payment to review and the level mapping", async ({ page }) => {
       last_name: BUYER.last,
     },
     items: [
-      { ...recurringMembershipPayment.items[0], amount, rate_id: randomUUID(), rate_title: "Band" },
+      {
+        ...recurringMembershipPayment.items[0],
+        amount,
+        rate_id: randomUUID(),
+        rate_title: "Artist",
+      },
     ],
     recurring: recurringMembershipPayment.recurring && {
       ...recurringMembershipPayment.recurring,
@@ -230,6 +238,13 @@ test("the classifieds queue", async ({ page }) => {
   await shoot(page, listing, "classifieds-reject");
 });
 
+test("the artist listings", async ({ page }) => {
+  await signIn(page, ADMIN, "/admin/artists");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Show again: Backroad Walsh" })).toBeVisible();
+  await shoot(page, main, "artist-listings", { margin: 0 });
+});
+
 test("members-only files", async ({ page }) => {
   await signIn(page, EDITOR, "/admin/files");
   const upload = page.getByRole("region", { name: "Upload a file" });
@@ -246,7 +261,7 @@ test("members-only files", async ({ page }) => {
   await shoot(page, page.getByRole("main"), "files", { margin: 0 });
 });
 
-test("the monthly digest", async ({ page, request }) => {
+test("the monthly digest @blog-shown", async ({ page, request }) => {
   // Three posts in a month of their own, two months ago, as the Studio would publish them.
   const now = new Date();
   const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1));

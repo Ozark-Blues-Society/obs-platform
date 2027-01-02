@@ -10,7 +10,7 @@ administrator gives the Membership Manager role on the [Roles](roles.md) screen.
 
 ## Totals
 
-The **Totals** table counts the members of each level, Individual, Band, Business and Sponsor, by
+The **Totals** table counts the members of each level, Individual, Artist and Sponsor, by
 status, and then all levels together. It always counts everyone, whatever you search for below.
 Accounts that never paid, such as a volunteer's, aren't in the table: the line under it says how
 many there are.
@@ -110,7 +110,7 @@ says until when. Then the website adds the payment to Zeffy, the Society's recor
 and Zeffy emails the member its confirmation. The website sends no email of its own. The payment
 comes first in the member's payments:
 
-![The member's payments after recording a check: the check for Band, recorded by Jordan Ellis, marked Not in Zeffy yet because the website isn't connected to Zeffy yet, above last year's payment made on Zeffy](images/member-payments.png)
+![The member's payments after recording a check: the check for Artist, recorded by Jordan Ellis, marked Not in Zeffy yet because the website isn't connected to Zeffy yet, above last year's payment made on Zeffy](images/member-payments.png)
 
 Good to know:
 
@@ -171,8 +171,8 @@ Until then, the website doesn't add its own record to Zeffy.
 The website deletes a former member's account and payments 5 years after their membership ended, as
 the privacy policy says. It does this by itself, the next morning: the records of a membership that
 ended on May 31, 2022 are kept through May 31, 2027 and go on June 1. Their page, their payments and
-any classifieds listings go, and they're no longer in the list or the spreadsheet. It can't be
-undone. Someone who rejoins keeps everything, and the 5 years count from when that membership ends.
+any classifieds or artist listings go, and they're no longer in the list or the spreadsheet. It can't
+be undone. Someone who rejoins keeps everything, and the 5 years count from when that membership ends.
 
 Gigs they sent from My Account stay on the calendar, but their name comes off: the website clears
 **Submitted by** on each one ([Gigs members send](events-and-venues.md#gigs-members-send)).

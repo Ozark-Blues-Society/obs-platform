@@ -4,11 +4,13 @@
  * and one for Sponsor members only. Each code is a marker, so a test can check that no response
  * reaches someone who may not see it. The Join page (M-4) shows the same benefits, and links to a
  * made-up Zeffy membership form and a made-up sponsor form (decision 0026), which no test ever
- * reaches. The home page (P-1) shows its own words and photo.
+ * reaches. The home page (P-1) shows its own words and photo, and in its About section the first
+ * text and photo of About & Volunteer (ABOUT_PAGE in ./sanity-content.mts).
  *
  * The volunteer coordinator's address is made up too: the volunteer form on About & Volunteer
  * (backlog P-5) emails each sign-up there, and Mailpit catches it. So is the Zeffy donation form's,
  * which the Donate page (P-6) embeds beside its own words: its test answers it with a stand-in page.
+ * And so is the PayPal donation link under the form (decision 0041), which no test opens.
  *
  * Only the home page's, the membership, the Donate page's and the volunteer fields are filled in: no
  * footer text, social links or menu links, so the header and footer stay the built-in ones that
@@ -18,8 +20,10 @@
 /** The home page's words, and its photo's file on Sanity's image CDN (which tests refuse). */
 export const HOME_PAGE = {
   eyebrow: "E2E since the first jam",
-  headline: "E2E blues in the hills, every week.",
-  intro: "E2E shows, jams and workshops all year.",
+  // As long as the Society's own words, so that on a computer they reach the photo beside them.
+  headline: "E2E blues in the hills, local players, and the people who keep it alive.",
+  intro:
+    "E2E shows, jams, workshops, and a home for musicians. Become a member and get discounts, members-only events, and first word on everything we do.",
   membershipText: "E2E discounts and members-only socials.",
   photo: "image-e2eHomePhoto1-1600x900-jpg",
 } as const;
@@ -63,13 +67,16 @@ export const DONATION_FORM_URL = "https://www.zeffy.com/en-US/donation-form/e2e-
 export const DONATION_FORM_EMBED_URL =
   "https://www.zeffy.com/embed/donation-form/e2e-donation-form";
 
-const ALL_LEVELS = ["individual", "band", "business", "sponsor"];
+/** The Society's donation link on PayPal, made up too: the Donate page links to it. */
+export const PAYPAL_DONATION_URL = "https://www.paypal.com/donate/?hosted_button_id=E2EDONATEBTN1";
+
+const ALL_LEVELS = ["individual", "artist", "sponsor"];
 
 /** The benefits in the settings below, each with the levels that get it. */
 export const BENEFITS = [
   { text: "Post in the classifieds", levels: ALL_LEVELS },
   { text: "10% off paid Society events and other paid items", levels: ["sponsor"] },
-  { text: "Venue directory: booking contacts", levels: ["band", "business", "sponsor"] },
+  { text: "Listing in the public Artist Directory", levels: ["artist"] },
 ];
 
 /**
@@ -91,6 +98,7 @@ export const SITE_SETTINGS_DOCUMENTS = [
     homeHeadline: HOME_PAGE.headline,
     homeIntro: HOME_PAGE.intro,
     homePhoto: { _type: "image", asset: { _type: "reference", _ref: HOME_PAGE.photo } },
+    homeAboutPage: { _type: "reference", _ref: "page-e2e-about-and-volunteer" },
     homeMembershipText: HOME_PAGE.membershipText,
     membershipBenefits: BENEFITS.map(({ text, levels }, i) => ({
       _type: "benefit",
@@ -132,6 +140,7 @@ export const SITE_SETTINGS_DOCUMENTS = [
       },
     ],
     donationFormUrl: DONATION_FORM_URL,
+    paypalDonationUrl: PAYPAL_DONATION_URL,
     volunteerCoordinatorEmail: VOLUNTEER_COORDINATOR,
     perkCodes: [
       {

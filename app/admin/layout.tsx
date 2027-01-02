@@ -1,5 +1,7 @@
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/layout/skip-link";
+import { ADMIN_ARTISTS_PATH } from "@/lib/admin/artist-listings-state";
 import { MEMBERS_PATH } from "@/lib/admin/members-state";
+import { blogIsShown } from "@/lib/env/blog";
 import { MODERATION_PATH } from "@/lib/listings/moderation-state";
 import { PAYMENT_REVIEW_PATH } from "@/lib/zeffy/review-state";
 import { AdminNavLink } from "./admin-nav-link";
@@ -14,7 +16,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       <SkipLink />
-      <nav aria-label="Admin" className="bg-primary-dark px-4 py-3 md:w-56 md:shrink-0 md:py-6">
+      <nav aria-label="Admin" className="bg-deep px-4 py-3 md:w-56 md:shrink-0 md:py-6">
         <p className="px-2 font-serif text-lg text-white">OBS Admin</p>
         <ul className="mt-2 flex flex-wrap gap-1 md:mt-4 md:flex-col">
           <li>
@@ -26,11 +28,16 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <li>
             <AdminNavLink href="/admin/files">Members-only files</AdminNavLink>
           </li>
-          <li>
-            <AdminNavLink href="/admin/digest">Monthly digest</AdminNavLink>
-          </li>
+          {blogIsShown() && (
+            <li>
+              <AdminNavLink href="/admin/digest">Monthly digest</AdminNavLink>
+            </li>
+          )}
           <li>
             <AdminNavLink href={MODERATION_PATH}>Classifieds queue</AdminNavLink>
+          </li>
+          <li>
+            <AdminNavLink href={ADMIN_ARTISTS_PATH}>Artist Directory</AdminNavLink>
           </li>
           <li>
             <AdminNavLink href={PAYMENT_REVIEW_PATH}>Payment review</AdminNavLink>

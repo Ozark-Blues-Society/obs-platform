@@ -26,7 +26,7 @@ test("fonts are self-hosted and the page uses the design tokens", async ({ page,
       .filter((font) => font.status === "loaded")
       .map((font) => font.family.replaceAll('"', "")),
   );
-  expect(loadedFamilies).toEqual(expect.arrayContaining(["Inter", "DM Serif Display"]));
+  expect(loadedFamilies).toEqual(expect.arrayContaining(["Figtree", "Besley"]));
   expect(fontRequests.length).toBeGreaterThan(0);
   for (const url of fontRequests) {
     expect(new URL(url).origin).toBe(new URL(baseURL!).origin);
@@ -49,10 +49,10 @@ test("fonts are self-hosted and the page uses the design tokens", async ({ page,
   });
   expect(body.background).toBe(await token("canvas"));
   expect(body.color).toBe(await token("ink"));
-  expect(body.font).toMatch(/^"?Inter"?,/);
+  expect(body.font).toMatch(/^"?Figtree"?,/);
 
   const heading = page.getByRole("heading", { level: 1 });
   expect(await heading.evaluate((element) => getComputedStyle(element).fontFamily)).toMatch(
-    /^"?DM Serif Display"?,/,
+    /^"?Besley"?,/,
   );
 });

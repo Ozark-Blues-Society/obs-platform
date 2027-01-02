@@ -38,15 +38,10 @@ export function LockOverlay({
 }: LockOverlayProps) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
-    <div
-      className={cx(
-        "relative min-h-72 overflow-hidden rounded-card border border-line bg-surface shadow-card",
-        className,
-      )}
-    >
+    <div className={cx("relative min-h-72 overflow-hidden rounded-card bg-surface", className)}>
       <Placeholder />
-      <div className="absolute inset-0 flex items-end justify-center bg-linear-to-b from-canvas/20 to-canvas/97 to-45% p-4 sm:p-6">
-        <div className="w-full max-w-105 rounded-card border border-line bg-surface p-6 text-center shadow-card">
+      <div className="absolute inset-0 flex items-end justify-center bg-canvas/50 p-4 sm:p-6">
+        <div className="w-full max-w-105 rounded-card border border-transparent bg-surface p-6 text-center">
           <LockIcon className="mx-auto size-8 text-accent-dark" />
           <Heading className="mt-2 text-h3">{title}</Heading>
           <p className="mt-2 text-small text-muted">{description}</p>

@@ -4,7 +4,7 @@ import { cx } from "@/lib/cx";
 import { ACCOUNT_PATH, JOIN_PATH, SIGN_IN_PATH } from "@/lib/site/navigation";
 import { readSupabaseConfig } from "@/lib/supabase/config";
 
-// The concept's small header buttons: outlined in the header's white text, or solid brass. Each
+// The concept's small header buttons: outlined in the header's white text, or solid gold. Each
 // stays on one line.
 const OUTLINED = { variant: "ghost", size: "sm" } as const;
 const SOLID = { variant: "primary", size: "sm" } as const;

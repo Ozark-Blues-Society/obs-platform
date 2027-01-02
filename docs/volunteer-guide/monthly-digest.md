@@ -1,5 +1,10 @@
 # Monthly email digest
 
+> **The digest is hidden for now, with the blog** (see [Blog posts](blog-posts.md)): it's made of blog
+> posts, so **Monthly digest** isn't in the admin menu and its page says "not found". Write the
+> newsletter in MailerLite's own editor instead, and send it to the **Newsletter** group only. This
+> page describes the digest as it will be once the blog is turned back on.
+
 For the newsletter writer, who needs the **Editor** or **Administrator** role (see
 [Roles](roles.md)). Each month the website gathers the blog posts marked **Include in the monthly
 email digest** into a newsletter in the Society's colors. You copy it from the website and paste it
@@ -16,7 +21,7 @@ People choose what they get from the Society, and MailerLite keeps their choices
 | An announcement of a show     | Event announcements   |
 
 Send each campaign to its group, and only that group. Members switch each one off or on in My
-Account, and visitors sign up for the newsletter at the end of the blog page, so a campaign sent to
+Account, and visitors sign up for the newsletter on the home page, so a campaign sent to
 other groups would reach people who said no to it.
 
 ## Before the first digest
@@ -52,11 +57,11 @@ Posts come newest first. Unpublished changes (drafts) never go in.
 4. Select **Copy the newsletter**. The page says "Copied." If your browser won't copy, open **Show
    the HTML**, select everything in the box and copy it.
 
-![The Monthly digest screen for October 2026: the month to choose, the three posts in that month's digest (one marked Members only), and the Copy the newsletter button. A yellow box warns that the mailing address isn't in Site settings yet](images/digest.png)
+![The Monthly digest screen for November 2026: the month to choose, the three posts in that month's digest (one marked Members only), and the Copy the newsletter button. A box with a yellow outline warns that the mailing address isn't in Site settings yet](images/digest.png)
 
 Below the button, the page shows the newsletter as subscribers will see it:
 
-![The newsletter's preview: the header with the Society's logo and name, "October 2026 at the Ozark Blues Society", and each post with its category, date, summary and a link to read it, the members-only one with a link to sign in or join instead](images/digest-newsletter.png)
+![The newsletter's preview: the header with the Society's logo and name, "November 2026 at the Ozark Blues Society", and each post with its category, date, summary and a link to read it, the members-only one with a link to sign in or join instead](images/digest-newsletter.png)
 
 The page also suggests a subject, such as "November 2026 at the Ozark Blues Society".
 

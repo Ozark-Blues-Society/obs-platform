@@ -1,5 +1,5 @@
 import "server-only";
-import { activeLevel, directsVenues, isMembershipLevel } from "@/lib/members/access";
+import { activeLevel, isMembershipLevel } from "@/lib/members/access";
 import { createClient } from "@/lib/supabase/server";
 import { lookUpVenues } from "@/sanity/content/venues";
 import { personName } from "./roles-state";
@@ -70,7 +70,7 @@ export async function listVenueDirectors(now = new Date()): Promise<VenueDirecto
           id: row.profile_id,
           name: personName(profile),
           email: profile.email,
-          canDirect: directsVenues(level),
+          canDirect: level !== null,
           venues: [],
         },
         first: profile.first_name,

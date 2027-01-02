@@ -11,7 +11,7 @@ import { MEMBERSHIP_LEVELS, type MembershipLevel } from "../../sanity/schemas/op
 
 export type LevelDues = {
   level: MembershipLevel;
-  /** The level's name as the board writes it: "Band". */
+  /** The level's name as the board writes it: "Artist". */
   title: string;
   /** What a year costs, in whole US dollars. */
   pricePerYear: number;
@@ -21,8 +21,7 @@ export type LevelDues = {
 
 const DUES = {
   individual: { pricePerYear: 30, forWhom: "Fans and individual musicians" },
-  band: { pricePerYear: 50, forWhom: "Bands and working groups" },
-  business: { pricePerYear: 100, forWhom: "Venues and local businesses" },
+  artist: { pricePerYear: 50, forWhom: "Bands and working artists" },
   sponsor: { pricePerYear: 500, forWhom: "Sponsors" },
 } satisfies Record<MembershipLevel, Omit<LevelDues, "level" | "title">>;
 
@@ -40,3 +39,12 @@ export function formatDues(pricePerYear: number): string {
 
 /** What the cheapest level costs a year, "$30": the Join page and the home page start from it. */
 export const LOWEST_DUES = formatDues(Math.min(...LEVEL_DUES.map((level) => level.pricePerYear)));
+
+/**
+ * How old members have to be (decision 0041), in the words the Join page, the privacy policy and
+ * the terms of use share. It's legal text, so a change needs Parker's decision
+ * (docs/HUMAN_GATES.md) and a new "Last updated" date on both legal pages. The website doesn't ask
+ * anyone's age.
+ */
+export const AGE_RULE =
+  "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.";

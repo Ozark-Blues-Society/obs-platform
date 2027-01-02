@@ -191,7 +191,7 @@ beforeEach(() => {
   Object.assign(world, {
     signedIn: true,
     open: true,
-    profile: membership("band", 120),
+    profile: membership("artist", 120),
     profileError: null,
     links: [],
     linksError: null,
@@ -226,11 +226,11 @@ describe("submitGig", () => {
   });
 
   it.each([
-    ["an active Individual member", membership("individual", 120), GIG_MESSAGES.level],
     ["a member who never paid", membership(null, null), GIG_MESSAGES.join],
-    ["a Band member whose membership ended", membership("band", -1), GIG_MESSAGES.renew],
+    ["an Individual whose membership ended", membership("individual", -1), GIG_MESSAGES.renew],
     ["a Sponsor member whose membership ended", membership("sponsor", -30), GIG_MESSAGES.renew],
-    ["a level without an expiry", membership("business", null), GIG_MESSAGES.join],
+    ["a level without an expiry", membership("artist", null), GIG_MESSAGES.join],
+    ["a level the website doesn't know", membership("patron", 120), GIG_MESSAGES.join],
     ["a member with no profile row", null, GIG_MESSAGES.join],
   ])("refuses %s, and writes nothing to Sanity", async (_who, profile, message) => {
     world.profile = profile;
@@ -239,7 +239,7 @@ describe("submitGig", () => {
     expect(paceCalls()).toEqual([]);
   });
 
-  it.each(["band", "business", "sponsor"])(
+  it.each(["individual", "artist", "sponsor"])(
     "saves an active %s member's gig as an unpublished draft, waiting for an editor",
     async (level) => {
       world.profile = membership(level, 120);
@@ -505,7 +505,7 @@ describe("submitGig", () => {
   });
 
   it("needs a name on the profile, for the editors", async () => {
-    world.profile = { ...membership("band", 120), first_name: " ", last_name: null };
+    world.profile = { ...membership("artist", 120), first_name: " ", last_name: null };
     expect(await submitGig(gigForm())).toEqual({
       status: "error",
       field: null,
@@ -515,7 +515,7 @@ describe("submitGig", () => {
   });
 
   it("uses the first name alone, or the last name alone, when that's all there is", async () => {
-    world.profile = { ...membership("band", 120), last_name: null };
+    world.profile = { ...membership("artist", 120), last_name: null };
     await submitGig(gigForm());
     expect(world.saved[0].event.submittedBy.name).toBe("Marcus");
   });
@@ -591,9 +591,9 @@ describe("submitGig, telling the editors", () => {
   });
 
   it("emails nobody when the gig isn't saved", async () => {
-    world.profile = membership("individual", 120);
+    world.profile = membership("individual", -1);
     await submitGig(gigForm());
-    world.profile = membership("band", 120);
+    world.profile = membership("individual", 120);
     await submitGig(gigForm({ title: "" }));
     world.venues = [];
     await submitGig(gigForm());
@@ -623,10 +623,10 @@ describe("submitVenueEvent", () => {
   const wrote = () =>
     world.calls.some((call) => ["gigs", "upload", "save", "record"].includes(String(call[0])));
 
-  // Marcus directs the Riverside Tap, as an active Business member. The Attic Room is on the
-  // website too, with a director of its own.
+  // Marcus directs the Riverside Tap, as an active member. The Attic Room is on the website too,
+  // with a director of its own.
   beforeEach(() => {
-    world.profile = membership("business", 120);
+    world.profile = membership("individual", 120);
     world.links = [RIVERSIDE];
     world.linked = {
       [RIVERSIDE]: published(RIVERSIDE, "The Riverside Tap"),
@@ -635,7 +635,7 @@ describe("submitVenueEvent", () => {
     world.venues = [RIVERSIDE, ATTIC];
   });
 
-  it.each(["business", "sponsor"])(
+  it.each(["individual", "artist", "sponsor"])(
     "saves an active %s member's event at their venue as a draft, marked as its director's",
     async (level) => {
       world.profile = membership(level, 120);
@@ -693,12 +693,10 @@ describe("submitVenueEvent", () => {
   });
 
   it.each([
-    ["ended", membership("business", -1), VENUE_EVENT_MESSAGES.renew],
+    ["ended", membership("individual", -1), VENUE_EVENT_MESSAGES.renew],
     ["ended at the Sponsor level", membership("sponsor", -30), VENUE_EVENT_MESSAGES.renew],
-    ["is now at the Band level", membership("band", 120), VENUE_EVENT_MESSAGES.level],
-    ["is now at the Individual level", membership("individual", 120), VENUE_EVENT_MESSAGES.level],
-    ["was never paid", membership(null, null), VENUE_EVENT_MESSAGES.level],
-    ["has no profile", null, VENUE_EVENT_MESSAGES.level],
+    ["was never paid", membership(null, null), VENUE_EVENT_MESSAGES.join],
+    ["has no profile", null, VENUE_EVENT_MESSAGES.join],
   ])("refuses a linked member whose membership %s", async (_what, profile, message) => {
     world.profile = profile;
     expect(await submitVenueEvent(eventForm())).toEqual(refusal(message));
@@ -857,7 +855,7 @@ describe("submitVenueEvent", () => {
   });
 
   it("needs a name on the profile, for the editors", async () => {
-    world.profile = { ...membership("business", 120), first_name: " ", last_name: null };
+    world.profile = { ...membership("individual", 120), first_name: " ", last_name: null };
     expect(await submitVenueEvent(eventForm())).toEqual(refusal(VENUE_EVENT_MESSAGES.nameMissing));
     expect(wrote()).toBe(false);
   });

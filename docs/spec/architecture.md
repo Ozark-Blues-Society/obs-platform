@@ -21,7 +21,7 @@
 ## Repo layout (target)
 
 ```
-app/(site)/...        public pages, events, blog, classifieds, sponsors, donate
+app/(site)/...        public pages, events, artists, blog, classifieds, sponsors, donate
 app/(site)/account/   My Account, my listings (in the site layout, for its header and footer)
 app/admin/...         members, moderation (role-gated)
 app/studio/[[...]]    Sanity Studio
@@ -41,9 +41,10 @@ docs/                 specs, decisions, volunteer guide, vendor API snapshots (d
 - **page**: title, slug, template (directory | spotlight | promo | standard), visibility (everyone | members | levels[]), menu placement, blocks[] (hero, text, image, video, upcomingEvents, sponsorStrip, table, button, quote, form)
 - **event**: title, start date/time, recurrence (none | weekly | monthly + until), venue → venue, category, price text, memberPrice, membersOnly, image (hotspot), body, zeffyCampaign (Zeffy ticketing campaign id + url, decision 0007)
 - **venue**: name, slug (its page: `/venues/<slug>`), address, map link
+- **directoryEntry** (the venue directory, active members only, decision 0041): venue → venue, bookingContact (phone, name), features[] (the Notes tick boxes), notes (the text of their Other box)
 - **post**: title, slug, cover, category, author, excerpt, body (Portable Text), membersOnly, includeInDigest, publishedAt
 - **sponsor**: name, url, logo, tier, featured (only one at a time — enforce with validation/action), blurb, endsAt
-- **person** (board), **siteSettings** (the home page's headline, intro and photo, menus, footer, benefits text, social links, "Zeffy sends renewal reminders")
+- **person** (board), **siteSettings** (the home page's headline, intro, photo and About page, menus, footer, benefits text, social links, "Zeffy sends renewal reminders", the Donate page's words, Zeffy form and PayPal link)
 - Members-only bodies follow `docs/decisions/0001-members-only-storage.md`.
 
 ## People and money (Supabase)
@@ -58,8 +59,13 @@ payments      id, profile_id, kind (zeffy|check|cash|import), amount_cents, curr
               reviewed_at, reviewed_by, review_outcome, welcome_due, welcome_sent_at, recorded_by
 user_roles    profile_id, role (admin|membership_manager|moderator|editor)
 venue_directors profile_id, venue_id (a published Sanity venue _id), created_by, created_at -- V-2
-listings      id, profile_id, category, title, body, price, photo_path, contact_pref,
-              status (pending|live|rejected|expired), reject_reason, created_at, approved_at, expires_at
+listings      id, profile_id, category (musicians_wanted|gear|member_connect), title, body, price,
+              photo_paths, photo_versions (up to 3, in the same order), contact_pref,
+              status (pending|live|rejected|expired), reject_reason, created_at, approved_at,
+              expires_at
+artist_listings id, profile_id (one each), act_name, photo_path, contact_email, contact_phone,
+              website, social_links, opted_out, opted_out_as_of, hidden_at, hidden_by, created_at,
+              ready (generated: filled in, not opted out, not hidden)     -- Artist Directory (decision 0041)
 listing_messages id, listing_id, sender_email_hash, sender_ip_hash, sent_at -- message limits (K-3)
 listing_photo_deletions photo_path, listing_deleted_at        -- photos still to delete (decision 0029)
 gig_sender_removals profile_id, account_deleted_at           -- deleted members whose names are to
@@ -75,7 +81,10 @@ zeffy_level_mappings campaign_id, rate_id, level              -- level mapping, 
 ```
 
 RLS: a member reads/updates only their own profile (never their own level/status/expires_at). Live
-listings are public; owners manage their own; moderators update status. Admin views check user_roles.
+listings are public, except Member Connect's, which only active members read (decision 0041); owners
+manage their own; moderators update status. Artist listings are public while `ready` and their
+member's Artist membership is active, asked of the profile on every read; the artist manages their own
+and administrators hide or show any. The site sends a listing's photo to whoever can read the listing. Admin views check user_roles.
 Every policy gets a test. Functions that policies and triggers call live in the `private` schema,
 which the Data API doesn't expose.
 
@@ -83,9 +92,10 @@ No households: the board created no family memberships (`board-decisions.md` §2
 
 ## Zeffy → Supabase (decision 0007)
 
-Zeffy takes the payments: one membership form with the four levels as rates and yearly auto-renew,
-ticketing campaigns, and the donation form (P-6). It sends the receipts, and members update their card
-or cancel auto-renew there. **Supabase stays the source of truth for who is a member and until when.**
+Zeffy takes the payments: one membership form with a rate for each level but Sponsor and yearly
+auto-renew, a sponsor form, ticketing campaigns, and the donation form (P-6). It sends the receipts,
+and members update their card or cancel auto-renew there. **Supabase stays the source of truth for
+who is a member and until when.**
 Zeffy's API can't start a checkout, create a membership, send the payer back to our site or carry
 metadata, so payments are matched to members by the buyer's email. It has no test mode: tests use
 fixtures from the spec snapshot (`docs/vendor/zeffy-openapi-2026-11-27.json`) and dummy `whsec_`
@@ -101,7 +111,7 @@ the store.
 
 | Event | Action |
 | --- | --- |
-| payment.completed with `campaign_category` membership | match `buyer.email` to a profile (case-insensitive), or create the profile and send the welcome email with a sign-in link; insert the payment; set level and expires_at (rules below) and auto_renew from `recurring.status`; a rate missing from the mapping goes to the admin review list |
+| payment.completed with `campaign_category` membership | match `buyer.email` to a profile (case-insensitive), or create the profile and send the welcome email with a sign-in link; insert the payment; set level and expires_at (rules below) and auto_renew from `recurring.status`; an Artist's answer about the public Artist Directory sets `artist_listings.opted_out`, unless they've chosen later on My Account; a rate missing from the mapping goes to the admin review list |
 | payment.updated / payment.deleted | carries the id only: re-fetch the payment; a full refund or a lost dispute flags the period for admin review (access is not removed automatically) |
 
 **Membership period:** the level comes from the mapping (`campaign_id` + `rate_id`). A member who

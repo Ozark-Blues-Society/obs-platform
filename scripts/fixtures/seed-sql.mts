@@ -6,7 +6,8 @@
  */
 import { fileURLToPath } from "node:url";
 import { ZEFFY_LEVEL_MAPPING, type ZeffyLevelMapping } from "../../lib/zeffy/level-mapping.ts";
-import { LISTING_DAYS, LISTINGS, type FixtureListing, type ListingCategory } from "./listings.mts";
+import { ARTIST_LISTINGS, type FixtureArtistListing } from "./artist-listings.mts";
+import { LISTING_DAYS, LISTINGS, type FixtureListing } from "./listings.mts";
 import { MEMBERS, type FixtureMember } from "./members.mts";
 import { VENUE_DIRECTORS, type FixtureVenueDirector } from "./venue-directors.mts";
 
@@ -158,9 +159,43 @@ ${values}
 on conflict (campaign_id, rate_id) do nothing;`;
 }
 
-/** The listings table's value for a fixture category: "Musicians Wanted" is musicians_wanted. */
-export function listingCategoryValue(category: ListingCategory): string {
-  return category.toLowerCase().replaceAll(" ", "_");
+/** Marks the start of the artist listings, which can be loaded on their own (see the README). */
+export const ARTIST_LISTINGS_SECTION_START = "-- Artist listings.";
+
+function artistListingsSql(
+  listings: readonly FixtureArtistListing[],
+  members: readonly FixtureMember[],
+): string {
+  const admin = members.find((m) => m.roles.includes("admin"));
+  const values = listings
+    .map((l) => {
+      if (l.hidden && !admin) throw new Error(`No fixture administrator to hide ${l.actName}`);
+      const columns = [
+        `${sqlString(l.id)}::uuid`,
+        `${sqlString(l.profileId)}::uuid`,
+        sqlString(l.actName),
+        sqlStringOrNull(l.contactEmail),
+        sqlStringOrNull(l.contactPhone),
+        sqlStringOrNull(l.website),
+        // One on each line.
+        sqlStringOrNull(l.socialLinks.join("\n") || null),
+        l.optedOut,
+        l.hidden ? "now()" : "null",
+        l.hidden && admin ? `${sqlString(admin.id)}::uuid` : "null",
+      ];
+      return `  (${columns.join(", ")})`;
+    })
+    .join(",\n");
+
+  return `${ARTIST_LISTINGS_SECTION_START} The Artist Directory's, without photos; one hidden by the fixture administrator.
+-- Loading it again changes nothing.
+insert into public.artist_listings (
+  id, profile_id, act_name, contact_email, contact_phone, website, social_links, opted_out,
+  hidden_at, hidden_by
+)
+values
+${values}
+on conflict do nothing;`;
 }
 
 /** Marks the start of the listings section, which can be loaded on its own (see the README). */
@@ -172,7 +207,7 @@ function listingsSql(listings: readonly FixtureListing[]): string {
       const columns = [
         `${sqlString(l.id)}::uuid`,
         `${sqlString(l.profileId)}::uuid`,
-        sqlString(listingCategoryValue(l.category)),
+        sqlString(l.category),
         sqlString(l.title),
         sqlString(l.body),
         l.price ?? "null",
@@ -213,11 +248,13 @@ export function buildSeedSql(
   listings: readonly FixtureListing[] = LISTINGS,
   levelMapping: readonly ZeffyLevelMapping[] = ZEFFY_LEVEL_MAPPING,
   venueDirectors: readonly FixtureVenueDirector[] = VENUE_DIRECTORS,
+  artistListings: readonly FixtureArtistListing[] = ARTIST_LISTINGS,
 ): string {
   const sections = [HEADER, authUsersSql(members), profilesSql(members)];
   if (members.some((m) => m.roles.length > 0)) sections.push(userRolesSql(members));
   if (venueDirectors.length > 0) sections.push(venueDirectorsSql(venueDirectors, members));
   if (levelMapping.length > 0) sections.push(zeffyLevelMappingSql(levelMapping));
+  if (artistListings.length > 0) sections.push(artistListingsSql(artistListings, members));
   if (listings.length > 0) sections.push(listingsSql(listings));
   return `${sections.join("\n\n")}\n`;
 }

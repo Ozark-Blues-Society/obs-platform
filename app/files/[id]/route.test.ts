@@ -5,7 +5,7 @@ import type { Viewer } from "@/lib/members/access";
 const FILE_ID = "00000000-0000-4000-8920-000000000001";
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
-const member = (level: "individual" | "band" | null, expiresAt: string | null): Viewer => ({
+const member = (level: "individual" | "artist" | null, expiresAt: string | null): Viewer => ({
   kind: "member",
   userId: "00000000-0000-4000-8100-000000000018",
   level,
@@ -116,7 +116,7 @@ describe("GET /files/[id]", () => {
   });
 
   it("asks a member whose membership has ended to renew", async () => {
-    db.viewer = member("band", inDays(-1));
+    db.viewer = member("artist", inDays(-1));
     const response = await get(FILE_ID);
     expect(response.status).toBe(403);
     expectPrivate(response);
@@ -145,12 +145,12 @@ describe("GET /files/[id]", () => {
     // An editor sees every row (row level security), but downloading here follows the member
     // rules; and a mistaken row must not hand out a file either.
     db.viewer = member("individual", inDays(30));
-    db.row = { ...MINUTES_ROW, audience: "levels", levels: ["band", "business"] };
+    db.row = { ...MINUTES_ROW, audience: "levels", levels: ["artist", "sponsor"] };
     expect((await get(FILE_ID)).status).toBe(404);
-    db.viewer = member("band", inDays(-3));
+    db.viewer = member("artist", inDays(-3));
     db.row = MINUTES_ROW;
     expect((await get(FILE_ID)).status).toBe(403);
-    db.viewer = member("band", inDays(3));
+    db.viewer = member("artist", inDays(3));
     db.row = { ...MINUTES_ROW, audience: "everyone" };
     expect((await get(FILE_ID)).status).toBe(404);
     expect(db.calls.some(([call]) => call === "sign")).toBe(false);
@@ -158,7 +158,7 @@ describe("GET /files/[id]", () => {
 
   it("refuses an id that isn't a UUID without asking Supabase", async () => {
     for (const id of ["nope", "../etc", `${FILE_ID}x`, "00000000-0000-4000-8920-00000000000A"]) {
-      db.viewer = member("band", inDays(30));
+      db.viewer = member("artist", inDays(30));
       const response = await get(id);
       expect(response.status, id).toBe(404);
       expect(await response.text()).toContain("We couldn&rsquo;t find that file");
@@ -167,7 +167,7 @@ describe("GET /files/[id]", () => {
   });
 
   it("says so when Storage has no file for the row", async () => {
-    db.viewer = member("band", inDays(30));
+    db.viewer = member("artist", inDays(30));
     db.row = MINUTES_ROW;
     db.signed = null;
     db.signError = { message: "Object not found" };
@@ -177,7 +177,7 @@ describe("GET /files/[id]", () => {
   });
 
   it("fails loudly when the row can't be read", async () => {
-    db.viewer = member("band", inDays(30));
+    db.viewer = member("artist", inDays(30));
     db.rowError = { code: "PGRST000", message: "connection refused" };
     await expect(get(FILE_ID)).rejects.toThrow("PGRST000 connection refused");
   });

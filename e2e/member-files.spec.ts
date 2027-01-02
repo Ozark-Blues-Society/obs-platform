@@ -13,19 +13,19 @@ import { SUPABASE_URL } from "./support/supabase-auth";
 // Members-only files (backlog M-7, decision 0001) against the local Supabase stack, with the
 // synthetic fixture members (scripts/fixtures/members.mts):
 const MEMBERS = {
-  // an active Band member;
-  band: "tasha.moore@example.com",
-  // an active Individual member: the wrong level for a file for Band and up;
+  // an active Artist member;
+  artist: "tasha.moore@example.com",
+  // an active Individual member: the wrong level for a file for Artist and Sponsor;
   individual: "shannon.oneal@example.com",
-  // a Band member whose membership ended yesterday.
+  // an Artist member whose membership ended yesterday.
   lapsed: "mae.whitfield@example.com",
 };
 
-// Two files, made fresh for each run by the fixture editor: one for every member, one for Band,
-// Business and Sponsor members.
+// Two files, made fresh for each run by the fixture editor: one for every member, one for Artist,
+// Individual and Sponsor members.
 let editorToken: string;
 let forMembers: TestFile;
-let forBandUp: TestFile;
+let forSomeLevels: TestFile;
 
 test.beforeAll(async ({ request }) => {
   editorToken = await accessToken(request, EDITOR);
@@ -33,15 +33,15 @@ test.beforeAll(async ({ request }) => {
     title: "Meeting minutes",
     audience: "members",
   });
-  forBandUp = await addMemberFile(request, editorToken, {
+  forSomeLevels = await addMemberFile(request, editorToken, {
     title: "Venue booking guide",
     audience: "levels",
-    levels: ["band", "business", "sponsor"],
+    levels: ["artist", "sponsor"],
   });
 });
 
 test.afterAll(async ({ request }) => {
-  for (const file of [forMembers, forBandUp]) {
+  for (const file of [forMembers, forSomeLevels]) {
     if (file) await removeMemberFile(request, editorToken, file);
   }
 });
@@ -56,7 +56,7 @@ async function signIn(page: Page, email: string, next = "/account") {
 
 test.describe("through Supabase's own APIs", () => {
   test("visitors can't read members-only files in any way", async ({ request }) => {
-    for (const file of [forMembers, forBandUp]) {
+    for (const file of [forMembers, forSomeLevels]) {
       const result = await readThroughSupabase(request, file);
       expect(result.row.status, "the Data API refuses visitors").toBe(401);
       expect(JSON.parse(result.list.text), "listing the folder finds nothing").toEqual([]);
@@ -70,7 +70,7 @@ test.describe("through Supabase's own APIs", () => {
 
   test("a member whose membership has ended can't read any of them", async ({ request }) => {
     const token = await accessToken(request, MEMBERS.lapsed);
-    for (const file of [forMembers, forBandUp]) {
+    for (const file of [forMembers, forSomeLevels]) {
       const result = await readThroughSupabase(request, file, token);
       expect(JSON.parse(result.row.text)).toEqual([]);
       expect(JSON.parse(result.list.text)).toEqual([]);
@@ -86,12 +86,12 @@ test.describe("through Supabase's own APIs", () => {
   }) => {
     const token = await accessToken(request, MEMBERS.individual);
 
-    const refused = await readThroughSupabase(request, forBandUp, token);
+    const refused = await readThroughSupabase(request, forSomeLevels, token);
     expect(JSON.parse(refused.row.text)).toEqual([]);
     expect(JSON.parse(refused.list.text)).toEqual([]);
     expect(refused.download.status).toBe(400);
     expect(refused.sign.status).toBe(400);
-    expect(JSON.stringify(refused)).not.toContain(forBandUp.body);
+    expect(JSON.stringify(refused)).not.toContain(forSomeLevels.body);
 
     const allowed = await readThroughSupabase(request, forMembers, token);
     expect(JSON.parse(allowed.row.text)).toEqual([{ title: "Meeting minutes" }]);
@@ -101,9 +101,9 @@ test.describe("through Supabase's own APIs", () => {
     expect(allowed.publicDownload.status).toBe(400);
   });
 
-  test("a Band member can read both", async ({ request }) => {
-    const token = await accessToken(request, MEMBERS.band);
-    for (const file of [forMembers, forBandUp]) {
+  test("an Artist member can read both", async ({ request }) => {
+    const token = await accessToken(request, MEMBERS.artist);
+    for (const file of [forMembers, forSomeLevels]) {
       const result = await readThroughSupabase(request, file, token);
       expect(result.download).toEqual({ status: 200, text: file.body });
     }
@@ -132,10 +132,10 @@ test.describe("through the site's download link", () => {
     page,
     playwright,
   }) => {
-    await signIn(page, MEMBERS.band);
+    await signIn(page, MEMBERS.artist);
     await expect(page).toHaveURL(/\/account$/);
 
-    const path = `/files/${forBandUp.id}`;
+    const path = `/files/${forSomeLevels.id}`;
     const response = await page.request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(303);
     expect(response.headers()["cache-control"]).toBe("private, no-store");
@@ -149,11 +149,11 @@ test.describe("through the site's download link", () => {
       iat: number;
       exp: number;
     };
-    expect(claims.url).toBe(`member-files/${forBandUp.objectPath}`);
+    expect(claims.url).toBe(`member-files/${forSomeLevels.objectPath}`);
     expect(claims.exp - claims.iat).toBe(60);
     const fileResponse = await page.request.get(location);
     expect(fileResponse.status()).toBe(200);
-    expect(await fileResponse.text()).toBe(forBandUp.body);
+    expect(await fileResponse.text()).toBe(forSomeLevels.body);
     expect(fileResponse.headers()["content-disposition"]).toContain("attachment");
 
     // Right after, a visitor asking for the same link is still sent to sign in: nothing is cached.
@@ -161,7 +161,7 @@ test.describe("through the site's download link", () => {
     const again = await visitor.get(path, { maxRedirects: 0 });
     expect(again.status()).toBe(303);
     expect(again.headers()["location"]).toBe(`/sign-in?next=${encodeURIComponent(path)}`);
-    expect(await again.text()).not.toContain(forBandUp.body);
+    expect(await again.text()).not.toContain(forSomeLevels.body);
     await visitor.dispose();
   });
 
@@ -171,13 +171,13 @@ test.describe("through the site's download link", () => {
     await signIn(page, MEMBERS.individual);
     await expect(page).toHaveURL(/\/account$/);
 
-    const response = await page.goto(`/files/${forBandUp.id}`);
+    const response = await page.goto(`/files/${forSomeLevels.id}`);
     expect(response?.status()).toBe(404);
     expect(response?.headers()["location"]).toBeUndefined();
     await expect(
       page.getByRole("heading", { level: 1, name: /This file isn.t available to you/ }),
     ).toBeVisible();
-    await expect(page.locator("body")).not.toContainText(forBandUp.body);
+    await expect(page.locator("body")).not.toContainText(forSomeLevels.body);
   });
 
   test("a member whose membership has ended is asked to renew", async ({ page }) => {

@@ -8,7 +8,7 @@ import { SUPABASE_URL } from "./support/supabase-auth";
 // with the synthetic fixture members (scripts/fixtures/members.mts). Each test sends listings of its
 // own as an active member, through Supabase's API, and decides only on those: the fixture listings
 // stay as the seed made them. Emails go to Mailpit (playwright.config.ts), never to real people.
-const POSTER = "marcus.lane@example.com"; // Band, active
+const POSTER = "marcus.lane@example.com"; // Artist, active
 const MODERATOR = "dale.ramsey@example.com";
 const QUEUE = "/admin/classifieds";
 
@@ -21,22 +21,23 @@ const PHOTO = Buffer.from(
 /** A suffix of this test's own, so tests running at the same time never touch each other's. */
 const runOf = (testInfo: TestInfo) => `(${testInfo.project.name}, ${testInfo.testId.slice(-8)})`;
 
-type Listing = { id: string; title: string; photo_path: string | null };
+type Listing = { id: string; title: string; photo_paths: string[] };
 
-/** Sends a listing as the poster, through Supabase's API, optionally with a photo uploaded first. */
+/** Sends a listing as the poster, through Supabase's API, after uploading as many photos as asked. */
 async function postListing(
   request: APIRequestContext,
   title: string,
   {
-    photo = false,
+    photos = 0,
     body = "Hand-wired, 15 W.\nLocal pickup only.",
-  }: { photo?: boolean; body?: string } = {},
+  }: { photos?: number; body?: string } = {},
 ): Promise<Listing> {
   const token = await accessToken(request, POSTER);
-  let photoPath: string | null = null;
-  if (photo) {
-    const posterId = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub;
-    photoPath = `${posterId}/${randomUUID()}.png`;
+  const posterId = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub;
+  const photoPaths: string[] = [];
+  while (photoPaths.length < photos) {
+    const photoPath = `${posterId}/${randomUUID()}.png`;
+    photoPaths.push(photoPath);
     const upload = await request.post(
       `${SUPABASE_URL}/storage/v1/object/listing-photos/${photoPath}`,
       { headers: { ...supabaseHeaders(token), "content-type": "image/png" }, data: PHOTO },
@@ -51,7 +52,7 @@ async function postListing(
       body,
       price: 650,
       contact_pref: "email",
-      photo_path: photoPath,
+      photo_paths: photoPaths,
     },
   });
   expect(response.status(), `sending ${title}: ${await response.text()}`).toBe(201);
@@ -63,14 +64,13 @@ async function postListing(
 async function readListing(request: APIRequestContext, id: string, token?: string) {
   const response = await request.get(`${SUPABASE_URL}/rest/v1/listings`, {
     headers: supabaseHeaders(token),
-    params: { select: "status,reject_reason,title,photo_path", id: `eq.${id}` },
+    params: { select: "status,reject_reason,title", id: `eq.${id}` },
   });
   expect(response.ok()).toBe(true);
   const [listing] = (await response.json()) as {
     status: string;
     reject_reason: string | null;
     title: string;
-    photo_path: string | null;
   }[];
   return listing;
 }
@@ -138,28 +138,26 @@ test.describe("a moderator", () => {
     const token = await accessToken(request, POSTER);
     const rows = await request.get(`${SUPABASE_URL}/rest/v1/listings`, {
       headers: supabaseHeaders(token),
-      params: { select: "id,photo_path", title: `like.*${runOf(testInfo)}` },
+      params: { select: "id,title,photo_paths", title: `like.*${runOf(testInfo)}` },
     });
     for (const row of (await rows.json()) as Listing[]) {
       await request.delete(`${SUPABASE_URL}/rest/v1/listings`, {
         headers: supabaseHeaders(token),
         params: { id: `eq.${row.id}` },
       });
-      if (row.photo_path) {
-        await request.delete(`${SUPABASE_URL}/storage/v1/object/listing-photos`, {
-          headers: supabaseHeaders(token),
-          data: { prefixes: [row.photo_path] },
-        });
-      }
+      await request.delete(`${SUPABASE_URL}/storage/v1/object/listing-photos`, {
+        headers: supabaseHeaders(token),
+        data: { prefixes: row.photo_paths },
+      });
     }
   });
 
-  test("approves a listing: it goes live with its photo, and the poster gets an email", async ({
+  test("approves a listing: it goes live with its photos, and the poster gets an email", async ({
     page,
     request,
   }, testInfo) => {
-    const amp = await postListing(request, `E2E amp ${runOf(testInfo)}`, { photo: true });
-    const later = await postListing(request, `E2E later amp ${runOf(testInfo)}`);
+    const amp = await postListing(request, `E2E amp ${runOf(testInfo)}`, { photos: 3 });
+    const later = await postListing(request, `E2E later amp ${runOf(testInfo)}`, { photos: 1 });
     await signIn(page, MODERATOR);
 
     // Oldest first: the first listing sent comes before the later one.
@@ -176,10 +174,18 @@ test.describe("a moderator", () => {
     await expect(card).toContainText("Hand-wired, 15 W.");
     await expect(card).toContainText("$650");
     await expect(card).toContainText("by Marcus L.");
-    const photo = card.getByRole("img", { name: `The photo sent with “${amp.title}”` });
-    await expect
-      .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
-      .toBe(1);
+    // Every photo has come, through its short-lived link: a missing one is 0 pixels wide.
+    for (const photo of [
+      card.getByRole("img", { name: `The photo 1 of 3 sent with “${amp.title}”` }),
+      card.getByRole("img", { name: `The photo 2 of 3 sent with “${amp.title}”` }),
+      card.getByRole("img", { name: `The photo 3 of 3 sent with “${amp.title}”` }),
+      page.getByRole("img", { name: `The photo sent with “${later.title}”` }),
+    ]) {
+      await expect
+        .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBe(1);
+    }
+    expect(await overflowOf(page), "with the photos").toBe(0);
 
     await card.getByRole("button", { name: "Approve" }).click();
 
@@ -193,15 +199,17 @@ test.describe("a moderator", () => {
     const email = await emailToPoster(request, "Your classified listing is live", amp.title);
     expect(email).toContain("Our moderator approved your listing");
 
-    // Live for everyone now, visitors included, with the photo the moderator saw.
+    // Live for everyone now, visitors included, with the photos the moderator saw.
     expect((await readListing(request, amp.id))?.status).toBe("live");
-    const sign = await request.post(
-      `${SUPABASE_URL}/storage/v1/object/sign/listing-photos/${amp.photo_path}`,
-      { headers: supabaseHeaders(), data: { expiresIn: 60 } },
-    );
-    expect(sign.ok()).toBe(true);
-    // The later listing still waits.
+    const visitorCanSee = async (path: string) => {
+      const link = `${SUPABASE_URL}/storage/v1/object/sign/listing-photos/${path}`;
+      const data = { expiresIn: 60 };
+      return (await request.post(link, { headers: supabaseHeaders(), data })).ok();
+    };
+    expect(await Promise.all(amp.photo_paths.map(visitorCanSee))).toEqual([true, true, true]);
+    // The later listing still waits, and so does its photo.
     await expect(cardOf(page, later.title)).toBeVisible();
+    expect(await Promise.all(later.photo_paths.map(visitorCanSee))).toEqual([false]);
   });
 
   test("rejects a listing with a reason, which the poster gets by email", async ({

@@ -6,7 +6,7 @@
  */
 
 /** Membership levels (docs/spec/board-decisions.md §1). There are no family memberships (§2). */
-export const LEVELS = ["individual", "band", "business", "sponsor"] as const;
+export const LEVELS = ["individual", "artist", "sponsor"] as const;
 export type Level = (typeof LEVELS)[number];
 
 export const STATUSES = ["active", "expiring", "lapsed"] as const;
@@ -44,7 +44,7 @@ export interface FixtureMember {
   notes: string | null;
 }
 
-/** Deterministic UUIDs in v4 format. kind: 1 = members, 2 = listings. */
+/** Deterministic UUIDs in v4 format. kind: 1 = members, 2 = listings, 3 = artist listings. */
 export function fixtureUuid(kind: number, n: number): string {
   return `00000000-0000-4000-8${kind}00-${String(n).padStart(12, "0")}`;
 }
@@ -81,24 +81,24 @@ const ROWS: Row[] = [
   ["Lena", "Park", "individual", "lapsed", -14, 1],
   ["Wes", "Turner", "individual", "lapsed", -45, 3],
   ["Nora", "Quinn", "individual", "lapsed", -400, 2],
-  ["Dale", "Ramsey", "band", "active", 150, 4, false, ["moderator"]],
-  ["Tasha", "Moore", "band", "active", 220, 7, true, [], 'Books "Night Owls", a trio.'],
-  ["Marcus", "Lane", "band", "active", 75, 2],
-  ["Ruth", "Abbott", "band", "active", 310, 5],
-  ["Chris", "Price", "band", "active", 45, 3],
-  ["Pat", "Walsh", "band", "active", 330, 1],
-  ["Ray", "Booker", "band", "expiring", 21, 6],
-  ["Eddie", "Vance", "band", "expiring", 3, 2],
-  ["Mae", "Whitfield", "band", "lapsed", -1, 4],
-  ["Cole", "Barrett", "band", "lapsed", -120, 2],
-  ["Grace", "Holloway", "business", "active", 190, 5, true],
-  ["Victor", "Nash", "business", "active", 100, 3],
-  ["Irene", "Coleman", "business", "active", 255, 2],
-  ["Frank", "Delaney", "business", "active", 40, 6],
-  ["Hazel", "Monroe", "business", "active", 350, 1],
-  ["Leon", "Pierce", "business", "expiring", 29, 4],
-  ["Doris", "Kemp", "business", "expiring", 7, 3, true],
-  ["Walt", "Ferris", "business", "lapsed", -15, 5],
+  ["Dale", "Ramsey", "artist", "active", 150, 4, false, ["moderator"]],
+  ["Tasha", "Moore", "artist", "active", 220, 7, true, [], 'Books "Night Owls", a trio.'],
+  ["Marcus", "Lane", "artist", "active", 75, 2],
+  ["Ruth", "Abbott", "artist", "active", 310, 5],
+  ["Chris", "Price", "artist", "active", 45, 3],
+  ["Pat", "Walsh", "artist", "active", 330, 1],
+  ["Ray", "Booker", "artist", "expiring", 21, 6],
+  ["Eddie", "Vance", "artist", "expiring", 3, 2],
+  ["Mae", "Whitfield", "artist", "lapsed", -1, 4],
+  ["Cole", "Barrett", "artist", "lapsed", -120, 2],
+  ["Grace", "Holloway", "individual", "active", 190, 5, true],
+  ["Victor", "Nash", "individual", "active", 100, 3],
+  ["Irene", "Coleman", "individual", "active", 255, 2],
+  ["Frank", "Delaney", "individual", "active", 40, 6],
+  ["Hazel", "Monroe", "individual", "active", 350, 1],
+  ["Leon", "Pierce", "individual", "expiring", 29, 4],
+  ["Doris", "Kemp", "individual", "expiring", 7, 3, true],
+  ["Walt", "Ferris", "individual", "lapsed", -15, 5],
   ["Margaret", "Sloan", "sponsor", "active", 270, 8, true],
   ["Curtis", "Bell", "sponsor", "active", 160, 3],
   ["Elaine", "Foster", "sponsor", "active", 85, 2, true],

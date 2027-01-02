@@ -33,6 +33,26 @@ async function profileId(
 }
 
 /**
+ * Gives `email` the role `role` through the Data API, signed in as the fixture administrator
+ * (`admin`, with `password`), the way the roles screen does.
+ */
+export async function giveRole(
+  request: APIRequestContext,
+  administrator: Administrator,
+  email: string,
+  role: string,
+): Promise<void> {
+  const headers = await signedInAs(request, administrator);
+  const id = await profileId(request, headers, email);
+
+  const grant = await request.post(`${SUPABASE_URL}/rest/v1/user_roles`, {
+    headers,
+    data: { profile_id: id, role },
+  });
+  expect(grant.ok(), `giving ${email} the ${role} role`).toBe(true);
+}
+
+/**
  * Takes `role` away from `email` through the Data API, signed in as the fixture administrator
  * (`admin`, with `password`), the way the roles screen does. Does nothing when they don't have it.
  */

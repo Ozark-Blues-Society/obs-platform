@@ -5,7 +5,8 @@
 --
 -- To act as someone, a test switches to the authenticated role and sets the JWT claims, as the Data
 -- API does for a request. postgres runs the setup and the checks between, and bypasses row level
--- security. service_role is server code, which bypasses it too.
+-- security, as in Supabase's SQL editor. Server code (service_role) can only read roles, which
+-- rls_baseline_test.sql pins.
 begin;
 select plan(30);
 
@@ -288,9 +289,7 @@ select results_eq(
   'nobody but the administrators changed a role'
 );
 
--- Server code, and deleting accounts
-
-set local role service_role;
+-- Supabase's SQL editor (postgres), and deleting accounts
 
 select throws_ok(
   $$
@@ -298,7 +297,7 @@ select throws_ok(
     where profile_id = '00000000-0000-4000-8901-000000000001' and role = 'admin'
   $$,
   'OB001', 'The last administrator can''t be removed.',
-  'server code can''t remove the last administrator either'
+  'the SQL editor can''t remove the last administrator either'
 );
 
 select throws_ok(
@@ -319,8 +318,6 @@ select lives_ok(
   $$,
   'an update that keeps the Administrator role goes through'
 );
-
-reset role;
 
 select throws_ok(
   $$ delete from auth.users where id = '00000000-0000-4000-8901-000000000001' $$,

@@ -8,6 +8,7 @@ import { WithSiteChrome } from "@/components/layout/with-site-chrome";
 import { buildFooterNav, buildMainNav } from "@/lib/site/navigation";
 import { isConfigured } from "@/sanity/env";
 import { SanityLive } from "@/sanity/live";
+import { refreshContent } from "@/sanity/refresh-content";
 import { PreviewBanner } from "./draft-mode/preview-banner";
 import { PreviewVisualEditing } from "./draft-mode/visual-editing";
 
@@ -42,7 +43,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         )}
       />
       {/* Keeps cached Sanity content fresh when editors publish. Needs a real project. */}
-      {isConfigured && <SanityLive includeDrafts={isDraftMode} />}
+      {isConfigured && <SanityLive includeDrafts={isDraftMode} action={refreshContent} />}
       {isDraftMode && <PreviewVisualEditing />}
     </>
   );

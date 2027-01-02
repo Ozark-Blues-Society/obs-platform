@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/user";
-import { preparePhotoUpload, submitListing } from "@/lib/listings/listing-actions";
+import { preparePhotoUploads, submitListing } from "@/lib/listings/listing-actions";
 import { LISTING_DAYS } from "@/lib/listings/listing-state";
 import { getPoster, postingAccess, type Poster } from "@/lib/listings/poster";
 import { ACCOUNT_PATH, JOIN_PATH, NEW_LISTING_PATH } from "@/lib/site/navigation";
@@ -25,7 +25,7 @@ export default function NewListingPage() {
     <>
       <PageHeader
         title="Post a listing"
-        intro={`Find bandmates, gigs and gear buyers. Free for members: a moderator reviews each listing before it goes live, and it runs for ${LISTING_DAYS} days.`}
+        intro={`Find bandmates, gigs, gear buyers and a buddy for the next show. Free for members: a moderator reviews each listing before it goes live, and it runs for ${LISTING_DAYS} days.`}
       />
       <div className="mx-auto w-full max-w-site px-gutter pb-12 sm:pb-16">
         <div className="max-w-2xl">
@@ -81,5 +81,5 @@ async function NewListing() {
     );
   }
 
-  return <ListingForm prepare={preparePhotoUpload} submit={submitListing} phone={poster.phone} />;
+  return <ListingForm prepare={preparePhotoUploads} submit={submitListing} phone={poster.phone} />;
 }

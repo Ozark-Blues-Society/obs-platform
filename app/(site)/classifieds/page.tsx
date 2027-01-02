@@ -4,18 +4,14 @@ import { Suspense } from "react";
 import { ClassifiedsList } from "@/components/classifieds/classifieds-list";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageLoading } from "@/components/layout/page-loading";
-import { getCurrentUser } from "@/lib/auth/user";
 import type { ListingCategory } from "@/lib/listings/listing-state";
-import { listLiveListings } from "@/lib/listings/public";
-import {
-  classifiedsCategory,
-  classifiedsTitle,
-  type PublicListing,
-} from "@/lib/listings/public-state";
+import { readClassifieds, type Classifieds } from "@/lib/listings/public";
+import { classifiedsCategory, classifiedsTitle } from "@/lib/listings/public-state";
 
 // The musician classifieds (backlog K-3): the live listings, newest first, filtered by category
-// with ?category=. Viewing is public; posting needs an active membership (board-decisions §7).
-// The listings and the viewer are read at request time, below the page header.
+// with ?category=. Everyone sees them, except Member Connect's, which are for active members;
+// posting needs an active membership too (board-decisions §7, decision 0041). The listings and the
+// viewer are read at request time, below the page header.
 
 export async function generateMetadata({
   searchParams,
@@ -24,7 +20,7 @@ export async function generateMetadata({
   return {
     title: classifiedsTitle(classifiedsCategory(query.category)),
     description:
-      "Find bandmates, gear, merch and a hand with the next show: Ozark Blues Society members' classifieds, reviewed before posting.",
+      "Find bandmates, gigs, gear and a buddy for the next show: Ozark Blues Society members' classifieds, reviewed before posting.",
   };
 }
 
@@ -33,7 +29,7 @@ export default function ClassifiedsPage({ searchParams }: PageProps<"/classified
     <>
       <PageHeader
         title="Musician Classifieds"
-        intro="Find bandmates, gear, merch and a hand with the next show. Free for members, reviewed before posting."
+        intro="Find bandmates, gigs, gear and a buddy for the next show. Free for members, reviewed before posting."
       />
       <Suspense fallback={<PageLoading />}>
         <Listings searchParams={searchParams} />
@@ -45,8 +41,8 @@ export default function ClassifiedsPage({ searchParams }: PageProps<"/classified
 async function Listings({ searchParams }: Pick<PageProps<"/classifieds">, "searchParams">) {
   const query = await searchParams;
   const category = classifiedsCategory(query.category);
-  const [user, listings] = await Promise.all([getCurrentUser(), loadListings(category)]);
-  if (listings === "unavailable") {
+  const classifieds = await loadClassifieds(category);
+  if (classifieds === "unavailable") {
     return (
       <div className="mx-auto w-full max-w-site px-gutter py-10">
         <p role="alert" className="rounded-lg border border-danger bg-danger-soft p-4">
@@ -55,14 +51,14 @@ async function Listings({ searchParams }: Pick<PageProps<"/classifieds">, "searc
       </div>
     );
   }
-  return <ClassifiedsList listings={listings} category={category} signedIn={user !== null} />;
+  return <ClassifiedsList {...classifieds} category={category} />;
 }
 
-async function loadListings(
+async function loadClassifieds(
   category: ListingCategory | null,
-): Promise<PublicListing[] | "unavailable"> {
+): Promise<Classifieds | "unavailable"> {
   try {
-    return await listLiveListings(category);
+    return await readClassifieds(category);
   } catch (error) {
     // Next.js's own signals (the request's prerender ending while the read waits) aren't failures.
     unstable_rethrow(error);

@@ -160,7 +160,7 @@ const VALID: Record<string, Record<string, unknown>> = {
     _type: "sponsorTier",
     name: "Sponsor",
     pricePerYear: 500,
-    benefits: ["Everything Business members get", "Sponsor Spotlight highlight"],
+    benefits: ["Everything Individual members get", "Sponsor Spotlight highlight"],
     logoPlacement: "large",
     sortOrder: 1,
   },
@@ -174,10 +174,9 @@ const VALID: Record<string, Record<string, unknown>> = {
   directoryEntry: {
     _type: "directoryEntry",
     venue: ref("fixture-venue-old-mill"),
-    capacity: "350",
-    pay: "Door split or guarantee",
+    bookingContact: { phone: "(479) 555-0164", name: "Sam Ortega" },
+    features: ["house-pa", "all-ages", "other"],
     notes: "Sound tech provided.",
-    bookingContact: { name: "Sam Ortega", email: "booking.oldmill@example.com" },
   },
   person: {
     _type: "person",
@@ -194,6 +193,7 @@ const VALID: Record<string, Record<string, unknown>> = {
     homeIntro: "Concerts, jams, workshops, and a home for Ozarks musicians.",
     // Decoration behind the headline: no alt text.
     homePhoto: image(),
+    homeAboutPage: ref("page-about"),
     homeMembershipText: "Members-only events, the monthly newsletter and more.",
     footerText: "A community nonprofit.",
     email: "info@example.org",
@@ -218,6 +218,7 @@ const VALID: Record<string, Record<string, unknown>> = {
       },
     ],
     donationFormUrl: "https://www.zeffy.com/en-US/donation-form/give-to-the-blues",
+    paypalDonationUrl: "https://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH",
     perkCodes: [
       {
         _type: "perkCode",
@@ -225,7 +226,7 @@ const VALID: Record<string, Record<string, unknown>> = {
         label: "Member discount code",
         code: "BLUES-MBR-26",
         details: "15% off Society merchandise at the merch table (not bulk orders).",
-        levels: ["individual", "band", "business", "sponsor"],
+        levels: ["individual", "artist", "sponsor"],
       },
     ],
     menuLinks: [
@@ -315,21 +316,46 @@ describe("the content model", () => {
     expect(missing).toEqual([]);
   });
 
-  it("keeps booking contacts off the public venue type, in their own labelled fields", () => {
-    type Compiled = {
-      fields: { name: string; type: { description?: string; fields?: Compiled["fields"] } }[];
+  it("keeps the members' venue directory off the public venue type, with the board's fields", () => {
+    type Field = {
+      name: string;
+      type: {
+        title?: string;
+        description?: string;
+        fields?: Field[];
+        options?: { list?: { title: string }[] };
+      };
     };
-    const venue = schema.get("venue") as Compiled;
-    expect(venue.fields.map((field) => field.name)).toEqual(["name", "slug", "address", "mapUrl"]);
-    const entry = schema.get("directoryEntry") as Compiled;
-    const booking = entry.fields.find((field) => field.name === "bookingContact");
-    expect(booking?.type.fields?.map((field) => field.name)).toEqual(["name", "email", "phone"]);
-    const descriptions = [
-      booking?.type.description,
-      ...(booking?.type.fields ?? []).map((f) => f.type.description),
-    ];
-    for (const text of descriptions) {
-      expect(text).toContain("Only Band, Business and Sponsor members see");
+    const { fields: venue } = schema.get("venue") as { fields: Field[] };
+    expect(venue.map((field) => field.name)).toEqual(["name", "slug", "address", "mapUrl"]);
+
+    // Venue (its name and address), phone, contact name and notes, and no more (decision 0041).
+    const { fields: entry } = schema.get("directoryEntry") as { fields: Field[] };
+    expect(entry.map((field) => field.name)).toEqual([
+      "venue",
+      "bookingContact",
+      "features",
+      "notes",
+    ]);
+    const [, contact, features] = entry;
+    const contactFields = contact.type.fields ?? [];
+    expect(contactFields.map(({ name, type }) => [name, type.title])).toEqual([
+      ["phone", "Phone"],
+      ["name", "Contact name"],
+    ]);
+    expect(features.type.title).toBe("Notes");
+    expect(features.type.options?.list?.map((choice) => choice.title)).toEqual([
+      "House PA",
+      "Seasonal",
+      "Outdoor",
+      "Smoking venue",
+      "All ages",
+      "Other",
+    ]);
+    for (const field of [...entry.slice(1), ...contactFields]) {
+      expect(field.type.description, field.name).toContain(
+        "Only members whose membership is active see this.",
+      );
     }
   });
 
@@ -560,7 +586,100 @@ describe("Studio validation", () => {
     expect(await errors(limited())).toEqual([
       "visibility.levels: Tick at least one membership level, or choose who can see this above.",
     ]);
-    expect(await errors(limited(["band", "business", "sponsor"]))).toEqual([]);
+    expect(await errors(limited(["artist", "sponsor"]))).toEqual([]);
+    expect(await warnings(limited(["artist", "sponsor"]))).toEqual([]);
+  });
+
+  it("warns about a level the Society no longer has, and still publishes", async () => {
+    const old =
+      "This was saved for a level the Society no longer has: Band (counts as Artist) and Business (counts as Sponsor). Tick the levels again. If the ticks already look right, untick one and tick it again.";
+    const levels = ["band", "business", "sponsor"];
+    const post = (audience: string) => ({
+      ...VALID.post,
+      visibility: { _type: "visibility", audience, levels },
+    });
+    expect(await warnings(post("levels"))).toEqual([`visibility.levels: ${old}`]);
+    expect(await errors(post("levels"))).toEqual([]);
+    // For the other audiences the levels are hidden and mean nothing, so nothing to fix.
+    for (const audience of ["members", "everyone"]) {
+      expect(await warnings(post(audience))).toEqual([]);
+      expect(await errors(post(audience))).toEqual([]);
+    }
+
+    const settings = {
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      membershipBenefits: [{ _type: "benefit", _key: "b1", benefit: "Newsletter", levels }],
+      perkCodes: [{ _type: "perkCode", _key: "p1", label: "Discount", code: "BLUES", levels }],
+    };
+    expect(await warnings(settings)).toEqual([
+      `membershipBenefits.b1.levels: ${old}`,
+      `perkCodes.p1.levels: ${old}`,
+    ]);
+    expect(await errors(settings)).toEqual([]);
+  });
+
+  it("stops anything that isn't a level, and a benefit or perk code for no level", async () => {
+    const wrong =
+      "Not a membership level: family. Tick the levels again. If the ticks already look right, untick one and tick it again.";
+    const post = (levels: string[]) => ({
+      ...VALID.post,
+      visibility: { _type: "visibility", audience: "levels", levels },
+    });
+    expect(await errors(post(["artist", "family"]))).toEqual([`visibility.levels: ${wrong}`]);
+    const settings = (levels?: string[]) => ({
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      membershipBenefits: [{ _type: "benefit", _key: "b1", benefit: "Newsletter", levels }],
+      perkCodes: [{ _type: "perkCode", _key: "p1", label: "Discount", code: "BLUES", levels }],
+    });
+    expect(await errors(settings(["family"]))).toEqual([
+      `membershipBenefits.b1.levels: ${wrong}`,
+      `perkCodes.p1.levels: ${wrong}`,
+    ]);
+    expect(await errors(settings())).toEqual([
+      "membershipBenefits.b1.levels: Required",
+      "perkCodes.p1.levels: Required",
+    ]);
+  });
+
+  it("asks what Other stands for in a venue's notes, and takes only the board's ticks", async () => {
+    const entry = VALID.directoryEntry;
+    const say = "notes: Say what Other stands for, or untick it.";
+    expect(await errors({ ...entry, notes: undefined })).toEqual([say]);
+    expect(await errors({ ...entry, notes: "  " })).toEqual([say]);
+    expect(await errors({ ...entry, features: ["outdoor"], notes: undefined })).toEqual([]);
+    expect(await errors({ ...entry, features: undefined, notes: undefined })).toEqual([]);
+    expect(await errors({ ...entry, features: ["karaoke"], notes: undefined })).toHaveLength(1);
+  });
+
+  it("still publishes a Directory entry from before decision 0041, and warns about its notes", async () => {
+    const before = {
+      _type: "directoryEntry",
+      venue: ref("fixture-venue-old-mill"),
+      capacity: "350",
+      pay: "Door split or guarantee",
+      notes: "Sound tech provided.",
+      bookingContact: { name: "Sam Ortega", email: "booking.oldmill@example.com" },
+    };
+    expect(await errors(before)).toEqual([]);
+    expect(await warnings(before)).toEqual([
+      "notes: The website doesn't show this text unless Other is ticked. Tick Other, or clear the box.",
+    ]);
+    expect(await warnings({ ...before, features: ["other"] })).toEqual([]);
+    expect(await warnings({ ...before, notes: undefined })).toEqual([]);
+  });
+
+  it("shows the notes' Other box once Other is ticked, and while it holds text", () => {
+    type Hidden = (context: { parent?: unknown; value?: unknown }) => boolean;
+    const { fields } = schema.get("directoryEntry") as {
+      fields: { name: string; type: { hidden?: Hidden } }[];
+    };
+    const hidden = fields.find((field) => field.name === "notes")!.type.hidden!;
+    expect(hidden({ parent: undefined, value: undefined })).toBe(true);
+    expect(hidden({ parent: { features: ["outdoor"] }, value: undefined })).toBe(true);
+    expect(hidden({ parent: { features: ["outdoor", "other"] }, value: undefined })).toBe(false);
+    expect(hidden({ parent: {}, value: "Sound tech provided." })).toBe(false);
   });
 
   it("checks members-only files: link text, and a code from the website", async () => {
@@ -813,7 +932,29 @@ describe("Studio validation", () => {
     ]);
   });
 
-  it("keeps the Donate page's words and form on a tab of their own, the sentence in grey while empty", () => {
+  it("accepts only an https PayPal address for the PayPal donation link, and doesn't ask for one", async () => {
+    const settings = (paypalDonationUrl?: string) => ({
+      _id: "drafts.siteSettings",
+      _type: "siteSettings",
+      ...(paypalDonationUrl && { paypalDonationUrl }),
+    });
+    for (const link of [
+      undefined,
+      "https://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH",
+      "https://paypal.me/examplename",
+    ]) {
+      expect(await errors(settings(link)), link).toEqual([]);
+      expect(await warnings(settings(link)), link).toEqual([]);
+    }
+    expect(await errors(settings("https://example.com/donate"))).toEqual([
+      expect.stringMatching(/^paypalDonationUrl: Paste the whole donation link PayPal gives you/),
+    ]);
+    expect(
+      await errors(settings("http://www.paypal.com/donate/?hosted_button_id=ABCDE12345FGH")),
+    ).toEqual(expect.arrayContaining([expect.stringMatching(/^paypalDonationUrl: /)]));
+  });
+
+  it("keeps the Donate page's words, form and PayPal link on a tab of their own, the sentence in grey while empty", () => {
     type Block = { type: string; styles?: unknown; lists?: unknown; marks?: unknown };
     type Field = { name: string; group?: string; placeholder?: string; of?: Block[] };
     const fields = siteSettings.fields as Field[];
@@ -822,6 +963,7 @@ describe("Studio validation", () => {
       expect.objectContaining({ name: "donateIntro", placeholder: DONATE_PAGE_TEXT.intro }),
       expect.objectContaining({ name: "donateImpact" }),
       expect.objectContaining({ name: "donationFormUrl" }),
+      expect.objectContaining({ name: "paypalDonationUrl" }),
     ]);
     // Paragraphs and bulleted lists with bold, italic and links: no headings under the page's
     // "Where it goes", and no photos or videos beside the form.
@@ -841,7 +983,7 @@ describe("Studio validation", () => {
     ]);
   });
 
-  it("opens Site settings on the home page's words and photo, showing the approved words while empty", () => {
+  it("opens Site settings on the home page's words, photo and About page, showing the approved words while empty", () => {
     type Field = { name: string; group?: string; placeholder?: string };
     const fields = siteSettings.fields as Field[];
     expect(siteSettings.groups?.[0]).toEqual({ name: "home", title: "Home page", default: true });
@@ -851,6 +993,12 @@ describe("Studio validation", () => {
       expect.objectContaining({ name: "homeHeadline", placeholder: HOME_PAGE_TEXT.headline }),
       expect.objectContaining({ name: "homeIntro", placeholder: HOME_PAGE_TEXT.intro }),
       expect.objectContaining({ name: "homePhoto" }),
+      // A page visitors can see: the home page shows part of it to everyone (decision 0041).
+      expect.objectContaining({
+        name: "homeAboutPage",
+        to: [{ type: "page" }],
+        options: { filter: 'visibility.audience == "everyone"' },
+      }),
       expect.objectContaining({
         name: "homeMembershipText",
         placeholder: HOME_PAGE_TEXT.membership,
@@ -864,11 +1012,15 @@ describe("Studio validation", () => {
       benefit: "10% off paid Society events and other paid items",
       levels: ["sponsor"],
     });
-    expect(BOARD_BENEFITS.find((row) => row._key === "booking-contacts")?.levels).toEqual([
-      "band",
-      "business",
-      "sponsor",
+    // Every level sees booking contacts and posts gigs; only Artist has the listing (decision 0041).
+    expect(BOARD_BENEFITS.find((row) => row._key === "artist-directory")?.levels).toEqual([
+      "artist",
     ]);
+    for (const key of ["directory", "gigs"]) {
+      expect(BOARD_BENEFITS.find((row) => row._key === key)?.levels, key).toEqual(
+        MEMBERSHIP_LEVELS.map((level) => level.value),
+      );
+    }
     expect(
       await errors({
         _id: "drafts.siteSettings",

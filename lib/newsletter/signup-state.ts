@@ -1,5 +1,5 @@
-// The newsletter signup box on the blog (decision 0015): the checks and wording that the form and
-// its Server Function share. No server code, so the form and the tests can use it.
+// The newsletter signup box (decision 0015): the checks and wording that the form and its Server
+// Function share. No server code, so the form and the tests can use it.
 import { looksLikeEmail, MESSAGES, normalizeEmail } from "@/lib/auth/sign-in-state";
 
 export type SignupState =
@@ -18,7 +18,7 @@ export const SIGNUP_MESSAGES = {
   emailMissing: MESSAGES.emailMissing,
   emailInvalid: MESSAGES.emailInvalid,
   // The same for every address, new to the list or not, so the box tells nobody who's on it.
-  done: "Thanks for signing up! If you're new to our list, check your inbox for an email asking you to confirm your address. The digest starts once you do.",
+  done: "Thanks for signing up! If you're new to our list, check your inbox for an email asking you to confirm your address. The newsletter starts once you do.",
   unavailable: "We couldn't sign you up just now. Please try again in a few minutes.",
 } as const;
 

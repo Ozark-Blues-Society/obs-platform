@@ -63,6 +63,6 @@ MembershipLapsedEmail.subject = () => "Your Ozark Blues Society membership has e
 MembershipLapsedEmail.PreviewProps = {
   siteUrl: "http://localhost:3000",
   firstName: "Jordan",
-  level: "band",
+  level: "artist",
   expiresAt: "2026-11-12T18:00:00Z",
 } satisfies MembershipLapsedEmailProps;

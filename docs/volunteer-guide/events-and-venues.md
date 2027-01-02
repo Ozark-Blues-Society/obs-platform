@@ -1,8 +1,8 @@
 # Events and venues
 
 Add an event once and it shows on the calendar, on its own event page, on its venue's page and on
-the home page. Band, Business and Sponsor members can send their gigs too, and venue directors
-their venue's events: see [Gigs members send](#gigs-members-send) and
+the home page. Members can send their gigs too, and venue directors their venue's events: see
+[Gigs members send](#gigs-members-send) and
 [Events venue directors send](#events-venue-directors-send).
 
 ## Adding an event
@@ -146,9 +146,30 @@ up: the list comes from Zeffy.
 ## The calendar
 
 The **Events** page (`/events`) shows a month at a time, as a grid or as a list, with arrows to the
-months before and after. Visitors can filter it by category; the address keeps their choices, so a
-link to "jams in March" works. Repeating events appear on every date, up to their last date.
-**Coming up** beside it lists each event once, at its next date.
+months before and after. Visitors can filter it by category and search it; the address keeps their
+choices, so a link to "jams in March" works. Repeating events appear on every date, up to their last
+date. **Coming up** beside it lists each event once, at its next date: the next five, or every one
+that matches a search.
+
+**Search** looks for each word in an event's title, its category, and its venue's name and address,
+but not in its description. So put the act's name in the title, and the town in the venue's address:
+that's how people find an event by its town. A visitor who can't see where a members-only event is
+can't find it by its place either.
+
+**Who posted it**: every event on the page is marked as posted by the Blues Society (a square with a
+star) or by a member (a circle with a person), each in its own color, and a key above the calendar
+explains the marks. The mark follows how the event arrived, so there's nothing to set. Events you
+add in the Studio are the Society's. [Gigs members send](#gigs-members-send) and [events venue
+directors send](#events-venue-directors-send) are a member's, also after you edit and publish them.
+A copy made with **Duplicate** keeps the mark of the event it came from, so start the Society's own
+events from scratch, not from a member's gig. The page never names the member.
+
+**The artist's photo**: a gig an Artist member sends shows the photo from their listing in the
+[Artist Directory](artist-directory.md), under the date, in **List** and in **Coming up**. It's there
+only while anyone can see the listing: it goes when the artist opts out, an administrator hides the
+listing or the membership ends, and comes back with the listing. There's nothing to set, and it
+isn't the event's own **Photo**. An event a venue director sends doesn't show one, because the
+director's own act may not be the one playing.
 
 Everyone can subscribe to the calendar in Google Calendar, Apple Calendar or Outlook, with the
 links under Coming up: new and changed events then show up in their own calendar app by
@@ -190,11 +211,12 @@ the change.
 - **Name**: the venue's name, as event pages and the calendar show it.
 - **Web address**: press **Generate** to make it from the name. The venue's page lives at
   `/venues/<web address>`. No two venues can have the same one.
-- **Address** and **Map link**: shown on the venue's page, on its events' pages and in the
-  [venue directory](#the-venue-directory).
+- **Address** and **Map link**: shown on the venue's page and on its events' pages. Members see the
+  address in the [venue directory](#the-venue-directory) too. Put the town in the address: the
+  calendar's search finds events by it.
 
 Everything on a venue is public, so never put booking contacts there. They go in the venue's
-directory entry, where only Band, Business and Sponsor members see them. For the same reason,
+directory entry, where only members see them. For the same reason,
 don't make a venue for a private gathering: leave the event's venue empty, and send the address
 by email.
 
@@ -204,28 +226,28 @@ nothing links to one. Open each one, press **Generate** next to **Web address**,
 
 ### The venue's page
 
-Every published venue has its own page at `/venues/<web address>`, the same for everyone. It
-shows:
+Every published venue has its own page at `/venues/<web address>`, open to everyone. It shows:
 
 - the venue's name, address and map link;
-- the capacity, how it pays and notes from its directory entry, if it has one;
 - its coming events that everyone can see, soonest first: every date of a repeating event, up to
   a year ahead and at most the next 30 dates, each linking to its event page, with a link to the
-  full calendar.
+  full calendar;
+- to members whose membership is active, the notes from its directory entry, if it has one.
 
 Event pages and the venue directory link the venue's name to its page. The page is listed for
-search engines, and a link to it shows the venue's name and address.
+search engines once the venue has an event that everyone can see. A link to it shows the venue's
+name and address.
 
-It never shows a booking contact, not even to Band, Business and Sponsor members: contacts stay in
-the venue directory. It never lists a members-only event either, not even to members who can see
-the event: only members may know where one happens, and the page is the same for everyone. A
-venue that's only a draft has no page until you publish it; a preview from the Studio shows it.
+It never shows a booking contact, not even to members: contacts stay in the venue directory. It
+never lists a members-only event either, not even to members who can see the event: only members
+may know where one happens, and the page lists the same events for everyone. A venue that's only a
+draft has no page until you publish it; a preview from the Studio shows it.
 
 ## Gigs members send
 
-Band, Business and Sponsor members can send their own gigs from My Account (**Submit a gig**).
-Nothing they send goes on the website by itself: each gig arrives in **Events** as a draft, for an
-editor to check and publish.
+Members can send their own gigs from My Account (**Submit a gig**), at every level, while their
+membership is active. Nothing they send goes on the website by itself: each gig arrives in
+**Events** as a draft, for an editor to check and publish.
 
 A member's gig is an ordinary event draft with two extra fields at the top, which the website
 fills in and you can't change:
@@ -310,26 +332,29 @@ cancel an event they've sent, so expect to hear from them when something changes
 
 ## The venue directory
 
-The venue directory is a list of venues that book blues, open to everyone, with who to contact for
-members. Each row is a **Directory entry**:
+The venue directory is a list of venues that book blues, with who to contact. It's for **members**
+only, at every level, while their membership is active. Each row is a **Directory entry**:
 
 - **Venue**: pick the venue, or create it there. The row shows the venue's name, linked to
   [its page](#the-venues-page), and its address, and the rows are in order of venue name. An
   entry with no venue picked doesn't show.
-- **Capacity**, **How it pays** and **Notes**: details everyone sees, here and on the venue's page.
-- **Booking contact** (name, email and phone): only **Band, Business and Sponsor** members see
-  these, while their membership is active. Individual members and visitors never do.
+- **Booking contact**: the **Phone** and **Contact name** of whoever books the music, a person or a
+  desk.
+- **Notes**: tick everything that's true of the venue: **House PA**, **Seasonal**, **Outdoor**,
+  **Smoking venue**, **All ages** or **Other**. Ticking **Other** opens a text box for what the
+  other ticks don't cover, such as "Acoustic and duo acts only". Members see those words in place
+  of "Other". If you untick it, the words stay in the Studio but leave the website.
 
 To show the directory on the website, add a **Table** block to a page (usually one built from the
 Directory template) and set **What the table shows** to **The venue directory**. The rows fill
 themselves from the directory entries, with a search box above them. Set the page's **Who can see
-this?** to **Everyone**, so visitors see the list too. Who sees what:
+this?** to **Everyone**, so visitors can find it and see how to join. Who sees what:
 
-| Who                                | What they see                                                                                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Band, Business and Sponsor members | Every row: venue, address, booking contact, capacity, how it pays and notes                                                                 |
-| Everyone else, visitors included   | Every row without the booking contact column, and a note that contacts are for Band, Business and Sponsor, with a Sign in link for visitors |
+| Who                                | What they see                                                                                                        |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Members whose membership is active | Every venue: its name, address, phone, contact name and notes, with the search box                                   |
+| Everyone else, visitors included   | A short message that the directory is for members, with a way to sign in, join or renew. No search box and no venues |
 
-The website leaves out booking contacts before it sends the page to anyone who may not see them,
-so they can't be found in the page's code either. A preview link doesn't change this: it never
-shows a contact to someone who may not see it.
+The website leaves out the directory before it sends the page to anyone who may not see it, so it
+can't be found in the page's code either. A preview link doesn't change this: to see the directory
+in a preview, sign in to the website as a member whose membership is active.

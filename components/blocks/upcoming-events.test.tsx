@@ -29,8 +29,10 @@ function occurrence(fields: Required & Partial<EventOccurrence>): EventOccurrenc
     membersOnly: false,
     locked: false,
     venue: null,
+    address: null,
     priceText: null,
     memberPrice: null,
+    postedBy: "society",
     ...fields,
   };
 }

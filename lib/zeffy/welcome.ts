@@ -1,7 +1,8 @@
 // The welcome email for someone whose first membership a Zeffy payment just started (backlog M-5,
 // E-1's emails/welcome.tsx): their level, when it ends or renews, what the level includes (the site
-// settings' benefits table, C-1), and a one-time link that signs them in to My Account. Zeffy emails
-// the receipt (decision 0007), so this is the only email a payment sends.
+// settings' benefits table, C-1), for an Artist their place in the Artist Directory, and a one-time
+// link that signs them in to My Account. Zeffy emails the receipt (decision 0007), so this is the
+// only email a payment sends.
 import { renderEmail } from "@/emails/render";
 import WelcomeEmail from "@/emails/welcome";
 import type { SendEmail } from "@/lib/email/send";
@@ -45,6 +46,7 @@ export function createWelcomeSender(options: WelcomeOptions): SendWelcome {
       level: welcome.level,
       expiresAt: welcome.expiresAt,
       autoRenew: welcome.autoRenew,
+      optedOut: welcome.optedOut,
       benefits,
     });
     await options.send({

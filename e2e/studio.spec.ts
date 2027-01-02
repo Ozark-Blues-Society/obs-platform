@@ -19,6 +19,24 @@ test("the Content Studio loads at /studio and contacts the configured Sanity pro
   await expect(page.getByRole("dialog", { name: "Network error" })).toBeVisible();
 });
 
+test("the Studio isn't in the site's look", async ({ page }) => {
+  // The site is dark (decision 0042), and the Studio's page has the same stylesheet. Where the Studio
+  // sets nothing itself, its text stays dark and its links blue, for its light background.
+  await page.goto("/studio");
+  await expect(page.getByRole("dialog", { name: "Network error" })).toBeVisible();
+  const look = await page.locator("#sanity").evaluate((studio) => {
+    const link = Object.assign(document.createElement("a"), { href: "#", textContent: "A link" });
+    const text = Object.assign(document.createElement("p"), { textContent: "Some text" });
+    studio.append(text, link);
+    return {
+      text: getComputedStyle(text).color,
+      link: getComputedStyle(link).color,
+      dark: getComputedStyle(document.documentElement).colorScheme === "dark",
+    };
+  });
+  expect(look).toEqual({ text: "rgb(24, 24, 24)", link: "rgb(31, 82, 136)", dark: false });
+});
+
 test("search engines are asked not to index the Studio", async ({ page }) => {
   await page.goto("/studio");
 

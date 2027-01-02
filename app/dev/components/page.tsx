@@ -29,8 +29,8 @@ export const metadata: Metadata = {
 // Placeholder content, in the concept's style (docs/design/prototype.html).
 const MEMBERS = [
   { name: "Jordan Ellis", level: "Individual", status: "Active", expires: "Mar 14, 2027" },
-  { name: "Sam Okafor", level: "Band", status: "Expiring soon", expires: "Dec 20, 2026" },
-  { name: "Riley Brooks", level: "Business", status: "Lapsed", expires: "Oct 2, 2026" },
+  { name: "Sam Okafor", level: "Artist", status: "Expiring soon", expires: "Dec 20, 2026" },
+  { name: "Riley Brooks", level: "Individual", status: "Lapsed", expires: "Oct 2, 2026" },
 ] as const;
 
 const STATUS_TONE = { Active: "success", "Expiring soon": "accent", Lapsed: "danger" } as const;
@@ -133,9 +133,9 @@ export default function ComponentsPage() {
               error="Enter an email address like name@example.com."
             />
             <SelectField label="Category" name="category" defaultValue="gear">
-              <option value="musicians-wanted">Musicians Wanted</option>
+              <option value="musicians-wanted">Musicians Wanted / Available</option>
               <option value="gear">Gear</option>
-              <option value="merch">Merch</option>
+              <option value="member-connect">Member Connect</option>
             </SelectField>
             <TextareaField
               label="Details"
@@ -187,6 +187,7 @@ export default function ComponentsPage() {
               venue="Old Mill Music Hall"
               price="$15"
               memberPrice="$10"
+              postedBy="society"
             />
             <EventCard
               title="Tuesday Night Blues Jam"
@@ -196,6 +197,7 @@ export default function ComponentsPage() {
               repeats="weekly"
               venue="The Riverside Tap"
               price="Free"
+              postedBy="member"
             />
             <EventCard
               title="Members' Holiday Social"

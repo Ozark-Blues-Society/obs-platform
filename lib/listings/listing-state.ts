@@ -1,17 +1,27 @@
 // Classifieds listings (backlog K-1): the categories, limits, checks and wording that the "Post a
 // listing" form and its Server Functions share. No server code, so the form and the tests can use
-// it. The database enforces the same limits (supabase/migrations/20261126210923_listings.sql).
+// it. The database enforces the same limits (supabase/migrations/20261126210923_listings.sql, and
+// 20261230080000_three_listing_photos.sql for the photos).
 
-/** The five categories (board-decisions §7), as the listings table stores them. */
+/**
+ * The three categories (board-decisions §7, decision 0041), as the listings table stores them.
+ * `audience` is who sees a category's live listings: everyone, or active members. Row level
+ * security enforces it (supabase/migrations/20261230021500_classifieds_three_categories.sql).
+ */
 export const LISTING_CATEGORIES = [
-  { value: "musicians_wanted", title: "Musicians Wanted" },
-  { value: "gear", title: "Gear" },
-  { value: "merch", title: "Merch" },
-  { value: "street_team", title: "Street Team" },
-  { value: "member_connect", title: "Member Connect" },
+  { value: "musicians_wanted", title: "Musicians Wanted / Available", audience: "everyone" },
+  { value: "gear", title: "Gear", audience: "everyone" },
+  { value: "member_connect", title: "Member Connect", audience: "members" },
 ] as const;
 
 export type ListingCategory = (typeof LISTING_CATEGORIES)[number]["value"];
+
+/** Whether only active members see a category's live listings: Member Connect's. */
+export function isMembersOnly(category: string): boolean {
+  return LISTING_CATEGORIES.some(
+    ({ value, audience }) => value === category && audience === "members",
+  );
+}
 
 /**
  * How the poster wants to be contacted: by email, through the website (their address stays
@@ -24,8 +34,21 @@ export const BODY_MAX_LENGTH = 2000;
 /** The most a price can be: the listings table keeps up to 999,999.99. */
 const PRICE_MAX = 999_999.99;
 
-/** The most a photo may weigh: the listing-photos bucket's limit. */
+/** The form's file inputs: one for each photo a listing may have (decision 0041, item 7). */
+export const PHOTO_FIELDS = ["photo1", "photo2", "photo3"] as const;
+export type PhotoField = (typeof PHOTO_FIELDS)[number];
+
+/** The most photos a listing may have. */
+export const MAX_PHOTOS = PHOTO_FIELDS.length;
+
+/** The most a listing's photos may weigh together, and so the most the bucket takes for one. */
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+/**
+ * The longest side of a listing's photo, in pixels, once the browser has made it smaller
+ * (lib/photos/shrink-photo.ts): sharp on the listing's page, and three weigh far less than 10 MB.
+ */
+export const PHOTO_LONGEST_SIDE = 1600;
 
 /** The photo types the listing-photos bucket accepts, with the extension each is stored under. */
 const PHOTO_EXTENSIONS = {
@@ -61,15 +84,15 @@ export const LISTING_MESSAGES = {
   contactMissing: "Choose how people should contact you.",
   phoneMissing:
     "Your profile has no phone number, so people can contact you by email only. Choose email.",
-  photoType: "Choose a JPEG, PNG or WebP photo.",
-  photoEmpty: "That photo is empty. Choose another one.",
-  photoTooBig: "That photo is over 10 MB. Choose a smaller one.",
-  uploadFailed: "The photo didn't upload. Check your connection and try again.",
-  photoNotUploaded: "The photo didn't finish uploading, so the listing wasn't sent. Try again.",
+  photoUnreadable: "That photo can't be read. Choose a JPEG, PNG or WebP photo.",
+  photosTooMany: `A listing can have up to ${MAX_PHOTOS} photos.`,
+  photosTooBig: "Your photos are over 10 MB together. Choose smaller ones.",
+  photoNotUploaded:
+    "A photo didn't finish uploading, so the listing wasn't sent. Check your connection and try again.",
 } as const;
 
 /** A field a check can fail on: also the name of its control(s) in the form. */
-export type ListingField = "category" | "title" | "body" | "price" | "photo" | "contactPref";
+export type ListingField = "category" | "title" | "body" | "price" | PhotoField | "contactPref";
 
 /** A listing as the form sends it: every value as typed or chosen. */
 export type ListingDraft = {
@@ -139,12 +162,14 @@ export function checkListing(
   return { listing: { category: draft.category, title, body, price: price.price, contactPref } };
 }
 
-/** A photo the browser is about to upload, or a problem to report before it starts. */
-export function checkPhoto(photo: { size: number; type: string }): string | null {
-  if (!photoExtension(photo.type)) return LISTING_MESSAGES.photoType;
-  if (photo.size <= 0) return LISTING_MESSAGES.photoEmpty;
-  if (photo.size > MAX_PHOTO_BYTES) return LISTING_MESSAGES.photoTooBig;
-  return null;
+/** What's wrong with the photos the browser is about to upload for one listing, or null. */
+export function checkPhotos(photos: { size: number; type: string }[]): string | null {
+  if (photos.length > MAX_PHOTOS) return LISTING_MESSAGES.photosTooMany;
+  if (!photos.every(({ type, size }) => photoExtension(type) && size > 0)) {
+    return LISTING_MESSAGES.photoUnreadable;
+  }
+  const total = photos.reduce((sum, { size }) => sum + size, 0);
+  return total > MAX_PHOTO_BYTES ? LISTING_MESSAGES.photosTooBig : null;
 }
 
 /**
@@ -158,14 +183,22 @@ export function photoPathFor(userId: string, type: string): string | null {
 
 const PHOTO_PATH = /^([0-9a-f-]{36})\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 
-/** Whether `path` is a photo path made by photoPathFor for the member `userId`. */
-export function isOwnPhotoPath(userId: string, path: unknown): path is string {
-  if (typeof path !== "string") return false;
-  return PHOTO_PATH.exec(path)?.[1] === userId;
+/**
+ * Whether a listing by the member `userId` can show these photos: a few, each at a path that
+ * photoPathFor made for them, and none twice.
+ */
+export function areOwnPhotoPaths(userId: string, paths: unknown): paths is string[] {
+  return (
+    Array.isArray(paths) &&
+    paths.length <= MAX_PHOTOS &&
+    new Set(paths).size === paths.length &&
+    paths.every((path) => typeof path === "string" && PHOTO_PATH.exec(path)?.[1] === userId)
+  );
 }
 
-export type PreparePhotoResult =
-  { status: "ready"; path: string; uploadUrl: string } | { status: "error"; message: string };
+export type PreparePhotosResult =
+  | { status: "ready"; uploads: { path: string; uploadUrl: string }[] }
+  | { status: "error"; message: string };
 
 export type SubmitListingResult =
   | { status: "submitted"; title: string }

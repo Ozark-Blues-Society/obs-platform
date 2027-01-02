@@ -7,7 +7,7 @@
 -- 00000000-0000-4000-8960- and the listings' 00000000-0000-4000-8970-. The sections change the
 -- data as they go, so each section's expected results follow from the ones before it.
 begin;
-select plan(21);
+select plan(25);
 
 insert into auth.users (id, email)
 values
@@ -30,7 +30,7 @@ insert into public.listings (
 values
   ('00000000-0000-4000-8970-000000000001', '00000000-0000-4000-8960-000000000001', 'gear',
     'M01 amp', 'Tweed-style amp.', 'pending', null, null),
-  ('00000000-0000-4000-8970-000000000002', '00000000-0000-4000-8960-000000000001', 'merch',
+  ('00000000-0000-4000-8970-000000000002', '00000000-0000-4000-8960-000000000001', 'gear',
     'M02 live', 'Band T-shirts.', 'live', now() - interval '1 day', now() + interval '59 days'),
   ('00000000-0000-4000-8970-000000000003', '00000000-0000-4000-8960-000000000001', 'gear',
     'M03 pending to reject', 'Sunglasses.', 'pending', null, null);
@@ -113,21 +113,56 @@ select results_eq(
 );
 
 insert into storage.objects (bucket_id, name, version)
-values (
-  'listing-photos',
-  '00000000-0000-4000-8960-000000000001/00000000-0000-4000-8980-000000000001.jpg',
-  'v1'
+values
+  ('listing-photos',
+    '00000000-0000-4000-8960-000000000001/00000000-0000-4000-8980-000000000001.jpg', 'v1'),
+  ('listing-photos',
+    '00000000-0000-4000-8960-000000000001/00000000-0000-4000-8980-000000000002.jpg', 'v2');
+
+select results_eq(
+  $$
+    update public.listings
+    set photo_paths = array[
+      '00000000-0000-4000-8960-000000000001/00000000-0000-4000-8980-000000000001.jpg'
+    ]
+    where title = 'M04 new amp'
+    returning revision, photo_versions
+  $$,
+  $$ values (4, array['v1']) $$,
+  'a new photo is a new revision'
+);
+
+reset role;
+
+-- The first photo is replaced in Storage, through an upload link made with x-upsert.
+update storage.objects set version = 'v1 replaced'
+where name = '00000000-0000-4000-8960-000000000001/00000000-0000-4000-8980-000000000001.jpg';
+
+set local role authenticated;
+set local request.jwt.claims to
+  '{"sub": "00000000-0000-4000-8960-000000000001", "role": "authenticated"}';
+
+select results_eq(
+  $$
+    update public.listings
+    set photo_paths = photo_paths
+      || '00000000-0000-4000-8960-000000000001/00000000-0000-4000-8980-000000000002.jpg'::text
+    where title = 'M04 new amp'
+    returning revision, status::text, photo_versions
+  $$,
+  $$ values (5, 'pending', array['v1 replaced', 'v2']) $$,
+  'a second photo is a new revision, for which the moderator sees every photo as it is now'
 );
 
 select results_eq(
   $$
     update public.listings
-    set photo_path = '00000000-0000-4000-8960-000000000001/00000000-0000-4000-8980-000000000001.jpg'
+    set photo_paths = photo_paths[2:2]
     where title = 'M04 new amp'
-    returning revision, photo_version
+    returning revision, photo_versions
   $$,
-  $$ values (4, 'v1') $$,
-  'a new photo is a new revision'
+  $$ values (6, array['v2']) $$,
+  'taking a photo away is a new revision too'
 );
 
 reset role;
@@ -236,20 +271,31 @@ set local request.jwt.claims to
 
 select results_eq(
   $$
-    update public.listings set category = 'merch', body = 'Society sunglasses.'
+    update public.listings set category = 'member_connect'
     where id = '00000000-0000-4000-8970-000000000003'
     returning status::text, reject_reason, revision
   $$,
   $$ values ('pending', null::text, 2) $$,
-  'a changed rejected listing is a new revision, waiting for a moderator without the old reason'
+  'a rejected listing moved to another category is a new revision, waiting for a moderator without '
+    || 'the old reason: the category decides who sees it'
+);
+
+select results_eq(
+  $$
+    update public.listings set body = 'Society sunglasses.'
+    where id = '00000000-0000-4000-8970-000000000003'
+    returning status::text, reject_reason, revision
+  $$,
+  $$ values ('pending', null::text, 3) $$,
+  'each change to what a listing says is a new revision'
 );
 
 reset role;
 
--- Server code with the service role: the revision follows what the poster wrote, even for it
+-- Server code (service_role) can't change what a listing says, only its status and dates. The
+-- revision follows what the poster wrote, even for postgres, Supabase's SQL editor.
 
-set local role service_role;
-set local request.jwt.claims to '{"role": "service_role"}';
+set local request.jwt.claims to '';
 
 select results_eq(
   $$
@@ -258,7 +304,19 @@ select results_eq(
     returning revision
   $$,
   $$ values (2) $$,
-  'the service role can''t set a revision either: it stays what the trigger counted'
+  'the SQL editor can''t set a revision either: it stays what the trigger counted'
+);
+
+set local role service_role;
+set local request.jwt.claims to '{"role": "service_role"}';
+
+select throws_ok(
+  $$
+    update public.listings set body = 'Tweed-style amp, hand-wired.'
+    where id = '00000000-0000-4000-8970-000000000001'
+  $$,
+  '42501', null,
+  'server code can''t change what a listing says'
 );
 
 select results_eq(
@@ -271,6 +329,9 @@ select results_eq(
   'expiring a listing (the scheduled job) isn''t a new revision'
 );
 
+reset role;
+set local request.jwt.claims to '';
+
 select results_eq(
   $$
     update public.listings set body = 'Tweed-style amp, hand-wired.'
@@ -278,7 +339,7 @@ select results_eq(
     returning revision
   $$,
   $$ values (3) $$,
-  'a change the service role makes to what the listing says is a new revision'
+  'a change the SQL editor makes to what the listing says is a new revision'
 );
 
 select * from finish();

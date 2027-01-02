@@ -92,6 +92,18 @@ describe("form fields", () => {
     expect(group).toContainElement(screen.getByRole("checkbox", { name: "Blues in the Schools" }));
   });
 
+  it("describe a group by a note above its fields, then its hint", () => {
+    render(
+      <Fieldset legend="How people reach you" aria-describedby="note" hint="Pick any.">
+        <p id="note">Add at least one.</p>
+        <TextField label="Email address" />
+      </Fieldset>,
+    );
+    expect(screen.getByRole("group", { name: "How people reach you" })).toHaveAccessibleDescription(
+      "Add at least one. Pick any.",
+    );
+  });
+
   it("report on the whole form: a problem as an alert, a success in a box", () => {
     render(
       <>

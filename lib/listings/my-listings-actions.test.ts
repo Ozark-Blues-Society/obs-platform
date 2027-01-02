@@ -99,8 +99,8 @@ beforeEach(() => {
   db.deleted = null;
   db.deleteError = null;
   db.current = null;
-  // An active Band member.
-  db.profile = { level: "band", expires_at: "2099-01-01T00:00:00Z", phone: null };
+  // An active Artist member.
+  db.profile = { level: "artist", expires_at: "2099-01-01T00:00:00Z", phone: null };
   db.removeError = null;
   db.calls = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -168,7 +168,7 @@ describe("renewListing", () => {
       ...{ reject_reason: null, created_at: "2026-09-01T15:00:00Z" },
       expires_at: "2026-11-01T18:00:00Z",
     };
-    db.profile = { level: "band", expires_at: "2026-11-20T00:00:00Z", phone: null };
+    db.profile = { level: "artist", expires_at: "2026-11-20T00:00:00Z", phone: null };
 
     expect(await renewListing({ id: LISTING_ID })).toEqual({
       status: "error",
@@ -199,8 +199,9 @@ describe("renewListing", () => {
 });
 
 describe("removeListing", () => {
-  it("deletes the member's own listing as the member, then its photo", async () => {
-    db.deleted = { title: "Tweed amp", photo_path: PHOTO };
+  it("deletes the member's own listing as the member, then every photo of it", async () => {
+    const photos = [PHOTO, `${MEMBER_ID}/second.jpg`, `${MEMBER_ID}/third.jpg`];
+    db.deleted = { title: "Tweed amp", photo_paths: photos };
 
     const result = await removeListing({ id: LISTING_ID });
 
@@ -212,27 +213,27 @@ describe("removeListing", () => {
       ["member", "listings", "delete"],
       ["member", "listings", "eq", "id", LISTING_ID],
       ["member", "listings", "eq", "profile_id", MEMBER_ID],
-      ["member", "listings", "select", "title, photo_path"],
-      ["member", "storage", "listing-photos", "remove", [PHOTO]],
+      ["member", "listings", "select", "title, photo_paths"],
+      ["member", "storage", "listing-photos", "remove", photos],
     ]);
     expect(callsBy("admin")).toEqual([]);
     expect(db.calls).toContainEqual(["refresh"]);
   });
 
   it("removes no photo for a listing without one", async () => {
-    db.deleted = { title: "Carpool", photo_path: null };
+    db.deleted = { title: "Carpool", photo_paths: [] };
 
     expect((await removeListing({ id: LISTING_ID })).status).toBe("removed");
     expect(db.calls.some((call) => call[1] === "storage")).toBe(false);
   });
 
-  it("still reports the listing removed when its photo couldn't be", async () => {
-    db.deleted = { title: "Tweed amp", photo_path: PHOTO };
+  it("still reports the listing removed when its photos couldn't be", async () => {
+    db.deleted = { title: "Tweed amp", photo_paths: [PHOTO] };
     db.removeError = { message: "Storage is down" };
 
     expect((await removeListing({ id: LISTING_ID })).status).toBe("removed");
     expect(console.error).toHaveBeenCalledWith(
-      "Removing a listing's photo failed:",
+      "Removing a listing's photos failed:",
       "Storage is down",
     );
   });

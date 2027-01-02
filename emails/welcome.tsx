@@ -29,6 +29,11 @@ export interface WelcomeEmailProps {
   /** profiles.auto_renew. */
   autoRenew: boolean;
   /**
+   * An Artist who doesn't want to be in the public Artist Directory: they said so when they paid
+   * (artist_listings.opted_out). Counts only at the Artist level.
+   */
+  optedOut: boolean;
+  /**
    * What the member's level includes: the rows of the site settings' benefits table (backlog C-1)
    * for their level, in the site's order.
    */
@@ -40,7 +45,7 @@ export interface WelcomeEmailProps {
  * payment receipt itself (decision 0007), so the site sends none.
  */
 export default function WelcomeEmail(props: WelcomeEmailProps) {
-  const { siteUrl, level, expiresAt, autoRenew, benefits } = props;
+  const { siteUrl, level, expiresAt, autoRenew, optedOut, benefits } = props;
   const firstName = firstNameOf(props.firstName);
   const date = formatDate(expiresAt);
 
@@ -72,6 +77,16 @@ export default function WelcomeEmail(props: WelcomeEmailProps) {
           <BulletList items={benefits} />
         </>
       )}
+      {level === "artist" && (
+        <>
+          <Subheading>Your Artist Directory listing</Subheading>
+          <Paragraph>
+            {optedOut
+              ? "You asked us to leave you out of our public Artist Directory, so you're not in it. If you change your mind, opt back in on My Account, and fill in your listing there."
+              : "Our Artist Directory is public: anyone can see your listing, members or not, with the contact details you put in it. It shows once you've filled it in on My Account, where you can also change it or opt out at any time."}
+          </Paragraph>
+        </>
+      )}
       {props.signInUrl ? (
         <>
           <PrimaryButton href={props.signInUrl}>Sign in to My Account</PrimaryButton>
@@ -101,18 +116,19 @@ WelcomeEmail.subject = () => "Welcome to the Ozark Blues Society";
 WelcomeEmail.PreviewProps = {
   siteUrl: "http://localhost:3000",
   firstName: "Jordan",
-  level: "band",
+  level: "artist",
   expiresAt: "2027-11-26T18:00:00Z",
   autoRenew: false,
-  // The Band rows of the board's benefits table (docs/spec/board-decisions.md §1).
+  optedOut: false,
+  // The Artist rows of the board's benefits table (docs/spec/board-decisions.md §1).
   benefits: [
     "Post in the classifieds",
     "Event calendar, including members-only events",
     "Monthly newsletter",
     "Eligible for VIP drawings, All Access passes and giveaways",
     "15% off Society merchandise (not bulk)",
-    "Venue directory: venue names and details",
-    "Venue directory: booking contacts",
+    "Venue directory, with booking contacts",
     "Post gigs on the Event Calendar",
+    "Listing in the public Artist Directory",
   ],
 } satisfies WelcomeEmailProps;

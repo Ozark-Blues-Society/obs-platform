@@ -29,27 +29,49 @@
 // $memberLevel is the viewer's level while their membership is active, or null: visitors, people
 // who never paid and members whose membership has ended (lib/members/access.ts activeLevel).
 
+import { namesLevel } from "./stored-levels";
+
 export const GATED_TYPES = ["page", "post", "event"] as const;
 export type GatedType = (typeof GATED_TYPES)[number];
+
+/**
+ * Whether a member posted an event, for the calendar's color code (decision 0041): a gig a member
+ * sent from My Account (decision 0003) or an event a venue's director sent (decision 0030), not one
+ * an editor added. Only that yes or no is public, never who sent it (submittedBy). It reads
+ * submissionStatus, which both kinds always have, because submittedBy comes off once the member's
+ * account is deleted (decision 0034), and the event is still a member's.
+ */
+const POSTED_BY_MEMBER = '"postedByMember": defined(submissionStatus)';
 
 /**
  * What anyone may see of a page, post or event, even one they can't open, after the approved
  * concept (docs/design/prototype.html):
  * - page: its title, intro and template (the page header stays visible above the lock);
  * - post: headline, category, date and cover photo, but not the summary or the post;
- * - event: title, date and time, repeats, category, prices and photo, but not the venue or
- *   description.
+ * - event: title, date and time, repeats, category, prices and photo, and whether a member posted
+ *   it, but not the venue or description.
  * Adding a field here makes it public on every locked item: check the concept first.
  */
 export const PUBLIC_FIELDS: Record<GatedType, readonly string[]> = {
   page: ["title", "intro", "template"],
   post: ["title", "category", "publishedAt", "coverImage"],
-  event: ["title", "start", "recurrence", "category", "priceText", "memberPrice", "image"],
+  event: [
+    "title",
+    "start",
+    "recurrence",
+    "category",
+    "priceText",
+    "memberPrice",
+    "image",
+    POSTED_BY_MEMBER,
+  ],
 };
 
-/** True when $memberLevel can see the item: the same rule as checkAccess in lib/members/access.ts. */
-export const CAN_VIEW =
-  '(visibility.audience == "everyone" || ($memberLevel != null && (visibility.audience == "members" || (visibility.audience == "levels" && $memberLevel in coalesce(visibility.levels, [])))))';
+/**
+ * True when $memberLevel can see the item: the same rule as checkAccess in lib/members/access.ts,
+ * on the levels as currentLevels() reads them.
+ */
+export const CAN_VIEW = `(visibility.audience == "everyone" || ($memberLevel != null && (visibility.audience == "members" || (visibility.audience == "levels" && ${namesLevel("$memberLevel", "coalesce(visibility.levels, [])")}))))`;
 
 /** Fields every gated item has, besides its type's public fields. */
 const COMMON_FIELDS =

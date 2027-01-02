@@ -48,10 +48,10 @@ describe("createMailerLiteClient", () => {
 
   it("lists and creates groups", async () => {
     const listed = clientAnswering(200, {
-      data: [{ id: "1", name: "Website: Band members", active_count: 3 }],
+      data: [{ id: "1", name: "Website: Artist members", active_count: 3 }],
     });
     expect(await listed.client.listGroups("Website: ")).toEqual([
-      { id: "1", name: "Website: Band members" },
+      { id: "1", name: "Website: Artist members" },
     ]);
 
     const created = clientAnswering(201, { data: { id: "2", name: "Website: Active members" } });
@@ -193,7 +193,7 @@ describe("createMailerLiteClient", () => {
       body: { email: "ada.q@example.com", fields: { name: "Ada", last_name: null } },
     });
 
-    const added = clientAnswering(200, { data: { id: "5", name: "Website: Band members" } });
+    const added = clientAnswering(200, { data: { id: "5", name: "Website: Artist members" } });
     await added.client.addToGroup("31897", "5");
     expect(added.request()).toMatchObject({
       method: "POST",

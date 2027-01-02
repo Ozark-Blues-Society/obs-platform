@@ -49,7 +49,12 @@ member sends, and when a venue's director sends events.
 Everything you type is saved straight away as a **draft**. Website visitors don't see drafts, so you
 can stop halfway and come back later.
 
-When it's ready, press **Publish**, and the change goes live on the website.
+When it's ready, press **Publish**, and the change goes live on the website within a minute. If a
+page still shows the old version, reload it after a minute.
+
+A change to a menu, the footer or the details on the Contact page usually takes 15 minutes, and can
+take half an hour. If a page still shows the old version after that, reload it once more. To have it
+there at once, keep any page of the website open in another tab while you publish.
 
 ## Who can see it
 
@@ -57,10 +62,13 @@ Pages, events and blog posts each have a **Who can see this?** setting:
 
 - **Everyone**: anyone on the internet.
 - **Members only, any level**: signed-in members whose membership hasn't expired.
-- **Only some membership levels**: tick the levels that can see it (Individual, Band, Business,
-  Sponsor).
+- **Only some membership levels**: tick the levels that can see it (Individual, Artist, Sponsor).
 
-![The Who can see this page? setting, with Only some membership levels chosen and Band, Business and Sponsor ticked](images/studio-who-can-see.png)
+![The Who can see this page? setting, with Only some membership levels chosen and Artist and Sponsor ticked](images/studio-who-can-see.png)
+
+The Studio may warn that something was saved for a level the Society no longer has. The website
+counts Band as Artist and Business as Sponsor, so it still works, and you can still publish. To clear
+the warning, tick the levels again. If the ticks already look right, untick one and tick it again.
 
 Visitors who can't see something get a prompt to sign in or join instead. They still see a page's
 title and intro, a post's headline and an event's title and date. Members-only content is kept in
@@ -116,7 +124,7 @@ board member:
 ![The share menu above the preview: the Share this preview switch, still off, and Copy preview link below](images/studio-share-preview.png)
 
 The person who opens the link sees the website with all current drafts, not only that page, under a
-pale gold banner: "You're viewing a preview that includes unpublished changes". The banner's **Exit
+dark blue banner: "You're viewing a preview that includes unpublished changes". The banner's **Exit
 preview** button takes them back to the published website. A preview never unlocks members-only
 pages.
 

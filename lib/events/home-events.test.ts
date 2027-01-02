@@ -20,8 +20,10 @@ function occurrence(
     membersOnly: false,
     locked: false,
     venue: "Old Mill Music Hall",
+    address: null,
     priceText: null,
     memberPrice: null,
+    postedBy: "society",
     ...fields,
   };
 }

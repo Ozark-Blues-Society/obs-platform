@@ -1,9 +1,9 @@
 // What each membership level's card on the Join page (backlog M-4) lists, from Site settings'
-// benefits table (siteSettings.membershipBenefits, board decisions §1). In the board's table each
-// level gets everything the level before it gets, so a card after the first says "Everything in
-// <that level>, plus" and lists only what's new: four short cards instead of four long ones on a
-// phone. If editors change the table so that a level lacks something the level before it has, that
-// card lists all of its benefits instead.
+// benefits table (siteSettings.membershipBenefits, board decisions §1). In the board's table every
+// level gets everything Individual gets, so the other cards say "Everything in Individual, plus" and
+// list only what's new: short cards instead of long ones on a phone. A card builds on the nearest
+// level before it whose benefits it has all of: Sponsor skips Artist, whose Artist Directory
+// listing it doesn't get (decision 0041). With no such level, the card lists all of its benefits.
 import { MEMBERSHIP_LEVELS, type MembershipLevel } from "@/sanity/schemas/options";
 
 /** A row of the benefits table. */
@@ -16,7 +16,7 @@ export type BenefitRow = {
 };
 
 export type LevelBenefits = {
-  /** The level before this one, when this one gets all of its benefits too. */
+  /** The nearest level before this one whose benefits this one gets too, if there is one. */
   includes?: MembershipLevel;
   /** This level's other benefits, in the table's order: all of them when `includes` is unset. */
   benefits: { key: string; text: string }[];
@@ -27,22 +27,20 @@ export function benefitsByLevel(
   rows: readonly BenefitRow[],
 ): Record<MembershipLevel, LevelBenefits> {
   const result = {} as Record<MembershipLevel, LevelBenefits>;
-  let previous: { level: MembershipLevel; keys: Set<string> } | undefined;
+  const before: { level: MembershipLevel; keys: Set<string> }[] = [];
   for (const { value: level } of MEMBERSHIP_LEVELS) {
     const own = rows.filter((row) => row.levels.includes(level));
     const keys = new Set(own.map((row) => row.key));
-    const before = previous;
-    const buildsOn =
-      before !== undefined &&
-      before.keys.size > 0 &&
-      [...before.keys].every((key) => keys.has(key));
-    result[level] = buildsOn
+    const base = before.findLast(
+      (each) => each.keys.size > 0 && [...each.keys].every((key) => keys.has(key)),
+    );
+    result[level] = base
       ? {
-          includes: before.level,
-          benefits: own.filter((row) => !before.keys.has(row.key)).map(display),
+          includes: base.level,
+          benefits: own.filter((row) => !base.keys.has(row.key)).map(display),
         }
       : { benefits: own.map(display) };
-    previous = { level, keys };
+    before.push({ level, keys });
   }
   return result;
 }

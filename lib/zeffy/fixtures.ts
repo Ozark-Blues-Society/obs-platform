@@ -9,8 +9,9 @@
 // What there is: the membership form (the level rates of lib/zeffy/level-mapping.ts), also with
 // the category Zeffy gives the real one, a stand-in for the sponsors' campaign until its ids
 // arrive (decision 0026), a concert's ticketing campaign with two dates, a donation form; payments
-// for each, among them a membership on yearly auto-renew, a refunded one, a disputed one and one
-// recorded by hand; two contacts; and an error envelope for each failure the spec lists.
+// for each, among them a membership on yearly auto-renew, an Artist's with their answer about the
+// Artist Directory, a refunded one, a disputed one and one recorded by hand; two contacts; and an
+// error envelope for each failure the spec lists.
 import type { MembershipLevel } from "../../sanity/schemas/options.ts";
 import { LEVEL_DUES } from "../members/levels.ts";
 import {
@@ -105,7 +106,10 @@ export const membershipCampaign = {
   start_date: null,
   end_date: null,
   occurrences: [],
-  // Zeffy asks each member's name and address on the form, per ticket (per membership).
+  // Zeffy asks each member's name and address on the form, per ticket (per membership), and an
+  // Artist about the Artist Directory, in the words of the launch runbook's step 8.2. That one is
+  // optional, or Zeffy would refuse the check and cash payments the site writes, which don't answer it
+  // (lib/zeffy/offline-payments.ts).
   questions: [
     {
       id: id("question", 1),
@@ -126,6 +130,22 @@ export const membershipCampaign = {
       scope: "per_ticket",
       rate_ids: MEMBERSHIP_RATES.map((mapping) => mapping.rateId),
       choices: [],
+    },
+    {
+      id: id("question", 6),
+      object: "question",
+      label:
+        "Do you want a listing in our Artist Directory? It's public: anyone can see it, with the contact details you put in it.",
+      type: "single_select",
+      required: false,
+      scope: "per_ticket",
+      rate_ids: MEMBERSHIP_RATES.filter((mapping) => mapping.level === "artist").map(
+        (mapping) => mapping.rateId,
+      ),
+      choices: [
+        { id: id("choice", 3), label: "Yes, list my act" },
+        { id: id("choice", 4), label: "No, leave me out" },
+      ],
     },
   ],
   rates: MEMBERSHIP_RATES.map((mapping) =>
@@ -249,7 +269,7 @@ export const sponsorCampaign = {
   title: "Become a sponsor",
   description: "Sponsor the Ozark Blues Society for a year.",
   url: "https://example.com/zeffy/sponsors",
-  questions: membershipCampaign.questions.map((question, index) => ({
+  questions: membershipCampaign.questions.slice(0, 2).map((question, index) => ({
     ...question,
     id: id("question", 4 + index),
     rate_ids: [id("rate", 4)],
@@ -368,10 +388,23 @@ export const recurringMembershipPayment: ZeffyPayment = (() => {
   };
 })();
 
-/** A Band membership, refunded in full two days later. */
+/** An Artist membership from someone who doesn't want to be in the Artist Directory. */
+export const artistMembershipPayment: ZeffyPayment = (() => {
+  const payment = membershipPayment(
+    7,
+    "artist",
+    { first: "Della", last: "Rowe", email: "della.rowe@example.com" },
+    1795282200,
+  );
+  const { label, type, choices } = membershipCampaign.questions[2];
+  payment.items[0].questions.push({ question: label, type, answer: choices[1].label });
+  return payment;
+})();
+
+/** An Artist membership, refunded in full two days later. */
 export const refundedMembershipPayment = membershipPayment(
   2,
-  "band",
+  "artist",
   { first: "Marcus", last: "Lane", email: "marcus.lane@example.com" },
   1794326400,
   {
@@ -380,7 +413,7 @@ export const refundedMembershipPayment = membershipPayment(
       {
         id: id("refund", 1),
         object: "refund",
-        amount: BOARD_PRICES.band,
+        amount: BOARD_PRICES.artist,
         currency: "usd",
         status: "succeeded",
         created: 1794499200,
@@ -389,17 +422,17 @@ export const refundedMembershipPayment = membershipPayment(
   },
 );
 
-/** A Business membership whose card payment was disputed, and the Society lost the dispute. */
+/** An Individual membership whose card payment was disputed, and the Society lost the dispute. */
 export const disputedMembershipPayment = membershipPayment(
   3,
-  "business",
+  "individual",
   { first: "Victor", last: "Nash", email: "victor.nash@example.com" },
   1792072800,
   {
     dispute: {
       id: id("dispute", 1),
       object: "dispute",
-      amount: BOARD_PRICES.business,
+      amount: BOARD_PRICES.individual,
       currency: "usd",
       status: "lost",
       reason: "fraudulent",

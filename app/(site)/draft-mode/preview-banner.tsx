@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
 import { exitPreview } from "./actions";
 
 const subscribe = () => () => {};
@@ -22,12 +23,9 @@ export function PreviewBanner() {
     >
       <p>You&rsquo;re viewing a preview that includes unpublished changes.</p>
       <form action={exitPreview}>
-        <button
-          type="submit"
-          className="rounded bg-primary-dark px-3 py-1 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-dark"
-        >
+        <Button type="submit" variant="ghost" size="sm">
           Exit preview
-        </button>
+        </Button>
       </form>
     </aside>
   );

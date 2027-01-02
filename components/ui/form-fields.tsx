@@ -3,6 +3,7 @@
 // Mark optional fields in the label, as the concept does: "Photo (optional)".
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cx } from "@/lib/cx";
+import { ChevronIcon } from "./chevron-icon";
 
 type FieldText = {
   label: ReactNode;
@@ -15,9 +16,10 @@ type FieldText = {
 const labelClasses = "block text-small font-semibold text-ink";
 // 16px text, so phones don't zoom in on focus. Focus shows the outline from app/globals.css.
 const controlClasses =
-  "mt-1 block w-full rounded-lg border border-line-strong bg-white px-3 py-2.5 text-base text-ink " +
+  "mt-1 block w-full rounded-lg border border-line-strong bg-deep px-3 py-2.5 text-base text-ink " +
   "placeholder:text-muted aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-60";
-const hintClasses = "mt-1 text-xs text-muted";
+// A hint can show an example web address: one long word, which wraps instead of widening the page.
+const hintClasses = "mt-1 text-xs wrap-break-word text-muted";
 // A field's error and a whole form's (FormError) look alike. Messages can quote what someone wrote
 // (a listing's title), so a long word or link wraps instead of widening the page.
 const errorTextClasses = "text-small font-medium wrap-break-word text-danger";
@@ -114,7 +116,11 @@ export function TextareaField({ label, hint, error, id, className, ...props }: T
 
 type SelectFieldProps = FieldText & ComponentProps<"select">;
 
-/** A drop-down list with its label; the `<option>`s are its children. */
+/**
+ * A drop-down list with its label; the `<option>`s are its children. The closed list has our own
+ * arrow, because some browsers draw theirs on a gray of their own. In a contrast theme the browser
+ * draws it all.
+ */
 export function SelectField({ label, hint, error, id, className, ...props }: SelectFieldProps) {
   const ids = useFieldIds(id, { hint, error }, props["aria-describedby"]);
   return (
@@ -122,7 +128,14 @@ export function SelectField({ label, hint, error, id, className, ...props }: Sel
       <label htmlFor={ids.controlId} className={labelClasses}>
         {label}
       </label>
-      <select {...props} {...ids.control} className={controlClasses} />
+      <div className="relative">
+        <select
+          {...props}
+          {...ids.control}
+          className={cx(controlClasses, "peer appearance-none pr-9 forced-colors:appearance-auto")}
+        />
+        <ChevronIcon className="pointer-events-none absolute inset-y-0 right-3 my-auto size-3.5 peer-disabled:opacity-60 forced-colors:hidden" />
+      </div>
       <HintAndError ids={ids} hint={hint} error={error} />
     </div>
   );
@@ -139,7 +152,7 @@ export function CheckboxField({ label, hint, error, id, className, ...props }: C
         {...props}
         {...ids.control}
         type="checkbox"
-        className="mt-0.5 size-4 flex-none accent-primary disabled:cursor-not-allowed"
+        className="mt-0.5 size-4 flex-none disabled:cursor-not-allowed"
       />
       <div>
         <label htmlFor={ids.controlId} className="text-sm text-ink">
@@ -156,18 +169,28 @@ type FieldsetProps = Omit<FieldText, "label"> & {
   legend: ReactNode;
   children: ReactNode;
   className?: string;
+  /** The id of text about the whole group that comes before its fields. A `hint` comes after them. */
+  "aria-describedby"?: string;
 };
 
 /** Groups related checkboxes or fields under one label (a `<legend>`). */
-export function Fieldset({ legend, hint, error, children, className }: FieldsetProps) {
-  const ids = useFieldIds(undefined, { hint, error }, undefined);
+export function Fieldset({
+  legend,
+  hint,
+  error,
+  children,
+  className,
+  "aria-describedby": describedBy,
+}: FieldsetProps) {
+  const ids = useFieldIds(undefined, { hint, error }, describedBy);
   return (
     <fieldset
       aria-describedby={ids.control["aria-describedby"]}
       className={cx("min-w-0", className)}
     >
       <legend className={labelClasses}>{legend}</legend>
-      <div className="mt-2 grid gap-1.5">{children}</div>
+      {/* grid-cols-1: without it, the column grows to fit the longest word in the group. */}
+      <div className="mt-2 grid grid-cols-1 gap-1.5">{children}</div>
       <HintAndError ids={ids} hint={hint} error={error} />
     </fieldset>
   );

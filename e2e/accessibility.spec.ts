@@ -9,6 +9,7 @@ import {
 } from "./fixtures/sanity-content.mts";
 import { EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { CONTACT_DETAILS } from "./fixtures/sanity-site-settings.mts";
+import { BLOG_SHOWN } from "./support/blog";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 
@@ -25,7 +26,7 @@ import { blockSanity, openSharedPreviewLink } from "./support/sanity";
 const WCAG_A_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 const INDIVIDUAL = "casey.brooks@example.com";
-const BAND = "tasha.moore@example.com";
+const ARTIST = "tasha.moore@example.com";
 const DIRECTOR = DIRECTED_VENUES.seeded.director;
 const LAPSED = "lena.park@example.com";
 const ADMIN = "avery.collins@example.com";
@@ -40,21 +41,21 @@ const VISITOR_PAGES = [
   "/events?view=list",
   `/events/${EVENTS.concert.slug}`,
   `/events/${EVENTS.social.slug}`, // members only: locked
-  "/blog",
-  `/blog/${POSTS.public.slug}`,
-  `/blog/${POSTS.bandUp.slug}`, // locked
   "/sponsors",
   "/join",
   "/join/thanks",
   "/donate",
   "/sign-in",
+  "/artists",
   "/classifieds",
+  "/classifieds?category=member-connect", // members only: locked
+  "/classifieds/no-such-listing", // the 404 page of a listing that isn't there, or is for members
   `/${PAGES.standard.slug}`,
   `/${PAGES.spotlight.slug}`,
   `/${PAGES.members.slug}`, // locked
-  `/${PAGES.venues.slug}`,
+  `/${PAGES.venues.slug}`, // the venue directory: locked, on a page for everyone
   `/venues/${VENUES.open.slug}`, // a venue's page, with its events
-  `/venues/${JUKE_JOINT.slug}`, // and with its directory details
+  `/venues/${JUKE_JOINT.slug}`, // and with none coming up
   `/${ABOUT_PAGE.slug}`,
   "/contact",
   "/privacy",
@@ -71,12 +72,13 @@ const MEMBER_PAGES: Record<string, string[]> = {
     "/account/password",
     "/account/listings",
     "/account/listings/new",
-    `/blog/${POSTS.bandUp.slug}`, // locked: for other levels
     `/${PAGES.venues.slug}`,
+    `/venues/${JUKE_JOINT.slug}`, // with the directory's notes
+    "/classifieds?category=member-connect",
   ],
-  [BAND]: ["/account/gigs/new"],
+  [ARTIST]: ["/account", "/account/artist-listing", "/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT], // with the venue's card
-  [LAPSED]: ["/account", `/blog/${POSTS.members.slug}`], // locked: renew
+  [LAPSED]: ["/account"],
 };
 
 const ADMIN_PAGES = [
@@ -85,26 +87,50 @@ const ADMIN_PAGES = [
   "/admin/members/00000000-0000-4000-8000-00000000dead", // no such member: the admin's 404 page
   "/admin/payments",
   "/admin/roles",
-  "/admin/digest",
   "/admin/files",
   "/admin/classifieds",
+  "/admin/artists",
 ];
+
+/** What each of them sees with the blog shown (decision 0041), in that run (e2e/support/blog.ts). */
+const BLOG_PAGES: Record<string, string[]> = {
+  "a visitor": [
+    "/", // with the latest posts
+    "/blog",
+    `/blog/${POSTS.public.slug}`,
+    `/blog/${POSTS.someLevels.slug}`, // locked
+  ],
+  [INDIVIDUAL]: [`/blog/${POSTS.someLevels.slug}`], // locked: for other levels
+  [LAPSED]: [`/blog/${POSTS.members.slug}`], // locked: renew
+  [ADMIN]: ["/admin/digest"],
+};
 
 /**
  * Beyond WCAG 2.1, which page zoom meets: some people set their browser's text size to twice the
- * default. On a phone, these pages still show all their text, without sideways scrolling: in Inter,
- * and in the fallback font. A page keeps its fallback font when Inter comes late (app/layout.tsx),
- * and on many devices the fallback is wider than Inter: on CI's Ubuntu, DejaVu Sans (op-3ad.15).
+ * default. On a phone, these pages still show all their text, without sideways scrolling: in
+ * Figtree, and in the fallback font. A page keeps its fallback font when Figtree comes late
+ * (app/layout.tsx), and on many devices the fallback is wider than Figtree: on CI's Ubuntu, DejaVu
+ * Sans (op-3ad.15).
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
-  visitor: ["/", "/events", "/events?view=list", "/sponsors", "/join", "/donate", "/contact"],
+  visitor: [
+    "/",
+    "/events",
+    "/events?view=list",
+    "/artists",
+    "/sponsors",
+    "/join",
+    "/donate",
+    "/contact",
+  ],
+  "a visitor": ["/"], // the home page's latest posts, with the blog shown
   [INDIVIDUAL]: ["/account"],
-  [BAND]: ["/account/gigs/new"],
+  [ARTIST]: ["/account/artist-listing", "/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
-  [ADMIN]: ["/admin/members"],
+  [ADMIN]: ["/admin/members", "/admin/artists", "/admin/classifieds"],
 };
 
-/** The web fonts' files (next/font serves Inter and DM Serif Display from this site). */
+/** The web fonts' files (next/font serves Figtree and Besley from this site). */
 const FONT_FILES = /\/_next\/static\/media\/[^/]+\.woff2$/;
 
 type Finding = { where: string; rule: string; impact: string; help: string; targets: string[] };
@@ -267,6 +293,8 @@ async function checkPages(
 }
 
 test("a visitor's pages", async ({ page }, testInfo) => {
+  // By far the longest list: 14 to 23 s in CI, and over the usual limit of 30 s on a busy machine.
+  test.slow();
   const findings = await checkPages(page, VISITOR_PAGES, "visitor", testInfo);
 
   await test.step("a listing", async () => {
@@ -355,6 +383,15 @@ for (const [email, paths] of Object.entries(MEMBER_PAGES)) {
   test(`what ${email} sees`, async ({ page }, testInfo) => {
     await signIn(page, email);
     const findings = await checkPages(page, paths, email, testInfo);
+    expect(findings, describe(findings)).toEqual([]);
+  });
+}
+
+for (const [who, paths] of Object.entries(BLOG_PAGES)) {
+  test(`what ${who} sees of the blog ${BLOG_SHOWN}`, async ({ page }, testInfo) => {
+    if (who !== "a visitor") await signIn(page, who);
+    const twice = who === "a visitor" ? who : ""; // the members' other pages are checked above
+    const findings = await checkPages(page, paths, twice, testInfo);
     expect(findings, describe(findings)).toEqual([]);
   });
 }

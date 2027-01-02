@@ -5,11 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   sanityFetch: vi.fn(),
   getDynamicFetchOptions: vi.fn(async () => ({ perspective: "published", stega: false })),
-  cacheLife: vi.fn(),
   connection: vi.fn(async () => {}),
   isConfigured: true,
 }));
-vi.mock("next/cache", () => ({ cacheLife: mocks.cacheLife }));
 vi.mock("next/server", () => ({ connection: mocks.connection }));
 // next-sanity/live only runs in React Server Components (see ../live.test.ts).
 vi.mock("../live", () => ({
@@ -56,6 +54,7 @@ const SITE_SETTINGS = {
     asset: { _type: "reference", _ref: PHOTO },
     hotspot: { x: 0.4, y: 0.3, width: 0.5, height: 0.5 },
   },
+  homeAboutPage: { _type: "reference", _ref: "page-about" },
   homeMembershipText: "Discounts and members-only socials.",
   perkCodes: [
     {
@@ -68,13 +67,23 @@ const SITE_SETTINGS = {
   ],
 };
 
+/** The page chosen for the About section. Here it's for members only, which its web address isn't. */
+const ABOUT_PAGE = {
+  _id: "page-about",
+  _type: "page",
+  title: "About",
+  slug: { _type: "slug", current: "about" },
+  visibility: { audience: "members" },
+  blocks: [{ _type: "quoteBlock", _key: "q", quote: "MEMBERS-ONLY-WORDS" }],
+};
+
 async function runQuery(documents: object[]) {
   return (await evaluate(parse(HOME_PAGE_QUERY), { dataset: documents })).get();
 }
 
 describe("HOME_PAGE_QUERY", () => {
   it("reads the home page's fields from Site settings, and nothing members-only", async () => {
-    const result = await runQuery([SITE_SETTINGS]);
+    const result = await runQuery([SITE_SETTINGS, ABOUT_PAGE]);
     expect(result).toEqual({
       homeEyebrow: "Since the first jam",
       homeHeadline: "Blues in the hills, every week.",
@@ -86,8 +95,19 @@ describe("HOME_PAGE_QUERY", () => {
         hotspot: SITE_SETTINGS.homePhoto.hotspot,
       },
       homeMembershipText: "Discounts and members-only socials.",
+      // Only the page's address: the page itself is read through its members-only rules.
+      homeAboutSlug: "about",
+      footerText: "A community nonprofit.",
     });
     expect(JSON.stringify(result)).not.toContain("BLUES-MBR-26");
+    expect(JSON.stringify(result)).not.toContain("MEMBERS-ONLY-WORDS");
+  });
+
+  it("finds no address for the About page without one, or before it's published", async () => {
+    expect(await runQuery([SITE_SETTINGS])).toMatchObject({ homeAboutSlug: null });
+    expect(
+      await runQuery([{ ...SITE_SETTINGS, homeAboutPage: undefined }, ABOUT_PAGE]),
+    ).toMatchObject({ homeAboutSlug: null });
   });
 
   it("finds nothing before Site settings exists", async () => {
@@ -96,8 +116,8 @@ describe("HOME_PAGE_QUERY", () => {
 });
 
 describe("parseHomePageSettings", () => {
-  it("takes the editors' words and photo", async () => {
-    expect(parseHomePageSettings(await runQuery([SITE_SETTINGS]))).toEqual({
+  it("takes the editors' words, photo and About page", async () => {
+    expect(parseHomePageSettings(await runQuery([SITE_SETTINGS, ABOUT_PAGE]))).toEqual({
       eyebrow: "Since the first jam",
       headline: "Blues in the hills, every week.",
       intro: "Shows, jams and workshops.",
@@ -109,11 +129,13 @@ describe("parseHomePageSettings", () => {
         },
         alt: "",
       },
+      aboutSlug: "about",
+      aboutSentence: "A community nonprofit.",
       membershipText: "Discounts and members-only socials.",
     });
   });
 
-  it("shows the approved words for every empty field, and no photo without one", () => {
+  it("shows the approved words for every empty field, and no photo or About section without one", () => {
     const approved = {
       eyebrow: HOME_PAGE_TEXT.eyebrow,
       headline: HOME_PAGE_TEXT.headline,
@@ -130,6 +152,8 @@ describe("parseHomePageSettings", () => {
         homeHeadline: "   ",
         // Only edit markers: a field emptied in a preview.
         homeIntro: withEditMarker(""),
+        homeAboutSlug: null,
+        footerText: " ",
         homeMembershipText: 42,
         // A photo field whose image was removed keeps its hotspot.
         homePhoto: { _type: "image", hotspot: { x: 0.5, y: 0.5, width: 1, height: 1 } },
@@ -146,14 +170,23 @@ describe("parseHomePageSettings", () => {
 
   it("keeps a preview's edit markers in the words, for click-to-edit", () => {
     const headline = withEditMarker("Blues in the hills.");
-    expect(parseHomePageSettings({ homeHeadline: headline }).headline).toBe(headline);
+    const footerText = withEditMarker("A community nonprofit.");
+    expect(parseHomePageSettings({ homeHeadline: headline, footerText })).toMatchObject({
+      headline,
+      aboutSentence: footerText,
+    });
+  });
+
+  it("takes them out of the About page's address, which the site looks the page up by", () => {
+    expect(parseHomePageSettings({ homeAboutSlug: withEditMarker("about") }).aboutSlug).toBe(
+      "about",
+    );
   });
 });
 
 describe("loadHomePageSettings", () => {
   beforeEach(() => {
     mocks.sanityFetch.mockReset();
-    mocks.cacheLife.mockReset();
     mocks.connection.mockClear();
     mocks.isConfigured = true;
   });
@@ -171,7 +204,7 @@ describe("loadHomePageSettings", () => {
     });
   });
 
-  it("shows the approved words without a Sanity project, and for a few minutes if Sanity fails", async () => {
+  it("shows the approved words without a Sanity project, and if Sanity fails", async () => {
     const options = { perspective: "published", stega: false } as const;
     mocks.isConfigured = false;
     await expect(getHomePageSettings(options)).resolves.toEqual(DEFAULT_HOME_PAGE);
@@ -181,7 +214,6 @@ describe("loadHomePageSettings", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.sanityFetch.mockRejectedValueOnce(new Error("Sanity is down"));
     await expect(getHomePageSettings(options)).resolves.toEqual(DEFAULT_HOME_PAGE);
-    expect(mocks.cacheLife).toHaveBeenCalledWith("minutes");
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });

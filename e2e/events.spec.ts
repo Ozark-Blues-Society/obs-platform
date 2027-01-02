@@ -36,17 +36,15 @@ const MEMBERS = {
   individual: "shannon.oneal@example.com",
   // an Individual member whose membership ended 14 days ago;
   lapsed: "lena.park@example.com",
-  // an active Band member: gets the venues' booking contacts in the venue directory (backlog M-9).
-  band: "tasha.moore@example.com",
+  // an active Artist member, who also gets the venues' booking contacts in the venue directory.
+  artist: "tasha.moore@example.com",
 };
 
-/** The venues' booking contacts, which only the venue directory may show (to Band and up). */
+/** The venues' booking contacts, which only the venue directory may show, to active members. */
 const BOOKING_CONTACTS = [
   BOOKING_CONTACT_MARKER, // in the Juke Joint's contact's name
-  DIRECTORY.contact.email,
   DIRECTORY.contact.phone,
   DIRECTORY.desk.name,
-  DIRECTORY.desk.email,
 ];
 
 const eventUrl = (slug: string) => `/events/${slug}`;
@@ -295,13 +293,13 @@ test.describe("a member", () => {
   });
 });
 
-test.describe("a Band member", () => {
-  // A venue's booking contact is on its venue directory entry, for Band, Business and Sponsor
-  // members (backlog M-9). Events read only the venue: its name and address, never the entry.
+test.describe("an Artist member", () => {
+  // A venue's booking contact is on its venue directory entry, for active members (backlog M-9,
+  // decision 0041). Events read only the venue: its name and address, never the entry.
   test("gets booking contacts in the venue directory, never with an event at one of its venues", async ({
     page,
   }) => {
-    await signIn(page, MEMBERS.band);
+    await signIn(page, MEMBERS.artist);
     // The contacts do reach this member, in the directory...
     const directory = await everythingSent(page.request, `/${PAGES.venues.slug}`);
     for (const contact of BOOKING_CONTACTS) expect(directory).toContain(contact);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ForClientReview, LegalText } from "@/components/legal/legal-text";
+import { AGE_RULE } from "@/lib/members/levels";
 import {
   ACCOUNT_PATH,
   CLASSIFIEDS_PATH,
@@ -16,11 +17,11 @@ export const metadata: Metadata = {
     "The terms for using the Ozark Blues Society's website: accounts, membership, the classifieds and what members post.",
 };
 
-// The terms of use (backlog P-7), with the Society's answers (decision 0029; approving legal text,
-// refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and "No guarantees" stay
-// marked for review until the Society's lawyer has checked them. The membership and classifieds
-// rules are the board's (docs/spec/board-decisions.md): when those change, change this too, and the
-// date it was last updated.
+// The terms of use (backlog P-7), with the Society's answers (decisions 0029, 0041, 0043 and 0044;
+// approving legal text, refund wording included, is Parker's, docs/HUMAN_GATES.md). The refunds and
+// "No guarantees" stay marked for review until the Society's lawyer has checked them. The
+// membership and classifieds rules are the board's (docs/spec/board-decisions.md): when those
+// change, change this too, and the date it was last updated.
 export default function TermsPage() {
   return (
     <>
@@ -29,7 +30,7 @@ export default function TermsPage() {
         intro="The rules for using this website, being a member and posting in the classifieds."
       />
       <LegalText>
-        <p className="text-small text-muted">Last updated: December 21, 2026</p>
+        <p className="text-small text-muted">Last updated: December 30, 2026</p>
         <p>
           These terms apply to everyone who uses the website of the Ozark Blues Society of Northwest
           Arkansas Inc. (&ldquo;the Society&rdquo;, &ldquo;we&rdquo;). By using it, you agree to
@@ -49,6 +50,7 @@ export default function TermsPage() {
 
         <h2>Membership</h2>
         <ul>
+          <li>{AGE_RULE}</li>
           <li>
             A membership lasts a year. Renewing before it ends adds a year from its end date, so
             your renewal date stays the same; renewing after it has ended starts a new year from the
@@ -77,8 +79,9 @@ export default function TermsPage() {
         <h2>The classifieds</h2>
         <ul>
           <li>
-            Anyone can read the <Link href={CLASSIFIEDS_PATH}>classifieds</Link>. Members with an
-            active membership can post listings.
+            Anyone can read the <Link href={CLASSIFIEDS_PATH}>classifieds</Link>, except Member
+            Connect, which is for members with an active membership. Members with an active
+            membership can post listings in every category.
           </li>
           <li>
             A moderator reviews each listing before it appears. The Society may decline or remove
@@ -108,6 +111,10 @@ export default function TermsPage() {
           <li>
             The Society&rsquo;s editors review the gigs members send. They may edit a gig before it
             appears on the calendar, or decline it.
+          </li>
+          <li>
+            Artist members can have a listing in the public Artist Directory. The Society may hide
+            any listing, and doesn&rsquo;t have to say why.
           </li>
           <li>
             What you post stays yours. You allow the Society to show it on this website, in its

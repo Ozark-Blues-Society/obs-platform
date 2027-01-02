@@ -1,25 +1,19 @@
-import { BookingContactsNotice } from "@/components/members/booking-contacts-notice";
+import { MembersOnlyLock } from "@/components/members/members-only-lock";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { SIGN_IN_PATH } from "@/lib/site/navigation";
-import { listDirectory, type DirectoryContact } from "@/sanity/content/directory";
+import { listDirectory } from "@/sanity/content/directory";
 import { venuePath } from "@/sanity/paths";
 import { TableBlock } from "./list-blocks";
 
-const CONTACT_COLUMN = "Booking contact";
-
-/** "Sam Ortega · booking@example.com · (479) 555-0100", leaving out what isn't filled in. */
-function contactText(contact: DirectoryContact | undefined): string {
-  return [contact?.name, contact?.email, contact?.phone].filter(Boolean).join(" · ");
-}
+const COLUMNS = ["Venue", "Address", "Phone", "Contact name", "Notes"];
 
 /**
  * A page's venue directory: a table block that fills itself from the Studio's Directory entries
- * (backlog M-9), searchable, as in the approved concept's Directory page. Everyone sees the venues,
- * each linked to its own page once it has a web address (V-3), their addresses and details
- * (decision 0024), and Band, Business and Sponsor members with an active membership their booking
- * contacts too. Anyone else gets a note saying who sees contacts, with a way to sign in for
- * visitors. sanity/content/directory.ts leaves contacts out on the server for everyone else, so
- * they never reach this component. It reads the request, so render it inside `<Suspense>`.
+ * (backlog M-9), with the board's columns and a search box, for members with an active membership,
+ * at any level (decision 0041). Each venue links to its own page once it has a web address (V-3).
+ *
+ * Anyone else gets the heading and a lock worded for why, with a way to join: no search box and no
+ * rows, on a page for everyone too. sanity/content/directory.ts gives this component no rows for
+ * them, so none reach their browser. It reads the request, so render it inside `<Suspense>`.
  */
 export async function VenueDirectory({
   heading,
@@ -29,47 +23,44 @@ export async function VenueDirectory({
   /** This page's path, for coming back after signing in. */
   returnTo: string;
 }) {
-  const { contacts, visitor, entries } = await listDirectory();
+  const { access, entries } = await listDirectory();
 
-  const notice = contacts ? undefined : (
-    <BookingContactsNotice
-      signInHref={visitor ? `${SIGN_IN_PATH}?next=${encodeURIComponent(returnTo)}` : undefined}
-    />
-  );
+  if (!access.allowed) {
+    return (
+      <div>
+        <SectionHeading title={heading} />
+        <MembersOnlyLock
+          reason={access.reason}
+          visibility={{ audience: "members" }}
+          thing="directory"
+          returnTo={returnTo}
+          headingLevel={3}
+        />
+      </div>
+    );
+  }
   if (entries.length === 0) {
     return (
       <div>
         <SectionHeading title={heading} />
-        {notice}
         <p className="text-muted">No venues in the directory yet. Check back soon.</p>
       </div>
     );
   }
-
-  const columns = [
-    "Venue",
-    "Address",
-    ...(contacts ? [CONTACT_COLUMN] : []),
-    "Capacity",
-    "Pays",
-    "Notes",
-  ];
-  const rows = entries.map((entry) => [
-    entry.venue,
-    entry.address ?? "",
-    ...(contacts ? [contactText(entry.contact)] : []),
-    entry.capacity ?? "",
-    entry.pay ?? "",
-    entry.notes ?? "",
-  ]);
   return (
     <TableBlock
       heading={heading}
-      columns={columns}
-      rows={rows}
+      columns={COLUMNS}
+      rows={entries.map((entry) => [
+        entry.venue,
+        entry.address ?? "",
+        entry.phone ?? "",
+        entry.contactName ?? "",
+        entry.notes ?? "",
+      ])}
       links={entries.map((entry) => (entry.slug ? venuePath(entry.slug) : undefined))}
+      oneLine={["Phone"]}
       searchLabel="Search the directory"
-      notice={notice}
     />
   );
 }

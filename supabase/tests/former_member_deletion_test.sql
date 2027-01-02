@@ -129,19 +129,23 @@ values
   (pg_temp.member('05'), json_build_object('action', 'login', 'actor_id', pg_temp.member('05'),
     'actor_username', 'test.former05@example.com'), '2001-01-10 18:00+00');
 
--- Photos: a listing's, one no listing shows (its listing was never saved), and other members'.
+-- Photos: a listing's, one no listing shows (its listing was never saved), their artist listing's,
+-- and other members'.
 insert into storage.objects (bucket_id, name, version)
 values
   ('listing-photos', pg_temp.photo('01', '01'), 'v1'),
   ('listing-photos', pg_temp.photo('01', '02'), 'v1'),
+  ('listing-photos', pg_temp.photo('01', '06'), 'v1'),
   ('listing-photos', pg_temp.photo('02', '03'), 'v1'),
   ('listing-photos', pg_temp.photo('05', '04'), 'v1'),
   -- A file for members, in the other bucket, under a name that starts the same way.
   ('member-files', pg_temp.photo('01', '05'), 'v1');
 -- Taken down by a moderator: only its poster would have deleted it.
-insert into public.listings (profile_id, category, title, body, photo_path, status, reject_reason)
-values (pg_temp.member('01'), 'gear', 'Test listing', 'Details.', pg_temp.photo('01', '01'),
+insert into public.listings (profile_id, category, title, body, photo_paths, status, reject_reason)
+values (pg_temp.member('01'), 'gear', 'Test listing', 'Details.', array[pg_temp.photo('01', '01')],
   'rejected', 'Not music gear.');
+insert into public.artist_listings (profile_id, act_name, photo_path, website)
+values (pg_temp.member('01'), 'Test act', pg_temp.photo('01', '06'), 'https://act.example.com');
 
 -- The first day a member is due whose last day, as the ClubExpress import records it, was p_last_day.
 create function pg_temp.goes_on(p_last_day date)
@@ -348,11 +352,12 @@ select results_eq(
       ),
       (select count(*)::integer from public.gig_submissions where profile_id = pg_temp.member('01')),
       (select count(*)::integer from public.venue_directors where profile_id = pg_temp.member('01')),
-      (select count(*)::integer from public.listings where profile_id = pg_temp.member('01'))
+      (select count(*)::integer from public.listings where profile_id = pg_temp.member('01')),
+      (select count(*)::integer from public.artist_listings where profile_id = pg_temp.member('01'))
   $$,
-  $$ values (0, 0, 0, 0, 0, 0, 0, 0, 0) $$,
+  $$ values (0, 0, 0, 0, 0, 0, 0, 0, 0, 0) $$,
   'their account is gone, with its sign-ins, profile, email records, address changes, gig '
-    || 'submissions, venue links and listings'
+    || 'submissions, venue links, listings and artist listing'
 );
 
 select results_eq(
@@ -374,7 +379,10 @@ select results_eq(
     where photo_path like '00000000-0000-4000-8a70-%'
     order by photo_path
   $$,
-  $$ values (pg_temp.photo('01', '01')), (pg_temp.photo('01', '02')) $$,
+  $$
+    values
+      (pg_temp.photo('01', '01')), (pg_temp.photo('01', '02')), (pg_temp.photo('01', '06'))
+  $$,
   'their photos are noted for the job to delete, the one no listing shows too, and nobody else''s'
 );
 

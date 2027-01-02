@@ -4,6 +4,7 @@ import {
   BOOKING_CONTACT_MARKER,
   DIRECTORY,
   DIRECTORY_MARKER,
+  DROPPED_FIELD_MARKER,
   JUKE_JOINT,
   PAGES,
 } from "./fixtures/sanity-content.mts";
@@ -11,19 +12,20 @@ import { DRAFT_VENUE, EVENTS, VENUES } from "./fixtures/sanity-events.mts";
 import { FIXTURE_PASSWORD } from "./support/member-files";
 import { openSharedPreviewLink } from "./support/sanity";
 
-// Each venue's page (backlog V-3, decisions 0024 and 0030): /venues/<web address>, from the e2e
+// Each venue's page (backlog V-3, decisions 0030 and 0041): /venues/<web address>, from the e2e
 // stand-in for Sanity (e2e/fixtures/sanity-events.mts and sanity-content.mts), in the desktop and
-// phone (390px) projects. Venues are public, so the page is the same for everyone: the venue's
-// place, the details from its Directory entry that everyone may see, and its upcoming events for
-// everyone. These tests show that a booking contact never reaches the page, not even for a Band
-// member who gets it in the directory, and that a members-only event never shows on its venue's
-// page, not even for a member who may see the event. The members are the synthetic fixture
-// members (scripts/fixtures/members.mts).
+// phone (390px) projects. Everyone sees the venue's place and its upcoming events for everyone.
+// Active members also see the notes from its entry in the venue directory, which is for them only.
+// These tests show that the notes reach nobody else, that a booking contact never reaches the page,
+// not even for an Artist member who gets it in the directory, and that a members-only event never
+// shows on its venue's page, not even for a member who may see the event. The members are the
+// synthetic fixture members (scripts/fixtures/members.mts).
 const MEMBERS = {
-  // an active Individual member: sees every members-only event, and no booking contact;
+  // active members: they see every members-only event, and the venue directory;
   individual: "shannon.oneal@example.com",
-  // an active Band member: gets the booking contacts in the venue directory.
-  band: "tasha.moore@example.com",
+  artist: "tasha.moore@example.com",
+  // an Artist member whose membership ended 120 days ago.
+  lapsed: "cole.barrett@example.com",
 };
 
 const venuePath = (slug: string) => `/venues/${slug}`;
@@ -32,17 +34,16 @@ const SECRET_HALL = venuePath(VENUES.secret.slug);
 const JUKE_JOINT_PAGE = venuePath(JUKE_JOINT.slug);
 const DIRECTORY_PAGE = `/${PAGES.venues.slug}`;
 
-/** What only Band, Business and Sponsor members may get, in the directory only. */
+/** What only active members may get, in the directory only. */
 const CONTACTS = [
-  BOOKING_CONTACT_MARKER,
-  DIRECTORY.contact.name,
-  DIRECTORY.contact.email,
+  BOOKING_CONTACT_MARKER, // in the Juke Joint's contact's name
   DIRECTORY.contact.phone,
   DIRECTORY.desk.name,
-  DIRECTORY.desk.email,
 ];
-/** The Juke Joint's Directory details, which everyone may see. */
-const JUKE_JOINT_DETAILS = ["150", `E2E door split ${DIRECTORY_MARKER}`, "E2E backline drum kit"];
+/** The venues' notes, which only active members may get: a part of each that no other text has. */
+const NOTES = [DIRECTORY_MARKER, DIRECTORY.notes.riverbend, "E2E load in at 5"];
+/** What nobody gets, on any page: what the board dropped from the directory (decision 0041). */
+const DROPPED = [DROPPED_FIELD_MARKER];
 /** What would give away the members-only social: on no venue's page, for anyone. */
 const SOCIAL = [EVENTS.social.title, EVENTS.social.slug];
 
@@ -87,6 +88,17 @@ const details = (page: Page) =>
   page.getByRole("main").getByRole("region", { name: "Venue details" });
 const upcoming = (page: Page) =>
   page.getByRole("main").getByRole("region", { name: "Upcoming events" });
+
+/** Each directory venue's page, as `request` gets it, has the venue's address and no more of it. */
+async function expectOnlyThePlace(request: APIRequestContext) {
+  for (const venue of ["jukeJoint", "riverbend", "courthouse"] as const) {
+    const sent = await everythingSent(request, venuePath(DIRECTORY.slugs[venue]));
+    expect(sent, venue).toContain(DIRECTORY.addresses[venue]);
+    for (const data of [...NOTES, ...CONTACTS, ...DROPPED]) {
+      expect(sent, `${venue}: ${data}`).not.toContain(data);
+    }
+  }
+}
 
 /**
  * The Old Mill's dates still to come, from the fixtures' schedules: every date of the weekly jam
@@ -149,30 +161,15 @@ test.describe("a visitor", () => {
     await expect(main.getByRole("heading", { level: 1, name: VENUES.open.name })).toBeVisible();
   });
 
-  test("sees a directory venue's public details, and gets to its page from the directory", async ({
+  test("sees where a directory venue is, and nothing from the members' directory", async ({
     page,
   }) => {
-    await page.goto(DIRECTORY_PAGE);
-    const table = page.getByRole("main").getByRole("table", { name: DIRECTORY.heading });
-    await table.getByRole("link", { name: DIRECTORY.venues.jukeJoint }).click();
-    await expect(page).toHaveURL(JUKE_JOINT_PAGE);
-
-    const main = page.getByRole("main");
+    await page.goto(JUKE_JOINT_PAGE);
     await expect(
-      main.getByRole("heading", { level: 1, name: DIRECTORY.venues.jukeJoint }),
+      page.getByRole("main").getByRole("heading", { level: 1, name: DIRECTORY.venues.jukeJoint }),
     ).toBeVisible();
-    await expect(details(page).getByRole("term")).toHaveText([
-      "Where",
-      "Capacity",
-      "How it pays",
-      "Notes",
-    ]);
-    await expect(details(page).getByRole("definition")).toHaveText([
-      new RegExp(`^${JUKE_JOINT.address}`),
-      ...JUKE_JOINT_DETAILS,
-    ]);
-    // getByRole leaves out the directory page, which the router keeps hidden after the navigation.
-    await expect(details(page)).not.toContainText(/booking/i);
+    await expect(details(page)).toContainText(JUKE_JOINT.address);
+    await expect(details(page).getByRole("term")).toHaveText(["Where"]);
     // Its one event is further ahead than the page looks (a year).
     await expect(upcoming(page)).toContainText(
       "Nothing on the calendar here yet. Check back soon.",
@@ -181,31 +178,12 @@ test.describe("a visitor", () => {
     await expectNoSidewaysScroll(page);
   });
 
-  test("a long web address in a venue's notes wraps, and its lines stay apart", async ({
-    page,
-  }) => {
-    await page.goto(venuePath(DIRECTORY.slugs.courthouse));
-    const notes = details(page).getByRole("definition").last();
-    // As shown, line break included: toHaveText would treat it as a space.
-    await expect.poll(() => notes.innerText()).toBe(DIRECTORY.longNotes);
-    await expectNoSidewaysScroll(page);
-  });
-
-  test("the API: a venue's page holds its public details and no booking contact", async ({
+  test("the API: a venue's page holds its address, and nothing from the members' directory", async ({
     request,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "No page: runs once, in the desktop project");
     // `request` has no cookies: what anyone on the internet gets from the page's HTML and RSC.
-    const sent = await everythingSent(request, JUKE_JOINT_PAGE);
-    for (const detail of [JUKE_JOINT.address, ...JUKE_JOINT_DETAILS]) {
-      expect(sent, detail).toContain(detail);
-    }
-    for (const contact of CONTACTS) expect(sent, contact).not.toContain(contact);
-    // The Riverbend venue's entry has a desk contact, and the courthouse's none.
-    for (const slug of [DIRECTORY.slugs.riverbend, DIRECTORY.slugs.courthouse]) {
-      const other = await everythingSent(request, venuePath(slug));
-      for (const contact of CONTACTS) expect(other, `${slug}: ${contact}`).not.toContain(contact);
-    }
+    await expectOnlyThePlace(request);
   });
 
   test("never sees a members-only event on its venue's page, or where it is", async ({ page }) => {
@@ -273,25 +251,53 @@ test.describe("a visitor", () => {
 });
 
 test.describe("a member", () => {
-  test("the API: a Band member gets no booking contact on a venue's page, only in the directory", async ({
+  test("gets from the directory to a venue's page, with its notes and never a booking contact", async ({
     page,
   }) => {
-    await signIn(page, MEMBERS.band);
-    await page.goto(JUKE_JOINT_PAGE);
+    await signIn(page, MEMBERS.artist);
+    await page.goto(DIRECTORY_PAGE);
+    const table = page.getByRole("main").getByRole("table", { name: DIRECTORY.heading });
+    await table.getByRole("link", { name: DIRECTORY.venues.jukeJoint }).click();
+    await expect(page).toHaveURL(JUKE_JOINT_PAGE);
+    await expect(details(page).getByRole("term")).toHaveText(["Where", "Notes"]);
     await expect(details(page).getByRole("definition")).toHaveText([
       new RegExp(`^${JUKE_JOINT.address}`),
-      ...JUKE_JOINT_DETAILS,
+      DIRECTORY.notes.jukeJoint,
     ]);
     await expectNoSidewaysScroll(page);
 
     // page.request carries the member's session cookies: the directory gives them the contacts...
     const directory = await everythingSent(page.request, DIRECTORY_PAGE);
-    expect(directory).toContain(DIRECTORY.contact.email);
+    for (const contact of CONTACTS) expect(directory, contact).toContain(contact);
     // ...and the venues' pages never do.
-    for (const slug of [JUKE_JOINT.slug, DIRECTORY.slugs.riverbend]) {
-      const sent = await everythingSent(page.request, venuePath(slug));
-      for (const contact of CONTACTS) expect(sent, `${slug}: ${contact}`).not.toContain(contact);
+    for (const venue of ["jukeJoint", "riverbend"] as const) {
+      const sent = await everythingSent(page.request, venuePath(DIRECTORY.slugs[venue]));
+      expect(sent, venue).toContain(DIRECTORY.notes[venue]);
+      for (const data of [...CONTACTS, ...DROPPED]) {
+        expect(sent, `${venue}: ${data}`).not.toContain(data);
+      }
     }
+  });
+
+  test("sees a long web address in a venue's notes wrap, and its lines stay apart", async ({
+    page,
+  }) => {
+    await signIn(page, MEMBERS.individual);
+    await page.goto(venuePath(DIRECTORY.slugs.courthouse));
+    const notes = details(page).getByRole("definition").last();
+    // As shown, line break included: toHaveText would treat it as a space.
+    await expect.poll(() => notes.innerText()).toBe(DIRECTORY.notes.courthouse);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the API: whose membership has ended gets only a venue's place, like a visitor", async ({
+    page,
+  }) => {
+    await signIn(page, MEMBERS.lapsed);
+    await page.goto(JUKE_JOINT_PAGE);
+    await expect(details(page).getByRole("term")).toHaveText(["Where"]);
+    // page.request carries the member's session cookies.
+    await expectOnlyThePlace(page.request);
   });
 
   test("sees where a members-only event is, but never the event on that venue's page", async ({
@@ -304,7 +310,7 @@ test.describe("a member", () => {
     await where.getByRole("link", { name: VENUES.secret.name }).click();
     await expect(page).toHaveURL(SECRET_HALL);
 
-    // ...where the social isn't listed: the venue's page is the same for everyone.
+    // ...where the social isn't listed: a venue's page has the same events for everyone.
     await expect(upcoming(page)).toContainText("Nothing on the calendar here yet.");
     await expect(upcoming(page).getByRole("article")).toHaveCount(0);
     const sent = await everythingSent(page.request, SECRET_HALL);

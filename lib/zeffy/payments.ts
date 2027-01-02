@@ -17,6 +17,9 @@
 //   3. the new expiry is worked out from the member's current one, and apply_zeffy_payment records
 //      the payment and changes the profile together, only once per payment. If the member's expiry
 //      changed in between (another payment), it starts again from step 2.
+// An Artist's payment also has their answer about being in the public Artist Directory, if the form
+// asked (lib/zeffy/directory-question.ts). It's recorded once the payment is applied, and counts
+// until they choose something else on My Account.
 // A payment that starts someone's first membership sends the welcome email, with a sign-in link.
 // A Zeffy payment applied before keeps deciding the member's auto-renew while it's their latest:
 // read again from Zeffy (payment.updated, the reconciliation), it turns auto-renew off once it no
@@ -26,6 +29,7 @@
 //
 // Errors name payments and profiles by id, never by email.
 import type { MembershipLevel } from "@/sanity/schemas/options";
+import { directoryAnswer, withoutAnswers } from "./directory-question";
 import {
   currentPeriodEnd,
   decidePayment,
@@ -152,6 +156,11 @@ export interface PaymentStore {
   /** Flags a recorded payment as deleted in Zeffy; false when the site never recorded it. */
   flagDeleted(zeffyPaymentId: string): Promise<boolean>;
   /**
+   * Records whether an Artist, with this payment, asked to be left out of the Artist Directory, and
+   * says whether they're opted out now: what they've chosen since then stands.
+   */
+  recordDirectoryAnswer(zeffyPaymentId: string, optedOut: boolean): Promise<boolean>;
+  /**
    * Takes the payment's welcome email for this run, as of `at`: false when it isn't due, or when
    * another run took it less than `leaseSeconds` ago and may still be sending it.
    */
@@ -172,6 +181,8 @@ export interface WelcomeEmail {
   /** profiles.expires_at. */
   expiresAt: string;
   autoRenew: boolean;
+  /** An Artist who doesn't want to be in the Artist Directory. */
+  optedOut: boolean;
 }
 
 /** Sends the welcome email; throws if it wasn't sent. lib/zeffy/welcome.ts makes one. */
@@ -268,6 +279,7 @@ export async function recordMembershipPayment(
 ): Promise<PaymentResult> {
   const { store, clock = Date.now } = deps;
   const autoRenew = !options.renewalStopped && autoRenews(payment);
+  const details = withoutAnswers(payment);
   /**
    * A Zeffy payment the site applied before still decides its member's auto-renew when it's their
    * latest, whatever its status: off once it no longer stands as paid or its subscription stopped.
@@ -279,7 +291,7 @@ export async function recordMembershipPayment(
     const followed = await store.followRenewal({
       zeffyPaymentId: payment.id,
       autoRenew,
-      details: payment,
+      details,
     });
     if (followed.outcome === "changed" && followed.profileId !== null) {
       options.onChange?.(followed.profileId);
@@ -297,7 +309,7 @@ export async function recordMembershipPayment(
     amountCents: payment.amount,
     currency: payment.currency.toLowerCase(),
     paidAt: paidAt(payment),
-    details: payment,
+    details,
   };
   const flag = async (
     reason: FlagPayment["reason"],
@@ -430,6 +442,16 @@ export async function recordMembershipPayment(
     if (result.outcome === "stale") continue;
 
     options.onChange?.(member.id);
+    // Before the welcome email, which tells an Artist where they stand.
+    let optedOut = false;
+    const answer = level === "artist" ? directoryAnswer(payment) : null;
+    if (answer === "unclear") {
+      console.error(
+        `The answer about the Artist Directory on payment ${payment.id} says neither yes nor no.`,
+      );
+    } else if (answer !== null) {
+      optedOut = await store.recordDirectoryAnswer(payment.id, answer === "out");
+    }
     let welcomeSent = false;
     // Two runs can reach this point for one payment at once (Zeffy sends payment.created and
     // payment.completed together, and payment.updated soon after), and both see the email due.
@@ -451,6 +473,7 @@ export async function recordMembershipPayment(
           level,
           expiresAt: result.expiresAt,
           autoRenew,
+          optedOut,
         });
       } catch (error) {
         // The next try sends it; if this fails too, the claim runs out by itself.

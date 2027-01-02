@@ -5,7 +5,6 @@
 // the fields they read. Both read the published setting, so the form shows exactly while sign-ups
 // have somewhere to go.
 import "server-only";
-import { cacheLife } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { looksLikeEmail } from "@/lib/auth/sign-in-state";
 import { isConfigured } from "../env";
@@ -40,8 +39,8 @@ export async function loadVolunteerCoordinator(): Promise<string | null> {
 
 /**
  * Whether the volunteer form has somewhere to send sign-ups: a published address. The answer is
- * cached, and Sanity Live refreshes it when an editor publishes Site settings. If Sanity can't be
- * reached, the page shows the placeholder, and a retry follows within minutes.
+ * cached for a minute at most (../live.ts). If Sanity can't be reached, the page shows the
+ * placeholder, and a retry follows within minutes.
  */
 export async function volunteerSignupsOpen(): Promise<boolean> {
   "use cache";
@@ -59,7 +58,6 @@ export async function volunteerSignupsOpen(): Promise<boolean> {
       "Reading the volunteer coordinator's address failed; showing a placeholder.",
       error,
     );
-    cacheLife("minutes");
     return false;
   }
 }

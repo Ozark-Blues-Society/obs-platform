@@ -11,15 +11,27 @@ import { OLD_ADDRESS_SLUGS } from "../../lib/site/redirects.ts";
 export const SOCIETY_TIME_ZONE = "America/Chicago";
 
 /**
- * Membership levels (docs/spec/board-decisions.md §1), as stored on member profiles
+ * Membership levels (docs/spec/board-decisions.md §1, decision 0041), as stored on member profiles
  * (scripts/fixtures/members.mts LEVELS). There are no family memberships (§2).
  */
 export const MEMBERSHIP_LEVELS = [
   { value: "individual", title: "Individual" },
-  { value: "band", title: "Band" },
-  { value: "business", title: "Business" },
+  { value: "artist", title: "Artist" },
   { value: "sponsor", title: "Sponsor" },
 ] as const;
+
+/**
+ * Levels the Society no longer has (decision 0041), each with the level that counts in its place.
+ * No member has one, but a page, post, event or Site settings row saved before then may still name
+ * one (sanity/content/stored-levels.ts):
+ * - Artist replaces Band.
+ * - What only Business members got goes to Sponsor, the level above it. Business members became
+ *   Individual, so counting it as Individual would open it to every member.
+ */
+export const RETIRED_LEVELS = [
+  { value: "band", title: "Band", now: "artist" },
+  { value: "business", title: "Business", now: "sponsor" },
+] as const satisfies readonly { value: string; title: string; now: MembershipLevel }[];
 
 /** Who can see a page, post or event (decision 0001; gated on the server by M-7). */
 export const AUDIENCES = [
@@ -90,6 +102,19 @@ export const LOGO_PLACEMENTS = [
   { value: "name", title: "Name only, no logo" },
 ] as const;
 
+/**
+ * What the venue directory's Notes can say about a venue, one tick box each, in the board's order
+ * (decision 0041). `other` has a text box of its own (./documents/directory-entry.ts).
+ */
+export const VENUE_FEATURES = [
+  { value: "house-pa", title: "House PA" },
+  { value: "seasonal", title: "Seasonal" },
+  { value: "outdoor", title: "Outdoor" },
+  { value: "smoking", title: "Smoking venue" },
+  { value: "all-ages", title: "All ages" },
+  { value: "other", title: "Other" },
+] as const;
+
 /** Forms the form block can show. Each one is built in code (the volunteer form is P-5). */
 export const FORMS = [
   { value: "volunteer", title: "Volunteer sign-up (sent to the volunteer coordinator)" },
@@ -120,6 +145,7 @@ export const RESERVED_PAGE_SLUGS: readonly string[] = [
   "account",
   "admin",
   "api",
+  "artists", // the Artist Directory (decision 0041)
   "auth",
   "blog",
   "classifieds",

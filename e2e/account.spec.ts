@@ -15,7 +15,9 @@ import { parseMembershipPayment, type MembershipPayment } from "../lib/zeffy/mem
 import { createPaymentStore } from "../lib/zeffy/payment-store";
 import { recordMembershipPayment, type RecordOptions } from "../lib/zeffy/payments";
 import { BENEFITS, MEMBER_PERK_CODE, SPONSOR_PERK_CODE } from "./fixtures/sanity-site-settings.mts";
+import { FIXTURE_PASSWORD } from "./support/member-files";
 import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
+import { giveRole } from "./support/supabase-roles";
 
 // My Account (backlog M-8), against the local Supabase stack and the e2e stand-in for Sanity, whose
 // Site settings hold a perk code for every level and one for Sponsor members
@@ -27,10 +29,11 @@ import { secretKey, SUPABASE_URL } from "./support/supabase-auth";
 
 const ADDRESS_PREFIX = "my-account.";
 const PASSWORD = "my-account-e2e-only";
+const ADMINISTRATOR = { admin: "avery.collins@example.com", password: FIXTURE_PASSWORD };
 const DAY = 24 * 60 * 60 * 1000;
 
 type Membership = {
-  level: "individual" | "band" | "business" | "sponsor";
+  level: "individual" | "artist" | "sponsor";
   /** Days from now until expires_at: negative once it has lapsed. */
   expiresInDays: number;
   autoRenew: boolean;
@@ -329,7 +332,7 @@ test("a member who paid on Zeffy manages their payment there: the link opens Zef
 }, testInfo) => {
   // Paid once, without auto-renew: Zeffy still has the payment and its receipt.
   const membership = {
-    level: "band",
+    level: "artist",
     expiresInDays: 150,
     autoRenew: false,
     paidBy: "zeffy",
@@ -338,7 +341,7 @@ test("a member who paid on Zeffy manages their payment there: the link opens Zef
     const toZeffy = await keepOffline(page);
     await signIn(page, member.email);
 
-    const card = page.getByRole("region", { name: "Band member" });
+    const card = page.getByRole("region", { name: "Artist member" });
     expect(await facts(card)).toContainEqual(["Auto-renew", "Off"]);
     const manage = card.getByRole("link", { name: MANAGE_PAYMENT });
     await expect(manage).toHaveAttribute("href", ZEFFY_MANAGE_PAYMENT_URL);
@@ -355,16 +358,16 @@ test("a member who paid on Zeffy manages their payment there: the link opens Zef
     // Back returns to My Account.
     await page.goBack();
     await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByRole("region", { name: "Band member" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Artist member" })).toBeVisible();
   });
 });
 
 test("a member whose membership ends soon is asked to renew", async ({ page }, testInfo) => {
-  const membership = { level: "band", expiresInDays: 12, autoRenew: false } as const;
+  const membership = { level: "artist", expiresInDays: 12, autoRenew: false } as const;
   await withMember(testInfo, "ends-soon", membership, async (member) => {
     await signIn(page, member.email);
 
-    const card = page.getByRole("region", { name: "Band member" });
+    const card = page.getByRole("region", { name: "Artist member" });
     expect(await facts(card)).toContainEqual(["Status", "Expiring soon"]);
     await expect(card).toContainText(
       `Renew by ${longDate(member.expiresAt)} to keep your member perks.`,
@@ -407,7 +410,7 @@ test("a member whose auto-renewal hasn't been paid is sent to Zeffy first, to up
   page,
 }, testInfo) => {
   const membership = {
-    level: "band",
+    level: "artist",
     expiresInDays: -3,
     autoRenew: true,
     paidBy: "zeffy",
@@ -418,7 +421,7 @@ test("a member whose auto-renewal hasn't been paid is sent to Zeffy first, to up
 
     const card = page.getByRole("region", { name: "Your membership has ended" });
     expect(await facts(card)).toEqual([
-      ["Level", "Band"],
+      ["Level", "Artist"],
       ["Status", "Ended"],
       ["Ended on", longDate(member.expiresAt)],
     ]);
@@ -558,15 +561,13 @@ for (const { name, autoRenew, reason, links } of [
 
 test("staff who may read everyone's payments see only their own on My Account and the Join page", async ({
   page,
+  request,
 }, testInfo) => {
   const membership = { level: "individual", expiresInDays: -3, autoRenew: false } as const;
   await withMember(testInfo, "in-review-other", membership, async (other) => {
     await payForReview(other, "unmapped_rate");
     await withMember(testInfo, "in-review-manager", membership, async (manager) => {
-      const { error } = await adminClient()
-        .from("user_roles")
-        .insert({ profile_id: manager.id, role: "membership_manager" });
-      expect(error).toBeNull();
+      await giveRole(request, ADMINISTRATOR, manager.email, "membership_manager");
       await signIn(page, manager.email);
 
       const card = page.getByRole("region", { name: "Your membership has ended" });

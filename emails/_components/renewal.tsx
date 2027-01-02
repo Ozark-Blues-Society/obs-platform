@@ -34,7 +34,10 @@ export const RENEWAL_NOTICE_REASON =
 export const LAPSED_NOTE_REASON =
   "You're getting this email because your Ozark Blues Society membership has ended. We send this note once, two weeks after a membership ends.";
 
-/** The rest of a reminder after its opening paragraph: the membership, how to renew, the button. */
+/**
+ * The rest of a reminder after its opening paragraph: the membership, what becomes of an Artist's
+ * listing in the Artist Directory (decision 0041), how to renew, the button.
+ */
 export function RenewalReminderDetails({
   siteUrl,
   level,
@@ -48,6 +51,12 @@ export function RenewalReminderDetails({
           { label: "Member until", value: formatDate(expiresAt) },
         ]}
       />
+      {level === "artist" && (
+        <Paragraph>
+          If you have a listing in our Artist Directory, it&apos;s removed when your membership
+          ends. It comes back when you renew as an Artist member.
+        </Paragraph>
+      )}
       <Paragraph>
         Renewing takes a few minutes online. Pay for another year, or choose yearly auto-renew so
         you don&apos;t have to remember next time.

@@ -6,21 +6,27 @@
 accounts, DNS, real people's addresses and production settings are human gates
 ([`HUMAN_GATES.md`](../HUMAN_GATES.md)).
 
+**Since December 30, 2026** (decision [0041](../decisions/0041-board-prelaunch-feedback.md)) the signup
+box is on the home page and part of Launch 1: it needs the key (step 4), not the first issue. The blog
+is hidden, and with it the Monthly digest screen, so the Society writes each issue in MailerLite's own
+editor, the first one included. What this page says about the digest holds again once the blog is
+shown.
+
 **In short:**
 
 - **Decided:** the plan (Free, until the list reaches 250), the sender, the reply-to address and who
   writes it ([the decisions](#the-decisions)). **Still open:** the date of the first issue.
-- **Built:** the blog's signup box, the member sync to MailerLite, the two email switches on My
+- **Built:** the home page's signup box, the member sync to MailerLite, the two email switches on My
   Account, and the Monthly digest screen that makes each issue.
-- **Left:** the MailerLite account, its DNS records, importing the current list, and the key in
-  Netlify.
+- **Left:** the MailerLite account's DNS records (under way on December 29, 2026), importing the
+  current list, and the key in Netlify.
 - **Fastest first issue:** about a day, once the site is live and the list export is in hand. Set
   up the account, the DNS records and the import on day one, then paste the digest into MailerLite
   and send. The key can come later.
 
 ## What's built
 
-- **Signup box.** "Get the blog in your inbox", at the end of the blog page, adds a visitor to
+- **Signup box.** "Get our newsletter", on the home page below About, adds a visitor to
   MailerLite's `Newsletter` group. MailerLite emails them a link to confirm first (decision
   [0015](../decisions/0015-mailerlite-newsletter-signup.md)). Limits stop scripts: 1 signup per
   address, 5 per internet connection and 100 for the whole site a day.

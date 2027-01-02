@@ -17,7 +17,7 @@ const HARMONICA: PendingListing = {
   contactPref: "email",
   submittedAt: "2026-11-24T18:00:00Z",
   poster: "Pat W.",
-  photo: { status: "shown", url: "http://127.0.0.1:54321/storage/v1/object/sign/x?token=t" },
+  photos: ["http://127.0.0.1:54321/storage/v1/object/sign/x?token=t"],
 };
 
 const KEYS: PendingListing = {
@@ -30,7 +30,7 @@ const KEYS: PendingListing = {
   contactPref: "phone",
   submittedAt: "2026-11-25T18:00:00Z",
   poster: null,
-  photo: { status: "missing" },
+  photos: [null],
 };
 
 const never = () => new Promise<ModerationResult>(() => {});
@@ -76,7 +76,7 @@ describe("ModerationQueue", () => {
     );
     expect(
       harmonica.getByRole("img", { name: `The photo sent with “${HARMONICA.title}”` }),
-    ).toHaveAttribute("src", HARMONICA.photo?.status === "shown" ? HARMONICA.photo.url : "");
+    ).toHaveAttribute("src", HARMONICA.photos[0]);
 
     const keys = card(KEYS.title);
     expect(keys.getByText(/by a member · sent/)).toBeVisible();
@@ -90,6 +90,18 @@ describe("ModerationQueue", () => {
       "Keys player wanted for a gospel blues group",
     );
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("shows every photo of a listing, and says when one of them can't be shown", () => {
+    renderQueue({ listings: [{ ...HARMONICA, photos: ["/1.jpg", null, "/3.jpg"] }] });
+
+    const harmonica = card(HARMONICA.title);
+    const shown = harmonica.getAllByRole("img");
+    expect(shown.map((image) => [image.getAttribute("src"), image.getAttribute("alt")])).toEqual([
+      ["/1.jpg", `The photo 1 of 3 sent with “${HARMONICA.title}”`],
+      ["/3.jpg", `The photo 3 of 3 sent with “${HARMONICA.title}”`],
+    ]);
+    expect(harmonica.getByText(/^1 of its 3 photos can.t be shown here/)).toBeVisible();
   });
 
   it("says when nothing is waiting", () => {

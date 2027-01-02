@@ -66,7 +66,7 @@ set local request.jwt.claims to
   '{"sub": "00000000-0000-4000-89c0-000000000001", "role": "authenticated"}';
 
 insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-values ('test-log-form', 'test-log-rate', 'band');
+values ('test-log-form', 'test-log-rate', 'artist');
 update public.zeffy_level_mappings set level = 'sponsor'
 where campaign_id = 'test-log-form' and rate_id = 'test-log-rate';
 update public.zeffy_level_mappings set level = 'sponsor'
@@ -84,9 +84,9 @@ select results_eq(
   $$
     values
       ('00000000-0000-4000-89c0-000000000001', 'added', 'test-log-form', 'test-log-rate',
-        null, 'band'),
+        null, 'artist'),
       ('00000000-0000-4000-89c0-000000000001', 'changed', 'test-log-form', 'test-log-rate',
-        'band', 'sponsor'),
+        'artist', 'sponsor'),
       ('00000000-0000-4000-89c0-000000000001', 'removed', 'test-log-form', 'test-log-rate',
         'sponsor', null)
   $$,
@@ -105,7 +105,7 @@ select is(
 
 insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
 values ('test-log-form', 'test-log-old-id', 'individual');
-update public.zeffy_level_mappings set rate_id = 'test-log-new-id', level = 'business'
+update public.zeffy_level_mappings set rate_id = 'test-log-new-id', level = 'artist'
 where campaign_id = 'test-log-form' and rate_id = 'test-log-old-id';
 
 select results_eq(
@@ -119,7 +119,7 @@ select results_eq(
     values
       ('added', 'test-log-old-id', null, 'individual'),
       ('removed', 'test-log-old-id', 'individual', null),
-      ('added', 'test-log-new-id', null, 'business')
+      ('added', 'test-log-new-id', null, 'artist')
   $$,
   'changing a mapping''s ids records the old rate removed and the new one added'
 );
@@ -127,7 +127,7 @@ select results_eq(
 select throws_ok(
   $$
     insert into public.zeffy_level_mapping_changes (change, campaign_id, rate_id, new_level)
-    values ('added', 'test-log-form', 'test-log-forged', 'band')
+    values ('added', 'test-log-form', 'test-log-forged', 'artist')
   $$,
   '42501', null,
   'an administrator can''t add a record of their own'
@@ -165,7 +165,7 @@ select is_empty(
 select throws_ok(
   $$
     insert into public.zeffy_level_mappings (campaign_id, rate_id, level)
-    values ('test-log-form', 'test-log-manager', 'band')
+    values ('test-log-form', 'test-log-manager', 'artist')
   $$,
   '42501', null,
   'a membership manager can''t add a mapping'
@@ -174,7 +174,7 @@ select throws_ok(
 select throws_ok(
   $$
     insert into public.zeffy_level_mapping_changes (change, campaign_id, rate_id, new_level)
-    values ('added', 'test-log-form', 'test-log-manager', 'band')
+    values ('added', 'test-log-form', 'test-log-manager', 'artist')
   $$,
   '42501', null,
   'a membership manager can''t add a record'
@@ -251,7 +251,7 @@ select throws_ok(
   $$
     insert into public.zeffy_level_mapping_changes
       (change, campaign_id, rate_id, old_level, new_level)
-    values ('changed', 'test-log-form', 'test-log-bad', null, 'band')
+    values ('changed', 'test-log-form', 'test-log-bad', null, 'artist')
   $$,
   '23514', null,
   'a change names the level before and after'
@@ -260,7 +260,7 @@ select throws_ok(
 select throws_ok(
   $$
     insert into public.zeffy_level_mapping_changes (change, campaign_id, rate_id, old_level)
-    values ('renamed', 'test-log-form', 'test-log-bad', 'band')
+    values ('renamed', 'test-log-form', 'test-log-bad', 'artist')
   $$,
   '23514', null,
   'a record is an addition, a change or a removal'
@@ -270,7 +270,7 @@ select throws_ok(
   $$
     insert into public.zeffy_level_mapping_changes
       (change, campaign_id, rate_id, old_level, new_level)
-    values ('removed', 'test-log-form', 'test-log-bad', 'band', 'band')
+    values ('removed', 'test-log-form', 'test-log-bad', 'artist', 'artist')
   $$,
   '23514', null,
   'a removal has no level after it'

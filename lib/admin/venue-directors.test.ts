@@ -44,7 +44,7 @@ const GRACE: Profile = {
   first_name: "Grace",
   last_name: "Holloway",
   email: "grace.holloway@example.com",
-  level: "business",
+  level: "individual",
   expires_at: at(190 * DAY),
 };
 const ELAINE: Profile = {
@@ -121,7 +121,7 @@ describe("listVenueDirectors", () => {
         id: ids.nameless,
         name: NAMELESS.email,
         email: NAMELESS.email,
-        canDirect: false,
+        canDirect: true,
         venues: [{ id: "venue-attic", name: "Attic Room", published: true }],
       },
     ]);
@@ -136,7 +136,6 @@ describe("listVenueDirectors", () => {
 
   it.each([
     ["has lapsed", { expires_at: at(-DAY) }],
-    ["is at the Band level", { level: "band" }],
     ["was never paid for", { level: null, expires_at: null }],
   ])("says a director whose membership %s can't act on their link", async (_case, change) => {
     db.rows = [link(ids.grace, "venue-riverside", { ...GRACE, ...change })];

@@ -31,7 +31,7 @@ test.afterAll(async () => {
 
 type Membership = {
   first: string;
-  level: "individual" | "band" | "business" | "sponsor" | null;
+  level: "individual" | "artist" | "sponsor" | null;
   /** Days from now until expires_at (negative: lapsed); null: never paid. */
   expiresInDays: number | null;
   autoRenew?: boolean;
@@ -122,9 +122,9 @@ test("a membership manager finds members, filters them, sees the totals and expo
 }, testInfo) => {
   const lastName = lastNameOf(testInfo);
   await makeMembers(testInfo, lastName, [
-    { first: "Ada", level: "band", expiresInDays: 200 },
+    { first: "Ada", level: "artist", expiresInDays: 200 },
     { first: "Bo", level: "individual", expiresInDays: 10, autoRenew: true },
-    { first: "Cy", level: "band", expiresInDays: -20 },
+    { first: "Cy", level: "artist", expiresInDays: -20 },
     // Members write their own names: one that a spreadsheet would run as a formula.
     { first: "=SUM(1)", level: null, expiresInDays: null },
   ]);
@@ -134,8 +134,7 @@ test("a membership manager finds members, filters them, sees the totals and expo
   const totals = page.getByRole("table", { name: "Members by level and status" });
   await expect(totals.getByRole("rowheader")).toHaveText([
     "Individual",
-    "Band",
-    "Business",
+    "Artist",
     "Sponsor",
     "All levels",
   ]);
@@ -157,14 +156,14 @@ test("a membership manager finds members, filters them, sees the totals and expo
   await expect.poll(() => listedNames(page)).toHaveLength(4);
   const table = page.getByRole("table", { name: "Member list" });
   const row = (first: string) => table.getByRole("row").filter({ hasText: `${first} ${lastName}` });
-  await expect(row("Ada")).toContainText("BandActive");
+  await expect(row("Ada")).toContainText("ArtistActive");
   await expect(row("Bo")).toContainText("Expiring soon");
   await expect(row("Bo")).toContainText("Renews by itself");
   await expect(row("Cy")).toContainText("Lapsed");
   await expect(row("=SUM(1)")).toContainText("Never paid");
 
   // Filters narrow it down, and keep the search.
-  await search.getByRole("combobox", { name: "Level" }).selectOption({ label: "Band" });
+  await search.getByRole("combobox", { name: "Level" }).selectOption({ label: "Artist" });
   await showMembers();
   await expect.poll(() => listedNames(page)).toEqual([`Ada ${lastName}`, `Cy ${lastName}`]);
   await expect(page.getByText(/^Showing 2 of \d+ members\.$/)).toBeVisible();

@@ -21,9 +21,9 @@ export function SectionHeading({
 }: SectionHeadingProps) {
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
-    <div className="mb-4.5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
       <div>
-        {eyebrow && <p className="text-eyebrow text-accent-dark uppercase">{eyebrow}</p>}
+        {eyebrow && <p className="mb-1.5 text-eyebrow text-accent-dark uppercase">{eyebrow}</p>}
         <Heading id={id}>{title}</Heading>
       </div>
       {action && (

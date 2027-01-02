@@ -21,8 +21,9 @@ function section(name: string): string {
 
 const marksIn = (container: HTMLElement) => [...container.querySelectorAll("mark")];
 
-// The wording is the Society's (decisions 0029, 0033 and 0034), and any change to it is Parker's
-// decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs one first.
+// The wording is the Society's (decisions 0029, 0033, 0034, 0041, 0043 and 0044), and any change to
+// it is Parker's decision (docs/HUMAN_GATES.md): a test that fails here after a wording change needs
+// one first.
 describe.each([
   { name: "Privacy policy", Page: PrivacyPage },
   { name: "Terms of use", Page: TermsPage },
@@ -62,12 +63,48 @@ describe("Privacy policy", () => {
     expect(section("Who sees it")).toContain(
       "Most of these services store data in the United States.",
     );
+    // Decisions 0029 and 0033, with decision 0044's "photos" and its last sentence.
     expect(section("How long we keep it")).toBe(
-      "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years after a membership ends. A classifieds listing is deleted, with its photo, 30 days after it expires.",
+      "Payment records follow the retention policy of Zeffy, which processes payments through Stripe. The Society keeps its own records for at most 5 years after a membership ends. A classifieds listing is deleted, with its photos, 30 days after it expires. An Artist Directory listing leaves the directory when your membership ends or you opt out, and we delete it with the rest of your records.",
     );
-    expect(section("Age")).toBe("Membership is for people 18 and over.");
+    // Decision 0041's rule, in place of decision 0029's, point 5.
+    expect(section("Age")).toBe(
+      "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.",
+    );
     expect(section("Changes to this policy")).toContain(
       "The Society may update this policy for any reason at any time, but isn’t obliged to.",
+    );
+  });
+
+  it("says which classifieds are public, and that only members see Member Connect", () => {
+    render(<PrivacyPage />);
+
+    // Decision 0043's sentences, word for word, before what decision 0029 settled.
+    expect(screen.getByText("Classifieds.").closest("li")?.textContent).toBe(
+      "Classifieds. Listings in Musicians Wanted / Available and Gear are public, and only members with an active membership see those in Member Connect. A listing shows its title, description, price, photos and category, your first name and last initial, and the date. If you ask to be contacted by phone, your phone number is shown with the listing. Your email address is never shown. When someone writes to you through a listing, their name, email address and message are emailed to you so you can reply; the website keeps no copy of the message.",
+    );
+  });
+
+  it("says what an Artist's public listing shows, where and until when, after the classifieds", () => {
+    render(<PrivacyPage />);
+
+    // Decision 0044's item, word for word.
+    const item = screen.getByText("Artist Directory.").closest("li");
+    expect(item?.textContent).toBe(
+      "Artist Directory. If you’re an Artist member, you can fill in a public listing: your act’s name, a photo, your website and social links, and an email address or phone number if you want them shown. Anyone can see it, and search engines can find it. It shows only while your membership is active, and you can opt out, or back in, on My Account. While it shows, its photo is also on the Events page, beside the gigs you send in. If you’re under 18, you need a parent’s or guardian’s permission to publish your contact details.",
+    );
+    expect(item?.previousElementSibling).toBe(screen.getByText("Classifieds.").closest("li"));
+    expect(
+      screen.getByText("To run the classifieds, the Artist Directory and the events calendar."),
+    ).toBeInTheDocument();
+  });
+
+  it("ends the payments with what PayPal gives the Society, and that none of it comes here", () => {
+    render(<PrivacyPage />);
+
+    // Decision 0044's two sentences, word for word, after Zeffy's.
+    expect(screen.getByText("Payments.").closest("li")?.textContent).toMatch(
+      /, in Zeffy too\. If you give through PayPal instead, PayPal takes your gift under its own privacy policy and gives the Society your name, your email address and the amount\. None of it reaches this website\.$/,
     );
   });
 
@@ -111,9 +148,38 @@ describe("Terms of use", () => {
     expect(container.textContent?.match(/client review|template text|\[/gi)).toHaveLength(4);
   });
 
+  it("opens the membership rules with the age rule, in the privacy policy's words", () => {
+    render(<TermsPage />);
+
+    const [first, second] = within(
+      screen.getByRole("heading", { level: 2, name: "Membership" })
+        .nextElementSibling as HTMLElement,
+    ).getAllByRole("listitem");
+    expect(first.textContent).toBe(
+      "Members must be 13 or over, and members under 18 need a parent’s or guardian’s permission.",
+    );
+    expect(second).toHaveTextContent(/^A membership lasts a year\./);
+  });
+
+  it("says that Artists can have a public listing, and that the Society may hide it", () => {
+    render(<TermsPage />);
+
+    // Decision 0044's item, word for word, in the section it names.
+    const posts = screen.getByRole("heading", { level: 2, name: "Gigs and other things you post" });
+    expect(
+      within(posts.nextElementSibling as HTMLElement).getByText(
+        "Artist members can have a listing in the public Artist Directory. The Society may hide any listing, and doesn’t have to say why.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("has the Society's other answers: the classifieds rules, reuse and the law", () => {
     render(<TermsPage />);
 
+    // Decision 0043's sentences, word for word, first in the section.
+    expect(section("The classifieds")).toMatch(
+      /^Anyone can read the classifieds, except Member Connect, which is for members with an active membership\. Members with an active membership can post listings in every category\.A moderator/,
+    );
     expect(section("The classifieds")).toContain(
       "Don’t list anything illegal, hateful, adult or misleading, and don’t list weapons or animals.",
     );

@@ -7,13 +7,22 @@ import type { TableColumn } from "@/components/ui/table";
  */
 export type StringRow = { key: string; cells: readonly string[]; href?: string };
 
-/** Table columns for rows of strings. The first column names each row, linked to its page. */
-export function stringColumns(headers: readonly string[]): TableColumn<StringRow>[] {
+/**
+ * Table columns for rows of strings. The first column names each row, linked to its page. The text
+ * in the columns headed `oneLine` never breaks onto a second line.
+ */
+export function stringColumns(
+  headers: readonly string[],
+  oneLine: readonly string[] = [],
+): TableColumn<StringRow>[] {
   return headers.map((header, index) => ({
     key: String(index),
     header,
-    cell: (row) =>
-      index === 0 && row.href ? <Link href={row.href}>{row.cells[index]}</Link> : row.cells[index],
+    cell: ({ cells, href }) => {
+      const text = cells[index];
+      if (index === 0 && href) return <Link href={href}>{text}</Link>;
+      return oneLine.includes(header) ? <span className="whitespace-nowrap">{text}</span> : text;
+    },
     rowHeader: index === 0,
   }));
 }

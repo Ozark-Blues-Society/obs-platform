@@ -10,19 +10,20 @@ import { EventCard } from "@/components/ui/event-card";
 import { VenueDetails } from "@/components/venues/venue-details";
 import { eventCardProps } from "@/lib/events/cards";
 import { loadVenueEvents } from "@/lib/events/load";
-import { getVenueDetails } from "@/sanity/content/directory";
+import { getVenueNotes } from "@/sanity/content/directory";
 import { getVenue } from "@/sanity/content/venue-pages";
 import { EVENTS_PATH } from "@/sanity/paths";
 
 // A venue's page (backlog V-3, decision 0030, docs/design/venue-director-events.md): the venue's
 // section of the site, where the events its directors send will show. Its name, address and map
-// link, the details from its Directory entry that everyone may see (capacity, how it pays, notes),
-// and its upcoming events.
+// link, which are public, and its upcoming events. Active members see the notes from its Directory
+// entry too: the venue directory is for them only (decision 0041), and getVenueNotes gives nobody
+// else any.
 //
-// Never a booking contact: getVenueDetails doesn't select it, for anyone. Never a members-only
-// event either, even for members who may see it: only members may know where one happens, so the
-// list takes events for everyone only (lib/events/load.ts VENUE_EVENTS_FILTER). Venues are public,
-// so the page is the same for everyone. It reads the day's events, so it renders at request time.
+// Never a booking contact: getVenueNotes doesn't select it, for anyone. Never a members-only event
+// either, even for members who may see it: only members may know where one happens, so the list
+// takes events for everyone only (lib/events/load.ts VENUE_EVENTS_FILTER). It reads the session and
+// the day's events, so it renders at request time.
 
 /** Web addresses as the Studio makes them (sanity/schemas/validation.ts slugRule). */
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -59,8 +60,8 @@ async function Venue({ params }: Pick<PageProps<"/venues/[slug]">, "params">) {
   if (!venue) notFound();
   // getVenue waited for the request, so the clock can be read.
   const now = new Date();
-  const [details, dates] = await Promise.all([
-    getVenueDetails(venue.id),
+  const [notes, dates] = await Promise.all([
+    getVenueNotes(venue.id),
     // One more than shown, to tell whether there are more.
     loadVenueEvents(now, venue.id, { count: DATES_SHOWN + 1 }),
   ]);
@@ -72,13 +73,7 @@ async function Venue({ params }: Pick<PageProps<"/venues/[slug]">, "params">) {
       <div className="mx-auto grid w-full max-w-site gap-8 px-gutter py-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         {/* First on a phone; beside the events on a computer, as on an event's page. */}
         <div className="lg:col-start-2 lg:row-start-1">
-          <VenueDetails
-            address={venue.address}
-            mapUrl={venue.mapUrl}
-            capacity={details?.capacity}
-            pay={details?.pay}
-            notes={details?.notes}
-          />
+          <VenueDetails address={venue.address} mapUrl={venue.mapUrl} notes={notes} />
         </div>
         <section aria-labelledby="venue-events" className="min-w-0 lg:col-start-1 lg:row-start-1">
           <h2 id="venue-events">Upcoming events</h2>

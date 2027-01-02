@@ -34,7 +34,7 @@ date on a brass stub with a tear line, on a navy stage under soft lights that ca
 look on. C's panels aren't used, so section 2 doesn't repeat the hero's Next up panel.
 
 - `HomeUpcomingEvents` (`components/home/home-upcoming-events.tsx`) is section 2 of the home page.
-  Under its navy band, the blog section has its own space above (`py-section`).
+  Under its navy band, the About and blog sections have their own space above (`py-section`).
 - The concept's screenshots (`screenshots/01-home.png`, `screenshots/19-home-phone.png`) still show
   section 2 as it was before this round. `screenshots/20-home-section-2-desktop.png` (1440px) and
   `screenshots/21-home-section-2-phone.png` (390px) show it after.
@@ -42,15 +42,31 @@ look on. C's panels aren't used, so section 2 doesn't repeat the hero's Next up 
   the stage (the eyebrow and the heading) on the page, with the text hidden. On paper, its worst
   case is accent-light at 4.77:1, where the glow and a beam are both at their brightest.
 
+## The new look (January 2027)
+
+After trying the finished site, the board asked for a more artsy look, and the look part of this
+approval was reopened ([decision 0042](../decisions/0042-new-look.md)). The layouts above stay. The
+colors, the fonts and the surfaces are the new look's, and [Design tokens](tokens.md) has them. So
+what this page says of brass, navy, cream and stage lights, here and below, is a record of the first
+look, and so are the pictures in `screenshots/`. In the new one:
+
+- The home page's photo is in its own colors, beside the headline on a computer and above it on a
+  phone, and the Next up panel sits at its foot.
+- Section 2's events are on flat cards, their dates gold for the Society's events and lilac for a
+  member's. The tickets and the stage lights (decision 0028) are gone.
+- The header's logo is 104px high on phones and 128px on larger screens, as the board president
+  asked for a bigger one.
+
 ## The brand
 
 Decision 0014's brand, from the Society's current website, until the board sends its own files
 ([Changing the brand](tokens.md#changing-the-brand)):
 
-- **Logo:** the white version, trimmed and 192px high (`components/layout/obs-logo-white.png`), in
-  the site header on every page, 56px high on phones and 64px on larger screens: its lettering is
-  too fine for less. The website has no vector version; an SVG from the board, or a tracing, would
-  be sharper.
+- **Logo:** the white version, trimmed and 288px high (`components/layout/obs-logo-white.png`), in
+  the site header on every page, 80px high on phones and 96px on larger screens. It was 56px and
+  64px until the board asked for a larger one ([decision
+  0041](../decisions/0041-board-prelaunch-feedback.md)). The website has no vector version; an SVG
+  from the board, or a tracing, would be sharper.
 - **Colors:** the blues are the logo's navy, `#003060`, and shades of it, and the text is the logo's
   near-black ([tokens](tokens.md)). The brass, the cream and the fonts stay the concept's.
 - **Photos and sponsor logos:** the package's copies were deleted with its sample pages. On the
@@ -62,10 +78,12 @@ Decision 0014's brand, from the Society's current website, until the board sends
 The home page (P-1) and the Studio's pages (C-2) are built from the package's components, filled
 from the Studio.
 
-- **Home** (`components/home/`): `HomePage` draws `/` with `HomeHero` (headline, two buttons and
+- **Home** (`components/home/`): `HomePage` draws `/` with `HomeHero` (headline, three buttons and
   the Next up panel), `HomeUpcomingEvents` (section 2: the upcoming events as tickets on a navy
-  stage), `CardSection` (latest posts), `SponsorBand` (the featured sponsor's spotlight and every
-  sponsor's logo, through `HomeSponsors`) and `MembershipCta` (the brass band).
+  stage), `HomeAbout` (the first text and photo of the Society's About page), `CardSection` (latest
+  posts, while the blog is shown), `SponsorBand` (the featured sponsor's spotlight and every
+  sponsor's logo, through `HomeSponsors`) and `MembershipCta` (the brass band). The Donate button
+  and `HomeAbout` came after the approval, from the board's feedback (decision 0041).
 - **Blocks** (`components/blocks/`): one component per page block, taking plain values.
   `lib/pages/blocks.ts` turns each block of a Studio page into its component's props:
 

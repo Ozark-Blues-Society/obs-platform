@@ -23,7 +23,7 @@ values
 -- Ada: a member since 2025 whose membership renews by itself. Ben has never paid. Cleo and Dee:
 -- members at the Individual level.
 update public.profiles
-set first_name = 'Ada', last_name = 'Lovell', level = 'band', expires_at = '2027-03-14 15:00+00',
+set first_name = 'Ada', last_name = 'Lovell', level = 'artist', expires_at = '2027-03-14 15:00+00',
   joined_at = '2025-03-14 15:00+00', auto_renew = true
 where id = '00000000-0000-4000-89d0-000000000001';
 
@@ -173,7 +173,7 @@ select throws_ok(
   $$
     select * from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000e0', '00000000-0000-4000-89d0-000000000001', 'zeffy',
-      'band', 5000, '2026-11-20 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
+      'artist', 5000, '2026-11-20 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -185,7 +185,7 @@ select throws_ok(
   $$
     select * from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000e0', '00000000-0000-4000-89d0-0000000000ff', 'check',
-      'band', 5000, '2026-11-20 18:00+00', null, '2027-11-20 18:00+00',
+      'artist', 5000, '2026-11-20 18:00+00', null, '2027-11-20 18:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -198,7 +198,7 @@ select results_eq(
     select outcome, expires_at
     from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000e1', '00000000-0000-4000-89d0-000000000001', 'check',
-      'business', 10000, '2026-11-20 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
+      'sponsor', 50000, '2026-11-20 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -215,7 +215,7 @@ select results_eq(
   $$,
   $$
     values (
-      'check', 10000, 'usd', '2026-11-20 18:00+00'::timestamptz, 'business',
+      'check', 50000, 'usd', '2026-11-20 18:00+00'::timestamptz, 'sponsor',
       '2028-03-14 15:00+00'::timestamptz, false, null::text, null::text,
       '00000000-0000-4000-89d0-000000000005', false
     )
@@ -232,7 +232,7 @@ select results_eq(
   $$,
   $$
     values (
-      'business', '2028-03-14 15:00+00'::timestamptz,
+      'sponsor', '2028-03-14 15:00+00'::timestamptz,
       private.membership_status_at('2028-03-14 15:00+00', now())::text, true,
       '2025-03-14 15:00+00'::timestamptz, 'Ada', 'Lovell'
     )
@@ -246,7 +246,7 @@ select results_eq(
     select outcome, payment_id, expires_at
     from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000e1', '00000000-0000-4000-89d0-000000000001', 'check',
-      'business', 10000, '2026-11-20 18:00+00', '2028-03-14 15:00+00', '2029-03-14 15:00+00',
+      'sponsor', 50000, '2026-11-20 18:00+00', '2028-03-14 15:00+00', '2029-03-14 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -274,7 +274,7 @@ select results_eq(
     select outcome, payment_id, expires_at
     from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000e2', '00000000-0000-4000-89d0-000000000001', 'cash',
-      'business', 10000, '2026-11-21 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
+      'sponsor', 50000, '2026-11-21 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -306,7 +306,7 @@ select results_eq(
     from public.profiles
     where id = '00000000-0000-4000-89d0-000000000001'
   $$,
-  $$ values ('business', '2025-01-05 18:00+00'::timestamptz) $$,
+  $$ values ('sponsor', '2025-01-05 18:00+00'::timestamptz) $$,
   'the level stays the latest payment''s, and the join date moves back to the earliest'
 );
 
@@ -568,7 +568,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-offline-zeffy-cleo-band', '00000000-0000-4000-89d0-000000000003',
-      '2030-01-10 18:00+00', '2031-01-10 18:00+00', 'band', false, 5000, 'usd',
+      '2030-01-10 18:00+00', '2031-01-10 18:00+00', 'artist', false, 5000, 'usd',
       '2026-11-28 18:00+00', 'Cleo', 'Marsh', '{"type": "manual"}'
     )
   $$,
@@ -664,7 +664,7 @@ values
   ('00000000-0000-4000-89d0-000000000007', 'test.offline.fay@example.com');
 
 update public.profiles
-set level = 'band', expires_at = '2027-03-14 15:00+00', joined_at = '2026-03-14 15:00+00',
+set level = 'artist', expires_at = '2027-03-14 15:00+00', joined_at = '2026-03-14 15:00+00',
   auto_renew = true
 where id in ('00000000-0000-4000-89d0-000000000006', '00000000-0000-4000-89d0-000000000007');
 
@@ -672,9 +672,9 @@ insert into public.payments (
   profile_id, kind, amount_cents, paid_at, level, period_end, zeffy_payment_id, zeffy_details
 )
 values
-  ('00000000-0000-4000-89d0-000000000006', 'zeffy', 5000, '2026-03-14 15:00+00', 'band',
+  ('00000000-0000-4000-89d0-000000000006', 'zeffy', 5000, '2026-03-14 15:00+00', 'artist',
     '2027-03-14 15:00+00', 'test-offline-sub-eve', '{"type": "online"}'),
-  ('00000000-0000-4000-89d0-000000000007', 'zeffy', 5000, '2026-03-14 15:00+00', 'band',
+  ('00000000-0000-4000-89d0-000000000007', 'zeffy', 5000, '2026-03-14 15:00+00', 'artist',
     '2027-03-14 15:00+00', 'test-offline-sub-fay', '{"type": "online"}');
 
 set local role service_role;
@@ -684,7 +684,7 @@ select results_eq(
     select outcome
     from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000c1', '00000000-0000-4000-89d0-000000000006', 'check',
-      'band', 5000, '2026-11-28 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
+      'artist', 5000, '2026-11-28 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -706,7 +706,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-offline-zeffy-eve', '00000000-0000-4000-89d0-000000000006', '2028-03-14 15:00+00',
-      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '2029-03-14 15:00+00', 'artist', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
       '{"id": "test-offline-zeffy-eve", "type": "manual"}'
     )
   $$,
@@ -719,7 +719,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-offline-zeffy-eve', '00000000-0000-4000-89d0-000000000006', '2028-03-14 15:00+00',
-      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '2029-03-14 15:00+00', 'artist', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
       '{"id": "test-offline-zeffy-eve", "type": "manual"}'
     )
   $$,
@@ -742,7 +742,7 @@ select results_eq(
     select outcome
     from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000c2', '00000000-0000-4000-89d0-000000000007', 'check',
-      'band', 5000, '2026-11-28 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
+      'artist', 5000, '2026-11-28 18:00+00', '2027-03-14 15:00+00', '2028-03-14 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -755,7 +755,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-offline-zeffy-fay', '00000000-0000-4000-89d0-000000000007', '2028-03-14 15:00+00',
-      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '2029-03-14 15:00+00', 'artist', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
       '{"id": "test-offline-zeffy-fay", "type": "manual"}'
     )
   $$,
@@ -768,7 +768,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-offline-zeffy-fay', '00000000-0000-4000-89d0-000000000007', '2028-03-14 15:00+00',
-      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
+      '2029-03-14 15:00+00', 'artist', false, 5000, 'usd', '2026-11-28 18:00+00', null, null,
       '{"id": "test-offline-zeffy-fay", "type": "manual"}'
     )
   $$,
@@ -791,7 +791,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-offline-sub-fay', '00000000-0000-4000-89d0-000000000007', '2028-03-14 15:00+00',
-      '2029-03-14 15:00+00', 'band', false, 5000, 'usd', '2026-03-14 15:00+00', null, null,
+      '2029-03-14 15:00+00', 'artist', false, 5000, 'usd', '2026-03-14 15:00+00', null, null,
       '{"type": "online"}'
     )
   $$,
@@ -830,7 +830,7 @@ select results_eq(
     select outcome
     from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000c3', '00000000-0000-4000-89d0-000000000008', 'check',
-      'band', 5000, '2026-11-28 18:00+00', '2027-06-01 15:00+00', '2028-06-01 15:00+00',
+      'artist', 5000, '2026-11-28 18:00+00', '2027-06-01 15:00+00', '2028-06-01 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -857,7 +857,7 @@ select results_eq(
     from public.profiles
     where id = '00000000-0000-4000-89d0-000000000008'
   $$,
-  $$ values (true, 'band'::public.membership_level, '2029-06-01 15:00+00'::timestamptz) $$,
+  $$ values (true, 'artist'::public.membership_level, '2029-06-01 15:00+00'::timestamptz) $$,
   'auto-renew follows that Zeffy payment, and the level stays the later check''s'
 );
 
@@ -878,7 +878,7 @@ values
   ('00000000-0000-4000-89d0-00000000000d', 'test.offline.kit@example.com');
 
 update public.profiles
-set level = 'band', expires_at = '2027-06-01 15:00+00', joined_at = '2026-06-01 15:00+00'
+set level = 'artist', expires_at = '2027-06-01 15:00+00', joined_at = '2026-06-01 15:00+00'
 where id = '00000000-0000-4000-89d0-000000000009';
 
 update public.profiles
@@ -888,7 +888,7 @@ where id = '00000000-0000-4000-89d0-00000000000a';
 -- Jo's check is waiting for Zeffy. Its payment, recorded by hand on a rate the level mapping didn't
 -- have, was dismissed from the review list (it's the check) before anyone mapped the rate.
 update public.profiles
-set level = 'band', expires_at = '2028-04-01 15:00+00', joined_at = '2026-04-01 15:00+00'
+set level = 'artist', expires_at = '2028-04-01 15:00+00', joined_at = '2026-04-01 15:00+00'
 where id = '00000000-0000-4000-89d0-00000000000b';
 
 -- Lou's check is waiting for Zeffy too. Its payment was flagged refunded in full before it changed
@@ -901,18 +901,18 @@ where id = '00000000-0000-4000-89d0-00000000000c';
 -- (no check was waiting then). His check, paid later, is waiting for Zeffy, and so is a payment he
 -- made online, flagged for its rate too.
 update public.profiles
-set level = 'band', expires_at = '2029-07-01 15:00+00', joined_at = '2026-07-01 15:00+00'
+set level = 'artist', expires_at = '2029-07-01 15:00+00', joined_at = '2026-07-01 15:00+00'
 where id = '00000000-0000-4000-89d0-00000000000d';
 
 insert into public.payments (
   profile_id, kind, amount_cents, paid_at, level, period_end, in_zeffy, request_id
 )
 values
-  ('00000000-0000-4000-89d0-00000000000b', 'check', 5000, '2026-11-28 18:00+00', 'band',
+  ('00000000-0000-4000-89d0-00000000000b', 'check', 5000, '2026-11-28 18:00+00', 'artist',
     '2028-04-01 15:00+00', false, '00000000-0000-4000-89d0-0000000000d3'),
   ('00000000-0000-4000-89d0-00000000000c', 'check', 3000, '2026-11-28 18:00+00', 'individual',
     '2028-05-01 15:00+00', false, '00000000-0000-4000-89d0-0000000000d4'),
-  ('00000000-0000-4000-89d0-00000000000d', 'check', 5000, '2026-11-28 18:00+00', 'band',
+  ('00000000-0000-4000-89d0-00000000000d', 'check', 5000, '2026-11-28 18:00+00', 'artist',
     '2029-07-01 15:00+00', false, '00000000-0000-4000-89d0-0000000000d5');
 
 insert into public.payments (
@@ -927,7 +927,7 @@ values
   ('00000000-0000-4000-89d0-00000000000c', 'zeffy', 3000, '2026-11-28 18:00+00', 'individual',
     null, 'test-offline-flag-lou', '{"id": "test-offline-flag-lou", "type": "manual"}',
     'refunded', '2026-11-28 19:00+00', null, null, null),
-  ('00000000-0000-4000-89d0-00000000000d', 'zeffy', 5000, '2026-11-20 18:00+00', 'band',
+  ('00000000-0000-4000-89d0-00000000000d', 'zeffy', 5000, '2026-11-20 18:00+00', 'artist',
     '2028-07-01 15:00+00', 'test-offline-flag-kit',
     '{"id": "test-offline-flag-kit", "type": "manual"}', 'unmapped_rate', '2026-11-20 19:00+00',
     '2026-11-21 08:00+00', null, 'reprocessed'),
@@ -942,7 +942,7 @@ select results_eq(
     select outcome
     from public.record_offline_payment(
       '00000000-0000-4000-89d0-0000000000d1', '00000000-0000-4000-89d0-000000000009', 'check',
-      'band', 5000, '2026-11-29 18:00+00', '2027-06-01 15:00+00', '2028-06-01 15:00+00',
+      'artist', 5000, '2026-11-29 18:00+00', '2027-06-01 15:00+00', '2028-06-01 15:00+00',
       '00000000-0000-4000-89d0-000000000005'
     )
   $$,
@@ -967,7 +967,7 @@ select results_eq(
     select outcome, payment_id, expires_at, first_membership, welcome_due
     from public.apply_zeffy_payment(
       'test-offline-flag-hal', '00000000-0000-4000-89d0-000000000009', '2028-06-01 15:00+00',
-      '2029-06-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-29 18:00+00', 'Hal', 'Brook',
+      '2029-06-01 15:00+00', 'artist', false, 5000, 'usd', '2026-11-29 18:00+00', 'Hal', 'Brook',
       '{"id": "test-offline-flag-hal", "type": "manual"}'
     )
   $$,
@@ -1013,7 +1013,7 @@ select results_eq(
     select outcome, payment_id
     from public.apply_zeffy_payment(
       'test-offline-flag-hal', '00000000-0000-4000-89d0-000000000009', '2028-06-01 15:00+00',
-      '2029-06-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-29 18:00+00', 'Hal', 'Brook',
+      '2029-06-01 15:00+00', 'artist', false, 5000, 'usd', '2026-11-29 18:00+00', 'Hal', 'Brook',
       '{"id": "test-offline-flag-hal", "type": "manual"}'
     )
   $$,
@@ -1088,7 +1088,7 @@ select results_eq(
     select outcome, payment_id
     from public.apply_zeffy_payment(
       'test-offline-flag-jo', '00000000-0000-4000-89d0-00000000000b', '2028-04-01 15:00+00',
-      '2029-04-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-28 18:00+00', 'Jo', null,
+      '2029-04-01 15:00+00', 'artist', false, 5000, 'usd', '2026-11-28 18:00+00', 'Jo', null,
       '{"id": "test-offline-flag-jo", "type": "manual"}'
     )
   $$,
@@ -1153,7 +1153,7 @@ select results_eq(
     select outcome, payment_id
     from public.apply_zeffy_payment(
       'test-offline-flag-kit', '00000000-0000-4000-89d0-00000000000d', '2029-07-01 15:00+00',
-      '2030-07-01 15:00+00', 'band', false, 5000, 'usd', '2026-11-20 18:00+00', 'Kit', null,
+      '2030-07-01 15:00+00', 'artist', false, 5000, 'usd', '2026-11-20 18:00+00', 'Kit', null,
       '{"id": "test-offline-flag-kit", "type": "manual"}'
     )
   $$,
@@ -1170,7 +1170,7 @@ select results_eq(
     select outcome
     from public.apply_zeffy_payment(
       'test-offline-flag-kit-online', '00000000-0000-4000-89d0-00000000000d',
-      '2029-07-01 15:00+00', '2030-07-01 15:00+00', 'band', false, 5000, 'usd',
+      '2029-07-01 15:00+00', '2030-07-01 15:00+00', 'artist', false, 5000, 'usd',
       '2026-11-29 18:00+00', 'Kit', null, '{"id": "test-offline-flag-kit-online", "type": "online"}'
     )
   $$,

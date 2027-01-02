@@ -4,9 +4,9 @@ import { venuePath } from "../../paths";
 
 /**
  * A place where events happen. Everything here is public: event pages, the calendar and its ICS
- * feed show it, the venue directory does too, and so does the venue's own page at
- * /venues/<web address> (backlog V-3). Booking contacts are members-only, so they live in
- * directoryEntry, never here (board-decisions §1, decision 0001, M-9).
+ * feed show it, and so does the venue's own page at /venues/<web address> (backlog V-3). The venue
+ * directory is members-only, so what it adds, the booking contact and notes, lives in
+ * directoryEntry, never here (board-decisions §1, decisions 0001 and 0041, M-9).
  */
 export const venue = defineType({
   name: "venue",
@@ -27,7 +27,7 @@ export const venue = defineType({
       type: "text",
       rows: 2,
       description:
-        "Street address and town, shown on the venue's page, on public event pages and in the venue directory. Booking contacts don't go here: add them to the venue's Directory entry, where only Band, Business and Sponsor members see them.",
+        "Street address and town, shown on the venue's page, on public event pages and in the venue directory. Booking contacts don't go here: add them to the venue's Directory entry, where only members whose membership is active see them.",
       validation: (rule) => rule.required(),
     }),
     defineField({

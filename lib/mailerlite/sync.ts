@@ -1,4 +1,4 @@
-// The MailerLite group sync (backlog E-3). It keeps seven groups in the Society's MailerLite account
+// The MailerLite group sync (backlog E-3). It keeps six groups in the Society's MailerLite account
 // in step with the members' profiles, so volunteers can send a campaign to the members who need it:
 //   - one group per status: active, expiring (the membership ends within 30 days) and lapsed;
 //   - one group per level, for the members of that level whose membership hasn't lapsed.
@@ -41,8 +41,7 @@ export const MEMBER_GROUPS = {
   expiring: "Website: Expiring members",
   lapsed: "Website: Lapsed members",
   individual: "Website: Individual members",
-  band: "Website: Band members",
-  business: "Website: Business members",
+  artist: "Website: Artist members",
   sponsor: "Website: Sponsor members",
 } as const satisfies Record<MembershipStatus | MembershipLevel, string>;
 
@@ -251,7 +250,7 @@ export async function syncMailerLite(
    * `first` time, the two lists' groups too, unless their membership has lapsed.
    *
    * A new subscriber, or one who hasn't confirmed their address, becomes active at once, with no
-   * email asking them to confirm (decision 0019). The account's double opt-in, which the blog's
+   * email asking them to confirm (decision 0019). The account's double opt-in, which the newsletter
    * signup box needs (decision 0015), only applies to a request without a status.
    *
    * `unknownGroups`: a subscriber MailerLite already has under this address may be in member

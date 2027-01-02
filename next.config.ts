@@ -8,6 +8,7 @@ import { oldAddressRedirects } from "./lib/site/redirects.ts";
 checkEnv(process.env);
 
 const siteUrl = process.env.SITE_URL?.trim();
+const blogIsShown = process.env.SHOW_BLOG?.trim() === "true";
 
 const nextConfig: NextConfig = {
   // Written into the build (lib/env/server.ts buildInfo()): which kind of deploy it is for,
@@ -16,11 +17,12 @@ const nextConfig: NextConfig = {
   // but not for the functions that render pages later. And the address must be the same in a
   // prerendered page and in what renders at request time, or a page carries two share images.
   // ALLOW_SEARCH_ENGINES is written in too, so robots.txt, made once by the build, and the sitemap,
-  // made at request time, always agree.
+  // made at request time, always agree. So is SHOW_BLOG, the blog's switch (lib/env/blog.ts).
   env: {
     DEPLOY_CONTEXT: process.env.CONTEXT || process.env.VERCEL_ENV || "",
     SITE_ORIGIN: siteUrl ? new URL(siteUrl).origin : "",
     SEARCH_ENGINES_ALLOWED: process.env.ALLOW_SEARCH_ENGINES?.trim() === "true" ? "true" : "",
+    BLOG_SHOWN: blogIsShown ? "true" : "",
   },
   // Both stay on, on Netlify too (docs/decisions/0008-cache-components.md).
   cacheComponents: true,
@@ -41,14 +43,21 @@ const nextConfig: NextConfig = {
   },
   // React writes each page's preloads (the web fonts, the Sanity preconnect) into the page's
   // <head> instead of a Link header. When `next start` rebuilt pages in the background, some came
-  // out without the header, and with Inter "optional" (app/layout.tsx) such a page kept its
+  // out without the header, and with Figtree "optional" (app/layout.tsx) such a page kept its
   // fallback font even on a fast connection (op-3ad.15, docs/performance.md). The <head> is stored
   // with the page, and pages Netlify rebuilds keep it too (op-3ad.17).
   reactMaxHeadersLength: 0,
   // The old website's addresses, sent on to their new pages (lib/site/redirects.ts, backlog P-7).
   // They run before any page, so before the Studio pages' `/<web address>` route too.
   async redirects() {
-    return oldAddressRedirects();
+    return oldAddressRedirects(blogIsShown);
+  },
+  // While the blog is hidden (decision 0041), its addresses, and the digest made from its posts, get
+  // the site's 404 page: they're answered as an address that no route has. The pages refuse on their
+  // own as well, but a post's page then has no text in it until its scripts run.
+  async rewrites() {
+    const hidden = blogIsShown ? [] : ["/blog/:path*", "/admin/digest"];
+    return { beforeFiles: hidden.map((source) => ({ source, destination: "/404/hidden" })) };
   },
   // Security headers (docs/security-review.md). They're set here because Netlify adds none of
   // them itself, and its own header rules (netlify.toml) skip server-rendered pages.

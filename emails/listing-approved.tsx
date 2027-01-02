@@ -1,4 +1,7 @@
-import { CLASSIFIEDS_PATH, MY_LISTINGS_PATH } from "../lib/site/navigation";
+import { isMembersOnly, type ListingCategory } from "../lib/listings/listing-state";
+import { categoryTitle } from "../lib/listings/moderation-state";
+import { classifiedsHref } from "../lib/listings/public-state";
+import { MY_LISTINGS_PATH } from "../lib/site/navigation";
 import { EmailLayout } from "./_components/layout";
 import {
   Details,
@@ -19,15 +22,21 @@ export interface ListingApprovedEmailProps {
   firstName: string | null;
   /** listings.title, as the member wrote it. */
   listingTitle: string;
+  /** listings.category, which decides who sees the listing (decision 0041). */
+  category: ListingCategory;
   /** listings.expires_at (ISO 8601): 60 days after approval (board decisions §7). */
   expiresAt: string;
 }
 
 /** Tells the poster that a moderator approved their classified listing (backlog K-2 sends it). */
 export default function ListingApprovedEmail(props: ListingApprovedEmailProps) {
-  const { siteUrl, listingTitle, expiresAt } = props;
+  const { siteUrl, listingTitle, category, expiresAt } = props;
   const firstName = firstNameOf(props.firstName);
   const date = formatDate(expiresAt);
+  const membersOnly = isMembersOnly(category);
+  // A members-only category's own address, which asks a poster who's signed out to sign in: "All"
+  // would leave their listing out.
+  const classifieds = siteLink(siteUrl, classifiedsHref(membersOnly ? category : null));
 
   return (
     <EmailLayout
@@ -39,8 +48,9 @@ export default function ListingApprovedEmail(props: ListingApprovedEmailProps) {
       <Eyebrow>Classifieds</Eyebrow>
       <Title>{firstName ? `Your listing is live, ${firstName}` : "Your listing is live"}</Title>
       <Paragraph>
-        Our moderator approved your listing, and it&apos;s now up for everyone to see on{" "}
-        <TextLink href={siteLink(siteUrl, CLASSIFIEDS_PATH)}>the classifieds</TextLink>.
+        Our moderator approved your listing, and it&apos;s now up for{" "}
+        {membersOnly ? `members to see in ${categoryTitle(category)} on` : "everyone to see on"}{" "}
+        <TextLink href={classifieds}>the classifieds</TextLink>.
       </Paragraph>
       <Details
         rows={[
@@ -64,5 +74,6 @@ ListingApprovedEmail.PreviewProps = {
   siteUrl: "http://localhost:3000",
   firstName: "Jordan",
   listingTitle: "Drummer wanted for a Friday night blues trio",
+  category: "musicians_wanted",
   expiresAt: "2027-01-25T18:00:00Z",
 } satisfies ListingApprovedEmailProps;

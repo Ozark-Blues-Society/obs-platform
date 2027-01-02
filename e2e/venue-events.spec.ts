@@ -133,8 +133,8 @@ async function deleteMembers(prefix: string) {
 }
 
 /**
- * Runs `body` with a new active Business member who directs VENUE, and cleans up afterwards, with
- * any an earlier run of the same test left behind.
+ * Runs `body` with a new active Individual member who directs VENUE (every level may: decision
+ * 0041), and cleans up afterwards, with any an earlier run of the same test left behind.
  */
 async function withDirector(
   testInfo: TestInfo,
@@ -155,7 +155,7 @@ async function withDirector(
     });
     expect(error).toBeNull();
     member = { id: data.user!.id, email };
-    await setMembership(member.id, "business", 90);
+    await setMembership(member.id, "individual", 90);
     await linkVenue(request, ADMINISTRATOR, email, VENUE.id);
     await body(member);
   } finally {
@@ -391,7 +391,7 @@ test("the server refuses another venue, a removed link and an ended membership, 
     await linkVenue(request, ADMINISTRATOR, me.email, VENUE.id);
     await page.goto(FORM);
     await fillInEvent(page, titleFor(testInfo, "refused"));
-    await setMembership(me.id, "business", -1);
+    await setMembership(me.id, "individual", -1);
     await refused(VENUE_EVENT_MESSAGES.renew);
     await noWayIn(VENUE_EVENT_MESSAGES.renew);
     await expect(main.getByRole("link", { name: "Renew your membership" })).toHaveAttribute(
@@ -399,9 +399,10 @@ test("the server refuses another venue, a removed link and an ended membership, 
       "/join",
     );
 
-    // Active again, at a level that doesn't direct venues.
-    await setMembership(me.id, "band", 90);
-    await noWayIn(VENUE_EVENT_MESSAGES.level);
+    // Active again, at another level: any level directs venues.
+    await setMembership(me.id, "artist", 90);
+    await page.goto(FORM);
+    await expect(main.getByLabel("Title")).toBeVisible();
   });
 });
 

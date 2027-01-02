@@ -69,7 +69,7 @@ describe("createMembershipStore", () => {
         ...{ profile_id: "p2", kind: "membership_lapsed", expires_at: "2026-11-12T18:00:00+00:00" },
         email: "lena.park@example.com",
         first_name: null,
-        level: "band",
+        level: "artist",
         auto_renew: true,
       },
     ]);
@@ -82,7 +82,7 @@ describe("createMembershipStore", () => {
         expiresAt: "2026-11-12T18:00:00+00:00",
         email: "lena.park@example.com",
         firstName: null,
-        level: "band",
+        level: "artist",
         autoRenew: true,
       },
     ]);
@@ -108,7 +108,7 @@ describe("createMembershipStore", () => {
       expires_at: DUE.expiresAt,
       email: DUE.email,
       first_name: null,
-      level: "band",
+      level: "artist",
       auto_renew: false,
     };
     // An unknown kind, or no word on auto-renew: a notice or a reminder to pay would be a guess.

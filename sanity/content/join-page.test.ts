@@ -3,7 +3,6 @@ import { evaluate, parse } from "groq-js";
 import { describe, expect, it, vi } from "vitest";
 import { zeffyForm } from "@/lib/join/zeffy-form";
 
-vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 // next-sanity/live only runs in React Server Components (see ../live.test.ts).
 vi.mock("../live", () => ({ sanityFetch: vi.fn(), getDynamicFetchOptions: vi.fn() }));
@@ -38,6 +37,24 @@ describe("the Join page's settings", () => {
     });
     expect(parseJoinPageSettings(data).sponsorForm?.url).toBe(SPONSOR_FORM);
     expect(JSON.stringify(data)).not.toContain("PERK-CODE");
+  });
+
+  it("counts a benefit saved for Band as Artist's and one for Business as Sponsor's", () => {
+    const row = (_key: string, levels: string[]) => ({ _key, benefit: `Benefit ${_key}`, levels });
+    expect(
+      parseJoinPageSettings({
+        membershipBenefits: [
+          row("all", ["individual", "band", "business", "sponsor"]),
+          row("band", ["band"]),
+          row("business", ["business"]),
+          row("family", ["family"]),
+        ],
+      }).benefits.map(({ key, levels }) => [key, levels]),
+    ).toEqual([
+      ["all", ["individual", "artist", "sponsor"]],
+      ["band", ["artist"]],
+      ["business", ["sponsor"]],
+    ]);
   });
 
   it("leaves out a form whose address isn't set or isn't a Zeffy form's", () => {

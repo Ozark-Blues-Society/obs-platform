@@ -1,13 +1,14 @@
 import "server-only";
 import type { VenueChoice } from "@/lib/gigs/gig-state";
-import { activeLevel, directsVenues, isMembershipLevel } from "@/lib/members/access";
+import { activeLevel, isMembershipLevel } from "@/lib/members/access";
 import { createClient } from "@/lib/supabase/server";
 import { lookUpVenues } from "@/sanity/content/venues";
 
-// Venue directors (backlog V-2, decision 0030): which venues a member directs right now. My Account
-// and the event form (V-4) ask on every request, so a removed link, an ended membership or a venue
-// an editor took down counts at once. Not a Server Function file: anyone can call those, so keep
-// this one free of "use server".
+// Venue directors (backlog V-2, decision 0030): which venues a member directs right now. Any active
+// member an administrator links to a venue directs it (decision 0041). My Account and the event
+// form (V-4) ask on every request, so a removed link, an ended membership or a venue an editor took
+// down counts at once. Not a Server Function file: anyone can call those, so keep this one free of
+// "use server".
 
 /** A venue the signed-in member directs. */
 export type MyVenue = VenueChoice & {
@@ -17,9 +18,8 @@ export type MyVenue = VenueChoice & {
 
 /**
  * The Sanity IDs of the venues an administrator linked the member `userId` to
- * (public.venue_directors), while their membership is active at one of VENUE_DIRECTOR_LEVELS at
- * `now`. Empty for anyone else. Whether each is still published is Sanity's to say: see
- * getDirectedVenues().
+ * (public.venue_directors), while their membership is active at `now`. Empty for anyone else.
+ * Whether each is still published is Sanity's to say: see getDirectedVenues().
  *
  * It reads as the signed-in member, whom row level security lets read only their own links and
  * profile. Throws if Supabase can't be read.
@@ -51,7 +51,7 @@ export async function getDirectedVenueIds(userId: string, now = new Date()): Pro
     },
     now,
   );
-  if (!directsVenues(level)) return [];
+  if (level === null) return [];
   return ((links.data ?? []) as { venue_id?: unknown }[]).flatMap(({ venue_id }) =>
     typeof venue_id === "string" ? [venue_id] : [],
   );

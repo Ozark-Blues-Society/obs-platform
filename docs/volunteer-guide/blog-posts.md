@@ -1,5 +1,10 @@
 # Blog posts
 
+> **The blog is hidden for now.** The Society is launching without it (December 2026). You can still
+> write, publish and keep posts here in the Studio, but nobody can open them on the website, not even
+> in a preview, and nothing links to them. This page describes the blog as it will be once it's
+> turned back on, which is one setting for the website's technical volunteer.
+
 Open **Blog posts** and select **+** (Create).
 
 - **Headline**: the post's title, on blog cards and at the top of the post.
@@ -31,7 +36,7 @@ Open **Blog posts** and select **+** (Create).
   (All, Recap, Band Spotlight, Society News, Education). Each filter has its own web address, such
   as `/blog?category=recap`, so you can share a link to one category.
 - **A post's card** shows its cover photo, category, date, headline and short summary. A post with
-  no cover photo gets a drawn stage picture instead. To someone who can't read a members-only
+  no cover photo gets a plain colored panel instead. To someone who can't read a members-only
   post, its card shows the headline, category, date, cover photo and a **Members only** tag, with a
   blurred line where the summary would be.
 - **The home page** shows the three latest posts that are out, under "From the blog", with the

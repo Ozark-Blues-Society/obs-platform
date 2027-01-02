@@ -48,14 +48,14 @@ describe("fullName", () => {
 
 describe("suggestedLevel", () => {
   it("suggests the level a rate is named after, whatever its case", () => {
-    expect(suggestedLevel("Band")).toBe("band");
+    expect(suggestedLevel("Artist")).toBe("artist");
     expect(suggestedLevel(" sponsor ")).toBe("sponsor");
     expect(suggestedLevel("INDIVIDUAL")).toBe("individual");
   });
 
   it("suggests nothing for any other name", () => {
     expect(suggestedLevel("Family")).toBeNull();
-    expect(suggestedLevel("Band membership")).toBeNull();
+    expect(suggestedLevel("Artist membership")).toBeNull();
     expect(suggestedLevel(null)).toBeNull();
     expect(suggestedLevel("")).toBeNull();
   });

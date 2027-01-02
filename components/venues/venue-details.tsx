@@ -5,18 +5,16 @@ type VenueDetailsProps = {
   address?: string | null;
   /** A map link: shown as "Map and directions" if it's a web address. */
   mapUrl?: string | null;
-  /** From the venue's Directory entry, which everyone may see (decision 0024). */
-  capacity?: string | null;
-  pay?: string | null;
+  /** From the venue's Directory entry, for active members only (decision 0041). */
   notes?: string | null;
 };
 
 /**
- * A venue page's facts (backlog V-3): where it is, and the Directory entry's details everyone may
- * see. Never a booking contact: those stay in the venue directory, for Band, Business and Sponsor
- * members (decision 0001).
+ * A venue page's facts (backlog V-3): where it is, for everyone, and the Directory entry's notes,
+ * which the page passes for active members only. Never a booking contact: those stay in the venue
+ * directory (decision 0030).
  */
-export function VenueDetails({ address, mapUrl, capacity, pay, notes }: VenueDetailsProps) {
+export function VenueDetails({ address, mapUrl, notes }: VenueDetailsProps) {
   const map = mapUrl && isWebAddress(mapUrl) ? mapUrl : null;
   return (
     // wrap-anywhere: a long web address in the notes, such as a booking form's, wraps instead of
@@ -31,16 +29,6 @@ export function VenueDetails({ address, mapUrl, capacity, pay, notes }: VenueDet
                 <a href={map}>Map and directions</a>
               </p>
             )}
-          </Detail>
-        )}
-        {capacity && (
-          <Detail term="Capacity">
-            <p>{capacity}</p>
-          </Detail>
-        )}
-        {pay && (
-          <Detail term="How it pays">
-            <p>{pay}</p>
           </Detail>
         )}
         {notes && (

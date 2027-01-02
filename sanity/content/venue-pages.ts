@@ -1,15 +1,15 @@
-// Venues for their own pages (backlog V-3, decision 0030): a venue by its web address, and every
-// venue's web address for the sitemap.
+// Venues for their own pages (backlog V-3, decision 0030): a venue by its web address, and the web
+// addresses the sitemap may list.
 //
-// Venues are public (sanity/schemas/documents/venue.ts): event pages, the calendar and the venue
-// directory show their name, address and map link. So, like the board list (./board.ts), they're
-// read directly rather than through the gated loaders in ./index.ts. These queries read the venue's
-// own fields and no other document. Booking contacts are never on a venue: they're in its Directory
-// entry, which only ./directory.ts reads (getVenueDetails there gives a venue page the entry's
-// public details). A venue page's events come from lib/events/load.ts, through ./index.ts.
+// A venue is public (sanity/schemas/documents/venue.ts): event pages and the calendar show its name,
+// address and map link. So, like the board list (./board.ts), it's read directly rather than through
+// the gated loaders in ./index.ts. The list of venues isn't public: that's the venue directory, for
+// active members only (decision 0041), so the sitemap lists only venues with an event for everyone.
+// These queries return the venue's own fields and nothing of any other document. Booking contacts
+// and notes are never on a venue: they're in its Directory entry, which only ./directory.ts reads.
+// A venue page's events come from lib/events/load.ts, through ./index.ts.
 //
-// Answers are cached per web address and perspective, and Sanity Live refreshes them when editors
-// publish.
+// Answers are cached per web address and perspective, for a minute at most (../live.ts).
 import "server-only";
 import { connection } from "next/server";
 import { defineQuery, stegaClean } from "next-sanity";
@@ -21,9 +21,12 @@ export const VENUE_QUERY = defineQuery(
   `*[_type == "venue" && slug.current == $slug][0]{ _id, name, address, mapUrl }`,
 );
 
-/** Every venue with a web address and a name, for the sitemap: the address and when it changed. */
+/**
+ * The venues that have a web address, a name and an event for everyone, whose page already names
+ * them, for the sitemap: the address and when it changed.
+ */
 export const VENUE_PAGES_QUERY = defineQuery(
-  `*[_type == "venue" && defined(slug.current) && defined(name)] | order(slug.current asc) { "slug": slug.current, _updatedAt }`,
+  `*[_type == "venue" && defined(slug.current) && defined(name) && count(*[_type == "event" && visibility.audience == "everyone" && venue._ref == ^._id]) > 0] | order(slug.current asc) { "slug": slug.current, _updatedAt }`,
 );
 
 /** A venue as its page shows it. Text keeps its edit markers in a preview. */
@@ -89,7 +92,7 @@ export async function getVenue(slug: string): Promise<Venue | null> {
   return parseVenue(await fetchVenue(slug, await getDynamicFetchOptions()));
 }
 
-/** Every published venue's page, for the sitemap, whoever asks. */
+/** The published venues' pages that the sitemap lists (see VENUE_PAGES_QUERY), whoever asks. */
 export async function listVenuePages(): Promise<VenuePage[]> {
   if (!isConfigured) return [];
   await connection();

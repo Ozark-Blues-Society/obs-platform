@@ -20,14 +20,15 @@ import { getViewer } from "@/lib/members/viewer";
 import type { MembershipLevel } from "@/sanity/schemas/options";
 import { isConfigured } from "../env";
 import { getDynamicFetchOptions, sanityFetch, type DynamicFetchOptions } from "../live";
+import { currentLevels, namesLevel } from "./stored-levels";
 
 /**
  * Site settings' benefits and perk codes for an active member at $memberLevel: null for a null
  * level. No server code, so tests run it with groq-js.
  */
 export const MEMBER_PERKS_QUERY = `*[_id == "siteSettings" && $memberLevel != null][0]{
-  "benefits": membershipBenefits[$memberLevel in levels]{ _key, benefit, levels },
-  "perkCodes": perkCodes[$memberLevel in levels]{ _key, label, code, details, levels }
+  "benefits": membershipBenefits[${namesLevel("$memberLevel")}]{ _key, benefit, levels },
+  "perkCodes": perkCodes[${namesLevel("$memberLevel")}]{ _key, label, code, details, levels }
 }`;
 
 /** A benefit of the member's level: a row of the benefits table. */
@@ -73,7 +74,7 @@ const text = (value: unknown): string | undefined =>
 const plain = (value: unknown): string =>
   typeof value === "string" ? stegaClean(value).trim() : "";
 const forLevel = (row: Fields, level: MembershipLevel) =>
-  Array.isArray(row.levels) && row.levels.some((each) => plain(each) === level);
+  Array.isArray(row.levels) && currentLevels(row.levels.map(plain)).includes(level);
 
 /**
  * Turns the query's answer into the perks of `level`, in the editors' order, skipping incomplete
@@ -122,7 +123,7 @@ export async function getMemberPerks(): Promise<MemberPerks> {
 
 // Not exported, so nothing can ask for another level's perks: getMemberPerks works out the level
 // from the session. Its arguments are the cache key, so each level gets its own entry, never a
-// person. Sanity Live refreshes the entries when editors publish.
+// person. An entry lasts a minute at most (../live.ts).
 async function fetchForLevel(
   memberLevel: MembershipLevel,
   { perspective, stega }: DynamicFetchOptions,

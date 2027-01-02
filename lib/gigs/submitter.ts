@@ -1,11 +1,8 @@
 import "server-only";
 import {
-  GIG_SUBMITTERS,
-  VENUE_DIRECTORS,
-  checkAccess,
+  checkMembership,
   isMembershipLevel,
-  type Access,
-  type LockReason,
+  type MembershipAccess,
   type Viewer,
 } from "@/lib/members/access";
 import type { MembershipLevel } from "@/sanity/schemas/options";
@@ -62,23 +59,25 @@ const viewer = ({ userId, level, expiresAt }: GigSubmitter): Viewer => ({
 });
 
 /**
- * Whether the member may submit gigs at `now`: an active membership at the Band, Business or
- * Sponsor level (decision 0003). Otherwise the reason is "join" (never paid), "renew" (the
- * membership has ended) or "level" (an active Individual member).
+ * Whether the member may submit gigs at `now`: an active membership at any level (decisions 0003
+ * and 0041). Otherwise the reason is "join" (never paid) or "renew" (the membership has ended).
  */
-export function gigAccess(submitter: GigSubmitter, now: Date): Access {
-  return checkAccess(GIG_SUBMITTERS, viewer(submitter), now);
+export function gigAccess(submitter: GigSubmitter, now: Date): MembershipAccess {
+  return checkMembership(viewer(submitter), now);
 }
 
 /** The venue the member may add events at, or why they can't. */
 export type VenueEventAccess =
   | { allowed: true; venue: MyVenue }
-  /** Their membership (LockReason), or "not-director": the venue isn't one they direct. */
-  | { allowed: false; reason: LockReason | "not-director" };
+  /** Their membership (gigAccess), or "not-director": the venue isn't one they direct. */
+  | {
+      allowed: false;
+      reason: Extract<MembershipAccess, { allowed: false }>["reason"] | "not-director";
+    };
 
 /**
- * Whether the member may add events at the venue `venueId` at `now`, as its director (decision
- * 0030): an active Business or Sponsor membership, an administrator's link to that venue, and the
+ * Whether the member may add events at the venue `venueId` at `now`, as its director (decisions
+ * 0030 and 0041): an active membership at any level, an administrator's link to that venue, and the
  * venue still published. `venueId` is whatever was sent: the answer's venue is one of the member's
  * own (getDirectedVenues), never the caller's word for it. Throws if Supabase or Sanity can't be
  * read.
@@ -92,6 +91,6 @@ export async function venueEventAccess(
   const venue = directed.find(({ id }) => id === venueId);
   if (venue) return { allowed: true, venue };
   // It directs nothing without the membership either: say which it is.
-  const membership = checkAccess(VENUE_DIRECTORS, viewer(submitter), now);
+  const membership = checkMembership(viewer(submitter), now);
   return { allowed: false, reason: membership.allowed ? "not-director" : membership.reason };
 }

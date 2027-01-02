@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Viewer } from "@/lib/members/access";
+import type { MembershipLevel } from "@/sanity/schemas/options";
 import { itemQuery, listQuery } from "./gated-query";
 
 const mocks = vi.hoisted(() => ({
@@ -27,7 +28,7 @@ const { getGatedItem, listGatedItems, listPublicItems } = await import("./index"
 
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
-const member = (level: "individual" | "band" | null, expiresAt: string | null): Viewer => ({
+const member = (level: MembershipLevel | null, expiresAt: string | null): Viewer => ({
   kind: "member",
   userId: "00000000-0000-4000-8100-000000000018",
   level,
@@ -86,9 +87,9 @@ describe("getGatedItem", () => {
   it("asks Sanity with the viewer's active level, at request time", async () => {
     const cases: [Viewer, string | null][] = [
       [VISITOR, null],
-      [member("band", inDays(30)), "band"],
+      [member("artist", inDays(30)), "artist"],
       [member("individual", inDays(1)), "individual"],
-      [member("band", inDays(-1)), null],
+      [member("artist", inDays(-1)), null],
       [member(null, null), null],
     ];
     for (const [viewer, memberLevel] of cases) {
@@ -133,10 +134,42 @@ describe("getGatedItem", () => {
     });
   });
 
+  it("reads levels the Society no longer has as the ones in their place", async () => {
+    // As saved before decision 0041; Sanity's answer comes from the same rule (stored-levels.ts).
+    const old = (locked: boolean) => ({
+      ...membersPost(locked),
+      visibility: { audience: "levels", levels: ["band", "business"] },
+    });
+    for (const level of ["artist", "sponsor"] as const) {
+      mocks.getViewer.mockResolvedValue(member(level, inDays(30)));
+      mocks.sanityFetch.mockResolvedValue({ data: old(false) });
+      expect(await getGatedItem("post", "winter-jam-notes", "{ body }")).toMatchObject({
+        visibility: { audience: "levels", levels: ["artist", "sponsor"] },
+        access: { allowed: true },
+        content: { body: "Members-only body" },
+      });
+    }
+    expect(consoleError).not.toHaveBeenCalled();
+
+    // Nobody else, even if Sanity sent it.
+    for (const viewer of [
+      VISITOR,
+      member("individual", inDays(30)),
+      member("artist", inDays(-1)),
+      member(null, null),
+    ]) {
+      mocks.getViewer.mockResolvedValue(viewer);
+      mocks.sanityFetch.mockResolvedValue({ data: old(false) });
+      const item = await getGatedItem("post", "winter-jam-notes", "{ body }");
+      expect(item?.access.allowed).toBe(false);
+      expect(item?.content).toBeNull();
+    }
+  });
+
   it("returns a locked item with only its public fields, and why it's locked", async () => {
     const cases: [Viewer, string][] = [
       [VISITOR, "sign-in"],
-      [member("band", inDays(-14)), "renew"],
+      [member("artist", inDays(-14)), "renew"],
       [member(null, null), "join"],
     ];
     for (const [viewer, reason] of cases) {
@@ -159,7 +192,7 @@ describe("getGatedItem", () => {
   });
 
   it("shows the item locked if Sanity locks it but checkAccess wouldn't", async () => {
-    mocks.getViewer.mockResolvedValue(member("band", inDays(30)));
+    mocks.getViewer.mockResolvedValue(member("artist", inDays(30)));
     mocks.sanityFetch.mockResolvedValue({ data: membersPost(true) });
     const post = await getGatedItem("post", "winter-jam-notes", "{ body }");
     expect(post).toMatchObject({ access: { allowed: false, reason: "level" }, content: null });
@@ -167,17 +200,17 @@ describe("getGatedItem", () => {
   });
 
   it("checks a preview's values without their edit markers", async () => {
-    mocks.getViewer.mockResolvedValue(member("band", inDays(30)));
+    mocks.getViewer.mockResolvedValue(member("artist", inDays(30)));
     mocks.sanityFetch.mockResolvedValue({
       data: membersPost(false, {
         slug: withEditMarker("winter-jam-notes"),
-        visibility: { audience: withEditMarker("levels"), levels: [withEditMarker("band")] },
+        visibility: { audience: withEditMarker("levels"), levels: [withEditMarker("artist")] },
       }),
     });
     const post = await getGatedItem("post", "winter-jam-notes", "{ body }");
     expect(post).toMatchObject({
       slug: "winter-jam-notes",
-      visibility: { audience: "levels", levels: ["band"] },
+      visibility: { audience: "levels", levels: ["artist"] },
       access: { allowed: true },
       content: { body: "Members-only body" },
     });
@@ -245,7 +278,7 @@ describe("listGatedItems", () => {
         membersPost(true, {
           _id: "post-2",
           slug: "band-only",
-          visibility: { audience: "levels", levels: ["band"] },
+          visibility: { audience: "levels", levels: ["artist"] },
         }),
         { ...membersPost(false), _type: "event" },
         "not an item",
@@ -284,13 +317,13 @@ describe("listPublicItems", () => {
   });
 
   it("asks for published content as a visitor, whoever is signed in and even in a preview", async () => {
-    mocks.getViewer.mockResolvedValue(member("band", inDays(30)));
+    mocks.getViewer.mockResolvedValue(member("artist", inDays(30)));
     mocks.getDynamicFetchOptions.mockResolvedValue({ perspective: "drafts", stega: true });
     mocks.sanityFetch.mockResolvedValue({ data: [] });
     const options = { filter: "includeInDigest == true", order: "publishedAt desc" };
     await listPublicItems("post", "{ excerpt }", {
       ...options,
-      params: { from: "2026-11-01T05:00:00.000Z", memberLevel: "band" },
+      params: { from: "2026-11-01T05:00:00.000Z", memberLevel: "artist" },
     });
     expect(mocks.sanityFetch).toHaveBeenCalledWith({
       query: listQuery("post", "{ excerpt }", options),

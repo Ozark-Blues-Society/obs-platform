@@ -17,56 +17,66 @@
   /* Tailwind's default palette is switched off: these are the only colors. */
   --color-*: initial;
 
-  /* Primary: the logo's navy (#003060), with darker, lighter and soft shades of it. */
-  --color-primary-dark: #001a33; /* header, footer, hero, toast; text on accent */
-  --color-primary: #003060; /* the logo's navy: page header, dark buttons, date badges, pills */
-  --color-primary-light: #1f5288; /* links */
-  --color-primary-soft: #e6eef7; /* default tags and calendar chips */
-
-  /* Accent: the concept's brass. */
-  --color-accent: #c9973f; /* --brass: main buttons, call-to-action band, selected borders */
-  --color-accent-light: #f0d49a; /* --brass-l: accent text on primary and primary-dark */
-  --color-accent-soft: #f6e6c3; /* brass tag background: members only, pending, expiring */
-  --color-accent-dark: #7a5512; /* brass tag text; accent-colored text on light backgrounds */
-
-  /* Status. */
-  --color-success: #2b7349; /* --green (#2f7d4f), darkened to pass AA on success-soft */
-  --color-success-soft: #dcefe3;
-  --color-danger: #a8452f; /* --rust */
-  --color-danger-soft: #f4dcd5;
-
-  /* Neutrals. Light theme only. */
-  --color-canvas: #f7f2e8; /* --cream: page background */
-  --color-surface: #fffdf8; /* --paper: cards and panels */
-  --color-white: #ffffff;
-  --color-ink: #181818; /* the logo's lettering: text */
-  --color-muted: #6b6458; /* --muted: secondary text */
-  --color-muted-soft: #ece8df; /* grey tag background */
-  --color-muted-on-dark: #cfd8e6; /* secondary text on primary and primary-dark */
-  --color-line: #e4dccb; /* --line: dividers and card borders (decorative) */
-  --color-line-strong: #8c8473; /* form field borders: 3:1 against every light surface */
-  --color-focus: #a97d2b; /* keyboard focus outline: 3:1 against light and dark surfaces */
-
   /*
-   * Type scale. Tailwind's default sizes stay available too: text-xs (12px), text-sm (14px),
-   * text-lg (18px), text-xl (20px) match sizes the concept uses.
+   * The look the board chose (decision 0042): a solid night blue page with lighter blue and plum
+   * panels and bands, white text and one gold. Every surface is flat: no gradient, glow, shadow or
+   * drawing anywhere, only the Society's own photos in their own colors. The pages are dark
+   * throughout, cards and fields included.
    */
-  --text-h1: clamp(2rem, 5vw, 3.375rem); /* 32-54px */
-  --text-h1--line-height: 1.15;
-  --text-h2: clamp(1.5rem, 3vw, 2.125rem); /* 24-34px */
-  --text-h2--line-height: 1.15;
-  --text-h3: 1.25rem; /* 20px */
-  --text-h3--line-height: 1.15;
-  --text-lead: 1.125rem; /* 18px */
+  --color-primary-dark: #111743; /* night blue: header, footer, hero; text on gold and lilac */
+  --color-primary: #481a5b; /* plum: page header, membership band */
+  --color-primary-light: #6b3183; /* lighter plum: some plain photo stand-ins */
+  --color-primary-soft: #313b78; /* default tags */
+  --text-color-primary: #dde3fb; /* and their text: plum itself is too dark there */
+  --text-color-primary-light: var(--color-link); /* and links in it */
+
+  /* The one accent. Everything gold on the site takes this value, so another gold is one change. */
+  --color-accent: #f3c443; /* gold: main buttons, eyebrows, dates */
+  --color-accent-light: var(--color-accent); /* accent text on dark bands */
+  --color-accent-dark: var(--color-accent); /* eyebrows, tags */
+  --color-accent-soft: var(--color-deep); /* behind gold text on a tag ("Members only") */
+
+  /* Who posted an event: solid date blocks and calendar chips, and the marks in the key. */
+  --color-society: var(--color-accent); /* gold: the Society */
+  --color-member: #c9a6f5; /* lilac: a member */
+
+  --color-success: #7fdcb0;
+  --color-success-soft: #123b4b;
+  --color-danger: #ffa9b0;
+  --color-danger-soft: #4f1a40;
+
+  --color-canvas: #111743; /* page background: night blue too, so the home photo fades into it */
+  --color-surface: #1f2962; /* cards and panels */
+  --color-band: #181f51; /* a section's band, between the page and its cards */
+  --color-deep: #0c1135; /* the deepest blue: footer, form fields */
+  --color-white: #ffffff; /* headings, text on dark; behind sponsors' logos */
+  --color-ink: #eef1fc; /* text */
+  --color-link: #c9d4ff; /* links */
+  --color-muted: #b5bfe3; /* secondary text */
+  --color-muted-soft: #2c3777; /* neutral tag background */
+  --color-muted-on-dark: #ced6f3; /* intros, nav links, footer text */
+  --color-line: #37427e; /* dividers and card borders (decorative) */
+  --color-line-strong: #8f9ace; /* form field borders */
+  --color-focus: #ffffff; /* the outer ring of the focus outline; the inner one is primary-dark */
+
+  /* Type scale. Tailwind's default sizes stay available too. At a large text size on a phone, the
+     headings stop at a share of the screen's width, so that their longest words still fit. */
+  --text-h1: min(clamp(2.25rem, 4.3vw, 3.875rem), 14vw); /* 36-62px */
+  --text-h1--line-height: 1.12;
+  --text-h2: min(clamp(1.625rem, 2.7vw, 2.25rem), 10vw); /* 26-36px */
+  --text-h2--line-height: 1.18;
+  --text-h3: min(1.25rem, 8vw); /* 20px */
+  --text-h3--line-height: 1.28;
+  --text-lead: 1.1875rem; /* 19px */
   --text-lead--line-height: 1.55;
-  --text-body: 0.9375rem; /* 15px */
-  --text-body--line-height: 1.55;
-  --text-small: 0.8125rem; /* 13px: the prototype's .small (text-sm is 14px) */
-  --text-eyebrow: 0.75rem; /* 12px; add `uppercase` */
-  --text-eyebrow--letter-spacing: 0.14em;
+  --text-body: 1rem; /* 16px */
+  --text-body--line-height: 1.6;
+  --text-small: 0.9375rem; /* 15px */
+  --text-eyebrow: 0.8125rem; /* 13px; add `uppercase` */
+  --text-eyebrow--letter-spacing: 0.18em;
   --text-eyebrow--font-weight: 700;
   --text-tag: 0.6875rem; /* 11px; add `uppercase` */
-  --text-tag--letter-spacing: 0.06em;
+  --text-tag--letter-spacing: 0.08em;
   --text-tag--font-weight: 700;
 
   /* Layout. Tailwind's spacing scale (p-1 = 4px) covers the rest of the concept's spacing. */
@@ -76,23 +86,23 @@
                                     0038); in px, as the badge doesn't grow with the text size */
   --container-site: 72.5rem; /* content width (1160px): max-w-site */
 
-  /* Radii. Tailwind's defaults cover the rest: rounded-sm (4px) tags, rounded-md (6px) nav links,
-     rounded-lg (8px) form fields and date badges, rounded-full buttons and pills. */
-  --radius-card: 0.625rem; /* --r: cards, toasts (10px) */
-  --radius-panel: 0.875rem; /* the hero's "Next up" panel (14px) */
-
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 20px --alpha(var(--color-primary-dark) / 8%);
+  /* Soft corners. */
+  --radius-sm: 0.3125rem; /* tags, calendar chips */
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem; /* form fields, date blocks */
+  --radius-card: 0.625rem;
 }
 
-/* next/font (app/layout.tsx) defines --font-inter and --font-dm-serif-display. */
+/* next/font (app/layout.tsx) defines --font-text (Figtree) and --font-display (Besley). */
 @theme inline {
-  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: var(--font-dm-serif-display), Georgia, serif;
+  --font-sans: var(--font-text), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-display), "Clarendon", Georgia, serif;
 }
 
 @layer base {
-  :root {
-    color-scheme: light;
+  /* Not in the Studio, which keeps its own look, like everything below that leaves out #sanity. */
+  :root:not(:has(#sanity)) {
+    color-scheme: dark;
   }
 
   body {
@@ -102,35 +112,148 @@
     line-height: var(--text-body--line-height);
   }
 
-  /* DM Serif Display has one weight (400); bold would be synthesized, so headings stay at 400. */
+  body:not(:has(#sanity)) :is(h1, h2, h3) {
+    color: var(--color-white);
+  }
+
   h1,
   h2,
   h3 {
     font-family: var(--font-serif);
-    font-weight: 400;
-    line-height: 1.15;
+    font-weight: 600;
   }
 
   h1 {
     font-size: var(--text-h1);
+    line-height: var(--text-h1--line-height);
+    letter-spacing: -0.012em;
   }
 
   h2 {
     font-size: var(--text-h2);
+    line-height: var(--text-h2--line-height);
+    letter-spacing: -0.008em;
   }
 
   h3 {
     font-size: var(--text-h3);
+    line-height: var(--text-h3--line-height);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   a {
-    color: var(--color-primary-light);
+    color: var(--color-link);
     text-decoration-line: underline;
+    text-underline-offset: 0.15em;
   }
 
+  /* The Studio isn't in the site's look (decision 0042). Where it sets nothing itself, it takes the
+     page's text, links and focus outline. They stay as they were before that look: made for a light
+     page. */
+  body:has(#sanity) {
+    color: #181818;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+
+    a {
+      color: #1f5288;
+    }
+
+    :focus-visible {
+      outline-color: #a97d2b;
+    }
+  }
+
+  /* Checkboxes and radio buttons look like the form fields: a browser's own dark ones are a gray
+     that looks brown on the blue. In a contrast theme, and in the Studio, the browser draws its
+     own. */
+  @media (forced-colors: none) {
+    body:not(:has(#sanity)) input:is([type="checkbox"], [type="radio"]) {
+      appearance: none;
+      display: grid;
+      place-content: center;
+      border: 1px solid var(--color-line-strong);
+      border-radius: var(--radius-sm);
+      background-color: var(--color-deep);
+
+      &[type="radio"] {
+        border-radius: 50%;
+      }
+
+      &:disabled {
+        opacity: 0.6;
+      }
+
+      &:checked {
+        border-color: var(--color-accent);
+        background-color: var(--color-accent);
+      }
+
+      /* The tick, or a radio button's dot. */
+      &:checked::before {
+        content: "";
+        width: 0.625rem;
+        height: 0.625rem;
+        background-color: var(--color-primary-dark);
+        clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+      }
+
+      &[type="radio"]:checked::before {
+        width: 0.375rem;
+        height: 0.375rem;
+        clip-path: circle();
+      }
+    }
+  }
+
+  /* Two rings, white outside night blue: one of them shows on the page, on gold and on lilac. */
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
+  }
+}
+
+/* The inner ring. Its layer comes after the utilities, so a button's own shadow doesn't hide it. A
+   card's link draws the outline around its card instead (components/ui/card-link.ts). */
+@layer focus-ring {
+  body:not(:has(#sanity)) :focus-visible:not([class*="focus-visible:outline-none"]) {
+    box-shadow: 0 0 0 2px var(--color-primary-dark);
+  }
+}
+
+/* The home page's photo, in its own colors. The page's night blue lies over it and thickens to
+   solid where the text is: at its foot on a phone, at its left on a wider screen. Under the end of
+   the headline a third of the photo is left at most, so the text keeps AA contrast even over an
+   all-white photo. */
+@utility photo-hero {
+  mask-image: linear-gradient(
+    to bottom,
+    var(--color-white) 66%,
+    --alpha(var(--color-white) / 40%) 84%,
+    transparent
+  );
+  @media (width >= 48rem) {
+    mask-image:
+      linear-gradient(
+        to right,
+        transparent,
+        --alpha(var(--color-white) / 14%) 6%,
+        --alpha(var(--color-white) / 42%) 12%,
+        --alpha(var(--color-white) / 86%) 19%,
+        var(--color-white) 25% 90%,
+        var(--photo-right-edge, var(--color-white))
+      ),
+      linear-gradient(to bottom, var(--color-white) 80%, transparent);
+    mask-composite: intersect;
+  }
+  /* Wider than this, the photo ends before the window does (components/home/home-hero.tsx). */
+  @media (width > 90rem) {
+    --photo-right-edge: transparent;
   }
 }
 
@@ -146,6 +269,17 @@
 body:has([data-page-loading]) > footer {
   position: fixed;
   visibility: hidden;
+}
+
+/* Paper is white, and browsers leave backgrounds out of a printout unless they're asked to print them.
+   The look's light text would then be a pale gray, so a printed page is dark on white. The Studio
+   prints as it always did. */
+@media print {
+  body:not(:has(#sanity)),
+  body:not(:has(#sanity)) * {
+    background-color: var(--color-white) !important;
+    color: var(--color-primary-dark) !important;
+  }
 }
 
 /* The Content Studio fills the window, so the badge Netlify adds to the production deploy covered

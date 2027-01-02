@@ -17,7 +17,7 @@ function note(membership: Partial<MyMembership>) {
       membership={{
         memberId: "00000000-0000-4000-8100-000000000001",
         email: "lee@example.com",
-        level: "band",
+        level: "artist",
         expiresAt: ENDED,
         autoRenew: false,
         paymentInReview: false,
@@ -51,7 +51,7 @@ describe("SignedInNote", () => {
     // the payment yet.
     expect(paragraphs).toEqual([
       PAY_WITH,
-      "Your Band membership ended on December 1, 2026. It was set to renew by itself, but the renewal payment hasn’t come through. Update your card on Zeffy first, with the link on My Account, and Zeffy tries the payment again. Choose a level below only if Zeffy has already cancelled the renewal.",
+      "Your Artist membership ended on December 1, 2026. It was set to renew by itself, but the renewal payment hasn’t come through. Update your card on Zeffy first, with the link on My Account, and Zeffy tries the payment again. Choose a level below only if Zeffy has already cancelled the renewal.",
     ]);
     expect(links.map((link) => link.textContent)).toEqual(["My Account"]);
     expect(links[0]).toHaveAttribute("href", "/account");
@@ -70,7 +70,7 @@ describe("SignedInNote", () => {
     [
       "asks a lapsed member who isn't on auto-renew to choose a level",
       {},
-      "Your Band membership ended on December 1, 2026. Choose a level below to renew it.",
+      "Your Artist membership ended on December 1, 2026. Choose a level below to renew it.",
     ],
     [
       "asks them without naming a level when it's missing",
@@ -85,7 +85,7 @@ describe("SignedInNote", () => {
     [
       "asks a member whose membership ends soon to renew",
       { expiresAt: ENDS_SOON },
-      "Your Band membership ends on December 19, 2026. Renew below to keep your member perks.",
+      "Your Artist membership ends on December 19, 2026. Renew below to keep your member perks.",
     ],
     [
       "says until when any other membership runs",
@@ -95,7 +95,7 @@ describe("SignedInNote", () => {
     [
       "tells a member on auto-renew that there's nothing to pay while it's active",
       { expiresAt: ENDS_SOON, autoRenew: true },
-      "Your Band membership renews by itself on December 19, 2026, so there’s nothing to pay now.",
+      "Your Artist membership renews by itself on December 19, 2026, so there’s nothing to pay now.",
     ],
   ])("%s", (_, membership, line) => {
     const { paragraphs, links } = note(membership);
@@ -109,11 +109,11 @@ describe("SignedInNote", () => {
     "We have your membership payment and are checking it, so you don’t need to pay again.";
   const NEW_DATE = "Your new renewal date will show on My Account once that’s done.";
   it.each<[string, Partial<MyMembership>, string]>([
-    ["has ended", {}, `Your Band membership ended on December 1, 2026. ${CHECKING} ${NEW_DATE}`],
+    ["has ended", {}, `Your Artist membership ended on December 1, 2026. ${CHECKING} ${NEW_DATE}`],
     [
       "has ended on auto-renew",
       { autoRenew: true },
-      `Your Band membership ended on December 1, 2026. ${CHECKING} ${NEW_DATE}`,
+      `Your Artist membership ended on December 1, 2026. ${CHECKING} ${NEW_DATE}`,
     ],
     [
       "has ended, its level missing",
@@ -123,7 +123,7 @@ describe("SignedInNote", () => {
     [
       "ends soon",
       { expiresAt: ENDS_SOON },
-      `Your Band membership ends on December 19, 2026. ${CHECKING} ${NEW_DATE}`,
+      `Your Artist membership ends on December 19, 2026. ${CHECKING} ${NEW_DATE}`,
     ],
     [
       "is still to start",
@@ -141,12 +141,12 @@ describe("SignedInNote", () => {
     [
       "has more than 30 days left",
       { expiresAt: ENDS_LATER },
-      "Your Band membership runs until March 14, 2027.",
+      "Your Artist membership runs until March 14, 2027.",
     ],
     [
       "renews by itself",
       { expiresAt: ENDS_SOON, autoRenew: true },
-      "Your Band membership renews by itself on December 19, 2026, so there’s nothing to pay now.",
+      "Your Artist membership renews by itself on December 19, 2026, so there’s nothing to pay now.",
     ],
   ])("stays as it is when no payment is due: the membership %s", (_, membership, line) => {
     const { paragraphs, links } = note({ ...membership, paymentInReview: true });

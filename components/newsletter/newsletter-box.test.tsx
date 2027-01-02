@@ -14,16 +14,17 @@ beforeEach(() => {
 });
 
 describe("NewsletterBox", () => {
-  it("shows nothing while MailerLite isn't connected", () => {
-    const { container } = render(<NewsletterBox />);
+  it("shows nothing while MailerLite isn't connected, not even a box to place it with", () => {
+    const { container } = render(<NewsletterBox className="mt-7" />);
     expect(container).toBeEmptyDOMElement();
     expect(newsletterSignupAction).not.toHaveBeenCalled();
   });
 
   it("shows the signup box once MAILERLITE_API_KEY is set, with a Server Function made for this page", () => {
     env.MAILERLITE_API_KEY = "a-mailerlite-token";
-    render(<NewsletterBox />);
-    expect(screen.getByRole("region", { name: "Get the blog in your inbox" })).toBeInTheDocument();
+    const { container } = render(<NewsletterBox className="mt-7" />);
+    expect(screen.getByRole("region", { name: "Get our newsletter" })).toBeInTheDocument();
+    expect(container.firstElementChild).toHaveClass("mt-7");
     expect(newsletterSignupAction).toHaveBeenCalledOnce();
   });
 });
