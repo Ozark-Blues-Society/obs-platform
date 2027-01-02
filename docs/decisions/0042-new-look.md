@@ -12,9 +12,16 @@ Complimentary: no charge to the Society. Section 12 of the board pre-launch feed
 - **Limits:** the logo doesn't change, WCAG AA contrast and visible focus stay, free fonts only with at most two families, the Society's own photos (decision 0014), and room for the Netlify badge (decision 0038). The Studio isn't restyled.
 - **One merge to `main` for the whole epic,** the new look included, so the site deploys to production once. Each production deploy costs 15 of the 300 monthly Netlify credits. Progress is shown as screenshots. An urgent production fix before then needs Parker's go-ahead first.
 
-## Feedback so far
+## The choice: B, Delta dusk, revised
 
-The choice is still open. No look has been picked.
+**Approved by the board president.** Relayed through Parker's laptop session and confirmed by Parker on Discord ("yes") on 2027-01-01 (2027-01-02 UTC).
+
+- **What is approved:** the revised B from op-kbou4.51: solid deep blue and plum surfaces, a clear gold accent, and the Society's colour stage photo as the hero. It is built across the public, signed-in and admin pages and the emails (op-kbou4.17).
+- **Her one comment: make the logo bigger.** The header logo must be clearly larger than on the live site of that day. The logo's artwork still doesn't change, only its size. Parker gets a screenshot that compares the two.
+- **Still open before it goes live:** who the two players in the hero photo are, and whether the president is happy to have them on the home page. The photo can be swapped.
+- A and C aren't built.
+
+## Feedback before the choice
 
 - **2026-12-30, Parker, Discord:** A and B stay as options. The first C (vintage record label) is dropped. A new C, Spotlight, comes from the board's own render, without sepia, because the board's vice president doesn't like sepia tones (op-kbou4.50).
 - **2026-12-31, the board president, relayed through Parker's laptop session and confirmed by Parker on Discord ("yes"):** of the three she liked B, but not its orange, and its backgrounds (the sky gradient, string lights and hills) look cheesy and computer generated. She gave the Memphis Blues Society's website as a reference.
