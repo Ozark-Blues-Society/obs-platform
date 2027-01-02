@@ -2,7 +2,7 @@
 
 Status: Accepted (Parker, 2026-11-26). In scope now; not a Change Order and not billed. Launch 2.
 
-**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** who can submit.
+**Changed by [decision 0041](0041-board-prelaunch-feedback.md):** who can submit; and by [decision 0046](0046-member-events-on-with-board-release.md): when it goes on.
 
 ## Decision
 
