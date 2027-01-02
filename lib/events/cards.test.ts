@@ -33,11 +33,12 @@ describe("eventCardProps", () => {
       venue: "Riverbend Brewing Co.",
       price: "Free",
       memberPrice: undefined,
+      postedBy: "member",
     });
   });
 
-  it("leaves who posted it to the Events page, which has the key", () => {
-    expect(eventCardProps(jam)).not.toHaveProperty("postedBy");
+  it("says who posted it, which colors its date wherever the card is", () => {
+    expect(eventCardProps({ ...jam, postedBy: "society" }).postedBy).toBe("society");
   });
 
   it("says a locked event's place is for members", () => {

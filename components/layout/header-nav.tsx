@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronIcon } from "@/components/ui/chevron-icon";
 import { isCurrentPage, isInSection, type NavItem, type NavLink } from "@/lib/site/navigation";
 
 type HeaderNavProps = {
@@ -90,8 +91,7 @@ export function HeaderNavView({
   );
 }
 
-const linkTone = (on: boolean) =>
-  on ? "bg-white/8 text-white" : "text-muted-on-dark hover:bg-white/8 hover:text-white";
+const linkTone = (on: boolean) => (on ? "bg-white/12 text-white" : "text-white hover:bg-white/8");
 
 function DesktopMenu({ items, pathname }: { items: NavItem[]; pathname: string | null }) {
   // The open group, with the page it was opened on (moving to another page closes it).
@@ -107,7 +107,7 @@ function DesktopMenu({ items, pathname }: { items: NavItem[]; pathname: string |
             <MenuLink
               link={item}
               pathname={pathname}
-              className="block rounded-md px-2.5 py-2 text-sm"
+              className="block rounded-md px-3 py-2 text-small font-medium"
             />
           </li>
         ) : (
@@ -181,17 +181,17 @@ function MenuGroup({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => onOpenChange(!open)}
-        className={`flex items-center gap-1 rounded-md px-2.5 py-2 text-sm ${linkTone(
+        className={`flex items-center gap-1 rounded-md px-3 py-2 text-small font-medium ${linkTone(
           open || links.some((link) => isInSection(link.href, pathname)),
         )}`}
       >
         {label}
-        <ChevronIcon open={open} />
+        <ChevronIcon className={`size-3 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       <ul
         id={listId}
         hidden={!open}
-        className="absolute top-full left-1/2 z-30 mt-1 w-max max-w-72 min-w-48 -translate-x-1/2 rounded-card bg-primary-dark p-2 shadow-card ring-1 ring-white/15"
+        className="absolute top-full left-1/2 z-30 mt-1 w-max max-w-72 min-w-48 -translate-x-1/2 rounded-card bg-primary-dark p-2 ring-1 ring-white/15"
       >
         {links.map((link, index) => (
           <li key={index}>
@@ -300,23 +300,6 @@ function MenuIcon({ open }: { open: boolean }) {
       strokeLinecap="round"
     >
       {open ? <path d="M5 5l10 10M15 5L5 15" /> : <path d="M3 5.5h14M3 10h14M3 14.5h14" />}
-    </svg>
-  );
-}
-
-function ChevronIcon({ open }: { open: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 12 12"
-      className={`size-3 transition-transform ${open ? "rotate-180" : ""}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M2.5 4.5L6 8l3.5-3.5" />
     </svg>
   );
 }

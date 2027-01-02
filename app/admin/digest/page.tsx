@@ -149,7 +149,7 @@ async function Digest({ searchParams }: Pick<PageProps<"/admin/digest">, "search
             srcDoc={html}
             // The newsletter has no scripts; its links open in a new tab.
             sandbox="allow-popups allow-popups-to-escape-sandbox"
-            className="mt-6 h-[48rem] w-full rounded-lg border border-line bg-white"
+            className="mt-6 h-[48rem] w-full rounded-lg border border-line bg-canvas"
           />
         </section>
       )}

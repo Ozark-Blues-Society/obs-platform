@@ -42,6 +42,21 @@ look on. C's panels aren't used, so section 2 doesn't repeat the hero's Next up 
   the stage (the eyebrow and the heading) on the page, with the text hidden. On paper, its worst
   case is accent-light at 4.77:1, where the glow and a beam are both at their brightest.
 
+## The new look (January 2027)
+
+After trying the finished site, the board asked for a more artsy look, and the look part of this
+approval was reopened ([decision 0042](../decisions/0042-new-look.md)). The layouts above stay. The
+colors, the fonts and the surfaces are the new look's, and [Design tokens](tokens.md) has them. So
+what this page says of brass, navy, cream and stage lights, here and below, is a record of the first
+look, and so are the pictures in `screenshots/`. In the new one:
+
+- The home page's photo is in its own colors, beside the headline on a computer and above it on a
+  phone, and the Next up panel sits at its foot.
+- Section 2's events are on flat cards, their dates gold for the Society's events and lilac for a
+  member's. The tickets and the stage lights (decision 0028) are gone.
+- The header's logo is 104px high on phones and 128px on larger screens, as the board president
+  asked for a bigger one.
+
 ## The brand
 
 Decision 0014's brand, from the Society's current website, until the board sends its own files

@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
   },
   // React writes each page's preloads (the web fonts, the Sanity preconnect) into the page's
   // <head> instead of a Link header. When `next start` rebuilt pages in the background, some came
-  // out without the header, and with Inter "optional" (app/layout.tsx) such a page kept its
+  // out without the header, and with Figtree "optional" (app/layout.tsx) such a page kept its
   // fallback font even on a fast connection (op-3ad.15, docs/performance.md). The <head> is stored
   // with the page, and pages Netlify rebuilds keep it too (op-3ad.17).
   reactMaxHeadersLength: 0,

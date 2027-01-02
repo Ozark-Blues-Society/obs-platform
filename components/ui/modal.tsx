@@ -125,7 +125,7 @@ export function Modal({ open, onClose, title, children, closeLabel = "Close" }: 
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
       onClose={handleClose}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-140 overflow-y-auto rounded-card border border-line bg-surface p-7 text-ink shadow-card backdrop:bg-primary-dark/55"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-140 overflow-y-auto rounded-card border border-line bg-surface p-7 text-ink backdrop:bg-primary-dark/55"
     >
       {open && (
         <>

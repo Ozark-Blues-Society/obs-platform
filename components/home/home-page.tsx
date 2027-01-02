@@ -35,14 +35,14 @@ const LATEST_POSTS_COUNT = 3;
 
 /**
  * The home page (backlog P-1), in the approved design (D-4): the hero with its Next up panel, the
- * upcoming events (tickets on a navy stage, decision 0028), the About section (decision 0041), the
- * latest posts (while the blog is shown), the newsletter signup box (while MailerLite is connected),
- * the sponsors and the membership band. The words and the photo at the top come from Site settings,
- * and the About section from the page editors chose there; everything else fills itself from the
- * calendar, the blog and the sponsors. Events, posts and the About page are read through
- * sanity/content, so a members-only event or post shows its title and date with a Members only tag,
- * and nothing a visitor may not see. If the events or the posts can't be loaded, their section says
- * so and the rest of the page still shows. It reads the request, so render it inside `<Suspense>`.
+ * upcoming events (decision 0028), the About section (decision 0041), the latest posts (while the
+ * blog is shown), the newsletter signup box (while MailerLite is connected), the sponsors and the
+ * membership band. The words and the photo at the top come from Site settings, and the About
+ * section from the page editors chose there; everything else fills itself from the calendar, the
+ * blog and the sponsors. Events, posts and the About page are read through sanity/content, so a
+ * members-only event or post shows its title and date with a Members only tag, and nothing a
+ * visitor may not see. If the events or the posts can't be loaded, their section says so and the
+ * rest of the page still shows. It reads the request, so render it inside `<Suspense>`.
  */
 export async function HomePage() {
   // Next.js refuses a clock read before the render is at request time.
@@ -68,13 +68,14 @@ export async function HomePage() {
           { label: "See Upcoming Shows", href: EVENTS_PATH },
           { label: "Donate", href: DONATE_PATH },
         ]}
-        nextEvent={nextUp && nextUpProps(nextUp)}
+        nextEvent={nextUp && { ...nextUpProps(nextUp), postedBy: nextUp.postedBy }}
         photo={
           settings.photo && (
             <SanityImage
               photo={settings.photo}
               fill
-              sizes="100vw"
+              // The hero's box is taller than the photo's shape, so the photo is wider than the box.
+              sizes="(min-width: 48rem) 59rem, max(100vw, 30rem)"
               preload
               className="object-cover"
             />
@@ -85,7 +86,7 @@ export async function HomePage() {
         eyebrow="On the calendar"
         title="Upcoming events"
         action={{ label: "Full calendar", href: EVENTS_PATH }}
-        events={upcoming.map((event) => eventCardProps(event))}
+        events={upcoming.map(eventCardProps)}
         emptyText={
           events === null
             ? "The calendar can't be shown right now. Please try again in a few minutes."
@@ -94,10 +95,10 @@ export async function HomePage() {
               : undefined
         }
       />
-      {/* Between the events' navy band and the sponsors' band, these need their own space above and
+      <HomeAbout page={aboutPage} sentence={settings.aboutSentence} />
+      {/* Between the About section's band and the sponsors', these need their own space above and
           below, unless there's nothing here. */}
       <div className="flex flex-col gap-section py-section empty:hidden">
-        <HomeAbout page={aboutPage} sentence={settings.aboutSentence} />
         {blogIsShown() && (
           <CardSection
             eyebrow="From the blog"

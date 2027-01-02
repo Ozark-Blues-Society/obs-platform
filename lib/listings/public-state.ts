@@ -97,7 +97,7 @@ export function isListingId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 }
 
-/** Each category's tag color, as in the approved concept: blue, rust and grey. */
+/** Each category's tag color, as in the approved concept: blue, red and grey. */
 const CATEGORY_TONES: Record<ListingCategory, TagTone> = {
   musicians_wanted: "primary",
   gear: "danger",

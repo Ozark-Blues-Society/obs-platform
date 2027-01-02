@@ -31,39 +31,41 @@ export function HomeAbout({ page, sentence }: HomeAboutProps) {
   if (!text && !sentence) return null;
 
   return (
-    <section aria-labelledby={headingId} className="mx-auto w-full max-w-site px-gutter">
-      <SectionHeading
-        id={headingId}
-        eyebrow="Who we are"
-        title="About the Society"
-        action={
-          page?.access.allowed ? { label: "More about us", href: pagePath(page.slug) } : undefined
-        }
-      />
-      {/* On a phone, one column as wide as the screen: an auto-sized one would grow with a long
-          word, past the screen's edge. */}
-      <div
-        className={cx(
-          "grid grid-cols-1 items-start gap-x-10 gap-y-6 wrap-break-word",
-          image && "md:grid-cols-[1.3fr_1fr]",
-        )}
-      >
-        <Prose className="[&>:first-child]:mt-0">
-          {text ? <RichText value={text.body} headingLevel={3} /> : <p>{sentence}</p>}
-        </Prose>
-        {image && (
-          <ImageBlock
-            image={
-              <SanityImage
-                photo={image.photo}
-                fill
-                sizes="(min-width: 72.5rem) 30rem, (min-width: 48rem) 40vw, 100vw"
-                className="object-cover"
-              />
-            }
-            caption={image.caption}
-          />
-        )}
+    <section aria-labelledby={headingId} className="bg-band py-section">
+      <div className="mx-auto w-full max-w-site px-gutter">
+        <SectionHeading
+          id={headingId}
+          eyebrow="Who we are"
+          title="About the Society"
+          action={
+            page?.access.allowed ? { label: "More about us", href: pagePath(page.slug) } : undefined
+          }
+        />
+        {/* On a phone, one column as wide as the screen: an auto-sized one would grow with a long
+            word, past the screen's edge. */}
+        <div
+          className={cx(
+            "grid grid-cols-1 items-start gap-x-10 gap-y-6 wrap-break-word",
+            image && "md:grid-cols-[1.3fr_1fr]",
+          )}
+        >
+          <Prose className="[&>:first-child]:mt-0">
+            {text ? <RichText value={text.body} headingLevel={3} /> : <p>{sentence}</p>}
+          </Prose>
+          {image && (
+            <ImageBlock
+              image={
+                <SanityImage
+                  photo={image.photo}
+                  fill
+                  sizes="(min-width: 72.5rem) 30rem, (min-width: 48rem) 40vw, 100vw"
+                  className="object-cover"
+                />
+              }
+              caption={image.caption}
+            />
+          )}
+        </div>
       </div>
     </section>
   );

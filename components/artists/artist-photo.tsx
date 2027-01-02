@@ -4,7 +4,7 @@ import { useState } from "react";
 import { PlaceholderPhoto } from "@/components/ui/placeholder-photo";
 
 /**
- * An artist's photo, filling its container and cropped to fit, or the drawn stage scene when the
+ * An artist's photo, filling its container and cropped to fit, or a plain surface when the
  * photo doesn't load: nothing makes sure that a listing's photo is still in Storage.
  */
 export function ArtistPhoto({ src, alt }: { src: string; alt: string }) {

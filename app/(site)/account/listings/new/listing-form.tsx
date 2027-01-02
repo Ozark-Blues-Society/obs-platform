@@ -259,7 +259,7 @@ export function ListingForm({ prepare, submit, phone, upload = putPhoto }: Props
                 value={choice.value}
                 checked={contactPref === choice.value}
                 onChange={() => setContactPref(choice.value)}
-                className="mt-1 size-4 flex-none accent-primary"
+                className="mt-1 size-4 flex-none"
               />
               {choice.label}
             </label>

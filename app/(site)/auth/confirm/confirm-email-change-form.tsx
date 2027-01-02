@@ -69,9 +69,7 @@ export function ConfirmEmailChangeForm({ action, tokenHash }: ConfirmEmailChange
               again.
             </p>
             <p className="mt-2">
-              <Link href={EMAIL_CHANGE_PATH} className="focus-visible:outline-primary-dark">
-                Change your sign-in email address
-              </Link>
+              <Link href={EMAIL_CHANGE_PATH}>Change your sign-in email address</Link>
             </p>
           </div>
         )}

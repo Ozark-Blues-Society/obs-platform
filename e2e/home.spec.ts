@@ -242,46 +242,64 @@ test("About has its photo under the text on a phone and beside it on a computer,
   await expect(page.getByRole("heading", { level: 1, name: ABOUT_PAGE.title })).toBeVisible();
 });
 
-test("section 2's words right on the stage keep AA contrast under its lights", async ({ page }) => {
-  // Axe can't measure text over the stage's lights (components/home/home-upcoming-events.tsx), so
-  // this does: the background under each line of that text, photographed with the text hidden.
-  await page.goto("/");
-  const section = page.getByRole("main").getByRole("region", { name: "Upcoming events" });
-  await expect(section.getByRole("article")).toHaveCount(2);
+/** A white picture: the hardest photo an editor could choose, as the words over it are light. */
+const WHITE_PHOTO =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="white"/></svg>';
 
-  const lines = await section.evaluate(linesOnTheStage);
-  expect(lines.map((line) => line.text)).toEqual(["On the calendar", "Upcoming events"]);
+test("the hero's words keep AA contrast over any photo", async ({ page }, testInfo) => {
+  // Axe can't measure text over a photo, so this does, over an all-white one: the page's blue lies
+  // over the photo where the words are (`photo-hero` in app/globals.css). It photographs what is
+  // behind each line with the words hidden, at widths where the words and the photo meet differently.
+  // The buttons aren't among them: they have a solid color behind their words.
+  await page.route("https://cdn.sanity.io/**", (route) =>
+    route.fulfill({ body: WHITE_PHOTO, contentType: "image/svg+xml" }),
+  );
+  const height = page.viewportSize()!.height;
+  for (const width of onPhone(testInfo) ? [320, 390, 480] : [768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const main = page.getByRole("main");
+    await expect(main.getByRole("region", { name: "Next up" })).toBeVisible();
+    const photo = main.locator(".photo-hero img");
+    await expect
+      .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
 
-  // Hide that text, and the skip link, which a capture beyond the screen can draw over the page.
-  await section.evaluate((root) => {
-    for (const box of root.querySelectorAll<HTMLElement>("[data-stage-text]")) {
-      box.style.visibility = "hidden";
+    const lines = await main.getByRole("heading", { level: 1 }).evaluate(linesOverThePhoto);
+    expect(lines.map((line) => line.text)).toEqual([
+      HOME_PAGE.eyebrow,
+      HOME_PAGE.headline,
+      HOME_PAGE.intro,
+    ]);
+
+    // Hide the words, and the skip link, which a capture beyond the screen can draw over the page.
+    await page.addStyleTag({
+      content: "[data-over-photo], .fixed { visibility: hidden !important; }",
+    });
+    const clip = {
+      x: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.x)))),
+      y: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.y)))),
+    };
+    const right = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.x + b.width))));
+    const bottom = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.y + b.height))));
+    const behind = await page.screenshot({
+      fullPage: true,
+      scale: "css",
+      clip: { ...clip, width: right - clip.x, height: bottom - clip.y },
+    });
+
+    const ratios = await page.evaluate(lowestContrast, {
+      png: behind.toString("base64"),
+      origin: clip,
+      lines,
+    });
+    for (const [i, line] of lines.entries()) {
+      expect(ratios[i], `"${line.text}" over the photo at ${width}px`).toBeGreaterThanOrEqual(4.5);
     }
-  });
-  await page.addStyleTag({ content: ".fixed { visibility: hidden !important; }" });
-  const clip = {
-    x: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.x)))),
-    y: Math.floor(Math.min(...lines.flatMap((line) => line.boxes.map((box) => box.y)))),
-  };
-  const right = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.x + b.width))));
-  const bottom = Math.ceil(Math.max(...lines.flatMap((l) => l.boxes.map((b) => b.y + b.height))));
-  const photo = await page.screenshot({
-    fullPage: true,
-    scale: "css",
-    clip: { ...clip, width: right - clip.x, height: bottom - clip.y },
-  });
-
-  const ratios = await page.evaluate(lowestContrast, {
-    png: photo.toString("base64"),
-    origin: clip,
-    lines,
-  });
-  for (const [i, line] of lines.entries()) {
-    expect(ratios[i], `"${line.text}" on the stage`).toBeGreaterThanOrEqual(4.5);
   }
 });
 
-type StageLine = {
+type LineOverPhoto = {
   text: string;
   /** The text's color, as red, green and blue from 0 to 255. */
   color: [number, number, number];
@@ -290,26 +308,28 @@ type StageLine = {
 };
 
 /**
- * The section's text whose background is the stage itself, not a ticket or a button, marked with
- * data-stage-text so it can be hidden. Runs in the page.
+ * The words in the hero that are right over its photo, not on a panel or a solid button, marked with
+ * data-over-photo so they can be hidden. Runs in the page, from the hero's heading.
  */
-function linesOnTheStage(section: Element): StageLine[] {
+function linesOverThePhoto(heading: Element): LineOverPhoto[] {
   // A box's own background hides what's behind it when it's opaque: "rgb(…)" or "rgba(…, 1)".
   const opaque = (box: Element) => /^rgb\(|, 1\)$/.test(getComputedStyle(box).backgroundColor);
-  const lines: StageLine[] = [];
-  const texts = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+  // The hero's own blue is behind the photo.
+  const hero = heading.closest(".isolate")!;
+  const lines: LineOverPhoto[] = [];
+  const texts = document.createTreeWalker(hero, NodeFilter.SHOW_TEXT);
   for (let text = texts.nextNode(); text; text = texts.nextNode()) {
     const words = text.textContent?.trim();
     const parent = text.parentElement;
     if (!words || !parent?.checkVisibility({ visibilityProperty: true })) continue;
     let backdrop: Element | null = parent;
-    while (backdrop && backdrop !== section && !opaque(backdrop)) backdrop = backdrop.parentElement;
-    if (backdrop !== section) continue;
+    while (backdrop && backdrop !== hero && !opaque(backdrop)) backdrop = backdrop.parentElement;
+    if (backdrop !== hero) continue;
     const rgb = getComputedStyle(parent).color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
     if (!rgb) throw new Error(`"${words}" has a color this check can't read`);
     const range = document.createRange();
     range.selectNodeContents(text);
-    parent.dataset.stageText = "";
+    parent.dataset.overPhoto = "";
     lines.push({
       text: words,
       color: [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])],
@@ -337,7 +357,7 @@ async function lowestContrast({
 }: {
   png: string;
   origin: { x: number; y: number };
-  lines: StageLine[];
+  lines: LineOverPhoto[];
 }): Promise<number[]> {
   const image = new Image();
   image.src = `data:image/png;base64,${png}`;

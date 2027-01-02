@@ -177,7 +177,7 @@ describe("BlogList", () => {
     expect(within(open).getByText("The summary of board-notes.")).toBeInTheDocument();
   });
 
-  it("shows the cover photo as decoration, or a drawn stage without one", () => {
+  it("shows the cover photo as decoration, or a plain surface without one", () => {
     render(
       <BlogList
         posts={[
@@ -196,9 +196,9 @@ describe("BlogList", () => {
     expect(photo).toHaveAttribute("data-asset", ASSET);
     expect(photo).toHaveAttribute("alt", "");
     expect(photo).toHaveAttribute("data-fill", "true");
-    const drawn = card("Post no-cover");
-    expect(drawn.querySelector("img")).toBeNull();
-    expect(drawn.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    const plain = card("Post no-cover");
+    expect(plain.querySelector("img")).toBeNull();
+    expect(plain.querySelector("span.size-full[aria-hidden=true]:empty")).not.toBeNull();
   });
 
   it("loads the first card's photo first: it's the page's largest paint (backlog Q-2)", () => {

@@ -22,31 +22,32 @@ export function SiteHeader({ items, account }: { items: NavItem[]; account: Reac
 }
 
 // The Society's logo from its current website (decision 0014), in its white version for dark
-// backgrounds. Its lettering is fine, so it shows 80px high on phones and 96px on larger screens,
-// the same on every page (decision 0041). The file is 351 by 288 pixels, enough for screens with
-// three pixels per CSS pixel. Its width and height keep its place while it loads.
+// backgrounds. The board's president asked for a bigger logo (decision 0042), so it shows 104px high
+// on phones and 128px on larger screens, the same on every page. The file is 468 by 384 pixels:
+// three pixels per CSS pixel. Its width and height here are its largest size on the page, which
+// tell next/image how many pixels to send, and they keep its place while it loads.
 //
 // The link is as high as the header, so its focus outline goes inside it: outside, the top of the
 // page would cut it off and the content below would cover it. The 4px of padding at each side keep
 // the outline off the lettering, and the margins take them back, so the logo lines up with the page.
 //
-// In a contrast theme (Windows), browsers replace the header's navy with the theme's background and
+// In a contrast theme (Windows), browsers replace the header's blue with the theme's background and
 // leave pictures alone, so in a light theme nobody could see the white logo. There the link keeps
-// the navy, and its focus outline the site's color. The alt text, for when the file doesn't load,
+// the blue, and its focus outline the site's color. The alt text, for when the file doesn't load,
 // is white there: next/image would leave it transparent.
 function Logo() {
   return (
     <Link
       href="/"
-      className="-mx-1 flex h-24 shrink-0 items-center px-1 no-underline -outline-offset-2 md:h-28 forced-colors:bg-primary-dark forced-colors:forced-color-adjust-none"
+      className="-mx-1 flex h-30 shrink-0 items-center px-1 no-underline -outline-offset-2 md:h-36 forced-colors:bg-primary-dark forced-colors:forced-color-adjust-none"
     >
       <Image
         src={logo}
         alt="Ozark Blues Society of Northwest Arkansas"
-        width={351}
-        height={288}
+        width={156}
+        height={128}
         loading="eager"
-        className="h-20 w-auto md:h-24 forced-colors:text-white!"
+        className="aspect-39/32 h-26 w-auto md:h-32 forced-colors:text-white!"
       />
     </Link>
   );

@@ -1,5 +1,6 @@
-// Who posted an event on the calendar: the Society or a member (decision 0041). The Events page
-// marks every event with it (components/ui/posted-by-mark.tsx), and its key says what the marks mean.
+// Who posted an event on the calendar: the Society or a member (decision 0041). The Events page and
+// the home page mark every event with it (components/ui/posted-by-mark.tsx), and their key says what
+// the marks mean.
 
 export type PostedBy = "society" | "member";
 

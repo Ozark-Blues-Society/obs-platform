@@ -77,9 +77,11 @@ The **Home page** tab holds the rest:
   started.
 - **Headline**: the big headline at the top of the page, the first thing visitors read.
 - **Introduction**: a sentence or two under the headline.
-- **Background photo** (optional): a wide photo shown faintly behind the headline, darkened so the
-  words stay readable whatever the photo. It's only decoration, so unlike other photos it needs no
-  alt text. Drag the circle onto the important part of the photo so it stays in view on phones.
+- **Background photo** (optional): a wide photo of players on stage, shown in its own colors. On a
+  computer it fills the right side, beside the headline, and the **Next up** panel covers its lower
+  right corner. On a phone it's above the headline. The page's blue fades over it where the words
+  are, so they stay readable whatever the photo. It's only decoration, so unlike other photos it
+  needs no alt text. Drag the circle onto the players' faces so they stay in view at every size.
 - **About page**: the page that tells people about the Society. Under the next events, the home page
   shows that page's **first text** and **first photo**, with the photo's caption and a **More about
   us** button to the rest. So write about the Society once, on the page itself, and the home page
@@ -90,13 +92,13 @@ The **Home page** tab holds the rest:
     tab. It does the same if the page is limited to members later.
   - The Studio won't unpublish or delete the page while it's chosen here. Choose another one first,
     and publish Site settings.
-- **Membership band**: what members get, in a sentence, for the gold band near the bottom of the
+- **Membership band**: what members get, in a sentence, for the plum band near the bottom of the
   page. It goes under the band's headline, which gives the lowest yearly price ("Membership starts
   at $30 a year."): prices come from the membership levels, not from here (see
   [How members join and renew](joining.md#where-the-settings-are)).
 
 While a field is empty, the Studio shows grey words in it, and the home page shows those words:
-the ones the board approved with the design. Without a photo, the top of the page is plain navy.
+the ones the board approved with the design. Without a photo, the top of the page is plain blue.
 The **Become a Member**, **See Upcoming Shows** and **Donate** buttons always go to the Membership
 page, the calendar and the Donate page.
 

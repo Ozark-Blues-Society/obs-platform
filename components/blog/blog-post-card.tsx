@@ -13,12 +13,12 @@ import {
 } from "@/lib/blog/posts";
 import { postPath } from "@/sanity/paths";
 
-/** The drawn stage scene a post without a cover photo gets, by category, as in the concept. */
+/** The plain surface a post without a cover photo gets, by category. */
 const PLACEHOLDER_TONES: Record<PostCategory, PlaceholderPhotoTone> = {
-  recap: "night",
-  "band-spotlight": "rust",
-  "society-news": "brass",
-  education: "green",
+  recap: "blue",
+  "band-spotlight": "violet",
+  "society-news": "plum",
+  education: "slate",
 };
 
 /**
@@ -58,7 +58,7 @@ export function BlogPostCard({
         className="object-cover"
       />
     ) : (
-      <PlaceholderPhoto tone={category.value ? PLACEHOLDER_TONES[category.value] : "night"} />
+      <PlaceholderPhoto tone={category.value ? PLACEHOLDER_TONES[category.value] : "blue"} />
     ),
   };
   if (post.access.allowed) return <PostCard {...common} excerpt={postExcerpt(post.content)} />;

@@ -135,7 +135,7 @@ function LevelCard({
     <Card className="flex w-full flex-col p-5.5">
       {/* The concept's eyebrow: the level's name in small sans-serif capitals. */}
       <h3 className="font-sans text-eyebrow text-accent-dark uppercase">{title}</h3>
-      <p className="mt-2 font-serif text-[2.375rem] leading-none">
+      <p className="mt-2 font-serif text-[min(2.375rem,13vw)] leading-none">
         <span>{formatDues(pricePerYear)}</span>
         <span aria-hidden="true" className="font-sans text-small text-muted">
           /year

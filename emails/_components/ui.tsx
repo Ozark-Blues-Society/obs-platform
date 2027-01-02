@@ -16,7 +16,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
         fontWeight: "bold",
         letterSpacing: "0.14em",
         textTransform: "uppercase",
-        color: colors.accentDark,
+        color: colors.accent,
       }}
     >
       {children}
@@ -24,7 +24,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   );
 }
 
-/** The email's heading. DM Serif Display has a single weight, so headings stay at normal. */
+/** The email's heading, in the site's headings' weight (Georgia shows it as bold). */
 export function Title({ children }: { children: ReactNode }) {
   return (
     <Heading
@@ -33,9 +33,9 @@ export function Title({ children }: { children: ReactNode }) {
         margin: "0 0 16px",
         fontFamily: fonts.serif,
         fontSize: "28px",
-        fontWeight: "normal",
+        fontWeight: 600,
         lineHeight: "1.2",
-        color: colors.ink,
+        color: colors.white,
       }}
     >
       {children}
@@ -51,9 +51,9 @@ export function Subheading({ children }: { children: ReactNode }) {
         margin: "28px 0 8px",
         fontFamily: fonts.serif,
         fontSize: "20px",
-        fontWeight: "normal",
+        fontWeight: 600,
         lineHeight: "1.2",
-        color: colors.ink,
+        color: colors.white,
       }}
     >
       {children}
@@ -81,13 +81,13 @@ export function Note({ children }: { children: ReactNode }) {
 /** A link in running text, underlined so that it doesn't rely on color alone. */
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} style={{ color: colors.primaryLight, textDecoration: "underline" }}>
+    <Link href={href} style={{ color: colors.link, textDecoration: "underline" }}>
       {children}
     </Link>
   );
 }
 
-/** The main call to action, styled like the site's dark pill buttons. */
+/** The main call to action, styled like the site's gold pill buttons. */
 export function PrimaryButton({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Section style={{ margin: "8px 0 24px" }}>
@@ -95,9 +95,9 @@ export function PrimaryButton({ href, children }: { href: string; children: Reac
         href={href}
         style={{
           padding: "12px 28px",
-          backgroundColor: colors.primary,
+          backgroundColor: colors.accent,
           borderRadius: "999px",
-          color: colors.white,
+          color: colors.primaryDark,
           fontSize: "16px",
           fontWeight: "bold",
           textDecoration: "none",

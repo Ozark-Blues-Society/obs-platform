@@ -107,9 +107,10 @@ const BLOG_PAGES: Record<string, string[]> = {
 
 /**
  * Beyond WCAG 2.1, which page zoom meets: some people set their browser's text size to twice the
- * default. On a phone, these pages still show all their text, without sideways scrolling: in Inter,
- * and in the fallback font. A page keeps its fallback font when Inter comes late (app/layout.tsx),
- * and on many devices the fallback is wider than Inter: on CI's Ubuntu, DejaVu Sans (op-3ad.15).
+ * default. On a phone, these pages still show all their text, without sideways scrolling: in
+ * Figtree, and in the fallback font. A page keeps its fallback font when Figtree comes late
+ * (app/layout.tsx), and on many devices the fallback is wider than Figtree: on CI's Ubuntu, DejaVu
+ * Sans (op-3ad.15).
  */
 const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   visitor: [
@@ -126,10 +127,10 @@ const TWICE_THE_TEXT_SIZE: Record<string, string[]> = {
   [INDIVIDUAL]: ["/account"],
   [ARTIST]: ["/account/artist-listing", "/account/gigs/new"],
   [DIRECTOR]: ["/account", NEW_VENUE_EVENT],
-  [ADMIN]: ["/admin/members", "/admin/artists"],
+  [ADMIN]: ["/admin/members", "/admin/artists", "/admin/classifieds"],
 };
 
-/** The web fonts' files (next/font serves Inter and DM Serif Display from this site). */
+/** The web fonts' files (next/font serves Figtree and Besley from this site). */
 const FONT_FILES = /\/_next\/static\/media\/[^/]+\.woff2$/;
 
 type Finding = { where: string; rule: string; impact: string; help: string; targets: string[] };

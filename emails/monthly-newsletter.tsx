@@ -124,12 +124,12 @@ function DigestItem({ post, siteUrl }: { post: DigestPost; siteUrl: string }) {
           margin: "0 0 8px",
           fontFamily: fonts.serif,
           fontSize: "20px",
-          fontWeight: "normal",
+          fontWeight: 600,
           lineHeight: "1.25",
-          color: colors.ink,
+          color: colors.white,
         }}
       >
-        <Link href={href} style={{ color: colors.ink, textDecoration: "underline" }}>
+        <Link href={href} style={{ color: colors.white, textDecoration: "underline" }}>
           {post.title}
         </Link>
       </Heading>

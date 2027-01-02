@@ -19,6 +19,8 @@ type PostedByMarkProps = {
   postedBy: PostedBy;
   /** Its size: `size-4` beside text. */
   className?: string;
+  /** In the color of the text around it, as on a solid chip, instead of its own. */
+  plain?: boolean;
 };
 
 /**
@@ -26,14 +28,14 @@ type PostedByMarkProps = {
  * circle with a person for a member, each in its own color. The shapes tell them apart without the
  * colors. Decorative: say who in words next to it, or in the name of the link it's in.
  */
-export function PostedByMark({ postedBy, className }: PostedByMarkProps) {
+export function PostedByMark({ postedBy, className, plain }: PostedByMarkProps) {
   return (
     // The color is on the span: in forced-colors mode browsers replace it there, and the drawing
     // takes the text's color. A color of its own on the <svg> would stay.
     <span
       className={cx(
         "inline-flex flex-none",
-        postedBy === "member" ? "text-success" : "text-primary",
+        !plain && (postedBy === "member" ? "text-member" : "text-society"),
         className,
       )}
     >

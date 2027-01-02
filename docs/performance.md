@@ -24,6 +24,12 @@ Every run under 90 before had the same layout shift, 0.471; the runs without it 
 With Lighthouse's desktop settings, all three pages scored 100 in every run (3 runs each), with a
 layout shift of 0.001 at most.
 
+**With the new look** ([decision 0042](decisions/0042-new-look.md), January 2027), the home page
+scored 94, 97 and 98 on a phone, and the events calendar 100 three times. The look before it, measured
+in the same minutes, scored 94 to 99 and 99. The home page's photo was the Society's own stage photo.
+These runs stopped waiting for the live-content connection after 8 seconds instead of 45. The blog
+wasn't measured again.
+
 ## What changed, and why
 
 ### The footer jumped when the content arrived
@@ -84,7 +90,10 @@ them about 4 points.
 
 ## Late fonts moved the page on a phone
 
-Found in this pass's review and fixed afterwards (bead op-3ad.15, 2026-12-08).
+Found in this pass's review and fixed afterwards (bead op-3ad.15, 2026-12-08). The fonts then were
+Inter for the text and DM Serif Display for the headings. Since the new look ([decision
+0042](decisions/0042-new-look.md)) they're Figtree and Besley, loaded the same way, and the tests
+below check them.
 
 On a slow first visit a page can show before its web fonts arrive. Until they do, the browser shows
 the text in a fallback font, and it used to swap Inter in when Inter came. Inter's letters are
@@ -155,7 +164,7 @@ waits for [launch](#at-launch).
   this server's fallback. The shift check alone failed develop's build only here, for the events
   calendar at 390 px and the home page at 412 px.
 - It also checks that on a normal load, with the browser's cache off as in every e2e test, the text
-  is in Inter: on the home page, the events calendar, the blog, the sign-in page and My Account.
+  is in Figtree: on the home page, the events calendar, the blog, the sign-in page and My Account.
 - `e2e/accessibility.spec.ts` checks its twice-the-text-size pages a second time with the web fonts
   blocked, in the fallback font. With DejaVu Sans as the fallback, as on CI, that failed for My
   Account before the card's fix. On this server the fallback is narrower, so it catches less here.

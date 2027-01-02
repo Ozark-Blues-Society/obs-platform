@@ -9,7 +9,7 @@ import { colors } from "../_lib/theme";
 import { EMAIL_LOGO, EMAIL_LOGO_HEIGHT, EmailLayout } from "./layout";
 
 const SITE = "https://blues.example.org";
-const WIDTH = 68;
+const WIDTH = 98;
 
 const email = (
   <EmailLayout title="A title" preview="A preview" siteUrl={SITE} reason="A reason.">
@@ -27,7 +27,7 @@ const images = (markup: string) =>
   );
 
 describe("the emails' header", () => {
-  it("shows the Society's logo from the site, with its name as alt text, 56px high", () => {
+  it("shows the Society's logo from the site, with its name as alt text, 80px high", () => {
     expect(images(html)).toEqual([
       expect.objectContaining({
         src: `${SITE}${EMAIL_LOGO.path}`,
@@ -86,7 +86,7 @@ describe("the logo file (public/email/obs-logo.png)", () => {
     ]);
   });
 
-  it("has the header's navy behind the logo, with nothing transparent", () => {
+  it("has the header's blue behind the logo, with nothing transparent", () => {
     const [bitDepth, colorType] = [header[8], header[9]];
     // Palette (3) or RGB (2), 8 bits: no alpha channel, and no transparency chunk either.
     expect([bitDepth, [2, 3].includes(colorType!)]).toEqual([8, true]);
@@ -125,5 +125,13 @@ describe("Supabase Auth's emails (supabase/templates)", () => {
     expect(template).toMatch(/<a href="\{\{ \.SiteURL \}\}\/"[^>]*>\s*<img\b/);
     expect(template).toContain(`background-color: ${colors.primaryDark};`);
     expect(template).toMatch(/<td\s+aria-hidden="true"[^>]*>\s*Ozark Blues Society\s*<\/td>/);
+  });
+
+  it.each(templates)("%s uses only the emails' colors", (file) => {
+    const template = readFileSync(new URL(file, folder), "utf8");
+    const palette = new Set<string>(Object.values(colors));
+    const used = template.match(/#[0-9a-f]{3,8}\b/gi) ?? [];
+    expect(used.length).toBeGreaterThan(5);
+    expect(used.filter((color) => !palette.has(color.toLowerCase()))).toEqual([]);
   });
 });

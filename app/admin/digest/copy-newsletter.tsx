@@ -37,7 +37,7 @@ export function CopyNewsletter({ html }: { html: string }) {
           value={html}
           rows={8}
           aria-label="The newsletter's HTML"
-          className="mt-2 w-full rounded-lg border border-line-strong bg-white p-3 font-mono text-small text-ink"
+          className="mt-2 w-full rounded-lg border border-line-strong bg-deep p-3 font-mono text-small text-ink"
         />
       </details>
     </div>

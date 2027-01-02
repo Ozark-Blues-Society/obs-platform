@@ -69,7 +69,7 @@ test("the header keeps its size while the logo loads, and from page to page", as
 
   const before = await boxes();
   expect(await logoWidth()).toBe(0);
-  expect(before.logo?.height).toBe(onPhone(testInfo) ? 80 : 96);
+  expect(before.logo?.height).toBe(onPhone(testInfo) ? 104 : 128);
   sendLogo();
   await expect.poll(logoWidth).toBeGreaterThan(0);
   expect(await boxes()).toEqual(before);
@@ -82,7 +82,7 @@ test("the header keeps its size while the logo loads, and from page to page", as
 });
 
 // The logo's link is as high as the header, with the top of the page above it and the page's hero or
-// blue band right below it.
+// plum band right below it.
 for (const [where, path] of [
   ["the home page", "/"],
   ["a page with a page header", "/events"],
@@ -95,12 +95,12 @@ for (const [where, path] of [
   });
 }
 
-test("the logo keeps its navy background in a contrast theme, light or dark", async ({ page }) => {
+test("the logo keeps its blue background in a contrast theme, light or dark", async ({ page }) => {
   // Browsers replace the site's background colors with a contrast theme's (Windows) and leave
-  // pictures alone. The logo is a white picture: without its navy, a light theme hides it.
+  // pictures alone. The logo is a white picture: without its blue, a light theme hides it.
   await page.goto("/events");
   const logo = page.getByRole("banner").getByRole("img", { name: /^Ozark Blues Society/ });
-  // Before its file has loaded, every photo would show plain navy.
+  // Before its file has loaded, every photo would show plain blue.
   await logo.evaluate((image: HTMLImageElement) => image.decode());
   const withoutTheme = await logo.screenshot();
 

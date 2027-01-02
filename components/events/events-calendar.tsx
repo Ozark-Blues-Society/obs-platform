@@ -7,7 +7,7 @@ import { ArtistPhoto } from "@/components/artists/artist-photo";
 import { Card } from "@/components/ui/card";
 import { EventCard } from "@/components/ui/event-card";
 import { PillFilters, type PillOption } from "@/components/ui/pill-filters";
-import { PostedByMark } from "@/components/ui/posted-by-mark";
+import { PostedByKey } from "@/components/ui/posted-by-key";
 import { cx } from "@/lib/cx";
 import {
   CATEGORY_FILTERS,
@@ -17,7 +17,6 @@ import {
 } from "@/lib/events/calendar-params";
 import { eventCardProps } from "@/lib/events/cards";
 import type { EventOccurrence } from "@/lib/events/load";
-import { POSTED_BY, type PostedBy } from "@/lib/events/posted-by";
 import { matchesSearch, searchWords } from "@/lib/events/search";
 import { addMonths, monthName } from "@/lib/society-time";
 import { CalendarSearch } from "./calendar-search";
@@ -99,14 +98,7 @@ export function EventsCalendarView({
           {`${counted(shown.length, "date")}${category === "all" ? "" : ` (${categoryName})`} in ${name}`}
           {query && ` and ${counted(allComingUp.length, "event")} coming up match “${query}”`}
         </p>
-        <ul aria-label="Key" className="flex flex-wrap gap-x-4 gap-y-1">
-          {(Object.keys(POSTED_BY) as PostedBy[]).map((postedBy) => (
-            <li key={postedBy} className="flex items-center gap-1.5">
-              <PostedByMark postedBy={postedBy} className="size-4" />
-              Posted by {POSTED_BY[postedBy]}
-            </li>
-          ))}
-        </ul>
+        <PostedByKey />
       </div>
 
       {/* One column on a phone, as wide as the page: an auto-sized one would grow with a large text
@@ -188,15 +180,11 @@ export function EventsCalendarView({
   );
 }
 
-/** One date's card: who posted it and, for an Artist member's gig, the photo of their act. */
+/** One date's card, with the photo of their act for an Artist member's gig. */
 function DateCard({ date }: { date: EventOccurrence }) {
-  const { postedBy, artistPhoto } = date;
+  const { artistPhoto } = date;
   return (
-    <EventCard
-      {...eventCardProps(date)}
-      postedBy={postedBy}
-      photo={artistPhoto && <ArtistPhoto {...artistPhoto} />}
-    />
+    <EventCard {...eventCardProps(date)} photo={artistPhoto && <ArtistPhoto {...artistPhoto} />} />
   );
 }
 
@@ -210,7 +198,7 @@ function MonthLink({ href, label, children }: { href: string; label: string; chi
     <Link
       href={href}
       aria-label={label}
-      className="flex size-8 flex-none items-center justify-center rounded-full border border-line bg-white text-body text-ink no-underline hover:border-line-strong"
+      className="flex size-8 flex-none items-center justify-center rounded-full border border-line-strong text-body text-ink no-underline hover:border-white"
     >
       <span aria-hidden="true">{children}</span>
     </Link>

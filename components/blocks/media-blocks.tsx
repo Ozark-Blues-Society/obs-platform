@@ -66,11 +66,11 @@ type QuoteBlockProps = {
   attribution?: string;
 };
 
-/** The pull quote block: a few words in large type, with a brass rule. */
+/** The pull quote block: a few words in large type, with a gold rule. */
 export function QuoteBlock({ quote, attribution }: QuoteBlockProps) {
   return (
     <figure className="max-w-prose border-l-3 border-accent py-1 pl-5">
-      <blockquote className="font-serif text-[1.625rem] leading-snug">
+      <blockquote className="font-serif text-[1.625rem] leading-snug wrap-break-word">
         <p>&ldquo;{quote}&rdquo;</p>
       </blockquote>
       {attribution && (
