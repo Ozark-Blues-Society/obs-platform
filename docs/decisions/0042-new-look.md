@@ -18,7 +18,7 @@ Complimentary: no charge to the Society. Section 12 of the board pre-launch feed
 
 - **What is approved:** the revised B from op-kbou4.51: solid deep blue and plum surfaces, a clear gold accent, and the Society's colour stage photo as the hero. It is built across the public, signed-in and admin pages and the emails (op-kbou4.17).
 - **Her one comment: make the logo bigger.** The header logo must be clearly larger than on the live site of that day. The logo's artwork still doesn't change, only its size. Parker gets a screenshot that compares the two.
-- **Still open before it goes live:** who the two players in the hero photo are, and whether the president is happy to have them on the home page. The photo can be swapped.
+- **The hero photo stays for now.** The president wants it (Parker, Discord, 2027-01-01; 2027-01-02 UTC). Our notes don't say who the two players are, so the site doesn't name them. The photo can be swapped later.
 - A and C aren't built.
 
 ## Feedback before the choice
