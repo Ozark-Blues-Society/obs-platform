@@ -3,8 +3,7 @@
 // (app/admin/digest) reads it here, on every visit and from Sanity's API rather than its CDN, so
 // an address an editor has just published shows at once, as its warning promises. The site's
 // footer reads the same field through getSiteChrome (sanity/site-chrome.ts), a cache entry that
-// can keep the old answer for up to 15 minutes. The address is public: every page's footer
-// shows it.
+// can keep the old answer for half an hour. The address is public: every page's footer shows it.
 import "server-only";
 import { isConfigured } from "../env";
 import { client } from "../live";

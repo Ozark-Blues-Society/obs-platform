@@ -698,8 +698,9 @@ project or dataset, so every command has to say which ones it's for (`--project`
   preview" button. Turning sharing off and on again stops old links working. Draft mode is not a
   membership: members-only content must stay locked for a draft-mode visitor (M-7).
 - **Published changes** are on the site within a minute, whether or not anyone has it open. The
-  menus, the footer and the Contact page's details usually take 15 minutes, and half an hour at most;
-  the next visit to a page after that can still show the old ones once. `sanityFetch()` and
+  menus, the footer, the Contact page's details and the privacy policy's email address usually take
+  15 minutes, and half an hour at most; the next visit to a page after that can still show the old
+  ones once. `sanityFetch()` and
   `sanityFetchForMenus()` in `sanity/live.ts` set the two limits, and
   [`docs/performance.md`](docs/performance.md#published-changes) says why there are two. A page that
   is open shows a change at once: `<SanityLive>` in `app/(site)/layout.tsx` listens for changes in
@@ -1673,7 +1674,7 @@ MailerLite sends it to the mailing list, which has people who aren't members.
   MailerLite's terms ask for. Until the address is there, the footer shows a placeholder and the
   screen warns. The screen reads the address on every visit, uncached, from Sanity's API
   (`sanity/content/mailing-address.ts`), so it shows as soon as it's published; the site's footer
-  reads it through `getSiteChrome`'s cache, which can take up to 15 minutes. The preheader is in
+  reads it through `getSiteChrome`'s cache, which can take half an hour. The preheader is in
   the HTML, where MailerLite's custom HTML editor expects it. A
   busy month stays far below the 102 KB at which Gmail clips an email (a test checks 20 posts).
 - **The screen** checks the role, lists the month's posts, shows the newsletter in a sandboxed

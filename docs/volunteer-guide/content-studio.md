@@ -53,7 +53,8 @@ When it's ready, press **Publish**, and the change goes live on the website with
 page still shows the old version, reload it after a minute.
 
 A change to a menu, the footer or the details on the Contact page usually takes 15 minutes, and can
-take half an hour. If a page still shows the old version after that, reload it once more.
+take half an hour. If a page still shows the old version after that, reload it once more. To have it
+there at once, keep any page of the website open in another tab while you publish.
 
 ## Who can see it
 
