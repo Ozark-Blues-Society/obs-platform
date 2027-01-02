@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GIG_MESSAGES, type SubmitGigResult } from "@/lib/gigs/gig-state";
+import { readOnFocus } from "@/lib/testing/read-on-focus";
 import { GigForm } from "./gig-form";
 
 const VENUES = [
@@ -247,8 +248,10 @@ describe("GigForm", () => {
         .mockResolvedValueOnce({ status: "error", field: null, message: GIG_MESSAGES.renew }),
     );
     fillIn();
+    const read = readOnFocus(field("Venue"));
     await submit();
     await waitFor(() => expect(field("Venue")).toHaveFocus());
+    expect(read).toEqual([GIG_MESSAGES.venueUnknown]);
     expect(field("Venue")).toHaveAccessibleDescription(GIG_MESSAGES.venueUnknown);
 
     await submit();
