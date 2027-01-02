@@ -54,7 +54,7 @@ setting is made, except the classifieds:
 | Venue pages (V-3) | 2 | **nothing: always on.** A venue has its page once it has a web address in the Studio (section 15.5) |
 | Renewal reminders and lapsed notes (E-2), listing expiry reminders, **and** the nightly Zeffy reconciliation and check/cash retries | 2 for the emails, 1 for the reconciliation | one switch for all of them, `CRON_SECRET` |
 | Newsletter signup box on the home page ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)), My Account's email switches, member group sync | 1, if MailerLite is ready; otherwise any day after | `MAILERLITE_API_KEY` (section 15.1). Until it's set, the home page has no box |
-| Member gig submissions (N-1 to N-3) | 2 | `SANITY_API_WRITE_TOKEN` (section 15.3) |
+| Member gig submissions (N-1 to N-3) | 1, with the board's changes ([decision 0046](../decisions/0046-member-events-on-with-board-release.md)) | `SANITY_API_WRITE_TOKEN` (section 15.3) |
 | Venue directors (V-2 to V-4, decision 0030) | 2 | the Roles screen's **Venue directors** section: **nothing, always on** for administrators once `develop` reaches `main`. A director's **Add an event**: `SANITY_API_WRITE_TOKEN`, with member gig submissions (section 15.3). Until then a link does nothing |
 | ClubExpress member import | 1 if the export arrived by Dec 4, otherwise 2 | backlog G-2, a human step (section 15.4) |
 
@@ -161,7 +161,7 @@ Netlify → the site's configuration → **Environment variables**. The list com
 | `NEXT_PUBLIC_SANITY_PROJECT_ID` | Set | the Society project's ID | sanity.io/manage |
 | `NEXT_PUBLIC_SANITY_DATASET` | Set | `production` | step 6.1 |
 | `SANITY_API_READ_TOKEN` (secret) | Set | a token with the Viewer role | sanity.io/manage → API → Tokens |
-| `SANITY_API_WRITE_TOKEN` (secret) | **Not yet**: Launch 2 | an Editor token | section 15.3 |
+| `SANITY_API_WRITE_TOKEN` (secret) | Set (Parker has) | an Editor token | section 15.3 |
 | `SITE_URL` | Set | `https://primary.example.org`, the primary domain exactly, without `www` (step 11.4) | links in emails and the digest. robots.txt, the sitemap, link previews and the redirect from the other domains take it from the build. Until a production build has it, the other domains don't redirect, and search engines stay out whatever `ALLOW_SEARCH_ENGINES` says |
 | `ALLOW_SEARCH_ENGINES` | **Launch day only** (step 11.3) | `true` | Lets search engines in: robots.txt then opens the public pages to them and names the sitemap. Unset or `false`, robots.txt turns them all away and the sitemap is empty (decision 0036). It counts only on the production deploy, as the build read it |
 | `SHOW_BLOG` | **Not set**: the blog is hidden ([decision 0041](../decisions/0041-board-prelaunch-feedback.md)) | `true`, once the Society wants the blog | Shows the blog, as the build read it. Unset or `false`, every blog address and the Monthly digest screen say "not found" and nothing on the site links to them |
@@ -745,7 +745,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST $site/api/zeffy/webhook
 
 | Check | Expect | Otherwise |
 | --- | --- | --- |
-| `/api/health` | `true` for all but `sanityWriteToken`, `searchEngines` and, until its key is set, `mailerlite` | that variable is missing, or isn't set for Production |
+| `/api/health` | `true` for all but `searchEngines` and, until its key is set, `mailerlite` | that variable is missing, or isn't set for Production |
 | `/robots.txt` | `Disallow: /` and no `Sitemap` line | search engines are let in: remove `ALLOW_SEARCH_ENGINES` |
 | `og:image` | an address that starts with `https://test.example.com/` | `SITE_URL` is wrong |
 | the webhook | `400`: it's there, and refuses a message Zeffy didn't sign | 503: `ZEFFY_WEBHOOK_SECRET` isn't set. 301: `SITE_URL` is another address |
