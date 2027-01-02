@@ -29,7 +29,7 @@ export const page = defineType({
       type: "text",
       rows: 2,
       description:
-        "Optional. A sentence under the title, in the blue band at the top of the page. Like the title, everyone sees it, even on a members-only page. A page that starts with a hero photo shows the hero's text instead.",
+        "Optional. A sentence under the title, in the plum band at the top of the page. Like the title, everyone sees it, even on a members-only page. A page that starts with a hero photo shows the hero's text instead.",
       validation: (rule) => rule.max(200),
     }),
     slugField({ path: pagePath, example: "about-and-volunteer", reserved: RESERVED_PAGE_SLUGS }),

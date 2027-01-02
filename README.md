@@ -1364,7 +1364,7 @@ other three are the table's generated column `ready`.
   only as they come near the screen, and a browser that already has one asks whether it may still
   show it, and gets a short answer without the photo.
 - **A photo that isn't there** (nothing checks that a listing's photo is still in Storage) shows as
-  the drawn stage scene, as it does for a listing without one.
+  a plain blue surface, as it does for a listing without one.
 - **The Events page shows the photo too**, under the date of each gig the artist sent in, in the list
   and in Coming up (decision 0041, item 6). `lib/events/load.ts` gets the sender's account with the
   event, if the viewer may open the event, and looks for its photo in `directoryPhotos()`
@@ -2797,7 +2797,7 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 
 - **Pages** render their content without a `<main>` of their own: the layout's carries the id the
   "Skip to main content" link targets. Most start with `<PageHeader title="…" intro="…" />`
-  (`components/layout/page-header.tsx`), the blue band that holds the page's one `<h1>`.
+  (`components/layout/page-header.tsx`), the plum band that holds the page's one `<h1>`.
 - **Menus** (`lib/site/navigation.ts`): Events, Artist Directory, Classifieds, Sponsors and Donate
   are always in the header, with Blog after Events while the blog is shown, plus the pages and links
   editors put in a menu (a page's Show in menu; Other menu links in Site settings), which

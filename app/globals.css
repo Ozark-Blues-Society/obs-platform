@@ -271,6 +271,17 @@ body:has([data-page-loading]) > footer {
   visibility: hidden;
 }
 
+/* Paper is white, and browsers leave backgrounds out of a printout unless they're asked to print them.
+   The look's light text would then be a pale gray, so a printed page is dark on white. The Studio
+   prints as it always did. */
+@media print {
+  body:not(:has(#sanity)),
+  body:not(:has(#sanity)) * {
+    background-color: var(--color-white) !important;
+    color: var(--color-primary-dark) !important;
+  }
+}
+
 /* The Content Studio fills the window, so the badge Netlify adds to the production deploy covered
    its Publish button (decision 0038). While the badge is on the page, the Studio ends above it.
    - !important, because next-sanity sets the Studio's height in its style attribute.
