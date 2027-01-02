@@ -625,10 +625,10 @@ choose **Other** for Zeffy's own contribution and enter 0: a refund doesn't give
     answer as Zeffy's webhook log shows them.
 
     If no email comes and the payment waits on `/admin/payments` as **Rate not in the level
-    mapping**, Zeffy gave the renamed rate a new ID. Choose **Artist** on its card and select **Add
-    the rate and apply the payment**. Then, under **Level mapping**, remove the other Artist rate:
-    with two, the site can't add Artists' check and cash payments to Zeffy. Tell the factory the new
-    rate ID.
+    mapping**, Zeffy gave the renamed rate a new ID. Copy the rate ID from the payment's card first:
+    it's the new one. Then choose **Artist** there and select **Add the rate and apply the payment**.
+    Under **Level mapping**, remove the Artist rate with the other ID: with two, the site can't add
+    Artists' check and cash payments to Zeffy. Tell the factory the new rate ID.
 
     Last, select **Opt back in** on the card and fill in the listing, with a photo. It's in the
     Artist Directory (`/artists`), and **Hide** on `/admin/artists` takes it out again. Then refund
@@ -656,7 +656,9 @@ again. The site keeps it, and tries again whenever another event arrives and in 
    ```
 
 2. Fix what `last_error` names. If it says `permission denied for table …`, the project is missing a
-   migration: run them (5.1). They work at once, without a deploy. For any other error, send the
+   migration: run them (5.1). They work at once, without a deploy. Until the board's changes are on
+   `main` (9.3), run only the first of theirs, because the rest break pages until their deploy is
+   out: in place of 5.1's first line, `git switch --detach 71d180f`. For any other error, send the
    factory these rows, without any email address they name. A row with a `processed_at` date is a
    payment the site couldn't read. It won't be tried again, so send that one to the factory too.
 3. If an event's `attempts` is 12, the site has given up on it. Once the cause is fixed, give it its
@@ -763,11 +765,13 @@ merge is one deploy, so let changes collect. What editors publish in the Studio 
 
 **The next update is the board's changes** (decision
 [0041](../decisions/0041-board-prelaunch-feedback.md)), in one merge, the new look included
-(decision [0042](../decisions/0042-new-look.md)). Do these steps in this order. If launch day's
-merge carries them instead, step 5 is 11.3.
+(decision [0042](../decisions/0042-new-look.md)). Do these steps in this order, on the test site,
+before launch day, which needs a deploy of its own anyway (11.3). If launch day's merge carries them
+instead, step 5 is 11.3, and steps 8 and 9 wait until 11.6 is done: from 11.3 on, the test site's
+address leads to the old site, so the new one doesn't hear from Zeffy and its Studio doesn't open.
 
-**Two things can't be undone:** the migrations in step 4, after which the site can't go back to an
-earlier deploy (section 14), and the venue details you remove in step 9.
+**Two things can't be undone:** the three migrations marked **No** in step 4, after which the site
+can't go back to an earlier deploy (section 14), and the venue details you remove in step 9.
 
 Before the merge:
 
@@ -780,17 +784,17 @@ Before the merge:
 3. **Open the pull request** from `develop` to `main`, and wait for CI. Check that Supabase →
    **Database** → **Backups** lists one from the last day: it's the only way back from step 4.
 4. **Run the migrations** (5.1), right before you merge. One `supabase db push` runs them all, in
-   this order. On December 30, 2026 there are seven, or six if the first is in already (step 8.8).
+   this order. On January 2, 2027 there are seven, or six if the first is in already (step 8.8).
    If the dry run lists another, ask the factory first.
 
    | Migration | What it does | Until step 5's deploy is out | Can it be undone? |
    | --- | --- | --- | --- |
    | `20261226190000_service_role_grants` | Gives the site's server code the rights it needs | Nothing changes | No need |
    | `20261230021500_classifieds_three_categories` | Moves Merch listings to Gear and Street Team ones to Member Connect, which only members can read from then on | Nobody can send a listing in Merch or Street Team | **No:** nothing records which listings moved |
-   | `20261230023000_individual_and_artist_levels` | Band becomes Artist. Business members and their payments become Individual. The Business rate leaves the level mapping | Artist members see "Not a member yet" | **No:** only the $100 payments show who was at Business |
+   | `20261230023000_individual_and_artist_levels` | Band becomes Artist. Business members and their payments become Individual. The Business rate leaves the level mapping | Artist members see "Not a member yet", and members who were at Business can't send a gig | **No:** only the $100 payments show who was at Business |
    | `20261230050000_artist_listings` | Adds the Artist Directory's table | Nothing changes | No need |
    | `20261230060000_artist_photos_by_link_only` | Limits who can open its photos | Nothing changes | No need |
-   | `20261230080000_three_listing_photos` | Lets a listing have three photos | A listing doesn't open, nobody can send one, and the moderation queue can't be shown | **No:** the older code can't work with it |
+   | `20261230080000_three_listing_photos` | Lets a listing have three photos | A listing doesn't open, nobody can send or remove one, and the moderation queue can't be shown | **No:** the older code can't work with it |
    | `20261230093000_artist_directory_answers` | Records when an artist opted in or out | Nothing changes | No need |
 
    They have to come before the merge: the new site says Member Connect is for members only, and
@@ -802,7 +806,8 @@ Before the merge:
 Once the deploy is out:
 
 6. **Check it** (9.2). A listing in the classifieds opens, **Artist Directory** is in the menu, and
-   `/blog` shows the not-found page.
+   `/blog` shows the not-found page. If you set MailerLite's key in step 2, go on with steps 5 to 7
+   of section 15.1.
 7. **Zeffy,** before anyone pays: the first four boxes of 8.2. Rename the Band rate, hide the
    Business one, add the age rule, and ask Artists about the directory.
 8. **Pay for an Artist membership** yourself (8.7.12). It tries step 7, the directory and hiding.
@@ -816,8 +821,9 @@ Once the deploy is out:
    - Text that mentions the blog. The site drops links to it by itself, but the words stay.
    - **Home page → Background photo.** The new look (decision
      [0042](../decisions/0042-new-look.md)) shows it in its own colors beside the headline, where the
-     old one showed it faintly behind. Pick one of the Society's stage photos, and drag the circle onto
-     the players' faces.
+     old one showed it faintly behind. Use the photo from the pictures the board's president
+     approved: the factory knows which of the Society's it is. Drag the circle onto the players'
+     faces. Don't name them anywhere: nobody has confirmed who they are.
 10. **Supabase's sign-in emails:** paste the three templates again (the **Authentication → Emails**
     box of 5.2). Only their look changed: the new colors and a larger logo. Until then the old ones
     keep working, with a slightly different blue around the logo.
@@ -1118,6 +1124,8 @@ domain: no `www` name and neither of the other two (decision 0032).
 Once the certificate covers the primary domain, check the webhook's address as in step 9.2, with
 `site=https://primary.example.org`: 400 again. Deliveries that fail while the addresses change are
 sent again, for up to 3 days.
+
+If this launch's merge carried the board's changes, do steps 8 and 9 of section 9.3 now.
 
 ### 11.7 Daily jobs
 

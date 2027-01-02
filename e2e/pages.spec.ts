@@ -95,10 +95,14 @@ test.describe("a visitor", () => {
       /^https:\/\/cdn\.sanity\.io\/images\/e2estandin\/[\w-]+\/e2eStagePhoto1-1600x900\.jpg\?/,
     );
     await expect(main.getByText("E2E photo caption")).toBeVisible();
-    await expect(main.locator('iframe[title="E2E video"]')).toHaveAttribute(
+    const video = main.locator('iframe[title="E2E video"]');
+    await expect(video).toHaveAttribute(
       "src",
       "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
     );
+    // The page is dark. A player's own page doesn't say it is, so without this the browser puts
+    // white behind it (components/blocks/video-player.tsx).
+    await expect(video).toHaveCSS("color-scheme", "light");
     await expect(main.getByText("E2E video caption")).toBeVisible();
     await expect(main.getByRole("table", { name: "E2E venues" })).toBeVisible();
     // Only a Directory page's tables have a search box.

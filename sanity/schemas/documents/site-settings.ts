@@ -73,7 +73,7 @@ export const siteSettings = defineType({
       group: "home",
       options: { hotspot: true },
       description:
-        "Optional. A wide photo shown faintly behind the headline, darkened so the words stay readable. It's only decoration, so it needs no description. Set its focal point so the main part stays in view on phones.",
+        "Optional. A wide photo of players on stage, in its own colors: beside the headline on a computer, above it on a phone. The page's blue fades over it where the words are, so they stay readable. It's only decoration, so it needs no description. Drag the circle onto the players' faces so they stay in view at every size.",
     }),
     defineField({
       name: "homeAboutPage",
@@ -93,7 +93,7 @@ export const siteSettings = defineType({
       group: "home",
       placeholder: HOME_PAGE_TEXT.membership,
       description:
-        "What members get, in a sentence, for the gold band near the bottom of the home page. It goes under the band's headline, which gives the lowest yearly price: prices come from the membership levels, not from here. While it's empty, the home page shows the words in grey.",
+        "What members get, in a sentence, for the plum band near the bottom of the home page. It goes under the band's headline, which gives the lowest yearly price: prices come from the membership levels, not from here. While it's empty, the home page shows the words in grey.",
     }),
     defineField({
       name: "footerText",

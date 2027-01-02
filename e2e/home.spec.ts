@@ -143,7 +143,7 @@ test("a visitor sees the Studio's words, the next events, About, the newsletter 
   );
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
-  // The Studio's photo, faintly behind the headline: decoration, so screen readers skip it.
+  // The Studio's photo, beside the headline: decoration, so screen readers skip it.
   const photo = main.locator("[aria-hidden='true'] img");
   await expect(photo).toHaveCount(1);
   await expect(photo).toHaveAttribute("alt", "");

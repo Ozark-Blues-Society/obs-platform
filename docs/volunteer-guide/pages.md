@@ -7,7 +7,7 @@ and select **+** (Create) to add one.
 ## The basics
 
 - **Page title**: the main heading. Browser tabs and search results show it too.
-- **Intro** (optional): a sentence under the title, in the blue band at the top of the page.
+- **Intro** (optional): a sentence under the title, in the plum band at the top of the page.
   Search engines and link previews show it too, as the page's description. Everyone sees it, like
   the title, even on a members-only page, so keep anything private out of it. A page that starts
   with a **Hero photo and headline** block opens with the hero instead, so the intro doesn't show
@@ -60,8 +60,8 @@ photos and the layout looks after itself.
 ![The Page blocks list of a page: a Text block, a Pull quote, a Table and an Upcoming events block, each with a handle to drag it and a menu, and Add item below](images/studio-page-blocks.png)
 
 The first block decides how the page opens. A **Hero photo and headline** block there takes the
-place of the blue band, and its headline becomes the page's main heading. With any other block
-first, the page opens with the blue band holding the title and intro.
+place of the plum band, and its headline becomes the page's main heading. With any other block
+first, the page opens with the plum band holding the title and intro.
 
 A block that isn't finished, such as a photo block without its photo, doesn't show on the website
 until it is, and neither does a button whose page, post or event isn't published.

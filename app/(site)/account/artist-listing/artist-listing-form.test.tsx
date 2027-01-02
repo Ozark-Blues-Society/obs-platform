@@ -5,6 +5,7 @@ import {
   type MyArtistListing,
   type SaveArtistListingResult,
 } from "@/lib/artists/artist-listing-state";
+import { readOnFocus } from "@/lib/testing/read-on-focus";
 import { ArtistListingForm } from "./artist-listing-form";
 
 // The browser makes the photo smaller (e2e/artist-listing.spec.ts checks the real one): here the
@@ -196,8 +197,10 @@ describe("ArtistListingForm", () => {
     const saveFn = setup({ listing: LISTING });
     choosePhoto(ORIGINAL);
     shrink.mockResolvedValueOnce(null);
+    const read = readOnFocus(photoInput());
     await save();
     await waitFor(() => expect(photoInput()).toHaveFocus());
+    expect(read).toEqual([expect.stringContaining(ARTIST_LISTING_MESSAGES.photoUnreadable)]);
     expect(photoInput()).toHaveAccessibleDescription(
       expect.stringContaining(ARTIST_LISTING_MESSAGES.photoUnreadable),
     );

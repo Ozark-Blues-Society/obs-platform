@@ -191,12 +191,13 @@ next visit still gets it, and the server makes it again. Two things can make old
 - A page can be made again from menus the server read up to 15 minutes before. That's the half hour.
 - A page is made again only when somebody opens it, so its first visitor can get the old menus up to
   an hour and a quarter after the change. When the stored copy is over an hour old, that visit waits
-  for a new one instead.
+  for a new one instead: 10 seconds, without menus, if Sanity doesn't answer at all.
 
 Making pages again uses the free Netlify plan's 300 credits a month, which every site on the account
 shares. When they run out, all of them stop. A production deploy uses 15. A visit also makes the
 pages again that its links fetch in advance: on the home page, 14 on a computer and 5 to 11 on a
-phone.
+phone. That's Netlify's CDN, which asks for a new copy in the background. `next start` makes a page
+again for a link only when its copy is over an hour old, so a count there comes out lower.
 
 | Visits a day | Menus every 15 minutes | Menus every minute |
 | --- | --- | --- |

@@ -698,8 +698,9 @@ project or dataset, so every command has to say which ones it's for (`--project`
   preview" button. Turning sharing off and on again stops old links working. Draft mode is not a
   membership: members-only content must stay locked for a draft-mode visitor (M-7).
 - **Published changes** are on the site within a minute, whether or not anyone has it open. The
-  menus, the footer and the Contact page's details usually take 15 minutes, and half an hour at most;
-  the next visit to a page after that can still show the old ones once. `sanityFetch()` and
+  menus, the footer, the Contact page's details and the privacy policy's email address usually take
+  15 minutes, and half an hour at most; the next visit to a page after that can still show the old
+  ones once. `sanityFetch()` and
   `sanityFetchForMenus()` in `sanity/live.ts` set the two limits, and
   [`docs/performance.md`](docs/performance.md#published-changes) says why there are two. A page that
   is open shows a change at once: `<SanityLive>` in `app/(site)/layout.tsx` listens for changes in
@@ -1363,7 +1364,7 @@ other three are the table's generated column `ready`.
   only as they come near the screen, and a browser that already has one asks whether it may still
   show it, and gets a short answer without the photo.
 - **A photo that isn't there** (nothing checks that a listing's photo is still in Storage) shows as
-  the drawn stage scene, as it does for a listing without one.
+  a plain blue surface, as it does for a listing without one.
 - **The Events page shows the photo too**, under the date of each gig the artist sent in, in the list
   and in Coming up (decision 0041, item 6). `lib/events/load.ts` gets the sender's account with the
   event, if the viewer may open the event, and looks for its photo in `directoryPhotos()`
@@ -1673,7 +1674,7 @@ MailerLite sends it to the mailing list, which has people who aren't members.
   MailerLite's terms ask for. Until the address is there, the footer shows a placeholder and the
   screen warns. The screen reads the address on every visit, uncached, from Sanity's API
   (`sanity/content/mailing-address.ts`), so it shows as soon as it's published; the site's footer
-  reads it through `getSiteChrome`'s cache, which can take up to 15 minutes. The preheader is in
+  reads it through `getSiteChrome`'s cache, which can take half an hour. The preheader is in
   the HTML, where MailerLite's custom HTML editor expects it. A
   busy month stays far below the 102 KB at which Gmail clips an email (a test checks 20 posts).
 - **The screen** checks the role, lists the month's posts, shows the newsletter in a sandboxed
@@ -2740,9 +2741,9 @@ every page is a 404, and the build's manifest files are public.
   ([decision 0038](docs/decisions/0038-netlify-badge-stays.md)).
 - `curl -H 'x-nf-debug-logging: 1'` shows the cache headers Netlify's CDN otherwise keeps to
   itself: `debug-netlify-cdn-cache-control`, `debug-netlify-cache-tag`, and
-  `debug-x-nf-edge-functions` when the proxy ran. Netlify prints the tags in lower case, and tag
-  names are case-sensitive, so a publish simulated with names copied from there clears nothing
-  (op-3ad.47).
+  `debug-x-nf-edge-functions` when the proxy ran. Netlify prints the tags in lower case. Its own
+  cache tags ignore case, but the names a publish sends don't, so a publish simulated with names
+  copied from there clears nothing (op-3ad.47).
 - The security headers (HSTS, `nosniff`, the referrer policy, `frame-ancestors`) come from
   `headers()` in `next.config.ts`, not from `netlify.toml`: Netlify adds none of them itself, and
   its own header rules skip server-rendered pages. `curl -sI <site>/sign-in` shows them on a deploy
@@ -2796,7 +2797,7 @@ header, `<main>` and footer from `app/(site)/layout.tsx` (backlog D-2). The Stud
 
 - **Pages** render their content without a `<main>` of their own: the layout's carries the id the
   "Skip to main content" link targets. Most start with `<PageHeader title="…" intro="…" />`
-  (`components/layout/page-header.tsx`), the blue band that holds the page's one `<h1>`.
+  (`components/layout/page-header.tsx`), the plum band that holds the page's one `<h1>`.
 - **Menus** (`lib/site/navigation.ts`): Events, Artist Directory, Classifieds, Sponsors and Donate
   are always in the header, with Blog after Events while the blog is shown, plus the pages and links
   editors put in a menu (a page's Show in menu; Other menu links in Site settings), which

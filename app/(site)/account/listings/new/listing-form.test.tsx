@@ -5,6 +5,7 @@ import {
   type PreparePhotosResult,
   type SubmitListingResult,
 } from "@/lib/listings/listing-state";
+import { readOnFocus } from "@/lib/testing/read-on-focus";
 import { ListingForm } from "./listing-form";
 
 // The browser makes the photos smaller (e2e/listings.spec.ts checks the real thing): here the
@@ -178,8 +179,10 @@ describe("ListingForm", () => {
   it("reads every photo before uploading anything, and names the one that can't be read", async () => {
     const props = setup();
     fillIn({ 1: photo("amp.jpg"), 2: photo("receipt.pdf", "application/pdf") });
+    const read = readOnFocus(photoInput(2));
     await submit();
     await waitFor(() => expect(photoInput(2)).toHaveFocus());
+    expect(read).toEqual([LISTING_MESSAGES.photoUnreadable]);
     expect(photoInput(2)).toHaveAccessibleDescription(LISTING_MESSAGES.photoUnreadable);
     expect(photoInput(1)).not.toHaveAccessibleDescription();
     expect(props.prepare).not.toHaveBeenCalled();

@@ -26,13 +26,18 @@ content and the local stack's fixture members.
 - **Members:**
   - My Account, with its email, password, listings and new-listing pages;
   - posts locked for another level, or for renewal;
-  - a Band member's gig submission;
+  - a Band member's gig submission (the level is Artist now);
   - a venue director's account, with their venue's card, and the form to add an event there;
   - a lapsed member's account.
 - **Administrators:** Members, a member's record, Payment review, Roles, Monthly digest, Members-only
   files and the Classifieds queue.
 - **States:** the phone menu open, the classifieds' Post a listing dialog, a wrong password, and
   empty submits on Sign in and on the volunteer form.
+
+Since then the tests also open what the board's changes added (decision
+[0041](decisions/0041-board-prelaunch-feedback.md)): the Artist Directory, an artist's form for their
+listing, Member Connect as a visitor and as a member, and the admin's Artist Directory. The blog and
+the digest are hidden at launch, so their pages are tested on a second build that shows them.
 
 **Not checked:**
 - the Content Studio, which is Sanity's own interface;

@@ -31,7 +31,7 @@ export type HomePageSettings = {
   headline: string;
   /** The sentence or two under the headline. */
   intro: string;
-  /** The photo shown faintly behind the headline: decoration, so its alt text is empty. */
+  /** The photo beside the headline, above it on a phone: decoration, so its alt text is empty. */
   photo?: BlockPhoto;
   /** The web address of the page the About section shows, if editors chose one. */
   aboutSlug?: string;

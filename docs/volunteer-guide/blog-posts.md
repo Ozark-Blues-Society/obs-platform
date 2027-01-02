@@ -36,7 +36,7 @@ Open **Blog posts** and select **+** (Create).
   (All, Recap, Band Spotlight, Society News, Education). Each filter has its own web address, such
   as `/blog?category=recap`, so you can share a link to one category.
 - **A post's card** shows its cover photo, category, date, headline and short summary. A post with
-  no cover photo gets a drawn stage picture instead. To someone who can't read a members-only
+  no cover photo gets a plain colored panel instead. To someone who can't read a members-only
   post, its card shows the headline, category, date, cover photo and a **Members only** tag, with a
   blurred line where the summary would be.
 - **The home page** shows the three latest posts that are out, under "From the blog", with the

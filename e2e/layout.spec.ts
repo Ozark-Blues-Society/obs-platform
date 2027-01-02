@@ -113,6 +113,25 @@ test("the logo keeps its blue background in a contrast theme, light or dark", as
   }
 });
 
+test("a page prints in dark words on white", async ({ page }) => {
+  // Browsers print no backgrounds unless asked, so the look's light words would be pale gray.
+  await page.goto("/privacy");
+  const main = page.getByRole("main");
+  const words = [
+    main.getByRole("heading", { level: 1 }),
+    main.getByText(/^This policy explains/),
+    main.getByRole("link").first(),
+    page.getByRole("contentinfo").getByRole("link").first(),
+  ];
+  await expect(words[0]).toHaveCSS("color", "rgb(255, 255, 255)");
+
+  await page.emulateMedia({ media: "print" });
+  for (const each of words) {
+    await expect(each).toHaveCSS("color", "rgb(17, 23, 67)");
+    await expect(each).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  }
+});
+
 test("the skip link is the first stop and moves focus past the header", async ({ page }) => {
   await page.goto("/");
 
