@@ -18,8 +18,9 @@ const links = () =>
     .queryAllByRole("link")
     .map((link) => [link.textContent, link.getAttribute("href")]);
 const photo = () => screen.queryByRole("img", { name: "Photo of Night Owls" });
-/** The drawn scene that stands in for a photo, which screen readers skip. */
-const drawing = () => screen.getByRole("article").querySelector("svg[aria-hidden=true]");
+/** The plain surface that stands in for a photo, which screen readers skip. */
+const standIn = () =>
+  screen.getByRole("article").querySelector("span.size-full[aria-hidden=true]:empty");
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -28,7 +29,7 @@ describe("ArtistCard", () => {
     render(<ArtistCard artist={ARTIST} />);
     expect(screen.getByRole("heading", { level: 2, name: "Night Owls" })).toBeInTheDocument();
     expect(photo()).toHaveAttribute("src", ARTIST.photo);
-    expect(drawing()).toBeNull();
+    expect(standIn()).toBeNull();
     expect(links()).toEqual([
       ["night.owls@example.com", "mailto:night.owls@example.com"],
       ["(479) 555-0171", "tel:4795550171"],
@@ -51,7 +52,7 @@ describe("ArtistCard", () => {
       />,
     );
     expect(photo()).toBeNull();
-    expect(drawing()).not.toBeNull();
+    expect(standIn()).not.toBeNull();
     expect(links()).toEqual([["example.com/night-owls", "https://www.example.com/night-owls"]]);
   });
 
@@ -61,11 +62,11 @@ describe("ArtistCard", () => {
     expect(screen.queryByRole("link", { name: "ask Lou" })).toBeNull();
   });
 
-  it("shows the drawing when the photo doesn't load", () => {
+  it("shows the plain surface when the photo doesn't load", () => {
     render(<ArtistCard artist={ARTIST} />);
     fireEvent.error(photo()!);
     expect(photo()).toBeNull();
-    expect(drawing()).not.toBeNull();
+    expect(standIn()).not.toBeNull();
   });
 
   it("shows it too when the photo had failed before the page's scripts ran", () => {
@@ -73,7 +74,7 @@ describe("ArtistCard", () => {
     const width = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
     const { unmount } = render(<ArtistCard artist={ARTIST} />);
     expect(photo()).toBeNull();
-    expect(drawing()).not.toBeNull();
+    expect(standIn()).not.toBeNull();
     unmount();
 
     // One that had already loaded stays.

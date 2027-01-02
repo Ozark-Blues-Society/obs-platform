@@ -22,14 +22,15 @@ type Color = keyof typeof colors;
 // Every text (or control) color on every background the emails use. Each pair is also in the
 // contrast table of docs/design/tokens.md.
 const PAIRS: [text: Color, background: Color, where: string][] = [
+  ["white", "surface", "headings on the card"],
   ["ink", "surface", "text on the card"],
   ["muted", "surface", "notes on the card"],
-  ["accentDark", "surface", "eyebrow"],
-  ["primaryLight", "surface", "links on the card"],
+  ["accent", "surface", "eyebrow"],
+  ["link", "surface", "links on the card"],
   ["ink", "canvas", "values on the details panel, quoted notes"],
   ["muted", "canvas", "labels on the details panel, footer text"],
-  ["primaryLight", "canvas", "footer links"],
-  ["white", "primary", "button"],
+  ["link", "canvas", "footer links"],
+  ["primaryDark", "accent", "button"],
   ["white", "primaryDark", "the Society's name in the header, the logo's alt text"],
 ];
 

@@ -19,9 +19,7 @@ export function SignInAgain() {
     <div className="rounded-lg border border-danger bg-danger-soft p-4 text-sm text-ink">
       <p>{EMAIL_CHANGE_MESSAGES.signInAgain}</p>
       <p className="mt-2">
-        <Link href={SIGN_IN_AGAIN_PATH} className="focus-visible:outline-primary-dark">
-          Sign in again
-        </Link>
+        <Link href={SIGN_IN_AGAIN_PATH}>Sign in again</Link>
       </p>
     </div>
   );

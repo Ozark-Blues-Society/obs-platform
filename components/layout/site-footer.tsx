@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FOOTER_BOTTOM_LINKS, type NavLink } from "@/lib/site/navigation";
 import type { FooterSettings } from "@/sanity/site-chrome";
 
-const HEADING = "mb-2 font-serif text-lg text-white";
+const HEADING = "mb-2.5 text-lg text-white";
 const LINK = "text-muted-on-dark no-underline hover:text-white hover:underline";
 
 type SiteFooterProps = {
@@ -21,7 +21,7 @@ export function SiteFooter({ columns, settings }: SiteFooterProps) {
 
   return (
     // pb-netlify-badge keeps the last links clear of the badge on the production deploy (0038).
-    <footer className="bg-primary-dark pt-10 pb-netlify-badge text-sm text-muted-on-dark">
+    <footer className="bg-deep pt-12 pb-netlify-badge text-sm text-muted-on-dark">
       <div className="mx-auto grid max-w-site gap-8 px-gutter lg:grid-cols-4">
         <div>
           <h2 className={HEADING}>Ozark Blues Society</h2>

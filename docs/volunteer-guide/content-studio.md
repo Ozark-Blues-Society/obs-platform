@@ -123,7 +123,7 @@ board member:
 ![The share menu above the preview: the Share this preview switch, still off, and Copy preview link below](images/studio-share-preview.png)
 
 The person who opens the link sees the website with all current drafts, not only that page, under a
-pale gold banner: "You're viewing a preview that includes unpublished changes". The banner's **Exit
+dark blue banner: "You're viewing a preview that includes unpublished changes". The banner's **Exit
 preview** button takes them back to the published website. A preview never unlocks members-only
 pages.
 

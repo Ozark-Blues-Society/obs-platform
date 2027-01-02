@@ -23,7 +23,7 @@ export function Tag({ tone = "primary", className, ...props }: TagProps) {
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 rounded-sm px-2 py-[3px] text-tag uppercase",
+        "inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-tag uppercase",
         TONES[tone],
         className,
       )}

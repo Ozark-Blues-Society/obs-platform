@@ -39,7 +39,7 @@ export function PostCard(props: PostCardProps) {
 
   return (
     <Card as="article" className="relative">
-      <div className="relative h-37.5 overflow-hidden rounded-t-[calc(var(--radius-card)-1px)] bg-linear-135 from-primary to-primary-light">
+      <div className="relative h-37.5 overflow-hidden rounded-t-[calc(var(--radius-card)-1px)] bg-primary">
         {cover}
       </div>
       <div className="p-4.5 wrap-break-word">

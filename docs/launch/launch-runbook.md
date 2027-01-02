@@ -814,6 +814,13 @@ Once the deploy is out:
    - **The venue directory:** the page's introduction, then each entry. **Remove field** deletes
      what's in it, and Sanity's history keeps that only for a while: copy out what you want to keep.
    - Text that mentions the blog. The site drops links to it by itself, but the words stay.
+   - **Home page → Background photo.** The new look (decision
+     [0042](../decisions/0042-new-look.md)) shows it in its own colors beside the headline, where the
+     old one showed it faintly behind. Pick one of the Society's stage photos, and drag the circle onto
+     the players' faces.
+10. **Supabase's sign-in emails:** paste the three templates again (the **Authentication → Emails**
+    box of 5.2). Only their look changed: the new colors and a larger logo. Until then the old ones
+    keep working, with a slightly different blue around the logo.
 
 ### 9.4 The rehearsal
 

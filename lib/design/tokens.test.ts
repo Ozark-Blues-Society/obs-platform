@@ -11,21 +11,25 @@ const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta
 const css = read("app/globals.css");
 const doc = read("docs/design/tokens.md");
 
-// Every --color- declaration in a stylesheet, with its value as written.
+// Every --color- declaration in a stylesheet, with its value as written. A color that is another one
+// as text (--text-color-primary) keeps the prefix in its name.
 function colorDeclarations(source: string): { name: string; value: string }[] {
-  return [...source.matchAll(/^\s*--color-([^\s:]+)\s*:\s*([^;]*?)\s*;/gm)].map(
-    ([, name, value]) => ({ name, value }),
+  return [...source.matchAll(/^\s*--(text-)?color-([^\s:]+)\s*:\s*([^;]*?)\s*;/gm)].map(
+    ([, text, name, value]) => ({ name: text ? `text-color-${name}` : name, value }),
   );
 }
 
 // The checks below (and lib/design/contrast.ts) read #rrggbb values only.
 const HEX_VALUE = /^#[0-9a-f]{6}$/i;
+// Another token's value, checked where that token is declared.
+const ALIAS = /^var\(--color-[a-z-]+\)$/;
 
 // Declarations those checks would skip, such as a token written as oklch() or #rgb.
 function unreadableColors(source: string): string[] {
   return colorDeclarations(source)
     .filter(({ name, value }) => !HEX_VALUE.test(value) && !(name === "*" && value === "initial"))
-    .map(({ name, value }) => `--color-${name}: ${value}`);
+    .filter(({ value }) => !ALIAS.test(value))
+    .map(({ name, value }) => `--${name.startsWith("text-") ? "" : "color-"}${name}: ${value}`);
 }
 
 const cssColors = Object.fromEntries(

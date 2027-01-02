@@ -16,7 +16,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       <SkipLink />
-      <nav aria-label="Admin" className="bg-primary-dark px-4 py-3 md:w-56 md:shrink-0 md:py-6">
+      <nav aria-label="Admin" className="bg-deep px-4 py-3 md:w-56 md:shrink-0 md:py-6">
         <p className="px-2 font-serif text-lg text-white">OBS Admin</p>
         <ul className="mt-2 flex flex-wrap gap-1 md:mt-4 md:flex-col">
           <li>

@@ -20,8 +20,10 @@
 /** The home page's words, and its photo's file on Sanity's image CDN (which tests refuse). */
 export const HOME_PAGE = {
   eyebrow: "E2E since the first jam",
-  headline: "E2E blues in the hills, every week.",
-  intro: "E2E shows, jams and workshops all year.",
+  // As long as the Society's own words, so that on a computer they reach the photo beside them.
+  headline: "E2E blues in the hills, local players, and the people who keep it alive.",
+  intro:
+    "E2E shows, jams, workshops, and a home for musicians. Become a member and get discounts, members-only events, and first word on everything we do.",
   membershipText: "E2E discounts and members-only socials.",
   photo: "image-e2eHomePhoto1-1600x900-jpg",
 } as const;

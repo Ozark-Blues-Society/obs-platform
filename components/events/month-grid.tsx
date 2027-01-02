@@ -76,8 +76,8 @@ export function MonthGrid({ month, labelledBy, today, dates }: MonthGridProps) {
                 >
                   <span
                     className={cx(
-                      "inline-block min-w-5 rounded-full text-center text-small font-semibold",
-                      day === today ? "bg-primary text-white" : "text-muted",
+                      "inline-block min-w-6 rounded-full text-center text-small leading-6 font-semibold @max-[17.5rem]:min-w-5 @max-[17.5rem]:text-[0.8125rem]",
+                      day === today ? "bg-white text-primary-dark" : "text-muted",
                     )}
                   >
                     {Number(day.slice(8))}
@@ -123,16 +123,16 @@ function Chip({ date }: { date: EventOccurrence }) {
       title={name}
       aria-label={name}
       className={cx(
-        "flex items-center gap-1 rounded-sm text-tag leading-tight font-normal tracking-normal whitespace-nowrap no-underline",
+        "flex items-center gap-1 rounded-sm text-[0.75rem] leading-tight font-medium tracking-normal whitespace-nowrap no-underline",
         "sm:overflow-hidden sm:px-1 sm:py-0.75",
         date.postedBy === "member"
-          ? "text-success sm:bg-success-soft"
-          : "text-primary sm:bg-primary-soft",
+          ? "text-member sm:bg-member sm:text-primary-dark"
+          : "text-society sm:bg-society sm:text-primary-dark",
         // Forced colors drop backgrounds: keep each chip visible as an outline.
         "sm:forced-colors:border sm:forced-colors:border-[LinkText]",
       )}
     >
-      <PostedByMark postedBy={date.postedBy} className="size-4.5 sm:size-3.5" />
+      <PostedByMark postedBy={date.postedBy} plain className="size-4.5 sm:size-3.5" />
       {date.membersOnly && <LockIcon className="size-3 flex-none max-sm:hidden" />}
       <span className="min-w-0 truncate max-sm:sr-only">{date.title}</span>
     </Link>

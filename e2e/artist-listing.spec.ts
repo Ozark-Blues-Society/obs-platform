@@ -641,7 +641,7 @@ test("the directory shows everyone the same listings, their own and the hidden o
   }
 });
 
-test("a photo that's gone from Storage leaves a drawing in its place", async ({
+test("a photo that's gone from Storage leaves a plain surface in its place", async ({
   page,
 }, testInfo) => {
   await withMember(testInfo, "artist", async (artist, client) => {
@@ -653,8 +653,8 @@ test("a photo that's gone from Storage leaves a drawing in its place", async ({
     await page.goto(DIRECTORY);
     const act = page.getByRole("article").filter({ hasText: artist.actName });
     await act.scrollIntoViewIfNeeded();
-    await expect(act.locator("svg")).toBeVisible();
-    await expect(act.getByRole("img")).toHaveCount(0);
+    await expect(act.locator("span[aria-hidden=true]")).toBeVisible();
+    await expect(act.locator("img")).toHaveCount(0);
     await expect(act.getByRole("link", { name: "(479) 555-0123" })).toBeVisible();
   });
 });

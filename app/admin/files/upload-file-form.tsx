@@ -170,7 +170,7 @@ export function UploadFileForm({ prepare, save, upload = putFile }: Props) {
               value={choice.value}
               checked={audience === choice.value}
               onChange={() => setAudience(choice.value)}
-              className="size-4 accent-primary"
+              className="size-4 flex-none"
             />
             {choice.label}
           </label>

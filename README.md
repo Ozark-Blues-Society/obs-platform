@@ -1512,7 +1512,7 @@ website's addresses.
   too: each lasts 60 days, and `/classifieds` lists them. On the production deploy it's empty until search engines are welcome
   (`sitemapListsPages()`); any other copy lists its pages, so the end-to-end tests can check them.
 - **Link previews.** `app/layout.tsx` sets the defaults: the description, the site's name, and the
-  logo on navy as the share image (`app/opengraph-image.jpg`, 1200 x 630, made with sharp from the
+  white logo on the site's blue as the share image (`app/opengraph-image.jpg`, 1200 x 630, made with sharp from the
   brand intake's white logo, decision 0014; its alt text in `opengraph-image.alt.txt`), as a large
   card. Each built-in page has its own description, and Next.js gives each page's title and
   description to the preview too. An event's photo and a post's cover photo replace the logo
@@ -1621,12 +1621,14 @@ lands in Mailpit (see "Sending" below).
   the token values. A unit test fails when a copy no longer matches `app/globals.css`, or when a
   color pair the emails use falls below WCAG AA. Most email clients don't load web fonts (and
   loading them from Google would tell Google who opened an email), so headings fall back to
-  Georgia and text to Arial.
+  Georgia and text to Arial. Like the site, the emails are dark (decision 0042), and they say so to
+  the email app (`color-scheme`). The Supabase Auth emails use the same colors, which a unit test
+  checks too.
 - **Logo.** The header shows the Society's logo (decision 0014), `public/email/obs-logo.png`, which
   the site serves at `/email/obs-logo.png`. Emails load it from `SITE_URL`, so it shows only once
   the site runs at that address (locally and in tests, that's the local one), and emails already
   sent keep loading it from there: never move or rename the file. It's the site header's white
-  logo with the header's navy filled in behind it, because email apps that invert colors in dark
+  logo with the header's blue filled in behind it, because email apps that invert colors in dark
   mode, dark backgrounds included (Gmail on iPhone, for one), would make a transparent white logo
   vanish ("Changing the brand" in `docs/design/tokens.md` says how to remake it). The Society's
   name is set in text beside it, since many email apps hold back images until the reader allows

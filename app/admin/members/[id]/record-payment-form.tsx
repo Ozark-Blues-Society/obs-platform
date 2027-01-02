@@ -79,7 +79,7 @@ export function RecordPaymentForm({
               value={each}
               defaultChecked={kind === each}
               required
-              className="size-4 accent-primary"
+              className="size-4 flex-none"
             />
             {PAYMENT_KIND_LABELS[each]}
           </label>

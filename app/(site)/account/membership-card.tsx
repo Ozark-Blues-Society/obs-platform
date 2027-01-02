@@ -65,7 +65,7 @@ function heading(membership: MembershipStanding): string {
   }
 }
 
-/** The status tag's color: green while active, brass when it's time to renew, rust once ended. */
+/** The status tag's color: green while active, gold when it's time to renew, red once ended. */
 function statusTone(membership: Exclude<MembershipStanding, { kind: "none" }>): TagTone {
   if (membership.kind === "lapsed") return "danger";
   return membership.endsSoon ? "accent" : "success";
@@ -97,7 +97,7 @@ function MembershipFacts({
   const since = membership.kind === "active" ? joinedYear(joinedAt) : null;
   // Each label beside its value. When the card is narrower than 12rem (on a phone, from about one and
   // a half times the text size), each label goes above its value instead: side by side, the facts
-  // were wider than the card at twice the text size, and in a wider font than Inter they pushed the
+  // were wider than the card at twice the text size, and in a wider font than Figtree they pushed the
   // page sideways (op-3ad.15).
   const term = "font-semibold @max-[12rem]:mt-2 @max-[12rem]:first:mt-0";
   return (

@@ -7,13 +7,13 @@ import { cx } from "@/lib/cx";
  */
 export function pillClasses(selected: boolean): string {
   return cx(
-    "rounded-full border px-3 py-1.25 text-small no-underline",
+    "rounded-full border px-3.5 py-1.25 text-small no-underline",
     selected
       ? // Forced-colors mode (Windows High Contrast) drops background colors, so the selected
         // pill uses the system's highlight colors there.
-        "border-primary bg-primary text-white forced-colors:border-[Highlight] " +
+        "border-white bg-white font-semibold text-primary-dark forced-colors:border-[Highlight] " +
           "forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] " +
           "forced-colors:forced-color-adjust-none"
-      : "border-line bg-white text-ink hover:border-line-strong",
+      : "border-line-strong bg-transparent text-ink hover:border-white",
   );
 }

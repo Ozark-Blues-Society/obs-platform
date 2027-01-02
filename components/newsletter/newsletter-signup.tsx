@@ -55,7 +55,7 @@ export function NewsletterSignup({ action }: { action: SignUpAction }) {
             defaultValue={state.status === "error" ? state.email : ""}
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={fieldError ? errorId : undefined}
-            className="min-w-0 flex-[1_1_10rem] rounded-lg border border-line-strong bg-white px-3 py-2.5 text-base text-ink placeholder:text-muted aria-invalid:border-danger md:w-60 md:flex-none"
+            className="min-w-0 flex-[1_1_10rem] rounded-lg border border-line-strong bg-deep px-3 py-2.5 text-base text-ink placeholder:text-muted aria-invalid:border-danger md:w-60 md:flex-none"
           />
           <Button type="submit" variant="dark" pending={pending}>
             {pending ? "Subscribing…" : "Subscribe"}

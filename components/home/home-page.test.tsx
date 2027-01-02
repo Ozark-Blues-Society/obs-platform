@@ -221,6 +221,8 @@ describe("HomePage", () => {
       "href",
       "/events/concert",
     );
+    // For screen readers: the date's color and mark say it to the eye.
+    expect(within(nextUp).getByText("Posted by the Blues Society")).toBeInTheDocument();
 
     const upcoming = screen.getByRole("region", { name: "Upcoming events" });
     expect(titles(upcoming)).toEqual(["The weekly-jam", "The members-social", "The workshop"]);
@@ -380,10 +382,12 @@ describe("HomePage", () => {
     render(await HomePage());
 
     expect(screen.queryByRole("region", { name: "Get our newsletter" })).not.toBeInTheDocument();
-    // About is all there is between the events and the sponsors.
+    // Its box is empty, and CSS hides an empty one: About's band comes right before the sponsors.
     const about = screen.getByRole("region", { name: "About the Society" });
-    const between = screen.getByRole("region", { name: "Our sponsors" }).previousElementSibling;
-    expect([...between!.children]).toEqual([about]);
+    const between = screen.getByRole("region", { name: "Our sponsors" }).previousElementSibling!;
+    expect(between).toBeEmptyDOMElement();
+    expect(between).toHaveClass("empty:hidden");
+    expect(between.previousElementSibling).toBe(about);
   });
 
   it("ends with the sponsors and the membership band, from the lowest price", async () => {

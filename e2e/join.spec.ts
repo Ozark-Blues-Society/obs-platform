@@ -283,10 +283,10 @@ test.describe("the Join page", () => {
     await expect(
       levelCard(page, "Artist").getByRole("link", { name: "Join as Artist (opens Zeffy)" }),
     ).toHaveAttribute("href", MEMBERSHIP_FORM_URL);
-    // At twice the text size, the placeholder still fits the card: in Inter, and in the fallback
+    // At twice the text size, the placeholder still fits the card: in Figtree, and in the fallback
     // font, which can be wider (e2e/accessibility.spec.ts).
-    for (const font of ["Inter", "the fallback font"]) {
-      if (font !== "Inter") {
+    for (const font of ["Figtree", "the fallback font"]) {
+      if (font !== "Figtree") {
         await page.route(/\/_next\/static\/media\/[^/]+\.woff2$/, (route) => route.abort());
         await page.reload();
         await expect(sponsor.getByText("Placeholder", { exact: true })).toBeVisible();

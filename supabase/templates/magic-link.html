@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark only" />
+    <meta name="supported-color-schemes" content="dark only" />
     <title>Your Ozark Blues Society sign-in link</title>
   </head>
   <!--
@@ -15,100 +17,112 @@
   <body
     style="
       margin: 0;
-      padding: 24px 12px;
-      background-color: #f7f2e8;
-      color: #181818;
+      padding: 0;
+      background-color: #111743;
+      color: #eef1fc;
       font-family: Arial, Helvetica, sans-serif;
     "
   >
-    <!--
-      The header the site's other emails have (emails/_components/layout.tsx): the Society's logo,
-      loaded from the site, and its name in text for email apps that hold back images.
-      emails/_components/layout.test.tsx checks that the two stay the same.
-    -->
-    <div
-      style="
-        max-width: 480px;
-        margin: 0 auto;
-        padding: 16px 28px;
-        background-color: #001a33;
-        border: 1px solid #001a33;
-        border-radius: 10px 10px 0 0;
-      "
+    <!-- The page's color is on a table too: some email apps leave out the body's. -->
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      style="background-color: #111743"
     >
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-        <tr>
-          <td style="width: 68px; vertical-align: middle">
-            <a href="{{ .SiteURL }}/" style="color: #ffffff; text-decoration: none"
-              ><img
-                src="{{ .SiteURL }}/email/obs-logo.png"
-                alt="Ozark Blues Society of Northwest Arkansas"
-                width="68"
-                height="56"
-                style="display: block; border: none; color: #ffffff; font-size: 11px"
-            /></a>
-          </td>
-          <td
-            aria-hidden="true"
+      <tr>
+        <td style="padding: 24px 12px; color: #eef1fc; font-family: Arial, Helvetica, sans-serif">
+          <!--
+            The header the site's other emails have (emails/_components/layout.tsx): the Society's logo,
+            loaded from the site, and its name in text for email apps that hold back images.
+            emails/_components/layout.test.tsx checks that the two stay the same.
+          -->
+          <div
             style="
-              padding-left: 14px;
-              vertical-align: middle;
-              color: #ffffff;
-              font-family: Georgia, &quot;Times New Roman&quot;, serif;
-              font-size: 22px;
-              line-height: 1.2;
+              max-width: 480px;
+              margin: 0 auto;
+              padding: 0 28px 20px;
+              background-color: #111743;
             "
           >
-            Ozark Blues Society
-          </td>
-        </tr>
-      </table>
-    </div>
-    <div
-      style="
-        max-width: 480px;
-        margin: 0 auto;
-        padding: 32px 28px;
-        background-color: #fffdf8;
-        border: 1px solid #e4dccb;
-        border-top: none;
-        border-radius: 0 0 10px 10px;
-      "
-    >
-      <h1
-        style="
-          margin: 0 0 16px;
-          font-family: Georgia, &quot;Times New Roman&quot;, serif;
-          font-size: 26px;
-          font-weight: normal;
-          line-height: 1.2;
-        "
-      >
-        Your sign-in link
-      </h1>
-      <p style="margin: 0 0 24px; font-size: 16px; line-height: 1.5">
-        Use the button below to sign in to your Ozark Blues Society account.
-      </p>
-      <p style="margin: 0 0 24px">
-        <a
-          href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email"
-          style="
-            display: inline-block;
-            padding: 12px 28px;
-            background-color: #003060;
-            color: #ffffff;
-            font-size: 16px;
-            font-weight: bold;
-            text-decoration: none;
-            border-radius: 999px;
-          "
-          >Sign in</a
-        >
-      </p>
-      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #5c564b">
-        The link works once and expires in one hour. If you didn't ask to sign in, you can ignore
-        this email.
-      </p>
-    </div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="width: 98px; vertical-align: middle">
+                  <a href="{{ .SiteURL }}/" style="color: #ffffff; text-decoration: none"
+                    ><img
+                      src="{{ .SiteURL }}/email/obs-logo.png"
+                      alt="Ozark Blues Society of Northwest Arkansas"
+                      width="98"
+                      height="80"
+                      style="display: block; border: none; color: #ffffff; font-size: 11px"
+                  /></a>
+                </td>
+                <td
+                  aria-hidden="true"
+                  style="
+                    padding-left: 14px;
+                    vertical-align: middle;
+                    color: #ffffff;
+                    font-family: Georgia, &quot;Times New Roman&quot;, serif;
+                    font-size: 22px;
+                    font-weight: bold;
+                    line-height: 1.2;
+                  "
+                >
+                  Ozark Blues Society
+                </td>
+              </tr>
+            </table>
+          </div>
+          <div
+            style="
+              max-width: 480px;
+              margin: 0 auto;
+              padding: 32px 28px;
+              background-color: #1f2962;
+              border-radius: 10px;
+            "
+          >
+            <h1
+              style="
+                margin: 0 0 16px;
+                font-family: Georgia, &quot;Times New Roman&quot;, serif;
+                font-size: 26px;
+                font-weight: bold;
+                line-height: 1.2;
+                color: #ffffff;
+              "
+            >
+              Your sign-in link
+            </h1>
+            <p style="margin: 0 0 24px; font-size: 16px; line-height: 1.5">
+              Use the button below to sign in to your Ozark Blues Society account.
+            </p>
+            <p style="margin: 0 0 24px">
+              <a
+                href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email"
+                style="
+                  display: inline-block;
+                  padding: 12px 28px;
+                  background-color: #f3c443;
+                  color: #111743;
+                  font-size: 16px;
+                  font-weight: bold;
+                  text-decoration: none;
+                  border-radius: 999px;
+                "
+                >Sign in</a
+              >
+            </p>
+            <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #b5bfe3">
+              The link works once and expires in one hour. If you didn't ask to sign in, you can
+              ignore this email.
+            </p>
+          </div>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>
