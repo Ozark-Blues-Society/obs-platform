@@ -10,16 +10,17 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ ...router }) }));
 describe("ArriveAt", () => {
   // jsdom has no layout, so it has no scrollIntoView or ResizeObserver either.
   const scrollIntoView = vi.fn();
-  const watching = new Set<() => void>();
-  /** The browser lays the page out: the first time, or again at a new height. */
-  const layOut = () => watching.forEach((tell) => tell());
+  const watching = new Map<() => void, Element>();
+  /** The browser lays the page out: the first time, or again once `grown` has a new height. */
+  const layOut = (grown: Element = document.getElementById("sponsor")!) =>
+    watching.forEach((part, tell) => part.contains(grown) && tell());
   beforeEach(() => {
     Element.prototype.scrollIntoView = scrollIntoView;
     vi.stubGlobal(
       "ResizeObserver",
       class {
         constructor(private tell: () => void) {}
-        observe = () => watching.add(this.tell);
+        observe = (part: Element) => watching.set(this.tell, part);
         disconnect = () => watching.delete(this.tell);
       },
     );
@@ -80,6 +81,20 @@ describe("ArriveAt", () => {
     vi.stubGlobal("scrollY", 700);
     layOut();
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays where it is when the menu in the header opens", () => {
+    window.history.replaceState(null, "", "/join#sponsor");
+    const { getByRole } = render(
+      <>
+        <header />
+        <main>{page()}</main>
+      </>,
+    );
+    layOut();
+    scrollIntoView.mockClear();
+    layOut(getByRole("banner"));
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("lets the browser return to the place they left, on a page Next.js didn't keep", () => {
